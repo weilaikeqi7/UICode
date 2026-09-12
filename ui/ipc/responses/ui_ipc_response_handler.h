@@ -57,6 +57,10 @@ ROE_S32 UiIpcHandleResponseAdjustWifiSwitch(ROE_U8 * msgData);
 
 ROE_S32 UiIpcHandleResponseGetWifiInfo(ROE_U8 * msgData);
 
+ROE_S32 UiIpcHandleResponseAdjustBluetoothSwitch(ROE_U8 * msgData);
+
+ROE_S32 UiIpcHandleResponseAdjustStarFlashSwitch(ROE_U8 * msgData);
+
 ROE_S32 UiIpcHandleResponseGetAppVersion(ROE_U8 * msgData);
 
 ROE_S32 UiIpcHandleResponseAdjustInfraredPseudoColor(ROE_U8 * msgData);

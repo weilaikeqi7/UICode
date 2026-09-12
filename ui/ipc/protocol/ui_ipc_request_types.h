@@ -366,6 +366,16 @@ typedef struct {
 typedef struct {
 } UiRequestGetWifiInfo;
 
+/* 10.2.4 蓝牙开关 */
+typedef struct {
+    ROE_U8 sw;
+} UiRequestAdjustBluetoothSwitch;
+
+/* 10.2.5 星闪开关 */
+typedef struct {
+    ROE_U8 sw;
+} UiRequestAdjustStarFlashSwitch;
+
 /* 10.3.1 可见光模组参数获取 */
 typedef struct {
 } UiRequestGetPeripheralCameraModuleParameters;

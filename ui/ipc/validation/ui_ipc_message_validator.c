@@ -233,6 +233,10 @@ static ROE_SIZE response_min_size(ROE_SL msgType, int * known)
         return sizeof(UiResponseAdjustWifiSwitch);
     case MSG_4_REQ_RES_GET_WIFI_INFO:
         return sizeof(UiResponseGetWifiInfo);
+    case MSG_4_REQ_RES_BLUETOOTH_SWITCH:
+        return sizeof(UiResponseAdjustBluetoothSwitch);
+    case MSG_4_REQ_RES_STAR_FLASH_SWITCH:
+        return sizeof(UiResponseAdjustStarFlashSwitch);
     case MSG_4_REQ_RES_GET_PERIPHERAL_USB_PARA:
         return sizeof(UiResponseGetPeripheralUsbParameters);
     case MSG_4_REQ_RES_GET_PERIPHERAL_NETWORK_PARA:

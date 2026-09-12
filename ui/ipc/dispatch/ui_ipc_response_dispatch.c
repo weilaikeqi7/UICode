@@ -124,6 +124,8 @@ static const UiIpcResponseHandler g_networkHandlers[MSG_4_REQ_RES_PERIPHERAL_NET
     UiIpcHandleResponseGetPeripheralNetworkParameters,
     UiIpcHandleResponseAdjustWifiSwitch,
     UiIpcHandleResponseGetWifiInfo,
+    UiIpcHandleResponseAdjustBluetoothSwitch,
+    UiIpcHandleResponseAdjustStarFlashSwitch,
 };
 
 static const UiIpcResponseHandler g_cameraModuleHandlers[MSG_4_REQ_RES_PERIPHERAL_CAMERA_MODULE_BUTT -

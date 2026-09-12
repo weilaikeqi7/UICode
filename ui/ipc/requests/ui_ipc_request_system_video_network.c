@@ -210,6 +210,26 @@ ROE_S32 UiIpcSendGetWifiInfoRequest(ROE_S32 msgQueId)
     return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_GET_WIFI_INFO, ROE_NULL, 0, ROE_NULL);
 }
 
+ROE_S32 UiIpcSendBluetoothSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustBluetoothSwitch * bluetoothSwitch)
+{
+    return UiIpcSendRequest(
+        msgQueId,
+        MSG_4_REQ_RES_BLUETOOTH_SWITCH,
+        bluetoothSwitch,
+        sizeof(UiRequestAdjustBluetoothSwitch),
+        ROE_NULL);
+}
+
+ROE_S32 UiIpcSendStarFlashSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustStarFlashSwitch * starFlashSwitch)
+{
+    return UiIpcSendRequest(
+        msgQueId,
+        MSG_4_REQ_RES_STAR_FLASH_SWITCH,
+        starFlashSwitch,
+        sizeof(UiRequestAdjustStarFlashSwitch),
+        ROE_NULL);
+}
+
 ROE_S32 UiIpcSendGetAppVersionRequest(ROE_S32 msgQueId)
 {
     return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_GET_VERSION_INFO, ROE_NULL, 0, ROE_NULL);

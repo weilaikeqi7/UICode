@@ -52,3 +52,13 @@ ROE_S32 UiIpcHandleResponseGetWifiInfo(ROE_U8 * msgData)
     show_menu_page3_item6_item5();
     return ROE_SUCCESS;
 }
+
+ROE_S32 UiIpcHandleResponseAdjustBluetoothSwitch(ROE_U8 * msgData)
+{
+    UI_IPC_RETURN_RESPONSE(msgData, UiResponseAdjustBluetoothSwitch);
+}
+
+ROE_S32 UiIpcHandleResponseAdjustStarFlashSwitch(ROE_U8 * msgData)
+{
+    UI_IPC_RETURN_RESPONSE(msgData, UiResponseAdjustStarFlashSwitch);
+}

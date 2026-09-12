@@ -53,6 +53,10 @@ ROE_S32 UiIpcSendWifiSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustWifiSwitch *
 
 ROE_S32 UiIpcSendGetWifiInfoRequest(ROE_S32 msgQueId);
 
+ROE_S32 UiIpcSendBluetoothSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustBluetoothSwitch * bluetoothSwitch);
+
+ROE_S32 UiIpcSendStarFlashSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustStarFlashSwitch * starFlashSwitch);
+
 ROE_S32 UiIpcSendGetAppVersionRequest(ROE_S32 msgQueId);
 
 ROE_S32 UiIpcSendInfraredPseudoColorRequest(ROE_S32 msgQueId, UiRequestAdjustInfraredPseudoColor * infraredPseudoColor);

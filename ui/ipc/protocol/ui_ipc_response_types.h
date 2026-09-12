@@ -498,6 +498,18 @@ typedef struct {
     ROE_U8 wifiData[];
 } UiResponseGetWifiInfo;
 
+/* 10.2.4 蓝牙开关 */
+typedef struct {
+    UiIpcMessageHeader header;
+    ROE_U8 result;
+} UiResponseAdjustBluetoothSwitch;
+
+/* 10.2.5 星闪开关 */
+typedef struct {
+    UiIpcMessageHeader header;
+    ROE_U8 result;
+} UiResponseAdjustStarFlashSwitch;
+
 /* 10.3.1 可见光模组参数获取 */
 typedef struct {
     UiIpcMessageHeader header;
