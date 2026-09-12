@@ -176,7 +176,8 @@ void show_level4(void)
     lv_obj_add_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
-
+    if(g_app.video.tilt == ON)
+        lv_obj_remove_flag(ui_controll, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
 
     clear_reticle_edit_states();

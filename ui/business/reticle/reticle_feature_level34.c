@@ -163,7 +163,8 @@ void ev_level4(lv_event_t * e)
         lv_obj_clear_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
-
+        if(g_app.video.tilt == ON)
+            lv_obj_add_flag(ui_controll, LV_OBJ_FLAG_HIDDEN);
         focus_level3_distance();
         set_selected_distance_editing(true);
         ui_focus_group_focus(ui_distancerow1);
