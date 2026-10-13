@@ -11,7 +11,7 @@ lv_obj_t * ui_tempdistancelabel = NULL;
 void ui_Temp_screen_init(void)
 {
     ui_Temp = lv_obj_create(NULL);
-    lv_obj_remove_flag(ui_Temp, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_scrollable(ui_Temp, false); /// Flags
     ui_object_set_themeable_style_property(ui_Temp,
                                            LV_PART_MAIN | LV_STATE_DEFAULT,
                                            LV_STYLE_BG_COLOR,
@@ -27,7 +27,7 @@ void ui_Temp_screen_init(void)
     lv_obj_set_x(ui_tempcontdistance, -20);
     lv_obj_set_y(ui_tempcontdistance, 40);
     lv_obj_set_align(ui_tempcontdistance, LV_ALIGN_TOP_RIGHT);
-    lv_obj_add_flag(ui_tempcontdistance, LV_OBJ_FLAG_HIDDEN); /// Flags
+    lv_obj_set_hidden(ui_tempcontdistance, true); /// Flags
 
     ui_tempdistancelabel = lv_label_create(ui_tempcontdistance);
     lv_obj_set_width(ui_tempdistancelabel, LV_SIZE_CONTENT); /// 1

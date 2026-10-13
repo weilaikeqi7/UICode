@@ -28,8 +28,8 @@ void ui_event_rowlrf(lv_event_t * e)
             break;
         case LV_KEY_DOWN:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_add_flag(ui_contpage1, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contpage1, true);
+                lv_obj_set_hidden(ui_lbltitle, true);
                 show_menu_page3();
                 ui_focus_group_focus(ui_rowsetting);
             }
@@ -170,8 +170,8 @@ void ui_event_rowstandby(lv_event_t * e)
             break;
         case LV_KEY_DOWN:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_add_flag(ui_contpage3, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contpage3, true);
+                lv_obj_set_hidden(ui_lbltitle, true);
                 show_menu_page2();
                 ui_focus_group_focus(ui_rowrav);
             }

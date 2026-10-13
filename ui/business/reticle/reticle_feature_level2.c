@@ -83,8 +83,8 @@ void on_modify_ok(int new_val, void * user)
     reticle_feature_note_dist_op(req.opType);
     UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.sendMsgQueId, &req);
 
-    lv_obj_add_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_contmenudistance, true);
+    lv_obj_set_hidden(ui_contmenucalibration, true);
     set_selected_distance_editing(false);
     focus_level2_reticle();
 }

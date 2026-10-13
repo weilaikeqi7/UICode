@@ -14,7 +14,7 @@ lv_obj_t * ui_cmpmodetoggle_create(lv_obj_t * comp_parent)
     cui_cmpmodetoggle = lv_obj_create(comp_parent);
     lv_obj_set_width(cui_cmpmodetoggle, 332);
     lv_obj_set_height(cui_cmpmodetoggle, 44);
-    lv_obj_remove_flag(cui_cmpmodetoggle, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_scrollable(cui_cmpmodetoggle, false);      /// Flags
     lv_obj_set_style_radius(cui_cmpmodetoggle, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     ui_object_set_themeable_style_property(cui_cmpmodetoggle, LV_PART_MAIN | LV_STATE_DEFAULT, LV_STYLE_BG_COLOR,
                                            _ui_theme_color_transparent);

@@ -36,7 +36,7 @@ lv_obj_t * ui_PlayList[24];
 void ui_ScrFileMgr_screen_init(void)
 {
     ui_ScrFileMgr = lv_obj_create(NULL);
-    lv_obj_remove_flag(ui_ScrFileMgr, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_scrollable(ui_ScrFileMgr, false); /// Flags
     lv_obj_set_style_bg_color(ui_ScrFileMgr, lv_color_hex(0x2E2D2F), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_ScrFileMgr, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
 
@@ -48,7 +48,7 @@ void ui_ScrFileMgr_screen_init(void)
     lv_obj_set_y(ui_UPLIST, 52);
     lv_obj_set_flex_flow(ui_UPLIST, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(ui_UPLIST, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-    lv_obj_remove_flag(ui_UPLIST, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_scrollable(ui_UPLIST, false); /// Flags
     lv_obj_set_style_radius(ui_UPLIST, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(ui_UPLIST, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_UPLIST, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -204,7 +204,7 @@ void ui_ScrFileMgr_screen_init(void)
     lv_obj_set_height(ui_List_Container, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(ui_List_Container, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(ui_List_Container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_remove_flag(ui_List_Container, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(ui_List_Container, false);
     lv_obj_set_style_bg_color(ui_List_Container, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_List_Container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_radius(ui_List_Container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -216,7 +216,7 @@ void ui_ScrFileMgr_screen_init(void)
     ui_List_Header = lv_obj_create(ui_List_Container);
     lv_obj_set_width(ui_List_Header, 928);
     lv_obj_set_height(ui_List_Header, 36);
-    lv_obj_remove_flag(ui_List_Header, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(ui_List_Header, false);
     lv_obj_set_flex_flow(ui_List_Header, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(ui_List_Header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
 
@@ -298,7 +298,7 @@ void ui_ScrFileMgr_screen_init(void)
     lv_obj_set_align(ui_DOWNLIST, LV_ALIGN_BOTTOM_RIGHT);
     lv_obj_set_flex_flow(ui_DOWNLIST, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(ui_DOWNLIST, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-    lv_obj_remove_flag(ui_DOWNLIST, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_scrollable(ui_DOWNLIST, false); /// Flags
     lv_obj_set_style_radius(ui_DOWNLIST, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(ui_DOWNLIST, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_DOWNLIST, 0, LV_PART_MAIN | LV_STATE_DEFAULT);

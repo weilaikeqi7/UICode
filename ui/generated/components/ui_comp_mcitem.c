@@ -16,7 +16,7 @@ lv_obj_t * ui_MCITEM_create(lv_obj_t * comp_parent)
     lv_obj_set_align(cui_MCITEM, LV_ALIGN_RIGHT_MID);
     lv_obj_set_flex_flow(cui_MCITEM, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(cui_MCITEM, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-    lv_obj_remove_flag(cui_MCITEM, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_scrollable(cui_MCITEM, false); /// Flags
     lv_obj_set_style_radius(cui_MCITEM, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     ui_object_set_themeable_style_property(cui_MCITEM,
                                            LV_PART_MAIN | LV_STATE_DEFAULT,
@@ -41,8 +41,8 @@ lv_obj_t * ui_MCITEM_create(lv_obj_t * comp_parent)
     lv_obj_set_width(cui_MCP2P1I1, LV_SIZE_CONTENT); /// 1
     lv_obj_set_height(cui_MCP2P1I1, LV_SIZE_CONTENT); /// 1
     lv_obj_set_align(cui_MCP2P1I1, LV_ALIGN_CENTER);
-    lv_obj_add_flag(cui_MCP2P1I1, LV_OBJ_FLAG_CLICKABLE); /// Flags
-    lv_obj_remove_flag(cui_MCP2P1I1, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_clickable(cui_MCP2P1I1, true); /// Flags
+    lv_obj_set_scrollable(cui_MCP2P1I1, false); /// Flags
 
     lv_obj_t * cui_MCP2P1L1;
     cui_MCP2P1L1 = lv_label_create(cui_MCITEM);
@@ -64,8 +64,8 @@ lv_obj_t * ui_MCITEM_create(lv_obj_t * comp_parent)
     lv_obj_set_width(cui_MCP2P1I2, LV_SIZE_CONTENT); /// 1
     lv_obj_set_height(cui_MCP2P1I2, LV_SIZE_CONTENT); /// 1
     lv_obj_set_align(cui_MCP2P1I2, LV_ALIGN_CENTER);
-    lv_obj_add_flag(cui_MCP2P1I2, LV_OBJ_FLAG_CLICKABLE); /// Flags
-    lv_obj_remove_flag(cui_MCP2P1I2, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_clickable(cui_MCP2P1I2, true); /// Flags
+    lv_obj_set_scrollable(cui_MCP2P1I2, false); /// Flags
 
     lv_obj_t * cui_MCP2P1L2;
     cui_MCP2P1L2 = lv_label_create(cui_MCITEM);
@@ -88,8 +88,8 @@ lv_obj_t * ui_MCITEM_create(lv_obj_t * comp_parent)
     lv_obj_set_width(cui_MCP2P1I3, LV_SIZE_CONTENT); /// 1
     lv_obj_set_height(cui_MCP2P1I3, LV_SIZE_CONTENT); /// 1
     lv_obj_set_align(cui_MCP2P1I3, LV_ALIGN_CENTER);
-    lv_obj_add_flag(cui_MCP2P1I3, LV_OBJ_FLAG_CLICKABLE); /// Flags
-    lv_obj_remove_flag(cui_MCP2P1I3, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_clickable(cui_MCP2P1I3, true); /// Flags
+    lv_obj_set_scrollable(cui_MCP2P1I3, false); /// Flags
 
     lv_obj_t ** children = lv_malloc(sizeof(lv_obj_t *) * _UI_COMP_MCITEM_NUM);
     children[UI_COMP_MCITEM_MCITEM] = cui_MCITEM;

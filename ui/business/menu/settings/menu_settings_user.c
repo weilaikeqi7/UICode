@@ -91,11 +91,11 @@ void ui_apply_user_common_config(void)
     g_osd.datetime = userCommonConfig.showDateTime;
 
     if(userCommonConfig.showDateTime) {
-        if(ui_contitemdate) lv_obj_remove_flag(ui_contitemdate, LV_OBJ_FLAG_HIDDEN);
-        if(ui_contitemtime) lv_obj_remove_flag(ui_contitemtime, LV_OBJ_FLAG_HIDDEN);
+        if(ui_contitemdate) lv_obj_set_hidden(ui_contitemdate, false);
+        if(ui_contitemtime) lv_obj_set_hidden(ui_contitemtime, false);
     } else {
-        if(ui_contitemdate) lv_obj_add_flag(ui_contitemdate, LV_OBJ_FLAG_HIDDEN);
-        if(ui_contitemtime) lv_obj_add_flag(ui_contitemtime, LV_OBJ_FLAG_HIDDEN);
+        if(ui_contitemdate) lv_obj_set_hidden(ui_contitemdate, true);
+        if(ui_contitemtime) lv_obj_set_hidden(ui_contitemtime, true);
     }
 
     if(ui_menu1row4) {

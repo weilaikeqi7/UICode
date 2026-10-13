@@ -107,7 +107,7 @@ void ui_self_screen_init(void)
     lv_obj_set_style_text_align(ui_self_button_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_top(ui_self_button_label, 7, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_label_set_text(ui_self_button_label, "Confirm");
-    lv_obj_add_flag(ui_self_button_label, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_self_button_label, true);
 
     lv_group_t * group = lv_group_create();
     lv_group_add_obj(group, ui_self_button_label);

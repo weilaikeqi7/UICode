@@ -191,7 +191,7 @@ ROE_S32 UiIpcHandleResponseWeaponMarkConfigOperate(ROE_U8 * msgData)
     }
 
     if(reticle_feature_is_open()) {
-        bool menu_hidden = lv_obj_has_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN);
+        bool menu_hidden = lv_obj_is_hidden(ui_contmenureticle);
         if(menu_hidden) {
             reticle_feature_show_menu_after_query();
         }

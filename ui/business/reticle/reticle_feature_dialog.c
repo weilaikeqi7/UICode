@@ -60,7 +60,7 @@ void dialog_close(lv_obj_t * dlg)
 {
     if(dlg == NULL) return;
 
-    lv_obj_add_flag(dlg, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(dlg, true);
     s_dlg_kind = DLG_NONE;
 
     /* 弹框关闭：恢复触发控件的 USER_1 标记 */
@@ -72,11 +72,11 @@ void dialog_close(lv_obj_t * dlg)
          * 弹框可能在任意层级打开（2/3/4级）。
          * 恢复焦点时按当前可见的菜单层级重建 group，确保焦点回到触发控件。
          */
-        if(!lv_obj_has_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN)) {
+        if(!lv_obj_is_hidden(ui_contmenucalibration)) {
             focus_level4_calibration();
-        } else if(!lv_obj_has_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN)) {
+        } else if(!lv_obj_is_hidden(ui_contmenudistance)) {
             focus_level3_distance();
-        } else if(!lv_obj_has_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN)) {
+        } else if(!lv_obj_is_hidden(ui_contmenureticle)) {
             focus_level2_reticle();
         } else {
             focus_page2_main_only();
@@ -100,7 +100,7 @@ void dialog_open(lv_obj_t * dlg, dlg_kind_t kind, lv_obj_t * restore_focus)
     /* 弹框打开：把触发控件临时置为 USER_1（用于样式高亮/提示正在操作） */
     dialog_owner_mark_open(restore_focus);
 
-    lv_obj_remove_flag(dlg, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(dlg, false);
 
     // 焦点组切换到弹框按钮
     lv_obj_t * objects[] = {dialog_ok(dlg), dialog_cancel(dlg)};
@@ -119,7 +119,7 @@ void ensure_zero_dialog(void)
         return;
     }
     lv_obj_center(s_dlg_zero);
-    lv_obj_add_flag(s_dlg_zero, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(s_dlg_zero, true);
 
     // 设置默认文案（可按需改中文/英文）
     lv_obj_t * text = dialog_text_label(s_dlg_zero);
@@ -132,9 +132,9 @@ void ensure_zero_dialog(void)
 
 void show_level2(void)
 {
-    lv_obj_remove_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_contmenureticle, false);
+    lv_obj_set_hidden(ui_contmenudistance, true);
+    lv_obj_set_hidden(ui_contmenucalibration, true);
 
     clear_reticle_edit_states();
 
@@ -157,8 +157,8 @@ void show_level2(void)
 
 void show_level3(void)
 {
-    lv_obj_remove_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_contmenudistance, false);
+    lv_obj_set_hidden(ui_contmenucalibration, true);
 
     clear_reticle_edit_states();
     focus_level3_distance();
@@ -172,13 +172,13 @@ void show_level4(void)
 {
     send_move_req(0);
     /* 需求变更：进入四级菜单时，隐藏前面三个菜单（主菜单/二级/三级），仅显示四级 */
-    lv_obj_add_flag(ui_contpage2, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_contpage2, true);
+    lv_obj_set_hidden(ui_lbltitle, true);
+    lv_obj_set_hidden(ui_contmenureticle, true);
+    lv_obj_set_hidden(ui_contmenudistance, true);
     if(g_app.video.tilt == ON)
-        lv_obj_remove_flag(ui_controll, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_remove_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_controll, false);
+    lv_obj_set_hidden(ui_contmenucalibration, false);
 
     clear_reticle_edit_states();
     reticle_feature_sync_selected_to_active_tag();

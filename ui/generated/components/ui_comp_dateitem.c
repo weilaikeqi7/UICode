@@ -17,7 +17,7 @@ ui_DateItem_create(lv_obj_t * comp_parent)
     lv_obj_set_align(cui_DateItem, LV_ALIGN_CENTER);
     lv_obj_set_flex_flow(cui_DateItem, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(cui_DateItem, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
-    lv_obj_remove_flag(cui_DateItem, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_scrollable(cui_DateItem, false); /// Flags
     lv_obj_set_style_bg_color(cui_DateItem, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(cui_DateItem, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(cui_DateItem, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -34,8 +34,8 @@ ui_DateItem_create(lv_obj_t * comp_parent)
     lv_obj_set_width(cui_add, LV_SIZE_CONTENT); /// 1
     lv_obj_set_height(cui_add, LV_SIZE_CONTENT); /// 1
     lv_obj_set_align(cui_add, LV_ALIGN_CENTER);
-    lv_obj_add_flag(cui_add, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_CLICKABLE); /// Flags
-    lv_obj_remove_flag(cui_add, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_hidden(cui_add, true); lv_obj_set_clickable(cui_add, true); /// Flags
+    lv_obj_set_scrollable(cui_add, false); /// Flags
 
     lv_obj_t * cui_num;
     cui_num = lv_label_create(cui_DateItem);
@@ -78,8 +78,8 @@ ui_DateItem_create(lv_obj_t * comp_parent)
     lv_obj_set_width(cui_sub, LV_SIZE_CONTENT); /// 1
     lv_obj_set_height(cui_sub, LV_SIZE_CONTENT); /// 1
     lv_obj_set_align(cui_sub, LV_ALIGN_CENTER);
-    lv_obj_add_flag(cui_sub, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_CLICKABLE); /// Flags
-    lv_obj_remove_flag(cui_sub, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_hidden(cui_sub, true); lv_obj_set_clickable(cui_sub, true); /// Flags
+    lv_obj_set_scrollable(cui_sub, false); /// Flags
 
     lv_obj_t ** children = lv_malloc(sizeof(lv_obj_t *) * _UI_COMP_DATEITEM_NUM);
     children[UI_COMP_DATEITEM_DATEITEM] = cui_DateItem;

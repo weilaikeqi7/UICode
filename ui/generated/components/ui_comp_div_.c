@@ -14,7 +14,7 @@ lv_obj_t * ui_div__create(lv_obj_t * comp_parent)
     cui_div_ = lv_obj_create(comp_parent);
     lv_obj_set_width(cui_div_, 976);
     lv_obj_set_height(cui_div_, 1);
-    lv_obj_remove_flag(cui_div_, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_scrollable(cui_div_, false);      /// Flags
     lv_obj_set_style_radius(cui_div_, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     ui_object_set_themeable_style_property(cui_div_, LV_PART_MAIN | LV_STATE_DEFAULT, LV_STYLE_BG_COLOR,
                                            _ui_theme_color_transparent);

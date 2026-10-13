@@ -37,12 +37,12 @@ static void set_digit_arrows_hidden(lv_obj_t * parent, bool hidden)
     lv_obj_t * down_arrow = ui_comp_get_child(parent, UI_COMP_NUM_IMAGEDOWN);
 
     if(up_arrow != NULL) {
-        if(hidden) lv_obj_add_flag(up_arrow, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_remove_flag(up_arrow, LV_OBJ_FLAG_HIDDEN);
+        if(hidden) lv_obj_set_hidden(up_arrow, true);
+        else lv_obj_set_hidden(up_arrow, false);
     }
     if(down_arrow != NULL) {
-        if(hidden) lv_obj_add_flag(down_arrow, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_remove_flag(down_arrow, LV_OBJ_FLAG_HIDDEN);
+        if(hidden) lv_obj_set_hidden(down_arrow, true);
+        else lv_obj_set_hidden(down_arrow, false);
     }
 }
 

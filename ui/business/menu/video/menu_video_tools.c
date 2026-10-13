@@ -121,14 +121,14 @@ void ui_event_rowstatusbar(lv_event_t * e)
                     ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_add_flag(ui_contstatusbar, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contstatusbar, true);
             } else {
                 lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, true);
                 lv_obj_send_event(
                     ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_remove_flag(ui_contstatusbar, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contstatusbar, false);
             }
             break;
         case LV_KEY_ESC:
@@ -192,8 +192,8 @@ void ui_event_rowsetting(lv_event_t * e)
         switch(key) {
         case LV_KEY_UP:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_add_flag(ui_contpage3, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contpage3, true);
+                lv_obj_set_hidden(ui_lbltitle, true);
                 show_menu_page1();
             }
             break;

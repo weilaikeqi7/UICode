@@ -39,7 +39,7 @@ ui_BTN_create(lv_obj_t * comp_parent)
     lv_obj_set_width(cui_BTN, 62);
     lv_obj_set_height(cui_BTN, 36);
     lv_obj_set_align(cui_BTN, LV_ALIGN_CENTER);
-    lv_obj_remove_flag(cui_BTN, LV_OBJ_FLAG_SCROLLABLE); /// Flags
+    lv_obj_set_scrollable(cui_BTN, false); /// Flags
     lv_obj_set_style_radius(cui_BTN, 4, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(cui_BTN, lv_color_hex(0x122128), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(cui_BTN, 255, LV_PART_MAIN | LV_STATE_DEFAULT);

@@ -84,12 +84,18 @@ void _ui_keyboard_set_target(lv_obj_t * keyboard, lv_obj_t * textarea)
 
 void _ui_flag_modify(lv_obj_t * target, int32_t flag, int value)
 {
+    /* `flag` is a runtime value, so the dedicated lv_obj_set_<flag>() setters
+     * (the 9.6 replacement for lv_obj_add_flag/remove_flag/has_flag) cannot be
+     * selected at compile time. Keep the generic API and silence the
+     * deprecation warning locally. */
+    LV_DEPRECATIONS_IGNORE_BEGIN
     if(value == _UI_MODIFY_FLAG_TOGGLE) {
         if(lv_obj_has_flag(target, flag)) lv_obj_remove_flag(target, flag);
         else lv_obj_add_flag(target, flag);
     }
     else if(value == _UI_MODIFY_FLAG_ADD) lv_obj_add_flag(target, flag);
     else lv_obj_remove_flag(target, flag);
+    LV_DEPRECATIONS_IGNORE_END
 }
 void _ui_state_modify(lv_obj_t * target, int32_t state, int value)
 {

@@ -14,7 +14,7 @@ void show_menu_page3_item2_item2(void)
     lv_label_set_text_fmt(ui_comp_get_child(ui_num5, UI_COMP_NUM_PANELNUM_LABEL), "%d", magnetic.num4);
     lv_label_set_text_fmt(ui_comp_get_child(ui_num6, UI_COMP_NUM_PANELNUM_LABEL), "%d", magnetic.num5);
 
-    lv_obj_remove_flag(ui_numInput, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_numInput, false);
 
     lv_obj_t * objects[] = {
         ui_comp_get_child(ui_num1, UI_COMP_NUM_PANELNUM),
@@ -31,7 +31,7 @@ void show_menu_page3_item2_item2(void)
 
 void hidden_menu_page3_item2_item2(void)
 {
-    lv_obj_add_flag(ui_numInput, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_numInput, true);
     lv_obj_set_state(ui_rowitem4, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {ui_rowitem3, ui_rowitem4, ui_rowitem5};
@@ -41,7 +41,7 @@ void hidden_menu_page3_item2_item2(void)
 
 void show_menu_page3_item6(void)
 {
-    lv_obj_remove_flag(ui_contmenusetting, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_contmenusetting, false);
 
     lv_obj_t * objects[] = {
         ui_settingrow1, ui_settingrow2, ui_settingrow3,
@@ -52,7 +52,7 @@ void show_menu_page3_item6(void)
 
 void hidden_menu_page3_item6(void)
 {
-    lv_obj_add_flag(ui_contmenusetting, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_contmenusetting, true);
     lv_obj_set_state(ui_rowsetting, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -65,7 +65,7 @@ void hidden_menu_page3_item6(void)
 
 void show_menu_page3_item6_item1(void)
 {
-    lv_obj_remove_flag(ui_contdate, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_contdate, false);
 
     lv_obj_t * objects[] = {
         ui_rowitemyear, ui_rowitemmonth, ui_rowitemday, ui_rowitemdateback,
@@ -84,7 +84,7 @@ void show_menu_page3_item6_item1(void)
 
 void hidden_menu_page3_item6_item1(void)
 {
-    lv_obj_add_flag(ui_contdate, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_contdate, true);
     lv_obj_set_state(ui_settingrow1, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -96,7 +96,7 @@ void hidden_menu_page3_item6_item1(void)
 
 void show_menu_page3_item6_item2(void)
 {
-    lv_obj_remove_flag(ui_conttime, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_conttime, false);
 
     lv_obj_t * objects[] = {ui_rowitemhour, ui_rowitemmin, ui_rowitemtimeback};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
@@ -112,7 +112,7 @@ void show_menu_page3_item6_item2(void)
 
 void hidden_menu_page3_item6_item2(void)
 {
-    lv_obj_add_flag(ui_conttime, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_conttime, true);
     lv_obj_set_state(ui_settingrow2, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -125,7 +125,7 @@ void hidden_menu_page3_item6_item2(void)
 
 void show_menu_page3_item6_item4(void)
 {
-    lv_obj_remove_flag(ui_DialogReset, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogReset, false);
 
     lv_obj_t * objects[] = {ui_resetOK, ui_resetCANCEL};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
@@ -134,7 +134,7 @@ void show_menu_page3_item6_item4(void)
 
 void hidden_menu_page3_item6_item4(void)
 {
-    lv_obj_add_flag(ui_DialogReset, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogReset, true);
     lv_obj_set_state(ui_settingrow4, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -147,7 +147,7 @@ void hidden_menu_page3_item6_item4(void)
 
 void show_menu_page3_item6_item5(void)
 {
-    lv_obj_remove_flag(ui_DialogInfo, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogInfo, false);
 
     lv_obj_t * objects[] = {ui_infoOK};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
@@ -155,7 +155,7 @@ void show_menu_page3_item6_item5(void)
 
 void hidden_menu_page3_item6_item5(void)
 {
-    lv_obj_add_flag(ui_DialogInfo, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogInfo, true);
     lv_obj_set_state(ui_settingrow5, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -168,7 +168,7 @@ void hidden_menu_page3_item6_item5(void)
 
 void show_menu_page3_item6_item6(void)
 {
-    lv_obj_remove_flag(ui_DialogFormattingSd, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogFormattingSd, false);
 
     lv_obj_t * objects[] = {
         ui_comp_get_child(ui_DialogFormattingSd, UI_COMP_DIALOGEG_DIALOGOK),
@@ -180,7 +180,7 @@ void show_menu_page3_item6_item6(void)
 
 void hidden_menu_page3_item6_item6(void)
 {
-    lv_obj_add_flag(ui_DialogFormattingSd, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogFormattingSd, true);
     lv_obj_set_state(ui_settingrow6, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -193,7 +193,7 @@ void hidden_menu_page3_item6_item6(void)
 
 void show_menu_page3_item3_item1(void)
 {
-    lv_obj_remove_flag(ui_bad_pixel_cont, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_bad_pixel_cont, false);
 
     lv_obj_t * objects[] = {
         ui_bad_pixel_item2, ui_bad_pixel_item3, ui_bad_pixel_item4,
@@ -208,7 +208,7 @@ void show_menu_page3_item3_item1(void)
 
 void hidden_menu_page3_item3_item1(void)
 {
-    lv_obj_add_flag(ui_bad_pixel_cont, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_bad_pixel_cont, true);
     lv_obj_set_state(ui_rowdeadpixel, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -221,7 +221,7 @@ void hidden_menu_page3_item3_item1(void)
 
 void show_menu_page3_item2_item1(void)
 {
-    lv_obj_remove_flag(ui_DialogCompass, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogCompass, false);
 
     lv_obj_t * objects[] = {
         ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGOK),
@@ -232,7 +232,7 @@ void show_menu_page3_item2_item1(void)
 
 void hidden_menu_page3_item2_item1(void)
 {
-    lv_obj_add_flag(ui_DialogCompass, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogCompass, true);
     lv_obj_set_state(ui_rowitem3, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {ui_rowitem3, ui_rowitem4, ui_rowitem5};
@@ -242,7 +242,7 @@ void hidden_menu_page3_item2_item1(void)
 
 void show_menu_page3_item3_item1_item3(void)
 {
-    lv_obj_remove_flag(ui_DialogPixelClear, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogPixelClear, false);
 
     lv_obj_t * objects[] = {
         ui_comp_get_child(ui_DialogPixelClear, UI_COMP_DIALOGEG_DIALOGOK),
@@ -253,7 +253,7 @@ void show_menu_page3_item3_item1_item3(void)
 
 void hidden_menu_page3_item3_item1_item3(void)
 {
-    lv_obj_add_flag(ui_DialogPixelClear, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_DialogPixelClear, true);
     lv_obj_set_state(ui_bad_pixel_item3, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {

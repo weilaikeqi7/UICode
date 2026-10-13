@@ -69,7 +69,7 @@ lv_obj_t * ui_listItem_create(lv_obj_t * comp_parent)
     lv_obj_t * cui_List_Header = lv_obj_create(comp_parent);
     lv_obj_set_width(cui_List_Header, 928);
     lv_obj_set_height(cui_List_Header, 42);
-    lv_obj_remove_flag(cui_List_Header, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(cui_List_Header, false);
     lv_obj_set_flex_flow(cui_List_Header, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(cui_List_Header, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_bg_color(cui_List_Header, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);

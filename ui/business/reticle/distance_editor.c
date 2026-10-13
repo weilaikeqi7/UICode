@@ -84,7 +84,7 @@ static void hide_all_arrows(void)
     };
     for(uint32_t i = 0; i < sizeof(arrow_ids) / sizeof(arrow_ids[0]); i++) {
         lv_obj_t * arrow = ui_comp_get_child(ui_editdistance, arrow_ids[i]);
-        if(arrow != NULL) lv_obj_add_flag(arrow, LV_OBJ_FLAG_HIDDEN);
+        if(arrow != NULL) lv_obj_set_hidden(arrow, true);
     }
 }
 
@@ -111,7 +111,7 @@ static void close_internal(bool call_cancel)
     s_opened = false;
 
     if(ui_editdistance != NULL) {
-        lv_obj_add_flag(ui_editdistance, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_editdistance, true);
     }
 
     /* 关闭弹窗时恢复触发控件的 USER_1 高亮 */
@@ -175,12 +175,12 @@ static void digit_key_handler(lv_obj_t * panelnum, lv_obj_t * img_up, lv_obj_t *
     case LV_KEY_ENTER:
         if(editing) {
             lv_obj_clear_state(panelnum, LV_STATE_USER_1);
-            if(img_up != NULL) lv_obj_add_flag(img_up, LV_OBJ_FLAG_HIDDEN);
-            if(img_down != NULL) lv_obj_add_flag(img_down, LV_OBJ_FLAG_HIDDEN);
+            if(img_up != NULL) lv_obj_set_hidden(img_up, true);
+            if(img_down != NULL) lv_obj_set_hidden(img_down, true);
         } else {
             lv_obj_add_state(panelnum, LV_STATE_USER_1);
-            if(img_up != NULL) lv_obj_remove_flag(img_up, LV_OBJ_FLAG_HIDDEN);
-            if(img_down != NULL) lv_obj_remove_flag(img_down, LV_OBJ_FLAG_HIDDEN);
+            if(img_up != NULL) lv_obj_set_hidden(img_up, false);
+            if(img_down != NULL) lv_obj_set_hidden(img_down, false);
         }
         break;
 
@@ -267,7 +267,7 @@ void distance_editor_init(void)
         return;
     }
     s_inited = true;
-    lv_obj_add_flag(ui_editdistance, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_editdistance, true);
 
     lv_obj_t * digit1 = distance_child(UI_COMP_DISTANCE_VALUE1_PANELNUM);
     lv_obj_t * digit2 = distance_child(UI_COMP_DISTANCE_VALUE2_PANELNUM);
@@ -335,7 +335,7 @@ void distance_editor_open_ex(int initial_value,
         lv_obj_clear_state(distance_child(UI_COMP_DISTANCE_VALUE4_PANELNUM), LV_STATE_USER_1);
     hide_all_arrows();
 
-    lv_obj_remove_flag(ui_editdistance, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_editdistance, false);
 
     /* 位置策略：
      * - Add Distance：保持 SquareLine 默认位置（避免挡住右侧刻度/其它 UI）

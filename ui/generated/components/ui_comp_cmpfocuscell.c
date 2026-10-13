@@ -14,7 +14,7 @@ lv_obj_t * ui_cmpfocuscell_create(lv_obj_t * comp_parent)
     cui_cmpfocuscell = lv_obj_create(comp_parent);
     lv_obj_set_height(cui_cmpfocuscell, 44);
     lv_obj_set_width(cui_cmpfocuscell, LV_SIZE_CONTENT);   /// 1
-    lv_obj_remove_flag(cui_cmpfocuscell, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_scrollable(cui_cmpfocuscell, false);      /// Flags
     lv_obj_set_style_radius(cui_cmpfocuscell, 4, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(cui_cmpfocuscell, lv_color_hex(0x122128), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(cui_cmpfocuscell, 255, LV_PART_MAIN | LV_STATE_DEFAULT);

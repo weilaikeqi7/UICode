@@ -1,6 +1,6 @@
 /**
  * @file lv_conf.h
- * Configuration file for v9.5.0
+ * Configuration file for v9.6.0
  */
 
 /*
@@ -26,8 +26,8 @@
    COLOR SETTINGS
  *====================*/
 
-/** Color depth: 1 (I1), 8 (L8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888) */
-#define LV_COLOR_DEPTH 32
+/** Default color format. Replaces the deprecated LV_COLOR_DEPTH (32-bit -> XRGB8888). */
+#define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_XRGB8888
 
 /*=========================
    STDLIB WRAPPER SETTINGS
@@ -70,9 +70,6 @@
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
     /** Size of memory available for `lv_malloc()` in bytes (>= 2kB) */
     #define LV_MEM_SIZE (64 * 1024U * 1024U)          /**< [bytes] */
-
-    /** Size of the memory expand for `lv_malloc()` in bytes */
-    #define LV_MEM_POOL_EXPAND_SIZE 0
 
     /** Set an address for the memory pool instead of allocating it as a normal array. Can be in external SRAM too. */
     #define LV_MEM_ADR 0     /**< 0: unused*/
@@ -513,8 +510,9 @@
 #define LV_USE_ASSERT_MEM_INTEGRITY 0   /**< Check the integrity of `lv_mem` after critical operations. (Slow) */
 #define LV_USE_ASSERT_OBJ           0   /**< Check the object's type and existence (e.g. not deleted). (Slow) */
 
-/** Add a custom handler when assert happens e.g. to restart MCU. */
-#define LV_ASSERT_HANDLER_INCLUDE <stdint.h>
+/** Statement executed when an assertion fails (halt by default).
+ *  To include a custom header first, enable LV_ASSERT_USE_CUSTOM_INCLUDE and
+ *  set LV_ASSERT_CUSTOM_INCLUDE (replaces the deprecated LV_ASSERT_HANDLER_INCLUDE). */
 #define LV_ASSERT_HANDLER while(1);     /**< Halt by default */
 
 /*-------------
@@ -787,13 +785,30 @@
 #define LV_USE_CALENDAR   1
 #if LV_USE_CALENDAR
     #define LV_CALENDAR_WEEK_STARTS_MONDAY 0
-    #if LV_CALENDAR_WEEK_STARTS_MONDAY
-        #define LV_CALENDAR_DEFAULT_DAY_NAMES {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"}
-    #else
-        #define LV_CALENDAR_DEFAULT_DAY_NAMES {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"}
-    #endif
 
-    #define LV_CALENDAR_DEFAULT_MONTH_NAMES {"January", "February", "March",  "April", "May",  "June", "July", "August", "September", "October", "November", "December"}
+    /* Week day names (replaces the deprecated LV_CALENDAR_DEFAULT_DAY_NAMES). */
+    #define LV_MONDAY_STR    "Mo"
+    #define LV_TUESDAY_STR   "Tu"
+    #define LV_WEDNESDAY_STR "We"
+    #define LV_THURSDAY_STR  "Th"
+    #define LV_FRIDAY_STR    "Fr"
+    #define LV_SATURDAY_STR  "Sa"
+    #define LV_SUNDAY_STR    "Su"
+
+    /* Month names (replaces the deprecated LV_CALENDAR_DEFAULT_MONTH_NAMES). */
+    #define LV_JANUARY_STR   "January"
+    #define LV_FEBRUARY_STR  "February"
+    #define LV_MARCH_STR     "March"
+    #define LV_APRIL_STR     "April"
+    #define LV_MAY_STR       "May"
+    #define LV_JUNE_STR      "June"
+    #define LV_JULY_STR      "July"
+    #define LV_AUGUST_STR    "August"
+    #define LV_SEPTEMBER_STR "September"
+    #define LV_OCTOBER_STR   "October"
+    #define LV_NOVEMBER_STR  "November"
+    #define LV_DECEMBER_STR  "December"
+
     #define LV_USE_CALENDAR_HEADER_ARROW 1
     #define LV_USE_CALENDAR_HEADER_DROPDOWN 1
     #define LV_USE_CALENDAR_CHINESE 0

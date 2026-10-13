@@ -89,9 +89,9 @@ ROE_S32 UiIpcHandleNotificationCaptureStatus(ROE_U8 * msgData)
     if(msgData == NULL || ui_snap == NULL) return ROE_FAILURE;
     UiNotificationCaptureStatus * captureStatus = (UiNotificationCaptureStatus *)msgData;
     if(captureStatus->action == 1) {
-        lv_obj_remove_flag(ui_snap, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_snap, false);
     } else {
-        lv_obj_add_flag(ui_snap, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_snap, true);
     }
     return ROE_SUCCESS;
 }
@@ -102,7 +102,7 @@ ROE_S32 UiIpcHandleNotificationRecordStatus(ROE_U8 * msgData)
     if(msgData == NULL || ui_contrecord == NULL || ui_recordtimelabel == NULL) return ROE_FAILURE;
     UiNotificationRecordStatus * recordStatus = (UiNotificationRecordStatus *)msgData;
     if(recordStatus->countUpTime < 0) {
-        lv_obj_add_flag(ui_contrecord, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_contrecord, true);
         hidden_flag = 0;
     } else {
         int hours = recordStatus->countUpTime / 3600;
@@ -110,7 +110,7 @@ ROE_S32 UiIpcHandleNotificationRecordStatus(ROE_U8 * msgData)
         int secs = recordStatus->countUpTime % 60;
         lv_label_set_text_fmt(ui_recordtimelabel, "%02d:%02d:%02d", hours, mins, secs);
         if(hidden_flag == 0) {
-            lv_obj_remove_flag(ui_contrecord, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(ui_contrecord, false);
             hidden_flag = 1;
         }
     }
@@ -149,8 +149,8 @@ ROE_S32 UiIpcHandleNotificationRangeFinderStatus(ROE_U8 * msgData)
         lv_obj_send_event(rangefinder_menu_switch, LV_EVENT_VALUE_CHANGED, NULL);
         lv_label_set_text(rangefinder_label, "OFF");
         g_app.video.rangefinder_on = OFF;
-        lv_obj_add_flag(ui_contdistance, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_tempcontdistance, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_contdistance, true);
+        lv_obj_set_hidden(ui_tempcontdistance, true);
     } else if(rangeFinderStatus->state == 1) {
         lv_obj_set_state(rangefinder_switch, LV_STATE_CHECKED, true);
         lv_obj_send_event(rangefinder_switch, LV_EVENT_VALUE_CHANGED, NULL);
@@ -163,8 +163,8 @@ ROE_S32 UiIpcHandleNotificationRangeFinderStatus(ROE_U8 * msgData)
             lv_label_set_text(ui_distancelabel, "----Y");
             lv_label_set_text(ui_tempdistancelabel, "----Y");
         }
-        lv_obj_remove_flag(ui_contdistance, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(ui_tempcontdistance, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_contdistance, false);
+        lv_obj_set_hidden(ui_tempcontdistance, false);
     }
     return ROE_SUCCESS;
 }
@@ -226,11 +226,11 @@ ROE_S32 UiIpcHandleNotificationOsdShowSwitch(ROE_U8 * msgData)
         lv_screen_load(ui_Temp);
     }
     if(g_app.video.osd.datetime == 1) {
-        lv_obj_remove_flag(ui_contitemdate, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(ui_contitemtime, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_contitemdate, false);
+        lv_obj_set_hidden(ui_contitemtime, false);
     } else if(g_app.video.osd.datetime == 0) {
-        lv_obj_add_flag(ui_contitemdate, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_contitemtime, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_contitemdate, true);
+        lv_obj_set_hidden(ui_contitemtime, true);
     }
     return ROE_SUCCESS;
 }

@@ -1,6 +1,6 @@
 #include "lvgl/lvgl.h"
-#include "lvgl/src/drivers/sdl/lv_sdl_mouse.h"
-#include "lvgl/src/drivers/sdl/lv_sdl_window.h"
+#include "lvgl/drivers/sdl/lv_sdl_mouse.h"
+#include "lvgl/drivers/sdl/lv_sdl_window.h"
 #include "ui/generated/core/ui.h"
 #include "ui/foundation/app_state.h"
 
@@ -64,7 +64,7 @@ static void create_simulator_key_buttons(void)
     lv_obj_set_style_radius(panel, 6, LV_PART_MAIN);
     lv_obj_set_style_bg_color(panel, lv_color_hex(0x24272B), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(panel, LV_OPA_90, LV_PART_MAIN);
-    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(panel, false);
 
     for(uint32_t i = 0; i < sizeof(simulator_keys) / sizeof(simulator_keys[0]); ++i) {
         lv_obj_t * button = lv_button_create(panel);

@@ -165,7 +165,7 @@ void reticle_feature_sync_selected_to_active_tag(void)
 void reticle_feature_focus_distance_level2(uint8_t idx)
 {
     if(!s_opened) return;
-    if(lv_obj_has_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN)) return;
+    if(lv_obj_is_hidden(ui_contmenureticle)) return;
 
     uint8_t cnt = reticle_distance_mgr_count();
     if(cnt == 0) {
@@ -227,9 +227,9 @@ void level2_set_fixed_rows_hidden(bool hide)
                          ui_reticlerow8};
     for(uint8_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
         if(hide)
-            lv_obj_add_flag(rows[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(rows[i], true);
         else
-            lv_obj_clear_flag(rows[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(rows[i], false);
     }
 }
 
@@ -251,9 +251,9 @@ static void apply_level2_page_visibility_only(void)
 
 void hide_all_submenus(void)
 {
-    lv_obj_add_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_contmenureticle, true);
+    lv_obj_set_hidden(ui_contmenudistance, true);
+    lv_obj_set_hidden(ui_contmenucalibration, true);
 }
 
 void focus_page2_main_only(void)
@@ -457,8 +457,8 @@ void reticle_feature_init(void)
     hide_all_submenus();
 
     // 确保弹框隐藏
-    lv_obj_add_flag(ui_savereticle, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_savechanges, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(ui_savereticle, true);
+    lv_obj_set_hidden(ui_savechanges, true);
 
     ensure_zero_dialog();
 
@@ -521,10 +521,10 @@ void reticle_feature_reload_from_model(void)
 {
     if(!s_opened) return;
 
-    bool level4_visible = !lv_obj_has_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
-    bool level3_visible = !level4_visible && !lv_obj_has_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
+    bool level4_visible = !lv_obj_is_hidden(ui_contmenucalibration);
+    bool level3_visible = !level4_visible && !lv_obj_is_hidden(ui_contmenudistance);
     bool level2_visible = !level4_visible && !level3_visible && !
-                          lv_obj_has_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN);
+                          lv_obj_is_hidden(ui_contmenureticle);
 
     lv_obj_t * focused = lv_group_get_focused(keypad_group);
     bool focused_had_user1 = focused ? lv_obj_has_state(focused, LV_STATE_USER_1) : false;
@@ -606,7 +606,7 @@ void reticle_feature_refresh_calibration_from_model(void)
 void reticle_feature_show_menu_after_query(void)
 {
     if(!s_opened) return;
-    if(!lv_obj_has_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN)) return;
+    if(!lv_obj_is_hidden(ui_contmenureticle)) return;
     show_level2();
 }
 

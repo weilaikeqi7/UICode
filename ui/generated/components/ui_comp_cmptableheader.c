@@ -16,7 +16,7 @@ lv_obj_t * ui_cmptableheader_create(lv_obj_t * comp_parent)
     lv_obj_set_height(cui_cmptableheader, 44);
     lv_obj_set_x(cui_cmptableheader, 18);
     lv_obj_set_y(cui_cmptableheader, 0);
-    lv_obj_remove_flag(cui_cmptableheader, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_scrollable(cui_cmptableheader, false);      /// Flags
     lv_obj_set_style_radius(cui_cmptableheader, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(cui_cmptableheader, lv_color_hex(0x122128), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(cui_cmptableheader, 255, LV_PART_MAIN | LV_STATE_DEFAULT);

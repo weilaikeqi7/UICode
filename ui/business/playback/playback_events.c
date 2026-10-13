@@ -220,13 +220,13 @@ void ui_event_PlayList_1_5(lv_event_t * e)
             if(lv_obj_has_state(obj, LV_STATE_USER_1)) {
                 lv_obj_set_state(obj, LV_STATE_USER_1, false);
                 lv_obj_t * parent = lv_obj_get_parent(ui_PlayList[playlist_state.current_index]);
-                lv_obj_add_flag(ui_comp_get_child(parent, UI_COMP_DATEITEM_ADD), LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(ui_comp_get_child(parent, UI_COMP_DATEITEM_SUB), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_comp_get_child(parent, UI_COMP_DATEITEM_ADD), true);
+                lv_obj_set_hidden(ui_comp_get_child(parent, UI_COMP_DATEITEM_SUB), true);
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
                 lv_obj_t * parent = lv_obj_get_parent(ui_PlayList[playlist_state.current_index]);
-                lv_obj_remove_flag(ui_comp_get_child(parent, UI_COMP_DATEITEM_ADD), LV_OBJ_FLAG_HIDDEN);
-                lv_obj_remove_flag(ui_comp_get_child(parent, UI_COMP_DATEITEM_SUB), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_comp_get_child(parent, UI_COMP_DATEITEM_ADD), false);
+                lv_obj_set_hidden(ui_comp_get_child(parent, UI_COMP_DATEITEM_SUB), false);
             }
             break;
         case LV_KEY_ESC:

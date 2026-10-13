@@ -117,8 +117,8 @@ void ui_event_rowrav(lv_event_t * e)
         switch(key) {
         case LV_KEY_UP:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_add_flag(ui_contpage2, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contpage2, true);
+                lv_obj_set_hidden(ui_lbltitle, true);
                 show_menu_page3();
             }
             break;

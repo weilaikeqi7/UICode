@@ -37,7 +37,7 @@ static void set_item_primary_icon(lv_obj_t * item)
 
     lv_obj_t * icon = ui_comp_get_child(item, UI_COMP_DISTANCELABEL_IMGICON);
     if(icon != NULL) {
-        lv_obj_remove_flag(icon, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(icon, false);
     }
 }
 
@@ -48,7 +48,7 @@ static lv_obj_t * create_item_obj(void)
 
     lv_obj_t * item = ui_distancelabel_create(ui_contpagereticle);
     if(item != NULL) {
-        lv_obj_add_flag(item, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+        lv_obj_set_scroll_on_focus(item, true);
     }
     return item;
 }
@@ -122,9 +122,9 @@ void reticle_distance_mgr_set_visible_range(uint8_t start, uint8_t count)
         if(s_obj[i] == NULL) continue;
         bool in_range = (i >= start) && (i < (uint8_t)(start + count));
         if(in_range)
-            lv_obj_clear_flag(s_obj[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(s_obj[i], false);
         else
-            lv_obj_add_flag(s_obj[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(s_obj[i], true);
     }
 }
 

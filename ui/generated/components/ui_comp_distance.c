@@ -18,7 +18,7 @@ lv_obj_t * ui_distance_create(lv_obj_t * comp_parent)
     lv_obj_set_y(cui_distance, 130);
     lv_obj_set_flex_flow(cui_distance, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(cui_distance, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_remove_flag(cui_distance, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_scrollable(cui_distance, false);      /// Flags
     lv_obj_set_style_radius(cui_distance, 4, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(cui_distance, lv_color_hex(0x2E2D2F), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(cui_distance, 255, LV_PART_MAIN | LV_STATE_DEFAULT);

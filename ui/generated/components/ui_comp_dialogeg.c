@@ -18,7 +18,7 @@ lv_obj_t * ui_dialogeg_create(lv_obj_t * comp_parent)
     lv_obj_set_y(cui_dialogeg, 130);
     lv_obj_set_flex_flow(cui_dialogeg, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(cui_dialogeg, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_remove_flag(cui_dialogeg, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_scrollable(cui_dialogeg, false);      /// Flags
     lv_obj_set_style_radius(cui_dialogeg, 4, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(cui_dialogeg, lv_color_hex(0x2E2D2F), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(cui_dialogeg, 255, LV_PART_MAIN | LV_STATE_DEFAULT);

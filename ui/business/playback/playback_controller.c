@@ -166,7 +166,7 @@ void show_play_page(void)
     g_app.playPageFlag = 1;
     for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
         if(g_app.reticle_state[i] == 1) {
-            lv_obj_add_flag(ui_dividing_contimage[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(ui_dividing_contimage[i], true);
         }
     }
     lv_screen_load(ui_ScrFileMgr);
@@ -183,7 +183,7 @@ void hidden_play_page(void)
     g_app.playPageFlag = 0;
     for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
         if(g_app.reticle_state[i] == 1) {
-            lv_obj_remove_flag(ui_dividing_contimage[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(ui_dividing_contimage[i], false);
         }
     }
 

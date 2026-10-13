@@ -33,8 +33,8 @@ void ui_event_rowwifi(lv_event_t * e)
             break;
         case LV_KEY_DOWN:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_add_flag(ui_contpage2, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contpage2, true);
+                lv_obj_set_hidden(ui_lbltitle, true);
                 show_menu_page1();
                 ui_focus_group_focus(ui_rowpip);
             }
@@ -90,8 +90,8 @@ void ui_event_rowtilt(lv_event_t * e)
                     ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_add_flag(ui_controll, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(ui_contpitch, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_controll, true);
+                lv_obj_set_hidden(ui_contpitch, true);
                 g_tilt = OFF;
             } else {
                 lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, true);
@@ -99,10 +99,10 @@ void ui_event_rowtilt(lv_event_t * e)
                     ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                if(lv_obj_has_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN) == true) {
-                    lv_obj_remove_flag(ui_controll, LV_OBJ_FLAG_HIDDEN);
+                if(lv_obj_is_hidden(ui_lbltitle) == true) {
+                    lv_obj_set_hidden(ui_controll, false);
                 }
-                lv_obj_remove_flag(ui_contpitch, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contpitch, false);
                 g_tilt = ON;
             }
             break;
@@ -148,7 +148,7 @@ void ui_event_rowcompass(lv_event_t * e)
                     ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_add_flag(ui_contyaw, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contyaw, true);
                 g_compass = OFF;
             } else {
                 lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, true);
@@ -156,7 +156,7 @@ void ui_event_rowcompass(lv_event_t * e)
                     ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_remove_flag(ui_contyaw, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_contyaw, false);
                 g_compass = ON;
             }
             break;

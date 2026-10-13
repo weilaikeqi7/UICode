@@ -39,8 +39,8 @@ void ev_level3(lv_event_t * e)
     if(key == LV_KEY_ESC) {
         // 返回二级
         clear_reticle_edit_states();
-        lv_obj_add_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_contmenudistance, true);
+        lv_obj_set_hidden(ui_contmenucalibration, true);
         // 退出距离编辑：清除距离条目 USER_1（若为优先距离则保留 USER_2）
         set_selected_distance_editing(false);
         focus_level2_reticle();
@@ -102,8 +102,8 @@ void ev_level3(lv_event_t * e)
         reticle_feature_note_dist_op(req.opType);
         UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.sendMsgQueId, &req);
 
-        lv_obj_add_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_contmenudistance, true);
+        lv_obj_set_hidden(ui_contmenucalibration, true);
         set_selected_distance_editing(false);
         focus_level2_reticle();
         return;
@@ -156,15 +156,15 @@ void ev_level4(lv_event_t * e)
     if(key == LV_KEY_ESC) {
         send_move_req(-1);
         clear_reticle_edit_states();
-        lv_obj_add_flag(ui_contmenucalibration, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_contmenucalibration, true);
 
         /* 退出四级：恢复前面三个菜单可见 */
-        lv_obj_clear_flag(ui_contpage2, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_lbltitle, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_contmenureticle, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_contmenudistance, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_contpage2, false);
+        lv_obj_set_hidden(ui_lbltitle, false);
+        lv_obj_set_hidden(ui_contmenureticle, false);
+        lv_obj_set_hidden(ui_contmenudistance, false);
         if(g_app.video.tilt == ON)
-            lv_obj_add_flag(ui_controll, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(ui_controll, true);
         focus_level3_distance();
         set_selected_distance_editing(true);
         ui_focus_group_focus(ui_distancerow1);

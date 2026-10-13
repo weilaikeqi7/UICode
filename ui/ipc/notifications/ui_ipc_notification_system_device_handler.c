@@ -118,7 +118,7 @@ ROE_S32 UiIpcHandleNotificationPeripheralSelfTestInfo(ROE_U8 * msgData)
             self_timer = lv_timer_create(self_timer_cb, 1000, NULL);
         } else {
             if(ui_self_button_label != NULL) {
-                lv_obj_remove_flag(ui_self_button_label, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(ui_self_button_label, false);
             }
             if(lv_screen_active() != ui_self) {
                 lv_screen_load(ui_self);
@@ -491,11 +491,11 @@ ROE_S32 UiIpcHandleNotificationReticleInfoUpdate(ROE_U8 * msgData)
         }
 
         if(reticleEntries[i]->state == 0) {
-            lv_obj_add_flag(ui_dividing_contimage[i], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(ui_dividing_contimage[i], true);
             continue;
         }
 
-        lv_obj_remove_flag(ui_dividing_contimage[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(ui_dividing_contimage[i], false);
         lv_obj_set_width(ui_dividing_contimage[i], reticleEntries[i]->cuttingWidth);
         lv_obj_set_height(ui_dividing_contimage[i], reticleEntries[i]->cuttingHeight);
         lv_obj_set_pos(ui_dividing_contimage[i],

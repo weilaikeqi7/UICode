@@ -36,39 +36,54 @@ add_subdirectory(lvgl)
 
 # LVGL's desktop helper collects every source below lvgl/src. Keep the source
 # selection in the application project so the vendored LVGL tree stays intact.
+# Paths are relative to lvgl/src and match the v9.6 layout.
 get_target_property(LVGL_SOURCES lvgl SOURCES)
 set(LVGL_SOURCE_SKIP_PATTERNS
         "^debugging/"
         "^others/"
-        "^drivers/display/(drm|ft81x|ili9341|lcd|lovyan_gfx|nv3007|nxp_elcdif|renesas_glcdc|st_ltdc|st7735|st7789|st7796|tft_espi)/"
+        # Display / input backends the target hardware does not use.
+        # Kept: drivers/display/fb (Linux) and drivers/sdl (Windows, see below).
+        "^drivers/display/(drm|ft81x|lovyan_gfx|mipi|nxp_elcdif|renesas_glcdc|st_ltdc|tft_espi)/"
         "^drivers/(draw|evdev|libinput|nuttx|opengles|qnx|uefi|wayland|windows|x11)/"
-        "^draw/(dma2d|espressif|eve|nanovg|nema_gfx|nxp|opengles|renesas|sdl|snapshot|vg_lite)/"
-        "^draw/sw/blend/(arm2d|helium|neon|riscv_v)/"
+        "^draw/(dma2d|espressif|eve|nanovg|nema_gfx|nxp|opengles|renesas|sdl|sifli|snapshot|vg_lite)/"
+        "^draw/sw/blend/(arm2d|helium|neon|riscv_v|sve2)/"
         "^draw/convert/(helium|neon)/"
         "^draw/lv_draw_(3d|vector)\\.c$"
         "^draw/sw/lv_draw_sw_vector\\.c$"
-        "^libs/(barcode|ffmpeg|frogfs|FT800-FT813|gif|gltf|gstreamer|libjpeg_turbo|libpng|libwebp|lz4|nanovg|qrcode|rle|rlottie|svg|thorvg|tiny_ttf|tjpgd|vg_lite_driver)/"
-        "^libs/fsdrv/lv_fs_(arduino_esp_littlefs|arduino_sd|cbfs|fatfs|frogfs|littlefs|memfs|posix|uefi|win32)\\.(c|cpp)$"
-        "^libs/freetype/lv_ftsystem\\.c$"
-        "^font/(binfont_loader|font_manager|imgfont)/"
+        # Optional third-party libraries (all disabled in lv_conf.h).
+        "^libs/(FT800-FT813|barcode|ffmpeg|frogfs|gif|gltf|gstreamer|libjpeg_turbo|libpng|libwebp|lz4|nanovg|qrcode|rle|rlottie|thorvg|tiny_ttf|tjpgd|vg_lite_driver)/"
+        # Filesystem drivers other than STDIO (LV_USE_FS_STDIO is the only one enabled).
+        "^fs/lv_fs_(arduino_esp_littlefs|arduino_sd|fatfs|frogfs|littlefs|memfs|posix|uefi|win32)\\.(c|cpp)$"
+        # Optional font backends and fonts the UI does not use.
+        "^font/(binfont_loader|font_manager|imgfont|tiny_ttf)/"
         "^font/lv_font_(dejavu_16_persian_hebrew|source_han_sans_sc_14_cjk|source_han_sans_sc_16_cjk|unscii_8|unscii_16|montserrat_28_compressed)\\.c$"
+        # FreeType is linked against the in-tree "freetype" target, so LVGL's own
+        # LVGL-port system layer must not be built (LV_FREETYPE_USE_LVGL_PORT is 0).
+        "^font/freetype/lv_ftsystem\\.c$"
+        # Optional image decoders / SVG (LV_USE_LIBPNG/LIBJPEG_TURBO/LIBWEBP/TJPGD/SVG are 0).
+        # LODEPNG and BMP stay enabled, so their wrappers are kept.
+        "^image/(lv_libjpeg_turbo|lv_libpng|lv_libwebp|lv_tjpgd)\\.c$"
+        "^image/svg/"
+        # Misc features disabled in lv_conf.h.
         "^core/lv_obj_property\\.c$"
         "^indev/lv_(gridnav|indev_gesture)\\.c$"
-        "^misc/lv_(matrix|profiler_builtin|profiler_builtin_posix)\\.c$"
+        "^misc/lv_matrix\\.c$"
         "^stdlib/(clib|micropython|rtthread|uefi)/"
-        "^widgets/(3dtexture|gif|ime|lottie)/"
-        "^widgets/(objx_templ|property)/"
+        "^widgets/(3dtexture|barcode|ffmpeg|gif|gstreamer|ime|lottie|objx_templ|property|qrcode)/"
 )
 
 if(WIN32)
+    # lv_conf.h selects LV_OS_NONE on Windows, so keep lv_os_none.c.
     list(APPEND LVGL_SOURCE_SKIP_PATTERNS
             "^drivers/display/fb/"
             "^osal/lv_(cmsis_rtos2|freertos|linux|mqx|pthread|rtthread|sdl2|windows)\\.c$"
     )
 else()
+    # lv_conf.h selects LV_OS_PTHREAD on Linux/target, so keep lv_pthread.c
+    # (lv_linux.c is always needed for lv_os_get_idle_percent on __linux__).
     list(APPEND LVGL_SOURCE_SKIP_PATTERNS
             "^drivers/sdl/"
-            "^osal/lv_(cmsis_rtos2|freertos|linux|mqx|os_none|rtthread|sdl2|windows)\\.c$"
+            "^osal/lv_(cmsis_rtos2|freertos|mqx|os_none|rtthread|sdl2|windows)\\.c$"
     )
 endif()
 
@@ -157,7 +172,12 @@ target_include_directories(${PROJECT_NAME}
         PRIVATE
         ${PROJECT_SOURCE_DIR}
         ${PROJECT_SOURCE_DIR}/ui
+        # Classic "lvgl folder next to lv_conf.h" layout used by "lvgl/lvgl.h".
+        # The v9.6 tree keeps its headers in lvgl/include, so that directory is
+        # added as well.
         ${PROJECT_SOURCE_DIR}/lvgl
+        ${PROJECT_SOURCE_DIR}/lvgl/include
+        ${PROJECT_SOURCE_DIR}/lvgl/src
 )
 
 set(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin)

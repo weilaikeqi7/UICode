@@ -17,7 +17,7 @@ lv_obj_t * ui_rowlabel_create(lv_obj_t * comp_parent)
     lv_obj_set_align(cui_rowlabel, LV_ALIGN_CENTER);
     lv_obj_set_flex_flow(cui_rowlabel, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(cui_rowlabel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_remove_flag(cui_rowlabel, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_scrollable(cui_rowlabel, false);      /// Flags
     lv_obj_set_style_radius(cui_rowlabel, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     ui_object_set_themeable_style_property(cui_rowlabel, LV_PART_MAIN | LV_STATE_DEFAULT, LV_STYLE_BG_COLOR,
                                            _ui_theme_color_transparent);
@@ -40,23 +40,23 @@ lv_obj_t * ui_rowlabel_create(lv_obj_t * comp_parent)
     lv_obj_set_width(cui_imgicon1, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(cui_imgicon1, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_align(cui_imgicon1, LV_ALIGN_CENTER);
-    lv_obj_add_flag(cui_imgicon1, LV_OBJ_FLAG_CLICKABLE);     /// Flags
-    lv_obj_remove_flag(cui_imgicon1, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_clickable(cui_imgicon1, true);     /// Flags
+    lv_obj_set_scrollable(cui_imgicon1, false);      /// Flags
 
     lv_obj_t * cui_spacer1;
     cui_spacer1 = lv_image_create(cui_rowlabel);
     lv_obj_set_width(cui_spacer1, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(cui_spacer1, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_align(cui_spacer1, LV_ALIGN_CENTER);
-    lv_obj_add_flag(cui_spacer1, LV_OBJ_FLAG_CLICKABLE);     /// Flags
-    lv_obj_remove_flag(cui_spacer1, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_clickable(cui_spacer1, true);     /// Flags
+    lv_obj_set_scrollable(cui_spacer1, false);      /// Flags
 
     lv_obj_t * cui_contpill1;
     cui_contpill1 = lv_obj_create(cui_rowlabel);
     lv_obj_set_width(cui_contpill1, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(cui_contpill1, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_align(cui_contpill1, LV_ALIGN_CENTER);
-    lv_obj_remove_flag(cui_contpill1, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
+    lv_obj_set_scrollable(cui_contpill1, false);      /// Flags
     lv_obj_set_style_radius(cui_contpill1, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     ui_object_set_themeable_style_property(cui_contpill1, LV_PART_MAIN | LV_STATE_DEFAULT, LV_STYLE_BG_COLOR,
                                            _ui_theme_color_transparent);

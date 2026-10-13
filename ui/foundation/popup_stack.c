@@ -64,7 +64,7 @@ bool popup_stack_push(popup_stack_t * stack, popup_desc_t * popup)
     }
 
     /* 显示当前弹窗 */
-    lv_obj_remove_flag(popup->root, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(popup->root, false);
 
     /* keypad 切到当前栈顶 group */
     lv_indev_set_group(stack->indev, popup->group);
@@ -89,7 +89,7 @@ bool popup_stack_pop(popup_stack_t * stack)
 
     /* 隐藏当前弹窗 */
     if(popup && popup_obj_valid(popup->root)) {
-        lv_obj_add_flag(popup->root, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(popup->root, true);
     }
 
     /* 切回上一层 group */
