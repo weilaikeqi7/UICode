@@ -68,7 +68,19 @@ static int lv_linux_disp_init(void)
         return -1;
     }
 
+    /* LVGL 9.6 calls FBIOBLANK unconditionally (9.5 had it commented out); this
+     * framebuffer does not implement it, so skip the ioctl to match the
+     * pre-upgrade behaviour. Must be called BEFORE lv_linux_fbdev_set_file(). */
+    lv_linux_fbdev_set_skip_unblank(disp, true);
+
     lv_linux_fbdev_set_file(disp, device);
+
+    /* Pin the framebuffer color format to the one the project used before the
+     * LVGL 9.6 upgrade. 9.6 maps a 32bpp framebuffer to LV_COLOR_FORMAT_XRGB8888
+     * (4th byte = 0x00) and auto-detects BGR layouts to swap the red/blue
+     * channels, both new in 9.6 and not present in 9.5. On the hi3519 target
+     * that produced a garbled image, so restore ARGB8888 and no R/B swap. */
+    lv_display_set_color_format(disp, LV_COLOR_FORMAT_ARGB8888);
     return 0;
 }
 
