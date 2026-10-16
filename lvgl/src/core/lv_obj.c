@@ -530,7 +530,14 @@ void lv_obj_set_hidden(lv_obj_t * obj, bool en)
         }
     }
 
-    if((was_on_layout != lv_obj_is_layout_positioned(obj))) {
+    /* Mark the parent as layout-dirty when the object becomes visible again.
+     * LVGL 9.5's lv_obj_remove_flag(LV_OBJ_FLAG_HIDDEN) did this unconditionally,
+     * but 9.6 only does it when the object's "in layout" status changes. A
+     * size-content parent without a flex layout (a plain container whose size is
+     * derived from its children) therefore stopped recomputing its size when a
+     * previously hidden child was shown, leaving that child clipped out (e.g.
+     * ui_contpage1 inside ui_contpages). Restore the 9.5 behaviour. */
+    if(!en || (was_on_layout != lv_obj_is_layout_positioned(obj))) {
         lv_obj_mark_layout_as_dirty(lv_obj_get_parent(obj));
         lv_obj_mark_layout_as_dirty(obj);
     }

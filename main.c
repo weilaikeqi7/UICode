@@ -81,6 +81,9 @@ static int lv_linux_disp_init(void)
      * channels, both new in 9.6 and not present in 9.5. On the hi3519 target
      * that produced a garbled image, so restore ARGB8888 and no R/B swap. */
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_ARGB8888);
+
+    lv_linux_fbdev_set_swap_rb(disp, false);
+
     return 0;
 }
 
