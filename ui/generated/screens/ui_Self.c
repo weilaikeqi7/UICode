@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "ui/business/app/ui_app.h"
 #include <stdio.h>
 
 lv_obj_t * ui_self = NULL;
@@ -8,7 +9,6 @@ lv_obj_t * ui_self_item_cont = NULL;
 lv_obj_t * ui_self_item[SELF_ITEM_NUM];
 lv_obj_t * ui_self_item_label[SELF_ITEM_NUM];
 lv_obj_t * ui_self_button_label = NULL;
-popup_desc_t g_popup_self;
 
 static char * selfImgItem[] = {"selfItem1.png",
                                "selfItem2.png",
@@ -108,21 +108,12 @@ void ui_self_screen_init(void)
     lv_obj_set_style_pad_top(ui_self_button_label, 7, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_label_set_text(ui_self_button_label, "Confirm");
     lv_obj_set_hidden(ui_self_button_label, true);
-
-    lv_group_t * group = lv_group_create();
-    lv_group_add_obj(group, ui_self_button_label);
-    g_popup_self.root = ui_self;
-    g_popup_self.group = group;
-    g_popup_self.default_focus = ui_self_button_label;
+    /* 焦点组与弹窗描述符由 ui_app_link_popups() 统一装配（见 business/app/ui_app.c）。 */
 }
 
 void ui_self_screen_destroy(void)
 {
-    if(g_popup_self.group != NULL) {
-        lv_group_delete(g_popup_self.group);
-        g_popup_self.group = NULL;
-    }
-
+    /* 焦点组由 ui_destroy() 统一释放（原生成代码在此处理 g_popup_self.group）。 */
     if(ui_self) {
         lv_obj_del(ui_self);
     }

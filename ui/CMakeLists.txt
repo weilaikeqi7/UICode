@@ -37,6 +37,10 @@ set(UI_GENERATED_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_mcitem.c
 )
 
+set(UI_APP_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/app/ui_app.c
+)
+
 set(UI_FOUNDATION_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/app_state.c
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/font.c
@@ -315,6 +319,7 @@ target_sources(ui_app
         PRIVATE
         ${UI_GENERATED_SOURCES}
         ${UI_GENERATED_HEADERS}
+        ${UI_APP_SOURCES}
         ${UI_FOUNDATION_SOURCES}
         ${UI_IPC_REQUEST_SOURCES}
         ${UI_PLATFORM_SOURCES}
@@ -387,6 +392,7 @@ target_compile_options(ui_app
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES
         ${UI_GENERATED_SOURCES}
         ${UI_GENERATED_HEADERS}
+        ${UI_APP_SOURCES}
         ${UI_FOUNDATION_SOURCES}
         ${UI_IPC_REQUEST_SOURCES}
         ${UI_IPC_TRANSPORT_SOURCES}

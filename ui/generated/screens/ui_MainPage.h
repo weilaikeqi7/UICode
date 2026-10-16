@@ -185,7 +185,7 @@ extern lv_obj_t * ui_calibrationrow3;
 extern lv_obj_t * ui_calibrationrow4;
 extern lv_obj_t * ui_calibrationrow5;
 extern lv_obj_t * ui_poweroff;
-extern popup_desc_t g_popup_poweroff;
+/* g_popup_poweroff 声明见 ui/business/app/ui_app.h。 */
 extern lv_obj_t * ui_dead_pixels_cont;
 extern lv_obj_t * ui_bad_pixel;
 extern lv_obj_t * ui_pixel_return;

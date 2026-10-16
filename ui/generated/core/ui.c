@@ -5,99 +5,11 @@
 
 #include "ui.h"
 #include "ui_helpers.h"
-#include "ui/business/reticle/reticle_distance_mgr.h"
-#include "menu_builder.h"
-#include "menu_subpages.h"
 
-///////////////////// VARIABLES ////////////////////
-
-// EVENTS
-lv_obj_t * ui____initial_actions0;
-
-// IMAGES AND IMAGE SETS
+// 说明：原先本文件里的 ui_init()/ui_destroy()、弹窗栈与「初始动作」对象都属于
+// 业务装配，已迁到 ui/business/app/ui_app.c。生成目录只保留纯控件创建代码。
 
 ///////////////////// TEST LVGL SETTINGS ////////////////////
 #if LV_COLOR_DEPTH != 32
 #error "LV_COLOR_DEPTH should be 32bit to match SquareLine Studio's settings"
 #endif
-
-///////////////////// ANIMATIONS ////////////////////
-
-///////////////////// FUNCTIONS ////////////////////
-
-///////////////////// SCREENS ////////////////////
-popup_stack_t g_popup_stack;
-
-void ui_init(void)
-{
-    LV_EVENT_GET_COMP_CHILD = lv_event_register_id();
-
-    lv_disp_t * dispp = lv_display_get_default();
-    lv_theme_t * theme = lv_theme_default_init(
-        dispp, lv_palette_main(LV_PALETTE_BLUE), lv_palette_main(LV_PALETTE_RED), false, LV_FONT_DEFAULT);
-    lv_disp_set_theme(dispp, theme);
-    ui_font_init();
-    lv_port_indev_init();
-    if(keypad_group != NULL) {
-        lv_group_set_editing(keypad_group, false);
-    }
-    popup_stack_init(&g_popup_stack, indev_keypad);
-    /* The self-check page is also used as a notification-driven popup after
-     * normal startup, so it must exist regardless of the boot argument. */
-    ui_self_screen_init();
-    ui_MainPage_screen_init();
-    /* 顶层菜单由数据表构建（三页=同一列表的三个窗口）。 */
-    menu_top_build();
-    /* 子菜单行统一构建（必须在 add_event_of_menu 之前：分划板距离条目要排在
-     * reticlerow8 之后，且业务初始化会引用这些行控件）。 */
-    menu_sub_build_all();
-    ui_attitude_scale_init();
-    ui_ScrFileMgr_screen_init();
-    ui_PlayBar_screen_init();
-    ui_Temp_screen_init();
-    timer_init();
-    add_event_of_menu();
-    ui____initial_actions0 = lv_obj_create(NULL);
-    if(app_args.self_pass_index == 1) {
-        lv_disp_load_scr(ui_self);
-    } else {
-        lv_disp_load_scr(ui_MainPage);
-    }
-#if defined(_WIN32) || defined(_WIN64)
-    lv_obj_set_style_bg_color(lv_layer_bottom(), lv_color_hex(0x323232), LV_PART_MAIN);
-#else
-    lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, LV_PART_MAIN);
-#endif
-}
-
-void ui_destroy(void)
-{
-    timer_deinit();
-    popup_stack_deinit(&g_popup_stack);
-
-    /* Groups own no widgets, but widgets keep group links. Delete the groups
-     * before their generated screen trees disappear. */
-    if(g_popup_poweroff.group != NULL) {
-        lv_group_delete(g_popup_poweroff.group);
-        g_popup_poweroff.group = NULL;
-    }
-    if(g_popup_self.group != NULL) {
-        lv_group_delete(g_popup_self.group);
-        g_popup_self.group = NULL;
-    }
-
-    reticle_distance_mgr_clear_all();
-    lv_port_indev_deinit();
-
-    ui_MainPage_screen_destroy();
-    ui_ScrFileMgr_screen_destroy();
-    ui_PlayBar_screen_destroy();
-    ui_Temp_screen_destroy();
-    ui_self_screen_destroy();
-    ui_font_deinit();
-
-    g_popup_poweroff.root = NULL;
-    g_popup_poweroff.default_focus = NULL;
-    g_popup_self.root = NULL;
-    g_popup_self.default_focus = NULL;
-}

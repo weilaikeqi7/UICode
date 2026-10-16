@@ -3,7 +3,6 @@
 
 #define SELF_ITEM_NUM   7
 #include "lvgl/lvgl.h"
-#include "ui/foundation/popup_stack.h"
 
 extern lv_obj_t * ui_self;
 extern lv_obj_t * ui_self_count;
@@ -13,7 +12,7 @@ extern lv_obj_t * ui_self_item[SELF_ITEM_NUM];
 extern lv_obj_t * ui_self_item_label[SELF_ITEM_NUM];
 extern char * self_info[];
 extern lv_obj_t * ui_self_button_label;
-extern popup_desc_t g_popup_self;
+/* g_popup_self 声明见 ui/business/app/ui_app.h。 */
 
 extern void ui_self_screen_init(void);
 

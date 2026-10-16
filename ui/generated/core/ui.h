@@ -41,6 +41,8 @@ extern "C" {
 #include "ui/generated/screens/ui_PlayBar.h"
 #include "ui/generated/screens/ui_Temp.h"
 #include "ui/generated/screens/ui_Self.h"
+/* 应用级装配（ui_init/ui_destroy、弹窗描述符）——原定义在生成目录，现已归业务层。 */
+#include "ui/business/app/ui_app.h"
 ///////////////////// VARIABLES ////////////////////
 
 // EVENTS
@@ -71,10 +73,7 @@ extern lv_indev_t * indev_keypad;
 extern lv_group_t * keypad_group;
 extern popup_stack_t g_popup_stack;
 
-// UI INIT
-void ui_init(void);
-
-void ui_destroy(void);
+// UI INIT / DESTROY / 弹窗描述符已在 ui/business/app/ui_app.h 声明。
 
 #ifdef __cplusplus
 } /*extern "C"*/

@@ -4,6 +4,7 @@
 // Project name: SquareLine_Project
 
 #include "ui.h"
+#include "ui/business/app/ui_app.h"
 
 lv_obj_t * ui_MainPage = NULL;
 lv_obj_t * ui_contstatusbar = NULL;
@@ -186,7 +187,6 @@ lv_obj_t * ui_bad_pixel_item6 = NULL;
 lv_obj_t * ui_bad_pixel_return = NULL;
 lv_obj_t * ui_DialogCompass = NULL;
 lv_obj_t * ui_DialogPixelClear = NULL;
-popup_desc_t g_popup_poweroff;
 lv_obj_t * ui_dividing_contimage[UI_MAX_DIVIDING_PLATES_NUM];
 lv_obj_t * ui_dividing_image[UI_MAX_DIVIDING_PLATES_NUM];
 
@@ -943,30 +943,24 @@ void ui_MainPage_screen_init(void)
     ui_num1 = ui_num_create(ui_dialog);
     lv_obj_set_x(ui_num1, 0);
     lv_obj_set_y(ui_num1, 0);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num1, UI_COMP_NUM_PANELNUM_LABEL),
-                          "%c",
-                          magnetic.symbol);
+    /* 数字键盘各位的初值依赖业务数据（磁偏角），由 show_menu_page3_item2_item2()
+     * 每次显示时刷新，生成代码只给占位符，不直接依赖 g_app/magnetic。 */
+    lv_label_set_text(ui_comp_get_child(ui_num1, UI_COMP_NUM_PANELNUM_LABEL), "0");
 
     ui_num2 = ui_num_create(ui_dialog);
     lv_obj_set_x(ui_num2, 0);
     lv_obj_set_y(ui_num2, 0);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num2, UI_COMP_NUM_PANELNUM_LABEL),
-                          "%d",
-                          magnetic.num1);
+    lv_label_set_text(ui_comp_get_child(ui_num2, UI_COMP_NUM_PANELNUM_LABEL), "0");
 
     ui_num3 = ui_num_create(ui_dialog);
     lv_obj_set_x(ui_num3, 0);
     lv_obj_set_y(ui_num3, 0);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num3, UI_COMP_NUM_PANELNUM_LABEL),
-                          "%d",
-                          magnetic.num2);
+    lv_label_set_text(ui_comp_get_child(ui_num3, UI_COMP_NUM_PANELNUM_LABEL), "0");
 
     ui_num4 = ui_num_create(ui_dialog);
     lv_obj_set_x(ui_num4, 0);
     lv_obj_set_y(ui_num4, 0);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num4, UI_COMP_NUM_PANELNUM_LABEL),
-                          "%d",
-                          magnetic.num3);
+    lv_label_set_text(ui_comp_get_child(ui_num4, UI_COMP_NUM_PANELNUM_LABEL), "0");
 
     ui_point = lv_label_create(ui_dialog);
     lv_obj_set_width(ui_point, LV_SIZE_CONTENT); /// 1
@@ -985,16 +979,12 @@ void ui_MainPage_screen_init(void)
     ui_num5 = ui_num_create(ui_dialog);
     lv_obj_set_x(ui_num5, 0);
     lv_obj_set_y(ui_num5, 0);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num5, UI_COMP_NUM_PANELNUM_LABEL),
-                          "%d",
-                          magnetic.num4);
+    lv_label_set_text(ui_comp_get_child(ui_num5, UI_COMP_NUM_PANELNUM_LABEL), "0");
 
     ui_num6 = ui_num_create(ui_dialog);
     lv_obj_set_x(ui_num6, 0);
     lv_obj_set_y(ui_num6, 0);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num6, UI_COMP_NUM_PANELNUM_LABEL),
-                          "%d",
-                          magnetic.num5);
+    lv_label_set_text(ui_comp_get_child(ui_num6, UI_COMP_NUM_PANELNUM_LABEL), "0");
 
     ui_options = ui_paneleg_create(ui_numInput);
     lv_obj_set_width(ui_options, lv_pct(100));
@@ -1507,12 +1497,7 @@ void ui_MainPage_screen_init(void)
     lv_obj_set_hidden(ui_poweroff, true);
     lv_label_set_text(ui_comp_get_child(ui_poweroff, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
                       "Is the device powered off?");
-    lv_group_t * group = lv_group_create();
-    lv_group_add_obj(group, ui_comp_get_child(ui_poweroff, UI_COMP_DIALOGEG_DIALOGOK));
-    lv_group_add_obj(group, ui_comp_get_child(ui_poweroff, UI_COMP_DIALOGEG_DIALOGCANCEL));
-    g_popup_poweroff.root = ui_poweroff;
-    g_popup_poweroff.group = group;
-    g_popup_poweroff.default_focus = ui_comp_get_child(ui_poweroff, UI_COMP_DIALOGEG_DIALOGCANCEL);
+    /* 焦点组与弹窗描述符由 ui_app_link_popups() 统一装配（见 business/app/ui_app.c）。 */
 
     ui_snap = lv_image_create(lv_layer_top());
     lv_image_set_src(ui_snap, IMAGES_PATH "snap.png");
@@ -1584,9 +1569,9 @@ void ui_MainPage_screen_init(void)
     ui_bad_pixel_item2 = ui_MCITEM_create(ui_bad_pixel_cont);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_item2, UI_COMP_MCITEM_MCP2P1L1), "Threshold");
     lv_image_set_src(ui_comp_get_child(ui_bad_pixel_item2, UI_COMP_MCITEM_MCP2P1I2), IMAGES_PATH "left.png");
-    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_item2, UI_COMP_MCITEM_MCP2P1L2),
-                          "%u",
-                          g_app.bad_point.threshold);
+    /* 阈值初值依赖业务数据（g_app.bad_point.threshold），
+     * 由 ui_app 在构建后填充（见 business/app/ui_app.c），生成代码不直接依赖 g_app。 */
+    lv_label_set_text(ui_comp_get_child(ui_bad_pixel_item2, UI_COMP_MCITEM_MCP2P1L2), "0");
     lv_image_set_src(ui_comp_get_child(ui_bad_pixel_item2, UI_COMP_MCITEM_MCP2P1I3), IMAGES_PATH "right.png");
 
     ui_bad_pixel_item3 = ui_MCITEM_create(ui_bad_pixel_cont);
