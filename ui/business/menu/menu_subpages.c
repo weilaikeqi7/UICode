@@ -67,8 +67,6 @@ static const sm_row_t kSettingRows[] = {
       .handler = ui_event_settingrow1, .pglobal = &ui_settingrow1 },
     { .kind = SM_LABEL, .icon = IMAGES_PATH "setitem2.png",
       .handler = ui_event_settingrow2, .pglobal = &ui_settingrow2 },
-    { .kind = SM_LABEL, .icon = IMAGES_PATH "setitem3.png",
-      .handler = ui_event_settingrow3, .pglobal = &ui_settingrow3 },
     { .kind = SM_ENTER, .icon = IMAGES_PATH "setitem4.png",
       .handler = ui_event_settingrow4, .pglobal = &ui_settingrow4 },
     { .kind = SM_ENTER, .icon = IMAGES_PATH "setitem6.png",
