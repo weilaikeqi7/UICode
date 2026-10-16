@@ -117,6 +117,8 @@ endif()
 set(UI_MENU_MODEL_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_pages.c
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_builder.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_subpages.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_subuilder.c
 )
 
 set(UI_MENU_NAVIGATION_SOURCES

@@ -7,6 +7,7 @@
 #include "ui_helpers.h"
 #include "ui/business/reticle/reticle_distance_mgr.h"
 #include "menu_builder.h"
+#include "menu_subpages.h"
 
 ///////////////////// VARIABLES ////////////////////
 
@@ -47,6 +48,9 @@ void ui_init(void)
     ui_MainPage_screen_init();
     /* 顶层菜单由数据表构建（三页=同一列表的三个窗口）。 */
     menu_top_build();
+    /* 子菜单行统一构建（必须在 add_event_of_menu 之前：分划板距离条目要排在
+     * reticlerow8 之后，且业务初始化会引用这些行控件）。 */
+    menu_sub_build_all();
     ui_attitude_scale_init();
     ui_ScrFileMgr_screen_init();
     ui_PlayBar_screen_init();

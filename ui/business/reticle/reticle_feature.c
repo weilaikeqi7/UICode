@@ -480,29 +480,9 @@ void reticle_feature_init(void)
 
 void reticle_feature_bind_events(void)
 {
-    // 二级
-    lv_obj_add_event_cb(ui_reticlerow1, ev_visible, LV_EVENT_ALL, ui_reticlerow1);
-    lv_obj_add_event_cb(ui_reticlerow2, ev_rotate, LV_EVENT_ALL, ui_reticlerow2);
-    lv_obj_add_event_cb(ui_reticlerow3, ev_gun_type, LV_EVENT_ALL, ui_reticlerow3);
-    lv_obj_add_event_cb(ui_reticlerow4, ev_style, LV_EVENT_ALL, ui_reticlerow4);
-    lv_obj_add_event_cb(ui_reticlerow5, ev_color, LV_EVENT_ALL, ui_reticlerow5);
-    lv_obj_add_event_cb(ui_reticlerow6, ev_reset, LV_EVENT_ALL, ui_reticlerow6);
-    lv_obj_add_event_cb(ui_reticlerow7, ev_add_distance, LV_EVENT_ALL, ui_reticlerow7);
-    lv_obj_add_event_cb(ui_reticlerow8, ev_save, LV_EVENT_ALL, ui_reticlerow8);
-
-    // 动态距离项（init 时已经绑定；若后续动态创建也会绑定）
-    // 三级
-    lv_obj_add_event_cb(ui_distancerow1, ev_level3, LV_EVENT_ALL, ui_distancerow1);
-    lv_obj_add_event_cb(ui_distancerow2, ev_level3, LV_EVENT_ALL, ui_distancerow2);
-    lv_obj_add_event_cb(ui_distancerow3, ev_level3, LV_EVENT_ALL, ui_distancerow3);
-    lv_obj_add_event_cb(ui_distancerow4, ev_level3, LV_EVENT_ALL, ui_distancerow4);
-
-    // 四级
-    lv_obj_add_event_cb(ui_calibrationrow1, ev_level4, LV_EVENT_ALL, ui_calibrationrow1);
-    lv_obj_add_event_cb(ui_calibrationrow2, ev_level4, LV_EVENT_ALL, ui_calibrationrow2);
-    lv_obj_add_event_cb(ui_calibrationrow3, ev_level4, LV_EVENT_ALL, ui_calibrationrow3);
-    lv_obj_add_event_cb(ui_calibrationrow4, ev_level4, LV_EVENT_ALL, ui_calibrationrow4);
-    lv_obj_add_event_cb(ui_calibrationrow5, ev_level4, LV_EVENT_ALL, ui_calibrationrow5);
+    /* 二级 reticlerow1-8 / 三级 distancerow1-4 / 四级 calibrationrow1-5 的事件
+     * 已在 menu_sub_build() 内随创建一并绑定（见 ui/business/menu/menu_subpages.c），
+     * 此处不再重复注册。动态距离条目（distancelabel）仍在其创建处绑定。 */
 
     // dialog：Save/Exit/Zero
     lv_obj_add_event_cb(dialog_ok(ui_savereticle), ev_dialog_button, LV_EVENT_ALL, NULL);

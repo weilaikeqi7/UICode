@@ -844,67 +844,6 @@ void ui_MainPage_screen_init(void)
     lv_obj_set_style_pad_row(ui_contpage, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_column(ui_contpage, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_menu1row1 = ui_rowswitch_create(ui_contpage);
-    lv_obj_set_x(ui_menu1row1, 0);
-    lv_obj_set_y(ui_menu1row1, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_menu1row1, UI_COMP_ROWSWITCH_IMGICON), IMAGES_PATH "menu1-1.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_menu1row1, UI_COMP_ROWSWITCH_SPACER), IMAGES_PATH "Dots.png");
-
-    ui_menu1row2 = ui_rowlabel_create(ui_contpage);
-    lv_obj_set_x(ui_menu1row2, 0);
-    lv_obj_set_y(ui_menu1row2, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_menu1row2, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "menu1-2.png");
-    lv_obj_set_style_image_recolor(ui_comp_get_child(ui_menu1row2, UI_COMP_ROWLABEL_IMGICON1),
-                                   lv_color_hex(0xD9D9D9),
-                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_image_recolor_opa(ui_comp_get_child(ui_menu1row2, UI_COMP_ROWLABEL_IMGICON1),
-                                       255,
-                                       LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    lv_image_set_src(ui_comp_get_child(ui_menu1row2, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-    lv_obj_set_width(ui_comp_get_child(ui_menu1row2, UI_COMP_ROWLABEL_SPACER1), 20);
-    lv_obj_set_height(ui_comp_get_child(ui_menu1row2, UI_COMP_ROWLABEL_SPACER1), LV_SIZE_CONTENT); /// 1
-
-    lv_label_set_text(ui_comp_get_child(ui_menu1row2, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "");
-
-    ui_menu1row3 = ui_rowswitch_create(ui_contpage);
-    lv_obj_set_x(ui_menu1row3, 0);
-    lv_obj_set_y(ui_menu1row3, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_menu1row3, UI_COMP_ROWSWITCH_IMGICON), IMAGES_PATH "menu1-3.png");
-    lv_obj_set_style_image_recolor(ui_comp_get_child(ui_menu1row3, UI_COMP_ROWSWITCH_IMGICON),
-                                   lv_color_hex(0xD9D9D9),
-                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_image_recolor_opa(ui_comp_get_child(ui_menu1row3, UI_COMP_ROWSWITCH_IMGICON),
-                                       255,
-                                       LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    lv_image_set_src(ui_comp_get_child(ui_menu1row3, UI_COMP_ROWSWITCH_SPACER), IMAGES_PATH "Dots.png");
-
-    ui_menu1row4 = ui_rowlabel_create(ui_contpage);
-    lv_obj_set_x(ui_menu1row4, 0);
-    lv_obj_set_y(ui_menu1row4, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_menu1row4, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "menu1-4.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_menu1row4, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_menu1row4, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1),
-                      DistanceUnit.des[DistanceUnit.index]);
-
-    ui_menu1row5 = ui_rowlabel_create(ui_contpage);
-    lv_obj_set_x(ui_menu1row5, 0);
-    lv_obj_set_y(ui_menu1row5, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_menu1row5, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "menu1-5.png");
-
-    lv_obj_set_hidden(ui_comp_get_child(ui_menu1row5, UI_COMP_ROWLABEL_SPACER1), true); /// Flags
-
-    lv_label_set_text(ui_comp_get_child(ui_menu1row5, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "");
-
     ui_contitem2 = ui_paneleg_create(ui_MainPage);
     lv_obj_set_width(ui_contitem2, 160);
     lv_obj_set_height(ui_contitem2, LV_SIZE_CONTENT); /// 1
@@ -925,58 +864,6 @@ void ui_MainPage_screen_init(void)
                                            _ui_theme_alpha_menubg);
     lv_obj_set_style_pad_row(ui_contitem2, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_column(ui_contitem2, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    ui_rowitem21 = ui_rowitem_create(ui_contitem2);
-    lv_obj_set_x(ui_rowitem21, 0);
-    lv_obj_set_y(ui_rowitem21, 0);
-
-    ui_rowitem22 = ui_rowitem_create(ui_contitem2);
-    lv_obj_set_x(ui_rowitem22, 0);
-    lv_obj_set_y(ui_rowitem22, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem22, UI_COMP_ROWITEM_LABEL), "Black Hot");
-
-    ui_rowitem23 = ui_rowitem_create(ui_contitem2);
-    lv_obj_set_x(ui_rowitem23, 0);
-    lv_obj_set_y(ui_rowitem23, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem23, UI_COMP_ROWITEM_LABEL), "Iron Red");
-
-    ui_rowitem24 = ui_rowitem_create(ui_contitem2);
-    lv_obj_set_x(ui_rowitem24, 0);
-    lv_obj_set_y(ui_rowitem24, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem24, UI_COMP_ROWITEM_LABEL), "Desert Yellow");
-
-    ui_rowitem25 = ui_rowitem_create(ui_contitem2);
-    lv_obj_set_x(ui_rowitem25, 0);
-    lv_obj_set_y(ui_rowitem25, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem25, UI_COMP_ROWITEM_LABEL), "Green Hot");
-
-    ui_rowitem26 = ui_rowitem_create(ui_contitem2);
-    lv_obj_set_x(ui_rowitem26, 0);
-    lv_obj_set_y(ui_rowitem26, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem26, UI_COMP_ROWITEM_LABEL), "Red Hot");
-
-    ui_rowitem27 = ui_rowitem_create(ui_contitem2);
-    lv_obj_set_x(ui_rowitem27, 0);
-    lv_obj_set_y(ui_rowitem27, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem27, UI_COMP_ROWITEM_LABEL), "Highlight");
-
-    ui_rowitem28 = ui_rowitem_create(ui_contitem2);
-    lv_obj_set_x(ui_rowitem28, 0);
-    lv_obj_set_y(ui_rowitem28, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem28, UI_COMP_ROWITEM_LABEL), "Outline");
-
-    ui_rowitem29 = ui_rowitem_create(ui_contitem2);
-    lv_obj_set_x(ui_rowitem29, 0);
-    lv_obj_set_y(ui_rowitem29, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem29, UI_COMP_ROWITEM_LABEL), "Return");
 
     ui_page3item1 = ui_paneleg_create(ui_MainPage);
     lv_obj_set_width(ui_page3item1, 160);
@@ -999,29 +886,6 @@ void ui_MainPage_screen_init(void)
     lv_obj_set_style_pad_row(ui_page3item1, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_column(ui_page3item1, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_rowswitch1 = ui_rowswitch_create(ui_page3item1);
-    lv_obj_set_x(ui_rowswitch1, 0);
-    lv_obj_set_y(ui_rowswitch1, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_rowswitch1, UI_COMP_ROWSWITCH_IMGICON), IMAGES_PATH "StandbyTimer.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_rowswitch1, UI_COMP_ROWSWITCH_SPACER), IMAGES_PATH "Dots.png");
-
-    ui_rowitem1 = ui_rowitem1_create(ui_page3item1);
-    lv_obj_set_x(ui_rowitem1, 0);
-    lv_obj_set_y(ui_rowitem1, 0);
-    lv_obj_set_width(ui_comp_get_child(ui_rowitem1, UI_COMP_ROWITEM1_LABEL), 80);
-    lv_obj_set_height(ui_comp_get_child(ui_rowitem1, UI_COMP_ROWITEM1_LABEL), 27);
-    lv_obj_set_x(ui_comp_get_child(ui_rowitem1, UI_COMP_ROWITEM1_IMAGERIGHT), 110);
-
-    lv_label_set_text_fmt(ui_comp_get_child(ui_rowitem1, UI_COMP_ROWITEM1_LABEL), "%d minutes", StandbyTime);
-
-    ui_rowitem2 = ui_rowitem_create(ui_page3item1);
-    lv_obj_set_x(ui_rowitem2, 0);
-    lv_obj_set_y(ui_rowitem2, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem2, UI_COMP_ROWITEM_LABEL), "Return");
-
     ui_page3item2 = ui_paneleg_create(ui_MainPage);
     lv_obj_set_width(ui_page3item2, 160);
     lv_obj_set_height(ui_page3item2, LV_SIZE_CONTENT); /// 1
@@ -1042,24 +906,6 @@ void ui_MainPage_screen_init(void)
                                            _ui_theme_alpha_menubg);
     lv_obj_set_style_pad_row(ui_page3item2, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_column(ui_page3item2, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    ui_rowitem3 = ui_rowitem_create(ui_page3item2);
-    lv_obj_set_x(ui_rowitem3, 0);
-    lv_obj_set_y(ui_rowitem3, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem3, UI_COMP_ROWITEM_LABEL), "Calibration");
-
-    ui_rowitem4 = ui_rowitem_create(ui_page3item2);
-    lv_obj_set_x(ui_rowitem4, 0);
-    lv_obj_set_y(ui_rowitem4, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem4, UI_COMP_ROWITEM_LABEL), "Declination");
-
-    ui_rowitem5 = ui_rowitem_create(ui_page3item2);
-    lv_obj_set_x(ui_rowitem5, 0);
-    lv_obj_set_y(ui_rowitem5, 0);
-
-    lv_label_set_text(ui_comp_get_child(ui_rowitem5, UI_COMP_ROWITEM_LABEL), "Return");
 
     ui_numInput = lv_obj_create(ui_MainPage);
     lv_obj_set_width(ui_numInput, 360);
@@ -1244,75 +1090,6 @@ void ui_MainPage_screen_init(void)
                                            _ui_theme_alpha_menubg);
     lv_obj_set_style_pad_row(ui_contpagesetting, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_column(ui_contpagesetting, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    ui_settingrow1 = ui_rowlabel_create(ui_contpagesetting);
-    lv_obj_set_x(ui_settingrow1, 0);
-    lv_obj_set_y(ui_settingrow1, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow1, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "setitem1.png");
-    lv_obj_set_style_image_recolor(ui_comp_get_child(ui_settingrow1, UI_COMP_ROWLABEL_IMGICON1),
-                                   lv_color_hex(0xD9D9D9),
-                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_image_recolor_opa(ui_comp_get_child(ui_settingrow1, UI_COMP_ROWLABEL_IMGICON1),
-                                       255,
-                                       LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow1, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-    lv_obj_set_width(ui_comp_get_child(ui_settingrow1, UI_COMP_ROWLABEL_SPACER1), 20);
-    lv_obj_set_height(ui_comp_get_child(ui_settingrow1, UI_COMP_ROWLABEL_SPACER1), LV_SIZE_CONTENT); /// 1
-
-    lv_label_set_text(ui_comp_get_child(ui_settingrow1, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "");
-
-    ui_settingrow2 = ui_rowlabel_create(ui_contpagesetting);
-    lv_obj_set_x(ui_settingrow2, 0);
-    lv_obj_set_y(ui_settingrow2, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow2, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "setitem2.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow2, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_settingrow2, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "");
-
-    ui_settingrow3 = ui_rowlabel_create(ui_contpagesetting);
-    lv_obj_set_x(ui_settingrow3, 0);
-    lv_obj_set_y(ui_settingrow3, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow3, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "setitem3.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow3, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_settingrow3, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1),
-                      Language.des[Language.index]);
-
-    ui_settingrow4 = ui_rowenter_create(ui_contpagesetting);
-    lv_obj_set_x(ui_settingrow4, 0);
-    lv_obj_set_y(ui_settingrow4, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow4, UI_COMP_ROWENTER_IMGICON), IMAGES_PATH "setitem4.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow4, UI_COMP_ROWENTER_SPACER), IMAGES_PATH "Dots.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow4, UI_COMP_ROWENTER_CONTPILL_IMAGE), IMAGES_PATH "Enter2.png");
-
-    ui_settingrow6 = ui_rowenter_create(ui_contpagesetting);
-    lv_obj_set_x(ui_settingrow6, 0);
-    lv_obj_set_y(ui_settingrow6, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow6, UI_COMP_ROWENTER_IMGICON), IMAGES_PATH "setitem6.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow6, UI_COMP_ROWENTER_SPACER), IMAGES_PATH "Dots.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow6, UI_COMP_ROWENTER_CONTPILL_IMAGE), IMAGES_PATH "Enter2.png");
-
-    ui_settingrow5 = ui_rowenter_create(ui_contpagesetting);
-    lv_obj_set_x(ui_settingrow5, 0);
-    lv_obj_set_y(ui_settingrow5, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow5, UI_COMP_ROWENTER_IMGICON), IMAGES_PATH "setitem5.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow5, UI_COMP_ROWENTER_SPACER), IMAGES_PATH "Dots.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_settingrow5, UI_COMP_ROWENTER_CONTPILL_IMAGE), IMAGES_PATH "Enter2.png");
 
     ui_DialogReset = lv_obj_create(ui_MainPage);
     lv_obj_set_width(ui_DialogReset, 306);
@@ -1612,101 +1389,6 @@ void ui_MainPage_screen_init(void)
     lv_obj_set_style_pad_row(ui_contpagereticle, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_column(ui_contpagereticle, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_reticlerow1 = ui_rowswitch_create(ui_contpagereticle);
-    lv_obj_set_x(ui_reticlerow1, 0);
-    lv_obj_set_y(ui_reticlerow1, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow1, UI_COMP_ROWSWITCH_IMGICON), IMAGES_PATH "displayswitch.png");
-    lv_obj_set_style_image_recolor(ui_comp_get_child(ui_reticlerow1, UI_COMP_ROWSWITCH_IMGICON),
-                                   lv_color_hex(0xD9D9D9),
-                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_image_recolor_opa(ui_comp_get_child(ui_reticlerow1, UI_COMP_ROWSWITCH_IMGICON),
-                                       255,
-                                       LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow1, UI_COMP_ROWSWITCH_SPACER), IMAGES_PATH "Dots.png");
-
-    ui_reticlerow2 = ui_rowswitch_create(ui_contpagereticle);
-    lv_obj_set_x(ui_reticlerow2, 0);
-    lv_obj_set_y(ui_reticlerow2, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow2, UI_COMP_ROWSWITCH_IMGICON),IMAGES_PATH "rotationswitch.png");
-    lv_obj_set_style_image_recolor(ui_comp_get_child(ui_reticlerow2, UI_COMP_ROWSWITCH_IMGICON),
-                                   lv_color_hex(0xD9D9D9),
-                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_image_recolor_opa(ui_comp_get_child(ui_reticlerow2, UI_COMP_ROWSWITCH_IMGICON),
-                                       255,
-                                       LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow2, UI_COMP_ROWSWITCH_SPACER), IMAGES_PATH "Dots.png");
-
-    ui_reticlerow3 = ui_rowlabel_create(ui_contpagereticle);
-    lv_obj_set_x(ui_reticlerow3, 0);
-    lv_obj_set_y(ui_reticlerow3, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow3, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "guntype.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow3, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_reticlerow3, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "G1");
-
-    ui_reticlerow4 = ui_rowlabel_create(ui_contpagereticle);
-    lv_obj_set_x(ui_reticlerow4, 0);
-    lv_obj_set_y(ui_reticlerow4, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow4, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "reticlestyle.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow4, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_reticlerow4, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "S1");
-
-    ui_reticlerow5 = ui_rowlabel_create(ui_contpagereticle);
-    lv_obj_set_x(ui_reticlerow5, 0);
-    lv_obj_set_y(ui_reticlerow5, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow5, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "reticlecolor.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow5, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_reticlerow5, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "C1");
-
-    ui_reticlerow6 = ui_rowlabel_create(ui_contpagereticle);
-    lv_obj_set_x(ui_reticlerow6, 0);
-    lv_obj_set_y(ui_reticlerow6, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow6, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "reticlereset.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow6, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_reticlerow6, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "");
-
-    ui_reticlerow7 = ui_rowenter_create(ui_contpagereticle);
-    lv_obj_set_x(ui_reticlerow7, 0);
-    lv_obj_set_y(ui_reticlerow7, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow7, UI_COMP_ROWENTER_IMGICON), IMAGES_PATH "adddistance.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow7, UI_COMP_ROWENTER_SPACER), IMAGES_PATH "Dots.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow7, UI_COMP_ROWENTER_CONTPILL_IMAGE), IMAGES_PATH "Enter2.png");
-
-    ui_reticlerow8 = ui_rowlabel_create(ui_contpagereticle);
-    lv_obj_set_x(ui_reticlerow8, 0);
-    lv_obj_set_y(ui_reticlerow8, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow8, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "save.png");
-    lv_obj_set_style_image_recolor(ui_comp_get_child(ui_reticlerow8, UI_COMP_ROWLABEL_IMGICON1),
-                                   lv_color_hex(0x000000),
-                                   LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_image_recolor_opa(ui_comp_get_child(ui_reticlerow8, UI_COMP_ROWLABEL_IMGICON1),
-                                       40,
-                                       LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    lv_image_set_src(ui_comp_get_child(ui_reticlerow8, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-    lv_obj_set_hidden(ui_comp_get_child(ui_reticlerow8, UI_COMP_ROWLABEL_SPACER1), false); /// Flags
-
-    lv_label_set_text(ui_comp_get_child(ui_reticlerow8, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "");
-
     ui_editdistance = ui_distance_create(ui_MainPage);
     lv_obj_set_x(ui_editdistance, 400);
     lv_obj_set_y(ui_editdistance, 130);
@@ -1773,44 +1455,6 @@ void ui_MainPage_screen_init(void)
     lv_obj_set_style_pad_row(ui_contpagedistance, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_column(ui_contpagedistance, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_distancerow1 = ui_rowenter_create(ui_contpagedistance);
-    lv_obj_set_x(ui_distancerow1, 0);
-    lv_obj_set_y(ui_distancerow1, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow1, UI_COMP_ROWENTER_IMGICON),
-                     IMAGES_PATH "CalibrationSetting.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow1, UI_COMP_ROWENTER_SPACER), IMAGES_PATH "Dots.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow1, UI_COMP_ROWENTER_CONTPILL_IMAGE), IMAGES_PATH "Enter2.png");
-
-    ui_distancerow2 = ui_rowlabel_create(ui_contpagedistance);
-    lv_obj_set_x(ui_distancerow2, 0);
-    lv_obj_set_y(ui_distancerow2, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow2, UI_COMP_ROWLABEL_IMGICON1),
-                     IMAGES_PATH "SetPrimacyDistance.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow2, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    ui_distancerow3 = ui_rowenter_create(ui_contpagedistance);
-    lv_obj_set_x(ui_distancerow3, 0);
-    lv_obj_set_y(ui_distancerow3, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow3, UI_COMP_ROWENTER_IMGICON), IMAGES_PATH "ModifyDistance.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow3, UI_COMP_ROWENTER_SPACER), IMAGES_PATH "Dots.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow3, UI_COMP_ROWENTER_CONTPILL_IMAGE), IMAGES_PATH "Enter2.png");
-
-    ui_distancerow4 = ui_rowlabel_create(ui_contpagedistance);
-    lv_obj_set_x(ui_distancerow4, 0);
-    lv_obj_set_y(ui_distancerow4, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow4, UI_COMP_ROWLABEL_IMGICON1), IMAGES_PATH "DeleteDistance.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_distancerow4, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
     ui_contmenucalibration = ui_paneleg_create(ui_MainPage);
     lv_obj_set_width(ui_contmenucalibration, 180);
     lv_obj_set_height(ui_contmenucalibration, LV_SIZE_CONTENT); /// 1
@@ -1855,57 +1499,6 @@ void ui_MainPage_screen_init(void)
                                            _ui_theme_alpha_menubg);
     lv_obj_set_style_pad_row(ui_contpagecalibration, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_column(ui_contpagecalibration, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    ui_calibrationrow1 = ui_rowlabel_create(ui_contpagecalibration);
-    lv_obj_set_x(ui_calibrationrow1, 0);
-    lv_obj_set_y(ui_calibrationrow1, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow1, UI_COMP_ROWLABEL_IMGICON1),
-                     IMAGES_PATH "calibrationrow1.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow1, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_calibrationrow1, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "-512");
-
-    ui_calibrationrow2 = ui_rowlabel_create(ui_contpagecalibration);
-    lv_obj_set_x(ui_calibrationrow2, 0);
-    lv_obj_set_y(ui_calibrationrow2, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow2, UI_COMP_ROWLABEL_IMGICON1),
-                     IMAGES_PATH "calibrationrow2.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow2, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_calibrationrow2, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "-512");
-
-    ui_calibrationrow3 = ui_rowlabel_create(ui_contpagecalibration);
-    lv_obj_set_x(ui_calibrationrow3, 0);
-    lv_obj_set_y(ui_calibrationrow3, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow3, UI_COMP_ROWLABEL_IMGICON1),
-                     IMAGES_PATH "calibrationrow3.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow3, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    ui_calibrationrow4 = ui_rowlabel_create(ui_contpagecalibration);
-    lv_obj_set_x(ui_calibrationrow4, 0);
-    lv_obj_set_y(ui_calibrationrow4, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow4, UI_COMP_ROWLABEL_IMGICON1),
-                     IMAGES_PATH "calibrationrow4.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow4, UI_COMP_ROWLABEL_SPACER1), IMAGES_PATH "Dots.png");
-
-    lv_label_set_text(ui_comp_get_child(ui_calibrationrow4, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), "1");
-
-    ui_calibrationrow5 = ui_rowswitch_create(ui_contpagecalibration);
-    lv_obj_set_x(ui_calibrationrow5, 0);
-    lv_obj_set_y(ui_calibrationrow5, 0);
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow5, UI_COMP_ROWSWITCH_IMGICON),
-                     IMAGES_PATH "calibrationrow5.png");
-
-    lv_image_set_src(ui_comp_get_child(ui_calibrationrow5, UI_COMP_ROWSWITCH_SPACER), IMAGES_PATH "Dots.png");
 
     ui_poweroff = ui_dialogeg_create(lv_layer_top());
     lv_obj_center(ui_poweroff);
