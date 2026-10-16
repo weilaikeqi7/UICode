@@ -6,6 +6,7 @@
 #include "ui.h"
 #include "ui_helpers.h"
 #include "ui/business/reticle/reticle_distance_mgr.h"
+#include "menu_builder.h"
 
 ///////////////////// VARIABLES ////////////////////
 
@@ -44,6 +45,8 @@ void ui_init(void)
      * normal startup, so it must exist regardless of the boot argument. */
     ui_self_screen_init();
     ui_MainPage_screen_init();
+    /* 顶层菜单由数据表构建（三页=同一列表的三个窗口）。 */
+    menu_top_build();
     ui_attitude_scale_init();
     ui_ScrFileMgr_screen_init();
     ui_PlayBar_screen_init();

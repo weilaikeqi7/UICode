@@ -114,6 +114,11 @@ else()
     set(UI_PLATFORM_SOURCES ${UI_IPC_LINUX_SOURCES})
 endif()
 
+set(UI_MENU_MODEL_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_pages.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_builder.c
+)
+
 set(UI_MENU_NAVIGATION_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_event_registry.c
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_main_rows.c
@@ -143,6 +148,7 @@ set(UI_MENU_DIALOG_SOURCES
 )
 
 set(UI_MENU_SOURCES
+        ${UI_MENU_MODEL_SOURCES}
         ${UI_MENU_NAVIGATION_SOURCES}
         ${UI_MENU_VIDEO_SOURCES}
         ${UI_MENU_SETTINGS_SOURCES}
@@ -337,6 +343,7 @@ target_include_directories(ui_app
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/notifications
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/responses
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/video
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings

@@ -8,13 +8,6 @@
 
 void add_event_of_menu(void)
 {
-    lv_obj_add_event_cb(ui_rowlrf, ui_event_rowlrf, LV_EVENT_ALL, ui_rowlrf);
-    lv_obj_add_event_cb(ui_rowimagemode, ui_event_rowimagemode, LV_EVENT_ALL, ui_rowimagemode);
-    lv_obj_add_event_cb(ui_rowbrightness, ui_event_rowbrightness, LV_EVENT_ALL, ui_rowbrightness);
-    lv_obj_add_event_cb(ui_rowcontrast, ui_event_rowcontrast, LV_EVENT_ALL, ui_rowcontrast);
-    lv_obj_add_event_cb(ui_rowsharpness, ui_event_rowsharpness, LV_EVENT_ALL, ui_rowsharpness);
-    lv_obj_add_event_cb(ui_rowexpansion, ui_event_rowexpansion, LV_EVENT_ALL, ui_rowexpansion);
-    lv_obj_add_event_cb(ui_rowpip, ui_event_rowpip, LV_EVENT_ALL, ui_rowpip);
     lv_obj_add_event_cb(ui_menu1row1, ui_event_menu1row1, LV_EVENT_ALL, ui_menu1row1);
     lv_obj_add_event_cb(ui_menu1row2, ui_event_menu1row2, LV_EVENT_ALL, ui_menu1row2);
     lv_obj_add_event_cb(ui_menu1row3, ui_event_menu1row3, LV_EVENT_ALL, ui_menu1row3);
@@ -29,23 +22,6 @@ void add_event_of_menu(void)
     lv_obj_add_event_cb(ui_rowitem27, ui_event_rowitem27, LV_EVENT_ALL, ui_rowitem27);
     lv_obj_add_event_cb(ui_rowitem28, ui_event_rowitem28, LV_EVENT_ALL, ui_rowitem28);
     lv_obj_add_event_cb(ui_rowitem29, ui_event_rowitem29, LV_EVENT_ALL, ui_rowitem29);
-    lv_obj_add_event_cb(ui_rowwifi, ui_event_rowwifi, LV_EVENT_ALL, ui_rowwifi);
-    lv_obj_add_event_cb(ui_rowtilt, ui_event_rowtilt, LV_EVENT_ALL, ui_rowtilt);
-    lv_obj_add_event_cb(ui_rowcompass, ui_event_rowcompass, LV_EVENT_ALL, ui_rowcompass);
-    lv_obj_add_event_cb(ui_rowreticle, ui_event_rowreticle, LV_EVENT_ALL, ui_rowreticle);
-    lv_obj_add_event_cb(ui_rowballistic, ui_event_rowballistic, LV_EVENT_ALL, ui_rowballistic);
-    lv_obj_add_event_cb(ui_rowmic, ui_event_rowmic, LV_EVENT_ALL, ui_rowmic);
-    lv_obj_add_event_cb(ui_rowrav, ui_event_rowrav, LV_EVENT_ALL, ui_rowrav);
-    lv_obj_add_event_cb(ui_rowstandby, ui_event_rowstandby, LV_EVENT_ALL, ui_rowstandby);
-    lv_obj_add_event_cb(
-        ui_rowcompasscalibration,
-        ui_event_rowcompasscalibration,
-        LV_EVENT_ALL,
-        ui_rowcompasscalibration);
-    lv_obj_add_event_cb(ui_rowdeadpixel, ui_event_rowdeadpixel, LV_EVENT_ALL, ui_rowdeadpixel);
-    lv_obj_add_event_cb(ui_rowstatusbar, ui_event_rowstatusbar, LV_EVENT_ALL, ui_rowstatusbar);
-    lv_obj_add_event_cb(ui_rowdeletefile, ui_event_rowdeletefile, LV_EVENT_ALL, ui_rowdeletefile);
-    lv_obj_add_event_cb(ui_rowsetting, ui_event_rowsetting, LV_EVENT_ALL, ui_rowsetting);
     lv_obj_add_event_cb(ui_rowswitch1, ui_event_rowswitch1, LV_EVENT_ALL, ui_rowswitch1);
     lv_obj_add_event_cb(ui_rowitem1, ui_event_rowitem1, LV_EVENT_ALL, ui_rowitem1);
     lv_obj_add_event_cb(ui_rowitem2, ui_event_rowitem2, LV_EVENT_ALL, ui_rowitem2);

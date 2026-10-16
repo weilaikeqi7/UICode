@@ -8,26 +8,20 @@
 #include "ui_ipc_request_sender.h"
 #include "reticle_feature.h"
 #include "ui_focus_manager.h"
+#include "menu_builder.h"
 
 void show_menu_page1(void)
 {
-    lv_obj_set_hidden(ui_contpage1, false);
+    menu_top_show_page(0);
     lv_obj_set_hidden(ui_lbltitle, false);
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_controll, true);
-
-    lv_obj_t * objects[] = {
-        ui_rowlrf, ui_rowimagemode, ui_rowbrightness, ui_rowcontrast,
-        ui_rowsharpness, ui_rowexpansion, ui_rowpip,
-    };
-    ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page1(void)
 {
-    lv_obj_set_hidden(ui_contpage1, true);
+    menu_top_hide();
     lv_obj_set_hidden(ui_lbltitle, true);
-    ui_focus_group_clear();
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_controll, false);
     UiIpcSendExitMenuRequest(global_parameters.sendMsgQueId);
@@ -80,23 +74,16 @@ void hidden_menu_page1_item2(void)
 
 void show_menu_page2(void)
 {
-    lv_obj_set_hidden(ui_contpage2, false);
+    menu_top_show_page(1);
     lv_obj_set_hidden(ui_lbltitle, false);
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_controll, true);
-
-    lv_obj_t * objects[] = {
-        ui_rowwifi, ui_rowtilt, ui_rowcompass, ui_rowreticle,
-        ui_rowballistic, ui_rowmic, ui_rowrav,
-    };
-    ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page2(void)
 {
-    lv_obj_set_hidden(ui_contpage2, true);
+    menu_top_hide();
     lv_obj_set_hidden(ui_lbltitle, true);
-    ui_focus_group_clear();
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_controll, false);
     UiIpcSendExitMenuRequest(global_parameters.sendMsgQueId);
@@ -104,23 +91,16 @@ void hidden_menu_page2(void)
 
 void show_menu_page3(void)
 {
-    lv_obj_set_hidden(ui_contpage3, false);
+    menu_top_show_page(2);
     lv_obj_set_hidden(ui_lbltitle, false);
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_controll, true);
-
-    lv_obj_t * objects[] = {
-        ui_rowstandby, ui_rowcompasscalibration, ui_rowdeadpixel,
-        ui_rowstatusbar, ui_rowdeletefile, ui_rowsetting,
-    };
-    ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page3(void)
 {
-    lv_obj_set_hidden(ui_contpage3, true);
+    menu_top_hide();
     lv_obj_set_hidden(ui_lbltitle, true);
-    ui_focus_group_clear();
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_controll, false);
     UiIpcSendExitMenuRequest(global_parameters.sendMsgQueId);
