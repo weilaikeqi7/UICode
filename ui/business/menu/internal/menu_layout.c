@@ -132,6 +132,13 @@ void menu_layout_apply(void)
         return;
     }
 
+    /*
+     * 菜单打开时，横滚角条（x=20，与一级菜单同位置）会与其重叠，
+     * 这里统一隐藏，不依赖调用方是否判断过 tilt 状态。
+     * 菜单关闭后由 hidden_menu_pageN() 按 tilt 状态恢复。
+     */
+    lv_obj_set_hidden(ui_attitude_roll, true);
+
     /* 先整体刷新一次：部分容器宽度是 LV_SIZE_CONTENT，需要布局后才能取到真实宽度。 */
     lv_obj_update_layout(ui_main_page);
 
