@@ -18,7 +18,7 @@ extern "C" {
 #define UI_COMP_DATEITEM_NUM      2
 #define UI_COMP_DATEITEM_SUB      3
 #define _UI_COMP_DATEITEM_NUM     4
-lv_obj_t* ui_DateItem_create(lv_obj_t* comp_parent);
+lv_obj_t* ui_date_item_create(lv_obj_t* comp_parent);
 
 #ifdef __cplusplus
 } /*extern "C"*/

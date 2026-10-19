@@ -7,7 +7,7 @@
 
 // COMPONENT MCITEM
 
-lv_obj_t * ui_MCITEM_create(lv_obj_t * comp_parent)
+lv_obj_t * ui_multi_choice_item_create(lv_obj_t * comp_parent)
 {
     lv_obj_t * cui_MCITEM;
     cui_MCITEM = lv_obj_create(comp_parent);
@@ -100,6 +100,6 @@ lv_obj_t * ui_MCITEM_create(lv_obj_t * comp_parent)
     children[UI_COMP_MCITEM_MCP2P1I3] = cui_MCP2P1I3;
     lv_obj_add_event_cb(cui_MCITEM, get_component_child_event_cb, LV_EVENT_GET_COMP_CHILD, children);
     lv_obj_add_event_cb(cui_MCITEM, del_component_child_event_cb, LV_EVENT_DELETE, children);
-    ui_comp_MCITEM_create_hook(cui_MCITEM);
+    ui_comp_multi_choice_item_create_hook(cui_MCITEM);
     return cui_MCITEM;
 }

@@ -13,40 +13,40 @@ extern "C" {
 
 #endif
 
-// SCREEN: ui_ScrFileMgr
-extern void ui_ScrFileMgr_screen_init(void);
+// SCREEN: ui_file_mgr_page
+extern void ui_file_mgr_page_screen_init(void);
 
-extern void ui_ScrFileMgr_screen_destroy(void);
+extern void ui_file_mgr_page_screen_destroy(void);
 
-extern lv_obj_t * ui_ScrFileMgr;
-extern lv_obj_t * ui_UPLIST;
-extern lv_obj_t * ui_BTN;
-extern lv_obj_t * ui_LISTLABEL1;
-extern lv_obj_t * ui_year;
-extern lv_obj_t * ui_LISTABEL;
-extern lv_obj_t * ui_month;
-extern lv_obj_t * ui_LISTLABEL2;
-extern lv_obj_t * ui_day;
-extern lv_obj_t * ui_LISTLABEL3;
-extern lv_obj_t * ui_hour;
-extern lv_obj_t * ui_LISTLABEL4;
-extern lv_obj_t * ui_min;
-extern lv_obj_t * ui_LISTLABEL5;
-extern lv_obj_t * ui_BTN1;
-extern lv_obj_t * ui_BTN2;
-extern lv_obj_t * ui_BTN3;
-extern lv_obj_t * ui_List_Container;
-extern lv_obj_t * ui_List_Header;
-extern lv_obj_t * ui_List_Header_Item1;
-extern lv_obj_t * ui_List_Header_Item2;
-extern lv_obj_t * ui_List_Header_Item3;
-extern lv_obj_t * ui_List_Header_Item4;
-extern lv_obj_t * ui_DOWNLIST;
-extern lv_obj_t * ui_BTN4;
-extern lv_obj_t * ui_BTN5;
-extern lv_obj_t * ui_BTN6;
-extern lv_obj_t * ui_BTN7;
-extern lv_obj_t * ui_PlayList[24];
+extern lv_obj_t * ui_file_mgr_page;
+extern lv_obj_t * ui_playback_filter_bar;
+extern lv_obj_t * ui_playback_filter_clear;
+extern lv_obj_t * ui_playback_filter_spacer1;
+extern lv_obj_t * ui_playback_filter_year;
+extern lv_obj_t * ui_playback_filter_sep1;
+extern lv_obj_t * ui_playback_filter_month;
+extern lv_obj_t * ui_playback_filter_sep2;
+extern lv_obj_t * ui_playback_filter_day;
+extern lv_obj_t * ui_playback_filter_spacer2;
+extern lv_obj_t * ui_playback_filter_hour;
+extern lv_obj_t * ui_playback_filter_sep3;
+extern lv_obj_t * ui_playback_filter_minute;
+extern lv_obj_t * ui_playback_filter_spacer3;
+extern lv_obj_t * ui_playback_btn_search;
+extern lv_obj_t * ui_playback_btn_play_mode;
+extern lv_obj_t * ui_playback_btn_delete_mode;
+extern lv_obj_t * ui_playback_list_container;
+extern lv_obj_t * ui_playback_list_header;
+extern lv_obj_t * ui_playback_header_name;
+extern lv_obj_t * ui_playback_header_size;
+extern lv_obj_t * ui_playback_header_duration;
+extern lv_obj_t * ui_playback_header_time;
+extern lv_obj_t * ui_playback_page_bar;
+extern lv_obj_t * ui_playback_btn_back;
+extern lv_obj_t * ui_playback_btn_prev_page;
+extern lv_obj_t * ui_playback_btn_next_page;
+extern lv_obj_t * ui_playback_page_indicator;
+extern lv_obj_t * ui_playback_focus_list[24];
 // CUSTOM VARIABLES
 
 #ifdef __cplusplus

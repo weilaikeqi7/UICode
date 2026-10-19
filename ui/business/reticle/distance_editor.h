@@ -14,7 +14,7 @@ extern "C" {
 #endif
 
 /**
- * 通用距离编辑弹窗（复用 SquareLine 生成的 ui_editdistance 组件）
+ * 通用距离编辑弹窗（复用 SquareLine 生成的 ui_reticle_distance_editor 组件）
  * - 不耦合 Reticle，可在其它功能里重复使用
  * - 4位数字逐位编辑：ENTER切换编辑态，UP/DOWN改数
  * - OK 返回一个 0~9999 的整数

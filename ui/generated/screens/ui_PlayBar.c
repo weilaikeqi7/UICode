@@ -5,80 +5,80 @@
 
 #include "ui.h"
 
-lv_obj_t * ui_PlayBar = NULL;
-lv_obj_t * ui_pplaybar = NULL;
-lv_obj_t * ui_iconprev = NULL;
-lv_obj_t * ui_iconstop = NULL;
-lv_obj_t * ui_iconnext = NULL;
+lv_obj_t * ui_play_bar_page = NULL;
+lv_obj_t * ui_play_bar_panel = NULL;
+lv_obj_t * ui_play_bar_prev = NULL;
+lv_obj_t * ui_play_bar_stop = NULL;
+lv_obj_t * ui_play_bar_next = NULL;
 // event funtions
 
 // build funtions
 
-void ui_PlayBar_screen_init(void)
+void ui_play_bar_page_screen_init(void)
 {
-    ui_PlayBar = lv_obj_create(NULL);
-    lv_obj_set_scrollable(ui_PlayBar, false); /// Flags
-    ui_object_set_themeable_style_property(ui_PlayBar,
+    ui_play_bar_page = lv_obj_create(NULL);
+    lv_obj_set_scrollable(ui_play_bar_page, false); /// Flags
+    ui_object_set_themeable_style_property(ui_play_bar_page,
                                            LV_PART_MAIN | LV_STATE_DEFAULT,
                                            LV_STYLE_BG_COLOR,
                                            _ui_theme_color_transparent);
-    ui_object_set_themeable_style_property(ui_PlayBar,
+    ui_object_set_themeable_style_property(ui_play_bar_page,
                                            LV_PART_MAIN | LV_STATE_DEFAULT,
                                            LV_STYLE_BG_OPA,
                                            _ui_theme_alpha_transparent);
 
-    ui_pplaybar = ui_paneleg_create(ui_PlayBar);
-    lv_obj_set_width(ui_pplaybar, 750);
-    lv_obj_set_height(ui_pplaybar, 96);
-    lv_obj_set_x(ui_pplaybar, 0);
-    lv_obj_set_y(ui_pplaybar, -20);
-    lv_obj_set_align(ui_pplaybar, LV_ALIGN_BOTTOM_MID);
-    lv_obj_set_style_radius(ui_pplaybar, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(ui_pplaybar, lv_color_hex(0x122128), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_opa(ui_pplaybar, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
+    ui_play_bar_panel = ui_panel_create(ui_play_bar_page);
+    lv_obj_set_width(ui_play_bar_panel, 750);
+    lv_obj_set_height(ui_play_bar_panel, 96);
+    lv_obj_set_x(ui_play_bar_panel, 0);
+    lv_obj_set_y(ui_play_bar_panel, -20);
+    lv_obj_set_align(ui_play_bar_panel, LV_ALIGN_BOTTOM_MID);
+    lv_obj_set_style_radius(ui_play_bar_panel, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_play_bar_panel, lv_color_hex(0x122128), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_play_bar_panel, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    ui_iconprev = lv_image_create(ui_pplaybar);
-    lv_image_set_src(ui_iconprev, IMAGES_PATH "img_prev.png");
-    lv_obj_set_width(ui_iconprev, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_height(ui_iconprev, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_x(ui_iconprev, -50);
-    lv_obj_set_y(ui_iconprev, 0);
-    lv_obj_set_align(ui_iconprev, LV_ALIGN_CENTER);
-    lv_obj_set_clickable(ui_iconprev, true); /// Flags
-    lv_obj_set_scrollable(ui_iconprev, false); /// Flags
+    ui_play_bar_prev = lv_image_create(ui_play_bar_panel);
+    lv_image_set_src(ui_play_bar_prev, IMAGES_PATH "img_prev.png");
+    lv_obj_set_width(ui_play_bar_prev, LV_SIZE_CONTENT); /// 1
+    lv_obj_set_height(ui_play_bar_prev, LV_SIZE_CONTENT); /// 1
+    lv_obj_set_x(ui_play_bar_prev, -50);
+    lv_obj_set_y(ui_play_bar_prev, 0);
+    lv_obj_set_align(ui_play_bar_prev, LV_ALIGN_CENTER);
+    lv_obj_set_clickable(ui_play_bar_prev, true); /// Flags
+    lv_obj_set_scrollable(ui_play_bar_prev, false); /// Flags
 
-    lv_obj_move_to_index(ui_iconprev, 0);
-    ui_iconstop = lv_image_create(ui_pplaybar);
-    lv_image_set_src(ui_iconstop, IMAGES_PATH "img_stop.png");
-    lv_obj_set_width(ui_iconstop, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_height(ui_iconstop, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_align(ui_iconstop, LV_ALIGN_CENTER);
-    lv_obj_set_clickable(ui_iconstop, true); /// Flags
-    lv_obj_set_scrollable(ui_iconstop, false); /// Flags
+    lv_obj_move_to_index(ui_play_bar_prev, 0);
+    ui_play_bar_stop = lv_image_create(ui_play_bar_panel);
+    lv_image_set_src(ui_play_bar_stop, IMAGES_PATH "img_stop.png");
+    lv_obj_set_width(ui_play_bar_stop, LV_SIZE_CONTENT); /// 1
+    lv_obj_set_height(ui_play_bar_stop, LV_SIZE_CONTENT); /// 1
+    lv_obj_set_align(ui_play_bar_stop, LV_ALIGN_CENTER);
+    lv_obj_set_clickable(ui_play_bar_stop, true); /// Flags
+    lv_obj_set_scrollable(ui_play_bar_stop, false); /// Flags
 
-    lv_obj_move_to_index(ui_iconstop, 1);
-    ui_iconnext = lv_image_create(ui_pplaybar);
-    lv_image_set_src(ui_iconnext, IMAGES_PATH "img_next.png");
-    lv_obj_set_width(ui_iconnext, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_height(ui_iconnext, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_x(ui_iconnext, 50);
-    lv_obj_set_y(ui_iconnext, 0);
-    lv_obj_set_align(ui_iconnext, LV_ALIGN_CENTER);
-    lv_obj_set_clickable(ui_iconnext, true); /// Flags
-    lv_obj_set_scrollable(ui_iconnext, false); /// Flags
+    lv_obj_move_to_index(ui_play_bar_stop, 1);
+    ui_play_bar_next = lv_image_create(ui_play_bar_panel);
+    lv_image_set_src(ui_play_bar_next, IMAGES_PATH "img_next.png");
+    lv_obj_set_width(ui_play_bar_next, LV_SIZE_CONTENT); /// 1
+    lv_obj_set_height(ui_play_bar_next, LV_SIZE_CONTENT); /// 1
+    lv_obj_set_x(ui_play_bar_next, 50);
+    lv_obj_set_y(ui_play_bar_next, 0);
+    lv_obj_set_align(ui_play_bar_next, LV_ALIGN_CENTER);
+    lv_obj_set_clickable(ui_play_bar_next, true); /// Flags
+    lv_obj_set_scrollable(ui_play_bar_next, false); /// Flags
 
-    lv_obj_move_to_index(ui_iconnext, 2);
+    lv_obj_move_to_index(ui_play_bar_next, 2);
 }
 
-void ui_PlayBar_screen_destroy(void)
+void ui_play_bar_page_screen_destroy(void)
 {
-    if(ui_PlayBar)
-        lv_obj_del(ui_PlayBar);
+    if(ui_play_bar_page)
+        lv_obj_del(ui_play_bar_page);
 
     // NULL screen variables
-    ui_PlayBar = NULL;
-    ui_pplaybar = NULL;
-    ui_iconprev = NULL;
-    ui_iconstop = NULL;
-    ui_iconnext = NULL;
+    ui_play_bar_page = NULL;
+    ui_play_bar_panel = NULL;
+    ui_play_bar_prev = NULL;
+    ui_play_bar_stop = NULL;
+    ui_play_bar_next = NULL;
 }

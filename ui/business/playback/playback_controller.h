@@ -31,18 +31,18 @@ typedef struct {
 
 typedef enum { FOCUS_ALL, FOCUS_FIND, FOCUS_PREV, FOCUS_NEXT, FOCUS_DEL } focus_item;
 
-void ui_event_PlayList_1(lv_event_t * e);
-void ui_event_PlayList_1_5(lv_event_t * e);
-void ui_event_PlayList_6(lv_event_t * e);
-void ui_event_PlayList_7(lv_event_t * e);
-void ui_event_PlayList_8(lv_event_t * e);
-void ui_event_PlayList_back(lv_event_t * e);
-void ui_event_PlayList_prev(lv_event_t * e);
-void ui_event_PlayList_next(lv_event_t * e);
+void ui_event_playback_filter_clear(lv_event_t * e);
+void ui_event_playback_filter_field(lv_event_t * e);
+void ui_event_playback_search(lv_event_t * e);
+void ui_event_playback_mode_play(lv_event_t * e);
+void ui_event_playback_mode_delete(lv_event_t * e);
+void ui_event_playback_back(lv_event_t * e);
+void ui_event_playback_prev_page(lv_event_t * e);
+void ui_event_playback_next_page(lv_event_t * e);
 void show_play_page(void);
 void hidden_play_page(void);
 void play_event_init(void);
 int8_t get_days_in_month(int year, int month);
 extern PlayListState playlist_state;
-extern FindDateTime findDateTime;
+extern FindDateTime find_date_time;
 #endif //ZKSL_75_6LC_PLAY_HANDLE_H

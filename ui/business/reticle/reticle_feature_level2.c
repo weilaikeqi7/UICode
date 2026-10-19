@@ -14,7 +14,7 @@ void ev_distance_item(lv_event_t * e)
 
     if(code == LV_EVENT_FOCUSED) {
         reticle_distance_mgr_set_selected((uint8_t)idx);
-        lv_label_set_text(ui_lbltitle4, "Distance");
+        lv_label_set_text(ui_menu_reticle_title, "Distance");
         return;
     }
 
@@ -48,10 +48,10 @@ void restore_to_level2(void * user)
     set_selected_distance_editing(false);
     focus_level2_reticle();
     // 需求：Add Distance 确认/取消后，焦点仍停留在“添加距离”这一行
-    ui_focus_group_focus(ui_reticlerow7);
+    ui_focus_group_focus(ui_reticle_row_add_distance);
 }
 
-void on_add_distance_ok(int v, void * user)
+void on_add_distance_ok(int distance, void * user)
 {
     (void)user;
 
@@ -59,16 +59,16 @@ void on_add_distance_ok(int v, void * user)
         .videoChannel = 0,
         .weaponIndex = ui_idx_to_proto(reticle_model_get_cur_gun()),
         .distanceIndex = 0,
-        .distanceValue = (ROE_U16)v,
+        .distanceValue = (ROE_U16)distance,
         .opType = 1,
         .syncMoveReticle = 0,
     };
     reticle_feature_note_dist_op(req.opType);
-    UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.send_msg_queue_id, &req);
     restore_to_level2(NULL);
 }
 
-void on_modify_ok(int new_val, void * user)
+void on_modify_ok(int value, void * user)
 {
     (void)user;
 
@@ -76,15 +76,15 @@ void on_modify_ok(int new_val, void * user)
         .videoChannel = 0,
         .weaponIndex = ui_idx_to_proto(reticle_model_get_cur_gun()),
         .distanceIndex = ui_idx_to_proto(reticle_feature_get_active_distance_tag()),
-        .distanceValue = (ROE_U16)new_val,
+        .distanceValue = (ROE_U16)value,
         .opType = 3,
         .syncMoveReticle = 0,
     };
     reticle_feature_note_dist_op(req.opType);
-    UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.send_msg_queue_id, &req);
 
-    lv_obj_set_hidden(ui_contmenudistance, true);
-    lv_obj_set_hidden(ui_contmenucalibration, true);
+    lv_obj_set_hidden(ui_menu_distance, true);
+    lv_obj_set_hidden(ui_menu_calibration, true);
     set_selected_distance_editing(false);
     focus_level2_reticle();
 }
@@ -93,7 +93,7 @@ void on_modify_cancel(void * user)
 {
     (void)user;
     focus_level3_distance();
-    ui_focus_group_focus(ui_distancerow3);
+    ui_focus_group_focus(ui_distance_row_modify);
 }
 
 void ev_level2_common_nav(lv_event_t * e)
@@ -131,12 +131,12 @@ void ev_level2_common_nav(lv_event_t * e)
                     if(key == LV_KEY_UP && last_page_last && focused == last_page_last) {
                         s_dist_page = 0;
                         focus_level2_reticle();
-                        ui_focus_group_focus(ui_reticlerow1);
+                        ui_focus_group_focus(ui_reticle_row_visible);
                         return;
                     }
 
                     /* DOWN=向前：在“第一页显示开关”上再按 DOWN -> 跳到最后一页并聚焦最后一条距离 */
-                    if(key == LV_KEY_DOWN && focused == ui_reticlerow1 && last_page_last) {
+                    if(key == LV_KEY_DOWN && focused == ui_reticle_row_visible && last_page_last) {
                         s_dist_page = (uint8_t)(pages - 1);
                         focus_level2_reticle();
                         /* 进入最后一页后，聚焦最后一条距离 */
@@ -170,7 +170,7 @@ void ev_level2_common_nav(lv_event_t * e)
                             ui_focus_group_focus(reticle_distance_mgr_obj((uint8_t)(pstart + pshow - 1)));
                         else {
                             /* 回到第一页但没有距离时，落在 Save */
-                            if(s_dist_page == 0) ui_focus_group_focus(ui_reticlerow8);
+                            if(s_dist_page == 0) ui_focus_group_focus(ui_reticle_row_save);
                         }
                         return;
                     }
@@ -198,7 +198,7 @@ void ev_visible(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle4, "Display switch");
+        lv_label_set_text(ui_menu_reticle_title, "Display switch");
     }
 
     if(event_code != LV_EVENT_KEY) return;
@@ -217,7 +217,7 @@ void ev_rotate(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle4, "Rotary switch");
+        lv_label_set_text(ui_menu_reticle_title, "Rotary switch");
     }
 
     if(event_code != LV_EVENT_KEY) return;
@@ -236,38 +236,38 @@ void ev_gun_type(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle4, "Profile");
+        lv_label_set_text(ui_menu_reticle_title, "Profile");
     }
 
     if(event_code != LV_EVENT_KEY) return;
 
     uint32_t key = lv_indev_get_key(lv_indev_active());
-    bool editing = lv_obj_has_state(ui_reticlerow3, LV_STATE_USER_1);
+    bool editing = lv_obj_has_state(ui_reticle_row_profile, LV_STATE_USER_1);
 
     if(key == LV_KEY_ENTER) {
         if(editing)
-            lv_obj_clear_state(ui_reticlerow3, LV_STATE_USER_1);
+            lv_obj_clear_state(ui_reticle_row_profile, LV_STATE_USER_1);
         else
-            lv_obj_add_state(ui_reticlerow3, LV_STATE_USER_1);
+            lv_obj_add_state(ui_reticle_row_profile, LV_STATE_USER_1);
         return;
     }
 
     if(editing && (key == LV_KEY_UP || key == LV_KEY_DOWN)) {
         reticle_cfg_t * cfg = reticle_model_cfg();
         uint8_t total = cfg->gun_count ? cfg->gun_count : RETICLE_GUN_COUNT;
-        uint8_t g = reticle_model_get_cur_gun();
+        uint8_t gun_idx = reticle_model_get_cur_gun();
         if(key == LV_KEY_UP)
-            g = (uint8_t)((g + 1) % total);
+            gun_idx = (uint8_t)((gun_idx + 1) % total);
         else
-            g = (uint8_t)((g + total - 1) % total);
+            gun_idx = (uint8_t)((gun_idx + total - 1) % total);
 
         UiRequestWeaponMarkConfigOperate req = {
             .videoChannel = 0,
-            .weaponIndex = ui_idx_to_proto(g),
+            .weaponIndex = ui_idx_to_proto(gun_idx),
             .opType = 1,
         };
         reticle_feature_note_weapon_mark_op(req.opType);
-        UiIpcSendWeaponMarkConfigOperateRequest(global_parameters.sendMsgQueId, &req);
+        UiIpcSendWeaponMarkConfigOperateRequest(global_parameters.send_msg_queue_id, &req);
         return;
     }
 
@@ -279,25 +279,25 @@ void ev_style(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle4, "Reticle Style");
+        lv_label_set_text(ui_menu_reticle_title, "Reticle Style");
     }
     if(event_code != LV_EVENT_KEY) return;
 
     uint32_t key = lv_indev_get_key(lv_indev_active());
-    bool editing = lv_obj_has_state(ui_reticlerow4, LV_STATE_USER_1);
+    bool editing = lv_obj_has_state(ui_reticle_row_style, LV_STATE_USER_1);
     if(key == LV_KEY_ENTER) {
         if(editing)
-            lv_obj_clear_state(ui_reticlerow4, LV_STATE_USER_1);
+            lv_obj_clear_state(ui_reticle_row_style, LV_STATE_USER_1);
         else
-            lv_obj_add_state(ui_reticlerow4, LV_STATE_USER_1);
+            lv_obj_add_state(ui_reticle_row_style, LV_STATE_USER_1);
         return;
     }
 
     if(editing && (key == LV_KEY_UP || key == LV_KEY_DOWN)) {
         reticle_cfg_t * cfg = reticle_model_cfg();
-        reticle_gun_cfg_t * gc = reticle_model_cur_gun_cfg();
+        reticle_gun_cfg_t * gun_cfg = reticle_model_cur_gun_cfg();
         uint8_t maxc = cfg->style_count ? cfg->style_count : RETICLE_STYLE_COUNT;
-        uint8_t sidx = gc->style;
+        uint8_t sidx = gun_cfg->style;
         if(key == LV_KEY_UP)
             sidx = (uint8_t)(sidx % maxc + 1);
         else
@@ -308,7 +308,7 @@ void ev_style(lv_event_t * e)
             .weaponIndex = ui_idx_to_proto(reticle_model_get_cur_gun()),
             .reticleTypeIndex = sidx,
         };
-        UiIpcSendWeaponSetReticleStyleRequest(global_parameters.sendMsgQueId, &req);
+        UiIpcSendWeaponSetReticleStyleRequest(global_parameters.send_msg_queue_id, &req);
         return;
     }
 
@@ -320,26 +320,26 @@ void ev_color(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle4, "Reticle Color");
+        lv_label_set_text(ui_menu_reticle_title, "Reticle Color");
     }
     if(event_code != LV_EVENT_KEY) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    bool editing = lv_obj_has_state(ui_reticlerow5, LV_STATE_USER_1);
+    bool editing = lv_obj_has_state(ui_reticle_row_color, LV_STATE_USER_1);
 
     if(key == LV_KEY_ENTER) {
         if(editing)
-            lv_obj_clear_state(ui_reticlerow5, LV_STATE_USER_1);
+            lv_obj_clear_state(ui_reticle_row_color, LV_STATE_USER_1);
         else
-            lv_obj_add_state(ui_reticlerow5, LV_STATE_USER_1);
+            lv_obj_add_state(ui_reticle_row_color, LV_STATE_USER_1);
         return;
     }
 
     if(editing && (key == LV_KEY_UP || key == LV_KEY_DOWN)) {
         reticle_cfg_t * cfg = reticle_model_cfg();
-        reticle_gun_cfg_t * gc = reticle_model_cur_gun_cfg();
+        reticle_gun_cfg_t * gun_cfg = reticle_model_cur_gun_cfg();
         uint8_t maxc = cfg->color_count ? cfg->color_count : RETICLE_COLOR_COUNT;
-        uint8_t cidx = gc->color;
+        uint8_t cidx = gun_cfg->color;
         if(key == LV_KEY_UP)
             cidx = (uint8_t)(cidx % maxc + 1);
         else
@@ -350,7 +350,7 @@ void ev_color(lv_event_t * e)
             .weaponIndex = ui_idx_to_proto(reticle_model_get_cur_gun()),
             .reticleColorIndex = cidx,
         };
-        UiIpcSendWeaponSetReticleColorRequest(global_parameters.sendMsgQueId, &req);
+        UiIpcSendWeaponSetReticleColorRequest(global_parameters.send_msg_queue_id, &req);
         return;
     }
 
@@ -366,14 +366,14 @@ void do_reticle_reset(void)
         .opType = 2,
     };
     reticle_feature_note_weapon_mark_op(req.opType);
-    UiIpcSendWeaponMarkConfigOperateRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendWeaponMarkConfigOperateRequest(global_parameters.send_msg_queue_id, &req);
 }
 
 void ev_reset(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle4, "Reticle Reset");
+        lv_label_set_text(ui_menu_reticle_title, "Reticle Reset");
     }
     if(event_code != LV_EVENT_KEY) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
@@ -389,7 +389,7 @@ void ev_add_distance(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle4, "Add Distance");
+        lv_label_set_text(ui_menu_reticle_title, "Add Distance");
     }
     if(event_code != LV_EVENT_KEY) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
@@ -397,7 +397,7 @@ void ev_add_distance(lv_event_t * e)
         /* Add Distance：弹窗保持 SquareLine 默认位置；弹窗期间高亮 Add Distance 行 */
         distance_editor_open_ex(
             100,
-            ui_reticlerow7,
+            ui_reticle_row_add_distance,
             false,
             on_add_distance_ok,
             NULL,
@@ -410,17 +410,17 @@ void ev_add_distance(lv_event_t * e)
     }
 }
 
-// Save（rowlabel）：弹 ui_savereticle
+// Save（rowlabel）：弹 ui_dialog_save_reticle
 void ev_save(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle4, "Save");
+        lv_label_set_text(ui_menu_reticle_title, "Save");
     }
     if(event_code != LV_EVENT_KEY) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
     if(key == LV_KEY_ENTER) {
-        dialog_open(ui_savereticle, DLG_SAVE_ROW, ui_reticlerow8);
+        dialog_open(ui_dialog_save_reticle, DLG_SAVE_ROW, ui_reticle_row_save);
     } else {
         ev_level2_common_nav(e);
     }

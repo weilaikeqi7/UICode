@@ -46,7 +46,7 @@ extern "C" {
 ///////////////////// VARIABLES ////////////////////
 
 // EVENTS
-extern lv_obj_t * ui____initial_actions0;
+extern lv_obj_t * ui_initial_actions;
 
 #ifndef UI_IMAGES_PATH
 #define UI_IMAGES_PATH "A:./assets/images/"

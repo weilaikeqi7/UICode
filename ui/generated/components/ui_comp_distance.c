@@ -34,7 +34,7 @@ lv_obj_t * ui_distance_create(lv_obj_t * comp_parent)
     lv_obj_set_style_pad_column(cui_distance, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_t * cui_distanceinput;
-    cui_distanceinput = ui_paneleg_create(cui_distance);
+    cui_distanceinput = ui_panel_create(cui_distance);
     lv_obj_set_width(cui_distanceinput, lv_pct(100));
     lv_obj_set_height(cui_distanceinput, lv_pct(65));
     lv_obj_set_x(cui_distanceinput, 0);
@@ -65,7 +65,7 @@ lv_obj_t * ui_distance_create(lv_obj_t * comp_parent)
     lv_obj_set_y(cui_value4, 0);
 
     lv_obj_t * cui_distanceopt;
-    cui_distanceopt = ui_paneleg_create(cui_distance);
+    cui_distanceopt = ui_panel_create(cui_distance);
     lv_obj_set_width(cui_distanceopt, lv_pct(100));
     lv_obj_set_height(cui_distanceopt, lv_pct(36));
     lv_obj_set_x(cui_distanceopt, 0);

@@ -7,15 +7,15 @@
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
 
-static UiRequestAdjustInfraredPseudoColor infraredPseudoColor;
+static UiRequestAdjustInfraredPseudoColor infrared_pseudo_color;
 
-void ui_event_menu1row5(lv_event_t * e)
+void ui_event_lrf_return(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle2, "Return");
+        lv_label_set_text(ui_menu_page2_title, "Return");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -47,7 +47,7 @@ void ui_event_menu1row5(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem21(lv_event_t * e)
+void ui_event_image_mode_white_hot(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -72,8 +72,8 @@ void ui_event_rowitem21(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page1_item2();
-            infraredPseudoColor.mode = 0;
-            UiIpcSendInfraredPseudoColorRequest(global_parameters.sendMsgQueId, &infraredPseudoColor);
+            infrared_pseudo_color.mode = 0;
+            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -85,46 +85,7 @@ void ui_event_rowitem21(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem22(lv_event_t * e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-    lv_obj_t * obj = lv_event_get_user_data(e);
-
-    if(event_code == LV_EVENT_FOCUSED) {
-    }
-    if(event_code == LV_EVENT_DEFOCUSED) {
-    }
-
-    if(event_code == LV_EVENT_KEY) {
-        uint32_t key = lv_indev_get_key(lv_indev_active());
-
-        switch(key) {
-        case LV_KEY_UP:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_group_focus_next(keypad_group);
-            }
-            break;
-        case LV_KEY_DOWN:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_group_focus_prev(keypad_group);
-            }
-            break;
-        case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
-            infraredPseudoColor.mode = 1;
-            UiIpcSendInfraredPseudoColorRequest(global_parameters.sendMsgQueId, &infraredPseudoColor);
-            break;
-        case LV_KEY_ESC:
-            lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
-            break;
-        default:
-            break;
-        }
-    }
-}
-
-void ui_event_rowitem23(lv_event_t * e)
+void ui_event_image_mode_black_hot(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -150,8 +111,8 @@ void ui_event_rowitem23(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page1_item2();
-            infraredPseudoColor.mode = 2;
-            UiIpcSendInfraredPseudoColorRequest(global_parameters.sendMsgQueId, &infraredPseudoColor);
+            infrared_pseudo_color.mode = 1;
+            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -163,7 +124,7 @@ void ui_event_rowitem23(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem24(lv_event_t * e)
+void ui_event_image_mode_iron_red(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -189,8 +150,8 @@ void ui_event_rowitem24(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page1_item2();
-            infraredPseudoColor.mode = 3;
-            UiIpcSendInfraredPseudoColorRequest(global_parameters.sendMsgQueId, &infraredPseudoColor);
+            infrared_pseudo_color.mode = 2;
+            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -202,7 +163,7 @@ void ui_event_rowitem24(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem25(lv_event_t * e)
+void ui_event_image_mode_desert_yellow(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -228,8 +189,8 @@ void ui_event_rowitem25(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page1_item2();
-            infraredPseudoColor.mode = 4;
-            UiIpcSendInfraredPseudoColorRequest(global_parameters.sendMsgQueId, &infraredPseudoColor);
+            infrared_pseudo_color.mode = 3;
+            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -241,7 +202,7 @@ void ui_event_rowitem25(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem26(lv_event_t * e)
+void ui_event_image_mode_green_hot(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -267,8 +228,8 @@ void ui_event_rowitem26(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page1_item2();
-            infraredPseudoColor.mode = 5;
-            UiIpcSendInfraredPseudoColorRequest(global_parameters.sendMsgQueId, &infraredPseudoColor);
+            infrared_pseudo_color.mode = 4;
+            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -280,7 +241,7 @@ void ui_event_rowitem26(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem27(lv_event_t * e)
+void ui_event_image_mode_red_hot(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -306,8 +267,8 @@ void ui_event_rowitem27(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page1_item2();
-            infraredPseudoColor.mode = 6;
-            UiIpcSendInfraredPseudoColorRequest(global_parameters.sendMsgQueId, &infraredPseudoColor);
+            infrared_pseudo_color.mode = 5;
+            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -319,7 +280,7 @@ void ui_event_rowitem27(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem28(lv_event_t * e)
+void ui_event_image_mode_highlight(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -345,8 +306,8 @@ void ui_event_rowitem28(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page1_item2();
-            infraredPseudoColor.mode = 7;
-            UiIpcSendInfraredPseudoColorRequest(global_parameters.sendMsgQueId, &infraredPseudoColor);
+            infrared_pseudo_color.mode = 6;
+            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -358,7 +319,46 @@ void ui_event_rowitem28(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem29(lv_event_t * e)
+void ui_event_image_mode_outline(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+    lv_obj_t * obj = lv_event_get_user_data(e);
+
+    if(event_code == LV_EVENT_FOCUSED) {
+    }
+    if(event_code == LV_EVENT_DEFOCUSED) {
+    }
+
+    if(event_code == LV_EVENT_KEY) {
+        uint32_t key = lv_indev_get_key(lv_indev_active());
+
+        switch(key) {
+        case LV_KEY_UP:
+            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
+                lv_group_focus_next(keypad_group);
+            }
+            break;
+        case LV_KEY_DOWN:
+            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
+                lv_group_focus_prev(keypad_group);
+            }
+            break;
+        case LV_KEY_ENTER:
+            hidden_menu_page1_item2();
+            infrared_pseudo_color.mode = 7;
+            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
+            break;
+        case LV_KEY_ESC:
+            lv_obj_set_state(obj, LV_STATE_USER_1, false);
+            hidden_menu_page1_item2();
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+void ui_event_image_mode_return(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);

@@ -9,13 +9,13 @@
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
 
-void ui_event_rowimagemode(lv_event_t * e)
+void ui_event_top_row_image_mode(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "Image Mode");
+        lv_label_set_text(ui_menu_page1_title, "Image Mode");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -52,14 +52,14 @@ void ui_event_rowimagemode(lv_event_t * e)
     }
 }
 
-void ui_event_menu1row1(lv_event_t * e)
+void ui_event_lrf_switch(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
-    UiRequestRangeFinderOperate rangeFinderOperation;
+    UiRequestRangeFinderOperate range_finder_operation;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle2, "Switch");
+        lv_label_set_text(ui_menu_page2_title, "Switch");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -79,13 +79,13 @@ void ui_event_menu1row1(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
-                rangeFinderOperation.sw = OFF;
-                rangeFinderOperation.rangeSwitch = -1;
-                UiIpcSendRangeFinderOperateRequest(global_parameters.sendMsgQueId, &rangeFinderOperation);
+                range_finder_operation.sw = OFF;
+                range_finder_operation.rangeSwitch = -1;
+                UiIpcSendRangeFinderOperateRequest(global_parameters.send_msg_queue_id, &range_finder_operation);
             } else {
-                rangeFinderOperation.sw = ON;
-                rangeFinderOperation.rangeSwitch = -1;
-                UiIpcSendRangeFinderOperateRequest(global_parameters.sendMsgQueId, &rangeFinderOperation);
+                range_finder_operation.sw = ON;
+                range_finder_operation.rangeSwitch = -1;
+                UiIpcSendRangeFinderOperateRequest(global_parameters.send_msg_queue_id, &range_finder_operation);
             }
             break;
         case LV_KEY_ESC:
@@ -98,13 +98,13 @@ void ui_event_menu1row1(lv_event_t * e)
     }
 }
 
-void ui_event_menu1row2(lv_event_t * e)
+void ui_event_lrf_single_measure(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle2, "Single Measure");
+        lv_label_set_text(ui_menu_page2_title, "Single Measure");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -124,17 +124,17 @@ void ui_event_menu1row2(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            if(g_rangefinder_switch == ON) {
-                UiRequestAdjustRangeFrequency rangeFrequency;
-                UiRequestAdjustRangeDuration rangeDuration;
-                UiRequestRangeFinderOperate rangeFinderOperation;
-                rangeFrequency.freq = 0;
-                rangeDuration.duration = 0;
-                rangeFinderOperation.sw = -1;
-                rangeFinderOperation.rangeSwitch = 1;
-                UiIpcSendRangeFrequencyRequest(global_parameters.sendMsgQueId, &rangeFrequency);
-                UiIpcSendAdjustRangeDurationRequest(global_parameters.sendMsgQueId, &rangeDuration);
-                UiIpcSendRangeFinderOperateRequest(global_parameters.sendMsgQueId, &rangeFinderOperation);
+            if(UI_STATE_RANGEFINDER_ON == ON) {
+                UiRequestAdjustRangeFrequency range_frequency;
+                UiRequestAdjustRangeDuration range_duration;
+                UiRequestRangeFinderOperate range_finder_operation;
+                range_frequency.freq = 0;
+                range_duration.duration = 0;
+                range_finder_operation.sw = -1;
+                range_finder_operation.rangeSwitch = 1;
+                UiIpcSendRangeFrequencyRequest(global_parameters.send_msg_queue_id, &range_frequency);
+                UiIpcSendAdjustRangeDurationRequest(global_parameters.send_msg_queue_id, &range_duration);
+                UiIpcSendRangeFinderOperateRequest(global_parameters.send_msg_queue_id, &range_finder_operation);
             }
             break;
         case LV_KEY_ESC:
@@ -147,14 +147,14 @@ void ui_event_menu1row2(lv_event_t * e)
     }
 }
 
-void ui_event_menu1row3(lv_event_t * e)
+void ui_event_lrf_continuous_measure(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
-    UiRequestRangeFinderOperate rangeFinderOperation;
+    UiRequestRangeFinderOperate range_finder_operation;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle2, "Continuous Measure");
+        lv_label_set_text(ui_menu_page2_title, "Continuous Measure");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -174,9 +174,9 @@ void ui_event_menu1row3(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            if(g_rangefinder_switch == ON) {
-                UiRequestAdjustRangeFrequency rangeFrequency;
-                UiRequestAdjustRangeDuration rangeDuration;
+            if(UI_STATE_RANGEFINDER_ON == ON) {
+                UiRequestAdjustRangeFrequency range_frequency;
+                UiRequestAdjustRangeDuration range_duration;
                 if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
                     lv_obj_set_state(
                         ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
@@ -186,22 +186,22 @@ void ui_event_menu1row3(lv_event_t * e)
                         ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                         LV_EVENT_VALUE_CHANGED,
                         NULL);
-                    rangeFinderOperation.sw = -1;
-                    rangeFinderOperation.rangeSwitch = 0;
-                    UiIpcSendRangeFinderOperateRequest(global_parameters.sendMsgQueId, &rangeFinderOperation);
+                    range_finder_operation.sw = -1;
+                    range_finder_operation.rangeSwitch = 0;
+                    UiIpcSendRangeFinderOperateRequest(global_parameters.send_msg_queue_id, &range_finder_operation);
                 } else {
                     lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, true);
                     lv_obj_send_event(
                         ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                         LV_EVENT_VALUE_CHANGED,
                         NULL);
-                    rangeFrequency.freq = 1;
-                    rangeDuration.duration = -1;
-                    UiIpcSendRangeFrequencyRequest(global_parameters.sendMsgQueId, &rangeFrequency);
-                    UiIpcSendAdjustRangeDurationRequest(global_parameters.sendMsgQueId, &rangeDuration);
-                    rangeFinderOperation.sw = -1;
-                    rangeFinderOperation.rangeSwitch = 1;
-                    UiIpcSendRangeFinderOperateRequest(global_parameters.sendMsgQueId, &rangeFinderOperation);
+                    range_frequency.freq = 1;
+                    range_duration.duration = -1;
+                    UiIpcSendRangeFrequencyRequest(global_parameters.send_msg_queue_id, &range_frequency);
+                    UiIpcSendAdjustRangeDurationRequest(global_parameters.send_msg_queue_id, &range_duration);
+                    range_finder_operation.sw = -1;
+                    range_finder_operation.rangeSwitch = 1;
+                    UiIpcSendRangeFinderOperateRequest(global_parameters.send_msg_queue_id, &range_finder_operation);
                 }
             }
             break;

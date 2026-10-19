@@ -16,7 +16,7 @@ extern "C" {
 #define UI_COMP_BTN_BTN  0
 #define UI_COMP_BTN_BTNL 1
 #define _UI_COMP_BTN_NUM 2
-lv_obj_t* ui_BTN_create(lv_obj_t* comp_parent);
+lv_obj_t* ui_button_create(lv_obj_t* comp_parent);
 
 #ifdef __cplusplus
 } /*extern "C"*/

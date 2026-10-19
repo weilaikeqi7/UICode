@@ -20,7 +20,7 @@ extern "C" {
 #define UI_COMP_MCITEM_MCP2P1L2 4
 #define UI_COMP_MCITEM_MCP2P1I3 5
 #define _UI_COMP_MCITEM_NUM     6
-lv_obj_t* ui_MCITEM_create(lv_obj_t* comp_parent);
+lv_obj_t* ui_multi_choice_item_create(lv_obj_t* comp_parent);
 
 #ifdef __cplusplus
 } /*extern "C"*/

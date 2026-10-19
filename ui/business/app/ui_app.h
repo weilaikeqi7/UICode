@@ -31,7 +31,7 @@ void ui_destroy(void);
 
 /*
  * 把已创建的 poweroff/self 弹窗挂上焦点组并写入描述符。
- * 必须在 ui_MainPage_screen_init() / ui_self_screen_init() 之后调用。
+ * 必须在 ui_main_page_screen_init() / ui_self_check_page_screen_init() 之后调用。
  * 原先生成代码把这段写在屏幕创建函数里，现由本模块在 ui_init() 内统一调用。
  */
 void ui_app_link_popups(void);

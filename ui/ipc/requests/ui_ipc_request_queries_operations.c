@@ -2,15 +2,15 @@
 #include "ui_ipc_request_internal.h"
 #include <limits.h>
 
-static ROE_S32 send_empty_request(ROE_S32 msgQueId, ROE_S32 msgType)
+static ROE_S32 send_empty_request(ROE_S32 msg_queue_id, ROE_S32 msgType)
 {
-    return UiIpcSendRequest(msgQueId, msgType, ROE_NULL, 0, ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, msgType, ROE_NULL, 0, ROE_NULL);
 }
 
-#define DEFINE_EMPTY_REQUEST(functionName, messageType) \
-    ROE_S32 functionName(ROE_S32 msgQueId) \
+#define DEFINE_EMPTY_REQUEST(function_name, message_type) \
+    ROE_S32 function_name(ROE_S32 msg_queue_id) \
     { \
-        return send_empty_request(msgQueId, messageType); \
+        return send_empty_request(msg_queue_id, message_type); \
     }
 
 DEFINE_EMPTY_REQUEST(UiIpcSendGetVideoOutputParametersRequest, MSG_4_REQ_RES_GET_VIDEO_OUTPUT_PARA)
@@ -39,57 +39,57 @@ DEFINE_EMPTY_REQUEST(UiIpcSendGetPeripheralPanTiltParametersRequest, MSG_4_REQ_R
 
 #undef DEFINE_EMPTY_REQUEST
 
-ROE_S32 UiIpcSendCameraExposureRequest(ROE_S32 msgQueId, UiRequestAdjustCameraExposure * cameraExposure)
+ROE_S32 UiIpcSendCameraExposureRequest(ROE_S32 msg_queue_id, UiRequestAdjustCameraExposure * camera_exposure)
 {
-    if(!cameraExposure || cameraExposure->exposureType > 1 ||
-       (cameraExposure->manualIspDigitalGain > 100 && cameraExposure->manualIspDigitalGain != UCHAR_MAX) ||
-       (cameraExposure->manualSensorDigitalGain > 100 && cameraExposure->manualSensorDigitalGain != UCHAR_MAX) ||
-       (cameraExposure->manualSensorAnalogGain > 100 && cameraExposure->manualSensorAnalogGain != UCHAR_MAX)) {
+    if(!camera_exposure || camera_exposure->exposureType > 1 ||
+       (camera_exposure->manualIspDigitalGain > 100 && camera_exposure->manualIspDigitalGain != UCHAR_MAX) ||
+       (camera_exposure->manualSensorDigitalGain > 100 && camera_exposure->manualSensorDigitalGain != UCHAR_MAX) ||
+       (camera_exposure->manualSensorAnalogGain > 100 && camera_exposure->manualSensorAnalogGain != UCHAR_MAX)) {
         return ROE_FAILURE;
     }
 
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST,
-                         cameraExposure,
-                         sizeof(*cameraExposure),
+                         camera_exposure,
+                         sizeof(*camera_exposure),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendRecordMediaFileRequest(ROE_S32 msgQueId, UiRequestRecordMediaFile * recordMediaFile)
+ROE_S32 UiIpcSendRecordMediaFileRequest(ROE_S32 msg_queue_id, UiRequestRecordMediaFile * record_media_file)
 {
-    if(!recordMediaFile || recordMediaFile->recordSwitch > 1) return ROE_FAILURE;
+    if(!record_media_file || record_media_file->recordSwitch > 1) return ROE_FAILURE;
 
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_RECORD_MEDIA_FILE,
-                         recordMediaFile,
-                         sizeof(*recordMediaFile),
+                         record_media_file,
+                         sizeof(*record_media_file),
                          ROE_NULL);
 }
 
 ROE_S32 UiIpcSendInfraredManualRemoveBadPixelRequest(
-    ROE_S32 msgQueId,
-    UiRequestInfraredManualRemoveBadPixel * manualRemoveBadPixel)
+    ROE_S32 msg_queue_id,
+    UiRequestInfraredManualRemoveBadPixel * manual_remove_bad_pixel)
 {
-    if(!manualRemoveBadPixel || manualRemoveBadPixel->operationType < 1 ||
-       manualRemoveBadPixel->operationType > 3 || manualRemoveBadPixel->functionOperation > 1 ||
-       manualRemoveBadPixel->cursorOperation > 4 || manualRemoveBadPixel->badPixelOperation > 1) {
+    if(!manual_remove_bad_pixel || manual_remove_bad_pixel->operationType < 1 ||
+       manual_remove_bad_pixel->operationType > 3 || manual_remove_bad_pixel->functionOperation > 1 ||
+       manual_remove_bad_pixel->cursorOperation > 4 || manual_remove_bad_pixel->badPixelOperation > 1) {
         return ROE_FAILURE;
     }
 
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL,
-                         manualRemoveBadPixel,
-                         sizeof(*manualRemoveBadPixel),
+                         manual_remove_bad_pixel,
+                         sizeof(*manual_remove_bad_pixel),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendInfraredSdNucRequest(ROE_S32 msgQueId, UiRequestInfraredSdNuc * infraredSdNuc)
+ROE_S32 UiIpcSendInfraredSdNucRequest(ROE_S32 msg_queue_id, UiRequestInfraredSdNuc * infrared_sd_nuc)
 {
-    if(!infraredSdNuc || infraredSdNuc->operationType > 3) return ROE_FAILURE;
+    if(!infrared_sd_nuc || infrared_sd_nuc->operationType > 3) return ROE_FAILURE;
 
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_INFRARED_SD_NUC,
-                         infraredSdNuc,
-                         sizeof(*infraredSdNuc),
+                         infrared_sd_nuc,
+                         sizeof(*infrared_sd_nuc),
                          ROE_NULL);
 }

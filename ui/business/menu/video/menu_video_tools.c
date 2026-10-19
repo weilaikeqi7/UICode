@@ -9,13 +9,13 @@
 #include "playback_controller.h"
 #include "reticle_model.h"
 
-void ui_event_rowcompasscalibration(lv_event_t * e)
+void ui_event_top_row_compass_calib(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "Compass Calibration");
+        lv_label_set_text(ui_menu_page1_title, "Compass Calibration");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -50,13 +50,13 @@ void ui_event_rowcompasscalibration(lv_event_t * e)
     }
 }
 
-void ui_event_rowdeadpixel(lv_event_t * e)
+void ui_event_top_row_bad_pixel(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "Dead Pixel Repair");
+        lv_label_set_text(ui_menu_page1_title, "Dead Pixel Repair");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -91,13 +91,13 @@ void ui_event_rowdeadpixel(lv_event_t * e)
     }
 }
 
-void ui_event_rowstatusbar(lv_event_t * e)
+void ui_event_top_row_status_bar(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "Status Bar");
+        lv_label_set_text(ui_menu_page1_title, "Status Bar");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -121,14 +121,14 @@ void ui_event_rowstatusbar(lv_event_t * e)
                     ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_set_hidden(ui_contstatusbar, true);
+                lv_obj_set_hidden(ui_status_bar, true);
             } else {
                 lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, true);
                 lv_obj_send_event(
                     ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_set_hidden(ui_contstatusbar, false);
+                lv_obj_set_hidden(ui_status_bar, false);
             }
             break;
         case LV_KEY_ESC:
@@ -141,13 +141,13 @@ void ui_event_rowstatusbar(lv_event_t * e)
     }
 }
 
-void ui_event_rowdeletefile(lv_event_t * e)
+void ui_event_top_row_playback(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "Playback");
+        lv_label_set_text(ui_menu_page1_title, "Playback");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -177,13 +177,13 @@ void ui_event_rowdeletefile(lv_event_t * e)
     }
 }
 
-void ui_event_rowsetting(lv_event_t * e)
+void ui_event_top_row_settings(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "Setting");
+        lv_label_set_text(ui_menu_page1_title, "Setting");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -192,8 +192,8 @@ void ui_event_rowsetting(lv_event_t * e)
         switch(key) {
         case LV_KEY_UP:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_set_hidden(ui_contpage3, true);
-                lv_obj_set_hidden(ui_lbltitle, true);
+                lv_obj_set_hidden(ui_menu_page1_window3, true);
+                lv_obj_set_hidden(ui_menu_page1_title, true);
                 show_menu_page1();
             }
             break;

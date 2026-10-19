@@ -29,16 +29,16 @@ ROE_S32 UiIpcHandleResponseGetMediaFileList(ROE_U8 * msgData)
         return ROE_FAILURE;
     }
 
-    UiMediaFileInfo * fileInfo[UI_MAX_MEDIA_FILE_NUM_ONE_PAGE];
+    UiMediaFileInfo * file_info[UI_MAX_MEDIA_FILE_NUM_ONE_PAGE];
     /* 处理获取媒体文件列表结果 */
     /* 解析变长文件列表数据；完整长度和 fileCount 已在接收层校验。 */
     ROE_U8 fileCount = result->fileCount;
-    ROE_U8 * fileDataPtr = result->fileData;
+    ROE_U8 * file_data_ptr = result->fileData;
     for(ROE_U8 i = 0; i < fileCount; i++) {
-        fileInfo[i] = (UiMediaFileInfo *)fileDataPtr;
-        fileDataPtr += sizeof(UiMediaFileInfo) + fileInfo[i]->nameLength;
+        file_info[i] = (UiMediaFileInfo *)file_data_ptr;
+        file_data_ptr += sizeof(UiMediaFileInfo) + file_info[i]->nameLength;
     }
-    play_list_display(result, fileInfo);
+    play_list_display(result, file_info);
     return ROE_SUCCESS;
 }
 
@@ -49,7 +49,7 @@ ROE_S32 UiIpcHandleResponseDeleteMediaFile(ROE_U8 * msgData)
     UiResponseDeleteMediaFile * result = (UiResponseDeleteMediaFile *)msgData;
     /* 处理媒体文件删除结果 */
     if(result->result == 0U) {
-        UiRequestGetMediaFileList getMediaFileList;
+        UiRequestGetMediaFileList get_media_file_list;
         ROE_U32 startIndex = 0;
         if(playlist_state.current_items == PLAYLIST_MEDIA_FIRST_INDEX + PLAYLIST_ACTION_ITEM_COUNT) {
             if(playlist_state.current_page_index > 1) {
@@ -59,9 +59,9 @@ ROE_S32 UiIpcHandleResponseDeleteMediaFile(ROE_U8 * msgData)
         if(playlist_state.current_page_index > 0) {
             startIndex = (ROE_U32)(playlist_state.current_page_index - 1) * UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
         }
-        play_media_list_request_init(&getMediaFileList, startIndex);
+        play_media_list_request_init(&get_media_file_list, startIndex);
         playlist_state.req_type = 1;
-        UiIpcSendGetMediaFileListRequest(global_parameters.sendMsgQueId, &getMediaFileList);
+        UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &get_media_file_list);
     } else {
         LV_LOG_WARN("[MEDIA][RSP] delete file failed result:%u", (unsigned)result->result);
         return ROE_FAILURE;
@@ -76,13 +76,13 @@ ROE_S32 UiIpcHandleResponsePlayMediaFile(ROE_U8 * msgData)
     UiResponsePlayMediaFile * result = (UiResponsePlayMediaFile *)msgData;
     /* 处理媒体文件播放结果 */
     if(result->result == 0U) {
-        if(keypad_group == NULL || ui_PlayBar == NULL) {
+        if(keypad_group == NULL || ui_play_bar_page == NULL) {
             LV_LOG_ERROR("[MEDIA][UI][DROP] playback controls are not initialized");
             return ROE_FAILURE;
         }
         ui_focus_group_clear();
-        ui_focus_group_add(ui_PlayBar);
-        lv_screen_load(ui_PlayBar);
+        ui_focus_group_add(ui_play_bar_page);
+        lv_screen_load(ui_play_bar_page);
     }
     else {
         LV_LOG_WARN("[MEDIA][RSP] play file failed result:%u", (unsigned)result->result);
@@ -107,16 +107,16 @@ ROE_S32 UiIpcHandleResponseStopMediaFilePlay(ROE_U8 * msgData)
     UiResponseStopMediaFilePlay * result = (UiResponseStopMediaFilePlay *)msgData;
     /* 处理退出媒体文件播放结果 */
     if(result->result == 0U) {
-        if(keypad_group == NULL || ui_ScrFileMgr == NULL) {
+        if(keypad_group == NULL || ui_file_mgr_page == NULL) {
             LV_LOG_ERROR("[MEDIA][UI][DROP] file-manager controls are not initialized");
             return ROE_FAILURE;
         }
         ui_focus_group_clear();
         for(uint32_t i = 0; i < playlist_state.current_items; i++) {
-            ui_focus_group_add(ui_PlayList[i]);
+            ui_focus_group_add(ui_playback_focus_list[i]);
         }
         play_list_focus_index(playlist_state.current_index);
-        lv_screen_load(ui_ScrFileMgr);
+        lv_screen_load(ui_file_mgr_page);
     }
     else {
         LV_LOG_WARN("[MEDIA][RSP] exit media play failed result:%u", (unsigned)result->result);

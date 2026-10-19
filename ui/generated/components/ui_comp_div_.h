@@ -15,7 +15,7 @@ extern "C" {
 // COMPONENT div_
 #define UI_COMP_DIV__DIV_ 0
 #define _UI_COMP_DIV__NUM 1
-lv_obj_t * ui_div__create(lv_obj_t * comp_parent);
+lv_obj_t * ui_divider_create(lv_obj_t * comp_parent);
 
 #ifdef __cplusplus
 } /*extern "C"*/

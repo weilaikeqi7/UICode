@@ -10,9 +10,9 @@
 #define YARDS_PER_METER 1.09361f
 #define METERS_PER_YARD 0.9144f
 
-float meterToYard(float meters);
+float meter_to_yard(float meters);
 
-float yardToMeter(float yards);
+float yard_to_meter(float yards);
 
 ROE_S32 UiIpcHandleNotificationInitialMagneticDeclination(ROE_U8 * msgData);
 

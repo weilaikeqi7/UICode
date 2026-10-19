@@ -10,14 +10,14 @@
 extern "C" {
 #endif
 
-// SCREEN: ui_PlayBar
-extern void ui_PlayBar_screen_init(void);
-extern void ui_PlayBar_screen_destroy(void);
-extern lv_obj_t * ui_PlayBar;
-extern lv_obj_t * ui_pplaybar;
-extern lv_obj_t * ui_iconprev;
-extern lv_obj_t * ui_iconstop;
-extern lv_obj_t * ui_iconnext;
+// SCREEN: ui_play_bar_page
+extern void ui_play_bar_page_screen_init(void);
+extern void ui_play_bar_page_screen_destroy(void);
+extern lv_obj_t * ui_play_bar_page;
+extern lv_obj_t * ui_play_bar_panel;
+extern lv_obj_t * ui_play_bar_prev;
+extern lv_obj_t * ui_play_bar_stop;
+extern lv_obj_t * ui_play_bar_next;
 // CUSTOM VARIABLES
 
 #ifdef __cplusplus

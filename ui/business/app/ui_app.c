@@ -15,7 +15,7 @@
 #include "menu_subpages.h"
 
 /* SquareLine 惯用的空动作对象（保留以兼容既有引用）。 */
-lv_obj_t * ui____initial_actions0;
+lv_obj_t * ui_initial_actions;
 
 /* 弹窗栈 + 弹窗描述符（原定义在生成文件中）。 */
 popup_stack_t g_popup_stack;
@@ -23,29 +23,29 @@ popup_desc_t g_popup_poweroff;
 popup_desc_t g_popup_self;
 
 void ui_app_link_popups(void)
-{    if(ui_poweroff != NULL) {
+{    if(ui_dialog_power_off != NULL) {
         lv_group_t * group = lv_group_create();
-        lv_group_add_obj(group, ui_comp_get_child(ui_poweroff, UI_COMP_DIALOGEG_DIALOGOK));
-        lv_group_add_obj(group, ui_comp_get_child(ui_poweroff, UI_COMP_DIALOGEG_DIALOGCANCEL));
-        g_popup_poweroff.root = ui_poweroff;
+        lv_group_add_obj(group, ui_comp_get_child(ui_dialog_power_off, UI_COMP_DIALOGEG_DIALOGOK));
+        lv_group_add_obj(group, ui_comp_get_child(ui_dialog_power_off, UI_COMP_DIALOGEG_DIALOGCANCEL));
+        g_popup_poweroff.root = ui_dialog_power_off;
         g_popup_poweroff.group = group;
-        g_popup_poweroff.default_focus = ui_comp_get_child(ui_poweroff, UI_COMP_DIALOGEG_DIALOGCANCEL);
+        g_popup_poweroff.default_focus = ui_comp_get_child(ui_dialog_power_off, UI_COMP_DIALOGEG_DIALOGCANCEL);
     }
 
-    if(ui_self != NULL) {
+    if(ui_self_check_page != NULL) {
         lv_group_t * group = lv_group_create();
-        lv_group_add_obj(group, ui_self_button_label);
-        g_popup_self.root = ui_self;
+        lv_group_add_obj(group, ui_self_check_confirm_label);
+        g_popup_self.root = ui_self_check_page;
         g_popup_self.group = group;
-        g_popup_self.default_focus = ui_self_button_label;
+        g_popup_self.default_focus = ui_self_check_confirm_label;
     }
 }
 
 /* 少数控件初值依赖业务数据，由业务层在构建后填充。 */
 static void ui_app_apply_initial_state(void)
 {
-    if(ui_bad_pixel_item2 != NULL) {
-        lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_item2, UI_COMP_MCITEM_MCP2P1L2),
+    if(ui_bad_pixel_threshold_row != NULL) {
+        lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L2),
                               "%u",
                               g_app.bad_point.threshold);
     }
@@ -67,8 +67,8 @@ void ui_init(void)
     popup_stack_init(&g_popup_stack, indev_keypad);
     /* The self-check page is also used as a notification-driven popup after
      * normal startup, so it must exist regardless of the boot argument. */
-    ui_self_screen_init();
-    ui_MainPage_screen_init();
+    ui_self_check_page_screen_init();
+    ui_main_page_screen_init();
     /* 顶层菜单由数据表构建（三页=同一列表的三个窗口）。 */
     menu_top_build();
     /* 子菜单行统一构建（必须在 add_event_of_menu 之前：分划板距离条目要排在
@@ -79,16 +79,16 @@ void ui_init(void)
     /* 依赖业务数据的控件初值（原先写在生成代码里）。 */
     ui_app_apply_initial_state();
     ui_attitude_scale_init();
-    ui_ScrFileMgr_screen_init();
-    ui_PlayBar_screen_init();
-    ui_Temp_screen_init();
+    ui_file_mgr_page_screen_init();
+    ui_play_bar_page_screen_init();
+    ui_temp_page_screen_init();
     timer_init();
     add_event_of_menu();
-    ui____initial_actions0 = lv_obj_create(NULL);
+    ui_initial_actions = lv_obj_create(NULL);
     if(app_args.self_pass_index == 1) {
-        lv_disp_load_scr(ui_self);
+        lv_disp_load_scr(ui_self_check_page);
     } else {
-        lv_disp_load_scr(ui_MainPage);
+        lv_disp_load_scr(ui_main_page);
     }
 #if defined(_WIN32) || defined(_WIN64)
     lv_obj_set_style_bg_color(lv_layer_bottom(), lv_color_hex(0x323232), LV_PART_MAIN);
@@ -116,11 +116,11 @@ void ui_destroy(void)
     reticle_distance_mgr_clear_all();
     lv_port_indev_deinit();
 
-    ui_self_screen_destroy();
-    ui_MainPage_screen_destroy();
-    ui_ScrFileMgr_screen_destroy();
-    ui_PlayBar_screen_destroy();
-    ui_Temp_screen_destroy();
+    ui_self_check_page_screen_destroy();
+    ui_main_page_screen_destroy();
+    ui_file_mgr_page_screen_destroy();
+    ui_play_bar_page_screen_destroy();
+    ui_temp_page_screen_destroy();
     ui_font_deinit();
 
     g_popup_poweroff.root = NULL;

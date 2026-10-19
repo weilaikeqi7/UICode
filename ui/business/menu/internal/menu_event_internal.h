@@ -24,168 +24,168 @@ void switch_distance_label_unit(lv_obj_t * label, target_unit_t target_unit);
 
 void restore_declination(void);
 
-void ui_event_rowlrf(lv_event_t * e);
+void ui_event_top_row_lrf(lv_event_t * e);
 
-void ui_event_rowreticle(lv_event_t * e);
+void ui_event_top_row_reticle(lv_event_t * e);
 
-void ui_event_rowballistic(lv_event_t * e);
+void ui_event_top_row_ballistic(lv_event_t * e);
 
-void ui_event_rowstandby(lv_event_t * e);
+void ui_event_top_row_standby(lv_event_t * e);
 
-void ui_event_rowcompasscalibration(lv_event_t * e);
+void ui_event_top_row_compass_calib(lv_event_t * e);
 
-void ui_event_rowdeadpixel(lv_event_t * e);
+void ui_event_top_row_bad_pixel(lv_event_t * e);
 
-void ui_event_rowstatusbar(lv_event_t * e);
+void ui_event_top_row_status_bar(lv_event_t * e);
 
-void ui_event_rowdeletefile(lv_event_t * e);
+void ui_event_top_row_playback(lv_event_t * e);
 
-void ui_event_rowsetting(lv_event_t * e);
+void ui_event_top_row_settings(lv_event_t * e);
 
-void ui_event_menu1row4(lv_event_t * e);
+void ui_event_lrf_unit(lv_event_t * e);
 
-void ui_event_rowmic(lv_event_t * e);
+void ui_event_top_row_microphone(lv_event_t * e);
 
-void ui_event_rowrav(lv_event_t * e);
+void ui_event_top_row_rav(lv_event_t * e);
 
-void ui_event_rowswitch1(lv_event_t * e);
+void ui_event_standby_switch(lv_event_t * e);
 
-void ui_event_rowitem1(lv_event_t * e);
+void ui_event_standby_time(lv_event_t * e);
 
-void ui_event_rowimagemode(lv_event_t * e);
+void ui_event_top_row_image_mode(lv_event_t * e);
 
-void ui_event_rowbrightness(lv_event_t * e);
+void ui_event_top_row_brightness(lv_event_t * e);
 
-void ui_event_rowcontrast(lv_event_t * e);
+void ui_event_top_row_contrast(lv_event_t * e);
 
-void ui_event_rowsharpness(lv_event_t * e);
+void ui_event_top_row_sharpness(lv_event_t * e);
 
-void ui_event_rowexpansion(lv_event_t * e);
+void ui_event_top_row_extend(lv_event_t * e);
 
-void ui_event_rowpip(lv_event_t * e);
+void ui_event_top_row_pip(lv_event_t * e);
 
-void ui_event_menu1row1(lv_event_t * e);
+void ui_event_lrf_switch(lv_event_t * e);
 
-void ui_event_menu1row2(lv_event_t * e);
+void ui_event_lrf_single_measure(lv_event_t * e);
 
-void ui_event_menu1row3(lv_event_t * e);
+void ui_event_lrf_continuous_measure(lv_event_t * e);
 
-void ui_event_menu1row5(lv_event_t * e);
+void ui_event_lrf_return(lv_event_t * e);
 
-void ui_event_rowitem21(lv_event_t * e);
+void ui_event_image_mode_white_hot(lv_event_t * e);
 
-void ui_event_rowitem22(lv_event_t * e);
+void ui_event_image_mode_black_hot(lv_event_t * e);
 
-void ui_event_rowitem23(lv_event_t * e);
+void ui_event_image_mode_iron_red(lv_event_t * e);
 
-void ui_event_rowitem24(lv_event_t * e);
+void ui_event_image_mode_desert_yellow(lv_event_t * e);
 
-void ui_event_rowitem25(lv_event_t * e);
+void ui_event_image_mode_green_hot(lv_event_t * e);
 
-void ui_event_rowitem26(lv_event_t * e);
+void ui_event_image_mode_red_hot(lv_event_t * e);
 
-void ui_event_rowitem27(lv_event_t * e);
+void ui_event_image_mode_highlight(lv_event_t * e);
 
-void ui_event_rowitem28(lv_event_t * e);
+void ui_event_image_mode_outline(lv_event_t * e);
 
-void ui_event_rowitem29(lv_event_t * e);
+void ui_event_image_mode_return(lv_event_t * e);
 
-void ui_event_rowwifi(lv_event_t * e);
+void ui_event_top_row_wifi(lv_event_t * e);
 
-void ui_event_rowtilt(lv_event_t * e);
+void ui_event_top_row_tilt(lv_event_t * e);
 
-void ui_event_rowcompass(lv_event_t * e);
+void ui_event_top_row_compass(lv_event_t * e);
 
-void ui_event_rowitem2(lv_event_t * e);
+void ui_event_standby_return(lv_event_t * e);
 
-void ui_event_rowitem3(lv_event_t * e);
+void ui_event_compass_calib_start(lv_event_t * e);
 
-void ui_event_rowitem4(lv_event_t * e);
+void ui_event_compass_calib_declination(lv_event_t * e);
 
-void ui_event_rowitem5(lv_event_t * e);
+void ui_event_compass_calib_return(lv_event_t * e);
 
-void ui_event_num1(lv_event_t * e);
+void ui_event_number_input_digit1(lv_event_t * e);
 
-void ui_event_num2(lv_event_t * e);
+void ui_event_number_input_digit2(lv_event_t * e);
 
-void ui_event_num3(lv_event_t * e);
+void ui_event_number_input_digit3(lv_event_t * e);
 
-void ui_event_num4(lv_event_t * e);
+void ui_event_number_input_digit4(lv_event_t * e);
 
-void ui_event_num5(lv_event_t * e);
+void ui_event_number_input_digit5(lv_event_t * e);
 
-void ui_event_num6(lv_event_t * e);
+void ui_event_number_input_digit6(lv_event_t * e);
 
-void ui_event_rowitemOK(lv_event_t * e);
+void ui_event_number_input_ok(lv_event_t * e);
 
-void ui_event_rowitemCANCEL(lv_event_t * e);
+void ui_event_number_input_cancel(lv_event_t * e);
 
-void ui_event_settingrow1(lv_event_t * e);
+void ui_event_settings_date(lv_event_t * e);
 
-void ui_event_settingrow2(lv_event_t * e);
+void ui_event_settings_time(lv_event_t * e);
 
-void ui_event_settingrow3(lv_event_t * e);
+void ui_event_settings_language(lv_event_t * e);
 
-void ui_event_settingrow4(lv_event_t * e);
+void ui_event_settings_factory_reset(lv_event_t * e);
 
-void ui_event_settingrow5(lv_event_t * e);
+void ui_event_settings_system_info(lv_event_t * e);
 
-void ui_event_settingrow6(lv_event_t * e);
+void ui_event_settings_format_sd(lv_event_t * e);
 
-int is_leap_year(int y);
+int is_leap_year(int year);
 
-int days_in_month(int y, int m);
+int days_in_month(int year, int month);
 
-void ui_event_rowitemyear(lv_event_t * e);
+void ui_event_date_year(lv_event_t * e);
 
-void ui_event_rowitemmonth(lv_event_t * e);
+void ui_event_date_month(lv_event_t * e);
 
-void ui_event_rowitemday(lv_event_t * e);
+void ui_event_date_day(lv_event_t * e);
 
-void ui_event_rowitemback(lv_event_t * e);
+void ui_event_date_confirm(lv_event_t * e);
 
-void ui_event_rowitemhour(lv_event_t * e);
+void ui_event_time_hour(lv_event_t * e);
 
-void ui_event_rowitemmin(lv_event_t * e);
+void ui_event_time_minute(lv_event_t * e);
 
-void ui_event_rowitemtimeback(lv_event_t * e);
+void ui_event_time_confirm(lv_event_t * e);
 
-void ui_event_resetOK(lv_event_t * e);
+void ui_event_dialog_factory_reset_ok(lv_event_t * e);
 
-void ui_event_resetCANCEL(lv_event_t * e);
+void ui_event_dialog_factory_reset_cancel(lv_event_t * e);
 
-void ui_event_infoOK(lv_event_t * e);
+void ui_event_dialog_info_ok(lv_event_t * e);
 
-void ui_event_DialogFormattingSdOk(lv_event_t * e);
+void ui_event_dialog_format_sd_ok(lv_event_t * e);
 
-void ui_event_DialogFormattingSdCancel(lv_event_t * e);
+void ui_event_dialog_format_sd_cancel(lv_event_t * e);
 
-void ui_event_powerOffOK(lv_event_t * e);
+void ui_event_dialog_power_off_ok(lv_event_t * e);
 
-void ui_event_powerOffCancel(lv_event_t * e);
+void ui_event_dialog_power_off_cancel(lv_event_t * e);
 
-void ui_event_self_button(lv_event_t * e);
+void ui_event_self_check_confirm(lv_event_t * e);
 
-void ui_event_bad_pixel(lv_event_t * e);
+void ui_event_bad_pixel_open(lv_event_t * e);
 
-void ui_event_pixel_return(lv_event_t * e);
+void ui_event_bad_pixel_menu_return(lv_event_t * e);
 
-void ui_event_pixel_item2(lv_event_t * e);
+void ui_event_bad_pixel_threshold(lv_event_t * e);
 
-void ui_event_pixel_item3(lv_event_t * e);
+void ui_event_bad_pixel_clear(lv_event_t * e);
 
-void ui_event_pixel_item4(lv_event_t * e);
+void ui_event_bad_pixel_restore(lv_event_t * e);
 
-void ui_event_pixel_item5(lv_event_t * e);
+void ui_event_bad_pixel_save(lv_event_t * e);
 
-void ui_event_pixel_item6(lv_event_t * e);
+void ui_event_bad_pixel_return(lv_event_t * e);
 
-void ui_event_CompassStart(lv_event_t * e);
+void ui_event_compass_start(lv_event_t * e);
 
-void ui_event_CompassCancel(lv_event_t * e);
+void ui_event_compass_cancel(lv_event_t * e);
 
-void ui_event_DialogPixelClearOk(lv_event_t * e);
+void ui_event_dialog_pixel_clear_ok(lv_event_t * e);
 
-void ui_event_DialogPixelClearCancel(lv_event_t * e);
+void ui_event_dialog_pixel_clear_cancel(lv_event_t * e);
 
 #endif

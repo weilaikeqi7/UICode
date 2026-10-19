@@ -49,36 +49,36 @@ uint8_t proto_idx_to_ui(ROE_U8 idx1)
  */
 
 /* 根据距离条目下标计算所在页：第一页 2 条，后续页每页 10 条。 */
-static uint8_t dist_page_from_idx(uint8_t idx)
+static uint8_t dist_page_from_idx(uint8_t entry_idx)
 {
-    if(idx < RETICLE_DIST_FIRST_PAGE) return 0;
-    return (uint8_t)(1 + ((idx - RETICLE_DIST_FIRST_PAGE) / RETICLE_DIST_OTHER_PAGE));
+    if(entry_idx < RETICLE_DIST_FIRST_PAGE) return 0;
+    return (uint8_t)(1 + ((entry_idx - RETICLE_DIST_FIRST_PAGE) / RETICLE_DIST_OTHER_PAGE));
 }
 
-static bool obj_is_level2_fixed_row(lv_obj_t * obj)
+static bool obj_is_level2_fixed_row(lv_obj_t * row_obj)
 {
-    return obj == ui_reticlerow1 || obj == ui_reticlerow2 || obj == ui_reticlerow3 || obj == ui_reticlerow4 ||
-           obj == ui_reticlerow5 || obj == ui_reticlerow6 || obj == ui_reticlerow7 || obj == ui_reticlerow8;
+    return row_obj == ui_reticle_row_visible || row_obj == ui_reticle_row_rotate || row_obj == ui_reticle_row_profile || row_obj == ui_reticle_row_style ||
+           row_obj == ui_reticle_row_color || row_obj == ui_reticle_row_reset || row_obj == ui_reticle_row_add_distance || row_obj == ui_reticle_row_save;
 }
 
-static bool obj_is_level3_row(lv_obj_t * obj)
+static bool obj_is_level3_row(lv_obj_t * row_obj)
 {
-    return obj == ui_distancerow1 || obj == ui_distancerow2 || obj == ui_distancerow3 || obj == ui_distancerow4;
+    return row_obj == ui_distance_row_calibration || row_obj == ui_distance_row_set_primary || row_obj == ui_distance_row_modify || row_obj == ui_distance_row_delete;
 }
 
-static bool obj_is_level4_row(lv_obj_t * obj)
+static bool obj_is_level4_row(lv_obj_t * row_obj)
 {
-    return obj == ui_calibrationrow1 || obj == ui_calibrationrow2 || obj == ui_calibrationrow3 ||
-           obj == ui_calibrationrow4 || obj == ui_calibrationrow5;
+    return row_obj == ui_calibration_row_zero_x || row_obj == ui_calibration_row_zero_y || row_obj == ui_calibration_row_zero_clear ||
+           row_obj == ui_calibration_row_digital_zoom || row_obj == ui_calibration_row_freeze;
 }
 
 /* 清理分划板相关 USER_1 编辑态。
  * USER_1 只表示“当前正在编辑的业务对象”，不等同于普通焦点。 */
 void clear_reticle_edit_states(void)
 {
-    lv_obj_t * rows[] = {ui_reticlerow3, ui_reticlerow4, ui_reticlerow5, ui_reticlerow7, ui_reticlerow8,
-                         ui_distancerow1, ui_distancerow3, ui_calibrationrow1, ui_calibrationrow2, ui_calibrationrow3,
-                         ui_calibrationrow4};
+    lv_obj_t * rows[] = {ui_reticle_row_profile, ui_reticle_row_style, ui_reticle_row_color, ui_reticle_row_add_distance, ui_reticle_row_save,
+                         ui_distance_row_calibration, ui_distance_row_modify, ui_calibration_row_zero_x, ui_calibration_row_zero_y, ui_calibration_row_zero_clear,
+                         ui_calibration_row_digital_zoom};
 
     for(uint8_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
         if(rows[i])
@@ -86,9 +86,9 @@ void clear_reticle_edit_states(void)
     }
 
     for(uint8_t i = 0; i < reticle_distance_mgr_count(); i++) {
-        lv_obj_t * obj = reticle_distance_mgr_obj(i);
-        if(obj)
-            lv_obj_clear_state(obj, LV_STATE_USER_1);
+        lv_obj_t * row_obj = reticle_distance_mgr_obj(i);
+        if(row_obj)
+            lv_obj_clear_state(row_obj, LV_STATE_USER_1);
     }
 }
 
@@ -133,16 +133,16 @@ uint8_t reticle_feature_consume_dist_op(void)
     return op_type;
 }
 
-void reticle_feature_wait_show_level3_on_dist_rsp(bool en)
+void reticle_feature_wait_show_level3_on_dist_rsp(bool enable)
 {
-    s_wait_show_level3_after_dist_rsp = en;
+    s_wait_show_level3_after_dist_rsp = enable;
 }
 
 bool reticle_feature_consume_wait_show_level3_on_dist_rsp(void)
 {
-    bool en = s_wait_show_level3_after_dist_rsp;
+    bool enable = s_wait_show_level3_after_dist_rsp;
     s_wait_show_level3_after_dist_rsp = false;
-    return en;
+    return enable;
 }
 
 
@@ -162,27 +162,27 @@ void reticle_feature_sync_selected_to_active_tag(void)
 }
 
 
-void reticle_feature_focus_distance_level2(uint8_t idx)
+void reticle_feature_focus_distance_level2(uint8_t entry_idx)
 {
     if(!s_opened) return;
-    if(lv_obj_is_hidden(ui_contmenureticle)) return;
+    if(lv_obj_is_hidden(ui_menu_reticle)) return;
 
-    uint8_t cnt = reticle_distance_mgr_count();
-    if(cnt == 0) {
+    uint8_t dist_count = reticle_distance_mgr_count();
+    if(dist_count == 0) {
         s_dist_page = 0;
         focus_level2_reticle();
-        ui_focus_group_focus(ui_reticlerow7);
+        ui_focus_group_focus(ui_reticle_row_add_distance);
         return;
     }
 
-    if(idx >= cnt) idx = (uint8_t)(cnt - 1);
-    reticle_distance_mgr_set_selected(idx);
+    if(entry_idx >= dist_count) entry_idx = (uint8_t)(dist_count - 1);
+    reticle_distance_mgr_set_selected(entry_idx);
     s_active_dist_tag_idx = reticle_distance_mgr_get_selected_tag();
-    s_dist_page = dist_page_from_idx(idx);
+    s_dist_page = dist_page_from_idx(entry_idx);
 
     focus_level2_reticle();
-    lv_obj_t * obj = reticle_distance_mgr_obj(idx);
-    ui_focus_group_focus(obj);
+    lv_obj_t * row_obj = reticle_distance_mgr_obj(entry_idx);
+    ui_focus_group_focus(row_obj);
 }
 
 void reticle_feature_focus_selected_distance_level2(void)
@@ -194,8 +194,8 @@ uint8_t dist_pages(uint8_t dist_cnt)
 {
     if(dist_cnt <= RETICLE_DIST_FIRST_PAGE) return 1;
     uint8_t remain = (uint8_t)(dist_cnt - RETICLE_DIST_FIRST_PAGE);
-    uint8_t p = (uint8_t)((remain + RETICLE_DIST_OTHER_PAGE - 1) / RETICLE_DIST_OTHER_PAGE);
-    return (uint8_t)(1 + (p ? p : 1));
+    uint8_t extra_pages = (uint8_t)((remain + RETICLE_DIST_OTHER_PAGE - 1) / RETICLE_DIST_OTHER_PAGE);
+    return (uint8_t)(1 + (extra_pages ? extra_pages : 1));
 }
 
 void dist_page_range(uint8_t page, uint8_t dist_cnt, uint8_t * start, uint8_t * show_n)
@@ -205,26 +205,26 @@ void dist_page_range(uint8_t page, uint8_t dist_cnt, uint8_t * start, uint8_t * 
         *show_n = (dist_cnt < RETICLE_DIST_FIRST_PAGE) ? dist_cnt : RETICLE_DIST_FIRST_PAGE;
         return;
     }
-    uint8_t s = (uint8_t)(RETICLE_DIST_FIRST_PAGE + (page - 1) * RETICLE_DIST_OTHER_PAGE);
-    *start = s;
-    if(s >= dist_cnt) {
+    uint8_t page_start = (uint8_t)(RETICLE_DIST_FIRST_PAGE + (page - 1) * RETICLE_DIST_OTHER_PAGE);
+    *start = page_start;
+    if(page_start >= dist_cnt) {
         *show_n = 0;
         return;
     }
-    uint8_t left = (uint8_t)(dist_cnt - s);
+    uint8_t left = (uint8_t)(dist_cnt - page_start);
     *show_n = (left < RETICLE_DIST_OTHER_PAGE) ? left : RETICLE_DIST_OTHER_PAGE;
 }
 
 void level2_set_fixed_rows_hidden(bool hide)
 {
-    lv_obj_t * rows[] = {ui_reticlerow1,
-                         ui_reticlerow2,
-                         ui_reticlerow3,
-                         ui_reticlerow4,
-                         ui_reticlerow5,
-                         ui_reticlerow6,
-                         ui_reticlerow7,
-                         ui_reticlerow8};
+    lv_obj_t * rows[] = {ui_reticle_row_visible,
+                         ui_reticle_row_rotate,
+                         ui_reticle_row_profile,
+                         ui_reticle_row_style,
+                         ui_reticle_row_color,
+                         ui_reticle_row_reset,
+                         ui_reticle_row_add_distance,
+                         ui_reticle_row_save};
     for(uint8_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
         if(hide)
             lv_obj_set_hidden(rows[i], true);
@@ -235,13 +235,13 @@ void level2_set_fixed_rows_hidden(bool hide)
 
 static void apply_level2_page_visibility_only(void)
 {
-    uint8_t cnt = reticle_distance_mgr_count();
-    uint8_t pages = dist_pages(cnt);
+    uint8_t dist_count = reticle_distance_mgr_count();
+    uint8_t pages = dist_pages(dist_count);
     if(pages == 0) pages = 1;
     if(s_dist_page >= pages) s_dist_page = (uint8_t)(pages - 1);
 
     uint8_t start = 0, show_n = 0;
-    dist_page_range(s_dist_page, cnt, &start, &show_n);
+    dist_page_range(s_dist_page, dist_count, &start, &show_n);
     if(s_dist_page == 0)
         level2_set_fixed_rows_hidden(false);
     else
@@ -251,9 +251,9 @@ static void apply_level2_page_visibility_only(void)
 
 void hide_all_submenus(void)
 {
-    lv_obj_set_hidden(ui_contmenureticle, true);
-    lv_obj_set_hidden(ui_contmenudistance, true);
-    lv_obj_set_hidden(ui_contmenucalibration, true);
+    lv_obj_set_hidden(ui_menu_reticle, true);
+    lv_obj_set_hidden(ui_menu_distance, true);
+    lv_obj_set_hidden(ui_menu_calibration, true);
 }
 
 void focus_page2_main_only(void)
@@ -275,21 +275,21 @@ void focus_level2_reticle(void)
      * 即使 Show=OFF，也允许操作下面所有选项。
      * 因此：不再根据 cfg->visible 禁用/隐藏后续行和距离条目。
      */
-    uint8_t cnt = reticle_distance_mgr_count();
-    uint8_t pages = dist_pages(cnt);
+    uint8_t dist_count = reticle_distance_mgr_count();
+    uint8_t pages = dist_pages(dist_count);
     if(pages == 0) pages = 1;
     if(s_dist_page >= pages) s_dist_page = (uint8_t)(pages - 1);
 
     uint8_t start = 0, show_n = 0;
-    dist_page_range(s_dist_page, cnt, &start, &show_n);
+    dist_page_range(s_dist_page, dist_count, &start, &show_n);
 
     /* Page0 显示固定 8 项；Page1.. 仅显示距离 */
     if(s_dist_page == 0) {
         level2_set_fixed_rows_hidden(false);
 
         lv_obj_t * fixed_rows[] = {
-            ui_reticlerow1, ui_reticlerow2, ui_reticlerow3, ui_reticlerow4,
-            ui_reticlerow5, ui_reticlerow6, ui_reticlerow7, ui_reticlerow8,
+            ui_reticle_row_visible, ui_reticle_row_rotate, ui_reticle_row_profile, ui_reticle_row_style,
+            ui_reticle_row_color, ui_reticle_row_reset, ui_reticle_row_add_distance, ui_reticle_row_save,
         };
         for(uint32_t i = 0; i < sizeof(fixed_rows) / sizeof(fixed_rows[0]); i++) {
             ui_focus_group_add(fixed_rows[i]);
@@ -305,32 +305,32 @@ void focus_level2_reticle(void)
     }
 
     /* 切页/重载后二级距离区域回到顶部，避免最后一条偶发被滚出可视区。 */
-    lv_obj_update_layout(ui_contpagereticle);
-    lv_obj_scroll_to_y(ui_contpagereticle, 0, LV_ANIM_OFF);
+    lv_obj_update_layout(ui_menu_reticle_rows);
+    lv_obj_scroll_to_y(ui_menu_reticle_rows, 0, LV_ANIM_OFF);
 }
 
 void focus_level3_distance(void)
 {
-    lv_obj_t * objects[] = {ui_distancerow1, ui_distancerow2, ui_distancerow3, ui_distancerow4};
+    lv_obj_t * objects[] = {ui_distance_row_calibration, ui_distance_row_set_primary, ui_distance_row_modify, ui_distance_row_delete};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void focus_level4_calibration(void)
 {
     lv_obj_t * objects[] = {
-        ui_calibrationrow1, ui_calibrationrow2, ui_calibrationrow3,
-        ui_calibrationrow4, ui_calibrationrow5,
+        ui_calibration_row_zero_x, ui_calibration_row_zero_y, ui_calibration_row_zero_clear,
+        ui_calibration_row_digital_zoom, ui_calibration_row_freeze,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
-void ui_set_rowlabel_value(lv_obj_t * rowlabel, const char * fmt, int v)
+void ui_set_rowlabel_value(lv_obj_t * rowlabel, const char * fmt, int value)
 {
     if(rowlabel == NULL || fmt == NULL) return;
 
     lv_obj_t * label = ui_comp_get_child(rowlabel, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1);
     if(label != NULL) {
-        lv_label_set_text_fmt(label, fmt, v);
+        lv_label_set_text_fmt(label, fmt, value);
     }
 }
 
@@ -338,15 +338,15 @@ void ui_set_rowswitch_checked(lv_obj_t * rowswitch, bool checked)
 {
     if(rowswitch == NULL) return;
 
-    lv_obj_t * sw = ui_comp_get_child(rowswitch, UI_COMP_ROWSWITCH_CONTPILL_SWITCH);
-    if(sw == NULL) return;
+    lv_obj_t * switch_obj = ui_comp_get_child(rowswitch, UI_COMP_ROWSWITCH_CONTPILL_SWITCH);
+    if(switch_obj == NULL) return;
 
     if(checked) {
-        lv_obj_add_state(sw, LV_STATE_CHECKED);
-        lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
+        lv_obj_add_state(switch_obj, LV_STATE_CHECKED);
+        lv_obj_send_event(switch_obj, LV_EVENT_VALUE_CHANGED, NULL);
     } else {
-        lv_obj_clear_state(sw, LV_STATE_CHECKED);
-        lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
+        lv_obj_clear_state(switch_obj, LV_STATE_CHECKED);
+        lv_obj_send_event(switch_obj, LV_EVENT_VALUE_CHANGED, NULL);
     }
 }
 
@@ -354,8 +354,8 @@ void ui_set_rowswitch_checked(lv_obj_t * rowswitch, bool checked)
  * 现在底层已经负责排序和默认索引更新，这个同步更多用于退出菜单前兜底保存当前 UI 状态。 */
 void sync_distance_mgr_to_model(void)
 {
-    reticle_gun_cfg_t * gc = reticle_model_cur_gun_cfg();
-    reticle_distance_mgr_save_to_cfg(gc);
+    reticle_gun_cfg_t * gun_cfg = reticle_model_cur_gun_cfg();
+    reticle_distance_mgr_save_to_cfg(gun_cfg);
 }
 
 void load_global_cfg_to_ui(void)
@@ -363,8 +363,8 @@ void load_global_cfg_to_ui(void)
     reticle_cfg_t * cfg = reticle_model_cfg();
     if(!cfg) return;
 
-    ui_set_rowswitch_checked(ui_reticlerow1, cfg->visible);
-    ui_set_rowswitch_checked(ui_reticlerow2, cfg->rotate);
+    ui_set_rowswitch_checked(ui_reticle_row_visible, cfg->visible);
+    ui_set_rowswitch_checked(ui_reticle_row_rotate, cfg->rotate);
 }
 
 /*
@@ -375,16 +375,16 @@ void load_global_cfg_to_ui(void)
  * 距离列表顺序直接使用模型当前顺序，不再本地二次排序。 */
 void load_gun_cfg_to_ui(void)
 {
-    reticle_gun_cfg_t * gc = reticle_model_cur_gun_cfg();
+    reticle_gun_cfg_t * gun_cfg = reticle_model_cur_gun_cfg();
 
     // 2级固定行：枪型相关数值
-    ui_set_rowlabel_value(ui_reticlerow3, "G%d", (int)(reticle_model_get_cur_gun() + 1));
-    lv_label_set_text_fmt(ui_imggun, "G%d", reticle_model_get_cur_gun() + 1);
-    ui_set_rowlabel_value(ui_reticlerow4, "S%d", (int)gc->style);
-    ui_set_rowlabel_value(ui_reticlerow5, "C%d", (int)gc->color);
-    lv_label_set_text_fmt(ui_labeldistance, "%d", gc->items[gc->default_idx].dist);
+    ui_set_rowlabel_value(ui_reticle_row_profile, "G%d", (int)(reticle_model_get_cur_gun() + 1));
+    lv_label_set_text_fmt(ui_status_gun_label, "G%d", reticle_model_get_cur_gun() + 1);
+    ui_set_rowlabel_value(ui_reticle_row_style, "S%d", (int)gun_cfg->style);
+    ui_set_rowlabel_value(ui_reticle_row_color, "C%d", (int)gun_cfg->color);
+    lv_label_set_text_fmt(ui_status_distance_label, "%d", gun_cfg->items[gun_cfg->default_idx].dist);
     // 绑定距离列表
-    reticle_distance_mgr_load_from_cfg(gc, ev_distance_item); // 事件回调稍后统一绑定（见 bind_events）
+    reticle_distance_mgr_load_from_cfg(gun_cfg, ev_distance_item); // 事件回调稍后统一绑定（见 bind_events）
     reticle_distance_mgr_set_selected_by_tag(s_active_dist_tag_idx);
     // 注意：load_from_cfg 会把 primary icon、selected style 都刷好
 }
@@ -398,7 +398,7 @@ void send_reticle_common_req(int show, int rotate, int brightness, int ballistic
         .brightnessBall = (ROE_S8)brightness,
         .ballisticSolve = (ROE_S8)ballistic,
     };
-    UiIpcSendSetReticleCommonConfigRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendSetReticleCommonConfigRequest(global_parameters.send_msg_queue_id, &req);
 }
 
 /* 查询当前枪型完整配置（3.62）。
@@ -411,7 +411,7 @@ void send_query_current_gun(void)
         .opType = 0,
     };
     reticle_feature_note_weapon_mark_op(req.opType);
-    UiIpcSendWeaponMarkConfigOperateRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendWeaponMarkConfigOperateRequest(global_parameters.send_msg_queue_id, &req);
 }
 
 /* 查询当前活动距离标签详情（3.66 opType=0）。
@@ -427,7 +427,7 @@ void send_query_selected_distance(void)
         .syncMoveReticle = 0,
     };
     reticle_feature_note_dist_op(req.opType);
-    UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.send_msg_queue_id, &req);
 }
 
 void send_move_req(ROE_S8 moveDir)
@@ -438,7 +438,7 @@ void send_move_req(ROE_S8 moveDir)
         .distanceIndex = ui_idx_to_proto(s_active_dist_tag_idx),
         .moveDir = moveDir,
     };
-    UiIpcSendWeaponSetShootPositionRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendWeaponSetShootPositionRequest(global_parameters.send_msg_queue_id, &req);
 }
 
 void send_zero_req(ROE_U8 zeroType)
@@ -449,7 +449,7 @@ void send_zero_req(ROE_U8 zeroType)
         .distanceIndex = ui_idx_to_proto(s_active_dist_tag_idx),
         .zeroType = zeroType,
     };
-    UiIpcSendWeaponSetShootZeroRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendWeaponSetShootZeroRequest(global_parameters.send_msg_queue_id, &req);
 }
 
 void reticle_feature_init(void)
@@ -457,8 +457,8 @@ void reticle_feature_init(void)
     hide_all_submenus();
 
     // 确保弹框隐藏
-    lv_obj_set_hidden(ui_savereticle, true);
-    lv_obj_set_hidden(ui_savechanges, true);
+    lv_obj_set_hidden(ui_dialog_save_reticle, true);
+    lv_obj_set_hidden(ui_dialog_save_changes, true);
 
     ensure_zero_dialog();
 
@@ -485,11 +485,11 @@ void reticle_feature_bind_events(void)
      * 此处不再重复注册。动态距离条目（distancelabel）仍在其创建处绑定。 */
 
     // dialog：Save/Exit/Zero
-    lv_obj_add_event_cb(dialog_ok(ui_savereticle), ev_dialog_button, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(dialog_cancel(ui_savereticle), ev_dialog_button, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(dialog_ok(ui_dialog_save_reticle), ev_dialog_button, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(dialog_cancel(ui_dialog_save_reticle), ev_dialog_button, LV_EVENT_ALL, NULL);
 
-    lv_obj_add_event_cb(dialog_ok(ui_savechanges), ev_dialog_button, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(dialog_cancel(ui_savechanges), ev_dialog_button, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(dialog_ok(ui_dialog_save_changes), ev_dialog_button, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(dialog_cancel(ui_dialog_save_changes), ev_dialog_button, LV_EVENT_ALL, NULL);
 
     if(s_dlg_zero) {
         lv_obj_add_event_cb(dialog_ok(s_dlg_zero), ev_dialog_button, LV_EVENT_ALL, NULL);
@@ -501,10 +501,10 @@ void reticle_feature_reload_from_model(void)
 {
     if(!s_opened) return;
 
-    bool level4_visible = !lv_obj_is_hidden(ui_contmenucalibration);
-    bool level3_visible = !level4_visible && !lv_obj_is_hidden(ui_contmenudistance);
+    bool level4_visible = !lv_obj_is_hidden(ui_menu_calibration);
+    bool level3_visible = !level4_visible && !lv_obj_is_hidden(ui_menu_distance);
     bool level2_visible = !level4_visible && !level3_visible && !
-                          lv_obj_is_hidden(ui_contmenureticle);
+                          lv_obj_is_hidden(ui_menu_reticle);
 
     lv_obj_t * focused = lv_group_get_focused(keypad_group);
     bool focused_had_user1 = focused ? lv_obj_has_state(focused, LV_STATE_USER_1) : false;
@@ -515,13 +515,13 @@ void reticle_feature_reload_from_model(void)
     load_global_cfg_to_ui();
     load_gun_cfg_to_ui();
 
-    uint8_t cnt = reticle_distance_mgr_count();
-    if(cnt > 0) {
+    uint8_t dist_count = reticle_distance_mgr_count();
+    if(dist_count > 0) {
         int active_idx = reticle_distance_mgr_find_idx_by_tag(active_tag);
         if(active_idx >= 0)
             reticle_distance_mgr_set_selected((uint8_t)active_idx);
         else {
-            if(selected_idx >= cnt) selected_idx = (uint8_t)(cnt - 1);
+            if(selected_idx >= dist_count) selected_idx = (uint8_t)(dist_count - 1);
             reticle_distance_mgr_set_selected(selected_idx);
             s_active_dist_tag_idx = reticle_distance_mgr_get_selected_tag();
         }
@@ -538,7 +538,7 @@ void reticle_feature_reload_from_model(void)
             ui_focus_group_focus(focused);
             if(focused_had_user1) lv_obj_add_state(focused, LV_STATE_USER_1);
         } else
-            ui_focus_group_focus(ui_calibrationrow1);
+            ui_focus_group_focus(ui_calibration_row_zero_x);
         return;
     }
 
@@ -552,7 +552,7 @@ void reticle_feature_reload_from_model(void)
             ui_focus_group_focus(focused);
             if(focused_had_user1) lv_obj_add_state(focused, LV_STATE_USER_1);
         } else
-            ui_focus_group_focus(ui_distancerow1);
+            ui_focus_group_focus(ui_distance_row_calibration);
         return;
     }
 
@@ -572,7 +572,7 @@ void reticle_feature_reload_from_model(void)
             ui_focus_group_focus(focused);
             if(focused_had_user1) lv_obj_add_state(focused, LV_STATE_USER_1);
         } else
-            ui_focus_group_focus(ui_reticlerow1);
+            ui_focus_group_focus(ui_reticle_row_visible);
     }
 }
 
@@ -586,13 +586,13 @@ void reticle_feature_refresh_calibration_from_model(void)
 void reticle_feature_show_menu_after_query(void)
 {
     if(!s_opened) return;
-    if(!lv_obj_is_hidden(ui_contmenureticle)) return;
+    if(!lv_obj_is_hidden(ui_menu_reticle)) return;
     show_level2();
 }
 
-void reticle_feature_on_save_result(bool ok)
+void reticle_feature_on_save_result(bool success)
 {
-    if(!ok) {
+    if(!success) {
         s_save_pending = SAVE_PENDING_NONE;
         return;
     }
@@ -646,7 +646,7 @@ void reticle_feature_close(void)
 
     // 需求表：返回至一级菜单时若检测到有修改则提示保存
     if(reticle_feature_has_user_dirty()) {
-        dialog_open(ui_savechanges, DLG_EXIT_PROMPT, ui_rowreticle);
+        dialog_open(ui_dialog_save_changes, DLG_EXIT_PROMPT, ui_rowreticle);
         return;
     }
 

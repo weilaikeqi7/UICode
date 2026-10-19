@@ -29,8 +29,8 @@ extern "C" {
 
 /*
  * 构建顶层菜单循环列表。把 20 行按 MENU_TOP_ROWS_PER_PAGE 一行一行，
- * 依次 parent 到 ui_contpage1/2/3（每页容器设 LV_SIZE_CONTENT 自动撑高）。
- * 调用一次即可（在 ui_init() 内、ui_MainPage_screen_init() 之后）。
+ * 依次 parent 到 ui_menu_page1_window1/2/3（每页容器设 LV_SIZE_CONTENT 自动撑高）。
+ * 调用一次即可（在 ui_init() 内、ui_main_page_screen_init() 之后）。
  */
 void menu_top_build(void);
 

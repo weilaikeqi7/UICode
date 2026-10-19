@@ -22,7 +22,7 @@ extern "C" {
 #define UI_COMP_DIALOGEG_DIALOGCANCEL 6
 #define UI_COMP_DIALOGEG_DIALOGCANCEL_LABEL 7
 #define _UI_COMP_DIALOGEG_NUM 8
-lv_obj_t * ui_dialogeg_create(lv_obj_t * comp_parent);
+lv_obj_t * ui_dialog_create(lv_obj_t * comp_parent);
 
 #ifdef __cplusplus
 } /*extern "C"*/

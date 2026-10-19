@@ -45,15 +45,15 @@ void ui_comp_rowlabel_create_hook(lv_obj_t * comp);
 
 void ui_comp_rowswitch_create_hook(lv_obj_t * comp);
 
-void ui_comp_BTN_create_hook(lv_obj_t * comp);
+void ui_comp_button_create_hook(lv_obj_t * comp);
 
-void ui_comp_DateItem_create_hook(lv_obj_t * comp);
+void ui_comp_date_item_create_hook(lv_obj_t * comp);
 
-void ui_comp_LISTLABEL_create_hook(lv_obj_t * comp);
+void ui_comp_list_label_create_hook(lv_obj_t * comp);
 
-void ui_comp_ListItem_create_hook(lv_obj_t * comp);
+void ui_comp_list_item_create_hook(lv_obj_t * comp);
 
-void ui_comp_MCITEM_create_hook(lv_obj_t * comp);
+void ui_comp_multi_choice_item_create_hook(lv_obj_t * comp);
 #ifdef __cplusplus
 } /*extern "C"*/
 #endif

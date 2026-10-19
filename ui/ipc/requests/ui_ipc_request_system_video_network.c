@@ -5,241 +5,241 @@
 #include "ui_ipc_request_sender.h"
 #include "ui_ipc_request_internal.h"
 
-ROE_S32 UiIpcSendRegisterRequest(ROE_S32 msgQueId, UiRequestRegister * registerType)
+ROE_S32 UiIpcSendRegisterRequest(ROE_S32 msg_queue_id, UiRequestRegister * register_type)
 {
-    return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_LOG_IN_OUT, registerType, sizeof(UiRequestRegister), ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_LOG_IN_OUT, register_type, sizeof(UiRequestRegister), ROE_NULL);
 }
 
-ROE_S32 UiIpcSendExitMenuRequest(ROE_S32 msgQueId)
+ROE_S32 UiIpcSendExitMenuRequest(ROE_S32 msg_queue_id)
 {
-    return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_EXIT_MENU_MODE, ROE_NULL, 0, ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_EXIT_MENU_MODE, ROE_NULL, 0, ROE_NULL);
 }
 
-ROE_S32 UiIpcSendTimeRequest(ROE_S32 msgQueId, UiRequestSetSystemTime * setTime)
+ROE_S32 UiIpcSendTimeRequest(ROE_S32 msg_queue_id, UiRequestSetSystemTime * set_time)
 {
-    return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_SET_SYSTEM_TIME, setTime, sizeof(UiRequestSetSystemTime), ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_SET_SYSTEM_TIME, set_time, sizeof(UiRequestSetSystemTime), ROE_NULL);
 }
 
-ROE_S32 UiIpcSendObserveModeRequest(ROE_S32 msgQueId, UiRequestSwitchMainObserveMode * request)
+ROE_S32 UiIpcSendObserveModeRequest(ROE_S32 msg_queue_id, UiRequestSwitchMainObserveMode * request)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_MAIN_OBSERVE_MODE_SWITCHING,
         request,
         sizeof(UiRequestSwitchMainObserveMode),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendPipObserveModeRequest(ROE_S32 msgQueId, UiRequestSwitchPipObserveMode * request)
+ROE_S32 UiIpcSendPipObserveModeRequest(ROE_S32 msg_queue_id, UiRequestSwitchPipObserveMode * request)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_PIP_OBSERVE_MODE_SWITCHING,
         request,
         sizeof(UiRequestSwitchPipObserveMode),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendDayNightRequest(ROE_S32 msgQueId, UiRequestAdjustDayNight * setDayNight)
+ROE_S32 UiIpcSendDayNightRequest(ROE_S32 msg_queue_id, UiRequestAdjustDayNight * set_day_night)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_CAMERA_DAYNIGHT_MODE_SWITCHING,
-        setDayNight,
+        set_day_night,
         sizeof(UiRequestAdjustDayNight),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendRecognitionSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustRecognitionSwitch * setRecognitionSwitch)
+ROE_S32 UiIpcSendRecognitionSwitchRequest(ROE_S32 msg_queue_id, UiRequestAdjustRecognitionSwitch * set_recognition_switch)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_OBJECT_RECOGNITION_SWITCH,
-                         setRecognitionSwitch,
+                         set_recognition_switch,
                          sizeof(UiRequestAdjustRecognitionSwitch),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendCameraBrightnessRequest(ROE_S32 msgQueId, UiRequestAdjustCameraBrightness * cameraBrightness)
+ROE_S32 UiIpcSendCameraBrightnessRequest(ROE_S32 msg_queue_id, UiRequestAdjustCameraBrightness * camera_brightness)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_CAMERA_BRIGHTNESS_ADJUST,
-                         cameraBrightness,
+                         camera_brightness,
                          sizeof(UiRequestAdjustCameraBrightness),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendInfraredBrightnessRequest(ROE_S32 msgQueId, UiRequestAdjustInfraredBrightness * infraredBrightness)
+ROE_S32 UiIpcSendInfraredBrightnessRequest(ROE_S32 msg_queue_id, UiRequestAdjustInfraredBrightness * infrared_brightness_req)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST,
-                         infraredBrightness,
+                         infrared_brightness_req,
                          sizeof(UiRequestAdjustInfraredBrightness),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendCameraContrastRequest(ROE_S32 msgQueId, UiRequestAdjustCameraContrast * cameraContrast)
+ROE_S32 UiIpcSendCameraContrastRequest(ROE_S32 msg_queue_id, UiRequestAdjustCameraContrast * camera_contrast)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_CAMERA_CONTRAST_ADJUST,
-                         cameraContrast,
+                         camera_contrast,
                          sizeof(UiRequestAdjustCameraContrast),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendInfraredContrastRequest(ROE_S32 msgQueId, UiRequestAdjustInfraredContrast * infraredContrast)
+ROE_S32 UiIpcSendInfraredContrastRequest(ROE_S32 msg_queue_id, UiRequestAdjustInfraredContrast * infrared_contrast)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_INFRARED_CONTRAST_ADJUST,
-                         infraredContrast,
+                         infrared_contrast,
                          sizeof(UiRequestAdjustInfraredContrast),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendFogSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustFogSwitch * fogSwitch)
+ROE_S32 UiIpcSendFogSwitchRequest(ROE_S32 msg_queue_id, UiRequestAdjustFogSwitch * fog_switch)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_CAMERA_DEHAZE_SWITCH,
-        fogSwitch,
+        fog_switch,
         sizeof(UiRequestAdjustFogSwitch),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendFogIntensityRequest(ROE_S32 msgQueId, UiRequestAdjustFogIntensity * fogIntensity)
+ROE_S32 UiIpcSendFogIntensityRequest(ROE_S32 msg_queue_id, UiRequestAdjustFogIntensity * fog_intensity)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST,
-        fogIntensity,
+        fog_intensity,
         sizeof(UiRequestAdjustFogIntensity),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendCompassSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustCompassSwitch * compassSwitch)
+ROE_S32 UiIpcSendCompassSwitchRequest(ROE_S32 msg_queue_id, UiRequestAdjustCompassSwitch * compass_switch)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_COMPASS_SWITCH,
-                         compassSwitch,
+                         compass_switch,
                          sizeof(UiRequestAdjustCompassSwitch),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendStartCompassCalibrationRequest(ROE_S32 msgQueId, UiRequestStartCompassCalibration * compassCalibration)
+ROE_S32 UiIpcSendStartCompassCalibrationRequest(ROE_S32 msg_queue_id, UiRequestStartCompassCalibration * compass_calibration)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_COMPASS_START_CALIBRATION,
-                         compassCalibration,
+                         compass_calibration,
                          sizeof(UiRequestStartCompassCalibration),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendStopCompassCalibrationRequest(ROE_S32 msgQueId, UiRequestStopCompassCalibration * compassCalibration)
+ROE_S32 UiIpcSendStopCompassCalibrationRequest(ROE_S32 msg_queue_id, UiRequestStopCompassCalibration * compass_calibration)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION,
-                         compassCalibration,
+                         compass_calibration,
                          sizeof(UiRequestStopCompassCalibration),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendSetCompassDeclinationRequest(ROE_S32 msgQueId, UiRequestSetCompassDeclination * setCompassDeclination)
+ROE_S32 UiIpcSendSetCompassDeclinationRequest(ROE_S32 msg_queue_id, UiRequestSetCompassDeclination * set_compass_declination)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_COMPASS_SET_MAGNETIC_DECLINATION,
-                         setCompassDeclination,
+                         set_compass_declination,
                          sizeof(UiRequestSetCompassDeclination),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendSaveCompassConfigRequest(ROE_S32 msgQueId)
+ROE_S32 UiIpcSendSaveCompassConfigRequest(ROE_S32 msg_queue_id)
 {
-    return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_COMPASS_SAVE_CONFIG, ROE_NULL, 0, ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_COMPASS_SAVE_CONFIG, ROE_NULL, 0, ROE_NULL);
 }
 
-ROE_S32 UiIpcSendGnssSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustGnssSwitch * gnssSwitch)
+ROE_S32 UiIpcSendGnssSwitchRequest(ROE_S32 msg_queue_id, UiRequestAdjustGnssSwitch * gnss_switch)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_GNSS_SWITCH,
-        gnssSwitch,
+        gnss_switch,
         sizeof(UiRequestAdjustGnssSwitch),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendGnssSystemRequest(ROE_S32 msgQueId, UiRequestAdjustGnssSystem * gnssSystem)
+ROE_S32 UiIpcSendGnssSystemRequest(ROE_S32 msg_queue_id, UiRequestAdjustGnssSystem * gnss_system)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_GNSS_POSITION_SYSTEM_SWITCHING,
-        gnssSystem,
+        gnss_system,
         sizeof(UiRequestAdjustGnssSystem),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendCoordinateSystemRequest(ROE_S32 msgQueId, UiRequestAdjustCoordinateSystem * coordinateSystem)
+ROE_S32 UiIpcSendCoordinateSystemRequest(ROE_S32 msg_queue_id, UiRequestAdjustCoordinateSystem * coordinate_system)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_GNSS_COORDINATE_SYSTEM_SWITCHING,
-                         coordinateSystem,
+                         coordinate_system,
                          sizeof(UiRequestAdjustCoordinateSystem),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendRestoreFactoryRequest(ROE_S32 msgQueId)
+ROE_S32 UiIpcSendRestoreFactoryRequest(ROE_S32 msg_queue_id)
 {
-    return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_RESTORE_FACTORY_SETTING, ROE_NULL, 0, ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_RESTORE_FACTORY_SETTING, ROE_NULL, 0, ROE_NULL);
 }
 
-ROE_S32 UiIpcSendFormatDiskRequest(ROE_S32 msgQueId)
+ROE_S32 UiIpcSendFormatDiskRequest(ROE_S32 msg_queue_id)
 {
-    return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_FORMAT_DISK_PARTITION, ROE_NULL, 0, ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_FORMAT_DISK_PARTITION, ROE_NULL, 0, ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWifiSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustWifiSwitch * wifiSwitch)
+ROE_S32 UiIpcSendWifiSwitchRequest(ROE_S32 msg_queue_id, UiRequestAdjustWifiSwitch * wifi_switch_req)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_WIFI_SWITCH,
-        wifiSwitch,
+        wifi_switch_req,
         sizeof(UiRequestAdjustWifiSwitch),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendGetWifiInfoRequest(ROE_S32 msgQueId)
+ROE_S32 UiIpcSendGetWifiInfoRequest(ROE_S32 msg_queue_id)
 {
-    return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_GET_WIFI_INFO, ROE_NULL, 0, ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_GET_WIFI_INFO, ROE_NULL, 0, ROE_NULL);
 }
 
-ROE_S32 UiIpcSendBluetoothSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustBluetoothSwitch * bluetoothSwitch)
+ROE_S32 UiIpcSendBluetoothSwitchRequest(ROE_S32 msg_queue_id, UiRequestAdjustBluetoothSwitch * bluetooth_switch)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_BLUETOOTH_SWITCH,
-        bluetoothSwitch,
+        bluetooth_switch,
         sizeof(UiRequestAdjustBluetoothSwitch),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendStarFlashSwitchRequest(ROE_S32 msgQueId, UiRequestAdjustStarFlashSwitch * starFlashSwitch)
+ROE_S32 UiIpcSendStarFlashSwitchRequest(ROE_S32 msg_queue_id, UiRequestAdjustStarFlashSwitch * star_flash_switch)
 {
     return UiIpcSendRequest(
-        msgQueId,
+        msg_queue_id,
         MSG_4_REQ_RES_STAR_FLASH_SWITCH,
-        starFlashSwitch,
+        star_flash_switch,
         sizeof(UiRequestAdjustStarFlashSwitch),
         ROE_NULL);
 }
 
-ROE_S32 UiIpcSendGetAppVersionRequest(ROE_S32 msgQueId)
+ROE_S32 UiIpcSendGetAppVersionRequest(ROE_S32 msg_queue_id)
 {
-    return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_GET_VERSION_INFO, ROE_NULL, 0, ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_GET_VERSION_INFO, ROE_NULL, 0, ROE_NULL);
 }
 
-ROE_S32 UiIpcSendInfraredPseudoColorRequest(ROE_S32 msgQueId, UiRequestAdjustInfraredPseudoColor * infraredPseudoColor)
+ROE_S32 UiIpcSendInfraredPseudoColorRequest(ROE_S32 msg_queue_id, UiRequestAdjustInfraredPseudoColor * infrared_pseudo_color)
 {
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING,
-                         infraredPseudoColor,
+                         infrared_pseudo_color,
                          sizeof(UiRequestAdjustInfraredPseudoColor),
                          ROE_NULL);
 }

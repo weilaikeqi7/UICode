@@ -2,7 +2,7 @@
 // 菜单构建器 / 导航（实现）
 //
 // 设计：
-//  顶层三页 ui_contpage1/2/3 是**同一条循环列表**的三个「窗口」，每个窗口
+//  顶层三页 ui_menu_page1_window1/2/3 是**同一条循环列表**的三个「窗口」，每个窗口
 //  最多 MENU_TOP_ROWS_PER_PAGE 行。构建器按数据表创建全部行到对应窗口，并：
 //    - 每行添加一个「导航」回调（本文件），注册在业务回调**之前**；
 //    - 上下键在整条列表上循环（UP = 下一行，DOWN = 上一行），到窗口边界
@@ -28,7 +28,7 @@
 
 typedef struct {
     lv_obj_t * row;
-    const menu_row_desc_t * desc;
+    const menu_row_desc_t * row_desc;
     uint8_t window;
 } menu_row_rec_t;
 
@@ -38,7 +38,7 @@ static lv_obj_t * s_windows[8];
 static uint8_t s_window_count;
 static bool s_built;
 
-static void focus_window(uint8_t win);
+static void focus_window(uint8_t window_idx);
 
 /*---- 内部：取行内子对象 ----*/
 static lv_obj_t * row_item_label(lv_obj_t * row, menu_row_kind_t kind)
@@ -67,38 +67,38 @@ static lv_obj_t * row_switch(lv_obj_t * row, menu_row_kind_t kind)
 }
 
 /*---- 内部：创建行并设置图标/文字 ----*/
-static lv_obj_t * build_row(lv_obj_t * parent, const menu_row_desc_t * d)
+static lv_obj_t * build_row(lv_obj_t * parent, const menu_row_desc_t * row_desc)
 {
     lv_obj_t * row = NULL;
 
-    switch(d->kind) {
+    switch(row_desc->kind) {
     case MENU_ROW_LABEL:
     case MENU_ROW_LABEL_ENTER: {
         row = ui_rowlabel_create(parent);
-        lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWLABEL_IMGICON1), d->icon);
+        lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWLABEL_IMGICON1), row_desc->icon);
         lv_obj_t * spacer = ui_comp_get_child(row, UI_COMP_ROWLABEL_SPACER1);
-        if(d->kind == MENU_ROW_LABEL_ENTER) {
+        if(row_desc->kind == MENU_ROW_LABEL_ENTER) {
             lv_image_set_src(spacer, IMAGES_PATH "Enter2.png");
             lv_obj_set_width(spacer, 20);
         }
         else {
             lv_image_set_src(spacer, IMAGES_PATH "Dots.png");
         }
-        if(d->item) {
-            lv_label_set_text(ui_comp_get_child(row, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), d->item);
+        if(row_desc->item) {
+            lv_label_set_text(ui_comp_get_child(row, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1), row_desc->item);
         }
         break;
     }
     case MENU_ROW_SWITCH:
     case MENU_ROW_ENTER_SWITCH: {
         row = ui_rowswitch_create(parent);
-        lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWSWITCH_IMGICON), d->icon);
+        lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWSWITCH_IMGICON), row_desc->icon);
         lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWSWITCH_SPACER), IMAGES_PATH "Dots.png");
         break;
     }
     case MENU_ROW_ENTER: {
         row = ui_rowenter_create(parent);
-        lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWENTER_IMGICON), d->icon);
+        lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWENTER_IMGICON), row_desc->icon);
         lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWENTER_SPACER), IMAGES_PATH "Dots.png");
         lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWENTER_CONTPILL_IMAGE), IMAGES_PATH "Enter2.png");
         break;
@@ -108,12 +108,12 @@ static lv_obj_t * build_row(lv_obj_t * parent, const menu_row_desc_t * d)
 }
 
 /*---- 内部：显示某个窗口，其余隐藏 ----*/
-static void show_window(uint8_t win)
+static void show_window(uint8_t window_idx)
 {
-    if(win >= s_window_count) return;
+    if(window_idx >= s_window_count) return;
     for(uint8_t i = 0; i < s_window_count; i++) {
         if(s_windows[i] == NULL) continue;
-        lv_obj_set_hidden(s_windows[i], i != win);
+        lv_obj_set_hidden(s_windows[i], i != window_idx);
     }
 }
 
@@ -122,8 +122,8 @@ static void top_nav_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
 
-    uintptr_t idx = (uintptr_t)lv_event_get_user_data(e);
-    if(idx >= s_row_count) return;
+    uintptr_t row_idx = (uintptr_t)lv_event_get_user_data(e);
+    if(row_idx >= s_row_count) return;
 
     /* 调整态（USER_1）下上下键用于改值/被忽略，交给业务回调。 */
     lv_obj_t * row = lv_event_get_current_target(e);
@@ -132,27 +132,27 @@ static void top_nav_cb(lv_event_t * e)
     uint32_t key = lv_indev_get_key(lv_indev_active());
     if(key != LV_KEY_UP && key != LV_KEY_DOWN) return;
 
-    int32_t n = (int32_t)s_row_count;
-    int32_t tgt = (key == LV_KEY_UP) ? (int32_t)idx + 1 : (int32_t)idx - 1;
-    if(tgt < 0) tgt = n - 1;
-    if(tgt >= n) tgt = 0;
+    int32_t row_total = (int32_t)s_row_count;
+    int32_t target_idx = (key == LV_KEY_UP) ? (int32_t)row_idx + 1 : (int32_t)row_idx - 1;
+    if(target_idx < 0) target_idx = row_total - 1;
+    if(target_idx >= row_total) target_idx = 0;
 
     /* 切到目标行所在窗口（焦点组只含当前窗口的行，切换窗口需重建）。 */
-    show_window(s_rows[tgt].window);
-    focus_window(s_rows[tgt].window);
-    lv_group_focus_obj(s_rows[tgt].row);
+    show_window(s_rows[target_idx].window);
+    focus_window(s_rows[target_idx].window);
+    lv_group_focus_obj(s_rows[target_idx].row);
     lv_event_stop_processing(e);
 }
 
 /*---- 内部：把某窗口的行装入焦点组并聚焦首个 ----*/
-static void focus_window(uint8_t win)
+static void focus_window(uint8_t window_idx)
 {
-    static lv_obj_t * objs[MENU_TOP_MAX_ROWS];
-    uint32_t cnt = 0;
-    for(uint16_t i = 0; i < s_row_count && cnt < MENU_TOP_MAX_ROWS; i++) {
-        if(s_rows[i].window == win) objs[cnt++] = s_rows[i].row;
+    static lv_obj_t * window_objs[MENU_TOP_MAX_ROWS];
+    uint32_t window_count = 0;
+    for(uint16_t i = 0; i < s_row_count && window_count < MENU_TOP_MAX_ROWS; i++) {
+        if(s_rows[i].window == window_idx) window_objs[window_count++] = s_rows[i].row;
     }
-    if(cnt > 0) ui_focus_group_set(objs, cnt);
+    if(window_count > 0) ui_focus_group_set(window_objs, window_count);
 }
 
 /*---- 构建 ----*/
@@ -160,32 +160,32 @@ void menu_top_build(void)
 {
     if(s_built) return;
 
-    s_windows[0] = ui_contpage1;
-    s_windows[1] = ui_contpage2;
-    s_windows[2] = ui_contpage3;
+    s_windows[0] = ui_menu_page1_window1;
+    s_windows[1] = ui_menu_page1_window2;
+    s_windows[2] = ui_menu_page1_window3;
     s_window_count = 3;
 
-    const menu_page_desc_t * m = menu_top_menu();
-    uint16_t n = m->count;
-    if(n > MENU_TOP_MAX_ROWS) n = MENU_TOP_MAX_ROWS;
-    s_row_count = n;
+    const menu_page_desc_t * menu = menu_top_menu();
+    uint16_t row_total = menu->count;
+    if(row_total > MENU_TOP_MAX_ROWS) row_total = MENU_TOP_MAX_ROWS;
+    s_row_count = row_total;
 
     lv_group_set_wrap(keypad_group, true);
 
-    for(uint16_t i = 0; i < n; i++) {
-        const menu_row_desc_t * d = &m->rows[i];
-        uint8_t win = (uint8_t)(i / MENU_TOP_ROWS_PER_PAGE);
-        if(win >= s_window_count) win = s_window_count - 1;
+    for(uint16_t i = 0; i < row_total; i++) {
+        const menu_row_desc_t * row_desc = &menu->rows[i];
+        uint8_t window_idx = (uint8_t)(i / MENU_TOP_ROWS_PER_PAGE);
+        if(window_idx >= s_window_count) window_idx = s_window_count - 1;
 
-        lv_obj_t * row = build_row(s_windows[win], d);
+        lv_obj_t * row = build_row(s_windows[window_idx], row_desc);
         if(row == NULL) continue;
 
         s_rows[i].row = row;
-        s_rows[i].desc = d;
-        s_rows[i].window = win;
+        s_rows[i].row_desc = row_desc;
+        s_rows[i].window = window_idx;
 
         /* 回填到既有 ui_row* 全局变量（业务代码仍在引用）。 */
-        menu_bind_row_global(d->id, row);
+        menu_bind_row_global(row_desc->id, row);
 
         /*
          * 导航回调以 PREPROCESS 注册：LVGL 保证预处理回调一定先于普通回调
@@ -194,7 +194,7 @@ void menu_top_build(void)
          */
         lv_obj_add_event_cb(row, top_nav_cb, LV_EVENT_KEY | LV_EVENT_PREPROCESS, (void *)(uintptr_t)i);
         /* 业务回调：ENTER/ESC/调整态上下键/标题等，沿用既有 ui_event_*。 */
-        if(d->handler) lv_obj_add_event_cb(row, d->handler, LV_EVENT_ALL, row);
+        if(row_desc->handler) lv_obj_add_event_cb(row, row_desc->handler, LV_EVENT_ALL, row);
     }
 
     s_built = true;
@@ -240,47 +240,47 @@ uint8_t menu_top_page_count(void)
 static menu_row_rec_t * find_rec(uint8_t id)
 {
     for(uint16_t i = 0; i < s_row_count; i++) {
-        if(s_rows[i].desc && s_rows[i].desc->id == id) return &s_rows[i];
+        if(s_rows[i].row_desc && s_rows[i].row_desc->id == id) return &s_rows[i];
     }
     return NULL;
 }
 
 lv_obj_t * menu_find_row(uint8_t id)
 {
-    menu_row_rec_t * r = find_rec(id);
-    return r ? r->row : NULL;
+    menu_row_rec_t * rec = find_rec(id);
+    return rec ? rec->row : NULL;
 }
 
 void menu_row_set_item(uint8_t id, const char * item)
 {
-    menu_row_rec_t * r = find_rec(id);
-    if(!r || item == NULL || r->desc == NULL) return;
-    lv_obj_t * lbl = row_item_label(r->row, r->desc->kind);
+    menu_row_rec_t * rec = find_rec(id);
+    if(!rec || item == NULL || rec->row_desc == NULL) return;
+    lv_obj_t * lbl = row_item_label(rec->row, rec->row_desc->kind);
     if(lbl) lv_label_set_text(lbl, item);
 }
 
 void menu_row_set_checked(uint8_t id, bool checked)
 {
-    menu_row_rec_t * r = find_rec(id);
-    if(!r || r->desc == NULL) return;
-    lv_obj_t * sw = row_switch(r->row, r->desc->kind);
-    if(sw) lv_obj_set_state(sw, LV_STATE_CHECKED, checked);
+    menu_row_rec_t * rec = find_rec(id);
+    if(!rec || rec->row_desc == NULL) return;
+    lv_obj_t * switch_obj = row_switch(rec->row, rec->row_desc->kind);
+    if(switch_obj) lv_obj_set_state(switch_obj, LV_STATE_CHECKED, checked);
 }
 
 bool menu_row_get_checked(uint8_t id)
 {
-    menu_row_rec_t * r = find_rec(id);
-    if(!r || r->desc == NULL) return false;
-    lv_obj_t * sw = row_switch(r->row, r->desc->kind);
-    return sw ? lv_obj_has_state(sw, LV_STATE_CHECKED) : false;
+    menu_row_rec_t * rec = find_rec(id);
+    if(!rec || rec->row_desc == NULL) return false;
+    lv_obj_t * switch_obj = row_switch(rec->row, rec->row_desc->kind);
+    return switch_obj ? lv_obj_has_state(switch_obj, LV_STATE_CHECKED) : false;
 }
 
 void menu_row_refresh_switch(uint8_t id, bool checked)
 {
-    menu_row_rec_t * r = find_rec(id);
-    if(!r || r->desc == NULL) return;
-    lv_obj_t * sw = row_switch(r->row, r->desc->kind);
-    if(sw == NULL) return;
-    lv_obj_set_state(sw, LV_STATE_CHECKED, checked);
-    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
+    menu_row_rec_t * rec = find_rec(id);
+    if(!rec || rec->row_desc == NULL) return;
+    lv_obj_t * switch_obj = row_switch(rec->row, rec->row_desc->kind);
+    if(switch_obj == NULL) return;
+    lv_obj_set_state(switch_obj, LV_STATE_CHECKED, checked);
+    lv_obj_send_event(switch_obj, LV_EVENT_VALUE_CHANGED, NULL);
 }

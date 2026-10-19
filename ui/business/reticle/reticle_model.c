@@ -4,7 +4,7 @@
 #include "reticle_model.h"
 #include <string.h>
 
-static reticle_cfg_t s_cfg;
+static reticle_cfg_t s_reticle_cfg;
 static bool s_dirty = false;
 
 static void normalize_cfg(reticle_cfg_t * cfg)
@@ -19,8 +19,8 @@ static void normalize_cfg(reticle_cfg_t * cfg)
     if(cfg->cur_gun >= RETICLE_GUN_COUNT) cfg->cur_gun = 0U;
     if(cfg->default_gun >= RETICLE_GUN_COUNT) cfg->default_gun = 0U;
 
-    for(uint8_t i = 0; i < RETICLE_GUN_COUNT; i++) {
-        reticle_gun_cfg_t * gun = &cfg->guns[i];
+    for(uint8_t gun_idx = 0; gun_idx < RETICLE_GUN_COUNT; gun_idx++) {
+        reticle_gun_cfg_t * gun = &cfg->guns[gun_idx];
         if(gun->style == 0U) gun->style = 1U;
         if(gun->color == 0U) gun->color = 1U;
         if(gun->count > RETICLE_MAX_DISTANCE_ITEMS) {
@@ -56,18 +56,18 @@ static void set_defaults(reticle_cfg_t * cfg)
     cfg->rotate = false;
     cfg->ballistic = false;
 
-    for (uint8_t g = 0; g < RETICLE_GUN_COUNT; g++) {
-        reticle_gun_cfg_t *gc = &cfg->guns[g];
-        gc->style = 1;
-        gc->color = 1;
-        gc->count = 1;
-        gc->default_idx = 0;
-        gc->items[0].tag_idx = 0;
-        gc->items[0].dist = 100;
-        gc->items[0].zero.abs_x = 0;
-        gc->items[0].zero.abs_y = 0;
-        gc->items[0].zero.rel_x = 0;
-        gc->items[0].zero.rel_y = 0;
+    for (uint8_t gun_idx = 0; gun_idx < RETICLE_GUN_COUNT; gun_idx++) {
+        reticle_gun_cfg_t *gun_cfg = &cfg->guns[gun_idx];
+        gun_cfg->style = 1;
+        gun_cfg->color = 1;
+        gun_cfg->count = 1;
+        gun_cfg->default_idx = 0;
+        gun_cfg->items[0].tag_idx = 0;
+        gun_cfg->items[0].dist = 100;
+        gun_cfg->items[0].zero.abs_x = 0;
+        gun_cfg->items[0].zero.abs_y = 0;
+        gun_cfg->items[0].zero.rel_x = 0;
+        gun_cfg->items[0].zero.rel_y = 0;
     }
 }
 
@@ -75,10 +75,10 @@ static void set_defaults(reticle_cfg_t * cfg)
 void reticle_model_init(void) {
     reticle_cfg_t tmp;
     if (reticle_model_nv_load(&tmp)) {
-        s_cfg = tmp;
-        normalize_cfg(&s_cfg);
+        s_reticle_cfg = tmp;
+        normalize_cfg(&s_reticle_cfg);
     } else {
-        set_defaults(&s_cfg);
+        set_defaults(&s_reticle_cfg);
     }
     s_dirty = false;
 }
@@ -87,17 +87,17 @@ void reticle_model_mark_dirty(void) { s_dirty = true; }
 void reticle_model_clear_dirty(void) { s_dirty = false; }
 bool reticle_model_is_dirty(void) { return s_dirty; }
 
-reticle_cfg_t *reticle_model_cfg(void) { return &s_cfg; }
+reticle_cfg_t *reticle_model_cfg(void) { return &s_reticle_cfg; }
 
-uint8_t reticle_model_get_cur_gun(void) { return s_cfg.cur_gun; }
+uint8_t reticle_model_get_cur_gun(void) { return s_reticle_cfg.cur_gun; }
 
 void reticle_model_set_cur_gun(uint8_t idx) {
     if (idx >= RETICLE_GUN_COUNT) idx = 0;
-    s_cfg.cur_gun = idx;
+    s_reticle_cfg.cur_gun = idx;
 }
 
 reticle_gun_cfg_t *reticle_model_cur_gun_cfg(void) {
-    return &s_cfg.guns[s_cfg.cur_gun];
+    return &s_reticle_cfg.guns[s_reticle_cfg.cur_gun];
 }
 
 // ---------------- NV 占位 ----------------

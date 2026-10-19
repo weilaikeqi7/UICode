@@ -7,9 +7,9 @@
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
 
-static UiRequestInfraredBadPixelOperate infraredBadPixelOperate;
+static UiRequestInfraredBadPixelOperate infrared_bad_pixel_operate;
 
-void ui_event_rowitem2(lv_event_t * e)
+void ui_event_standby_return(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -46,7 +46,7 @@ void ui_event_rowitem2(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem3(lv_event_t * e)
+void ui_event_compass_calib_start(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -88,7 +88,7 @@ void ui_event_rowitem3(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem4(lv_event_t * e)
+void ui_event_compass_calib_declination(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -130,7 +130,7 @@ void ui_event_rowitem4(lv_event_t * e)
     }
 }
 
-void ui_event_rowitem5(lv_event_t * e)
+void ui_event_compass_calib_return(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -167,7 +167,7 @@ void ui_event_rowitem5(lv_event_t * e)
     }
 }
 
-void ui_event_bad_pixel(lv_event_t * e)
+void ui_event_bad_pixel_open(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -209,7 +209,7 @@ void ui_event_bad_pixel(lv_event_t * e)
     }
 }
 
-void ui_event_pixel_return(lv_event_t * e)
+void ui_event_bad_pixel_menu_return(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -246,7 +246,7 @@ void ui_event_pixel_return(lv_event_t * e)
     }
 }
 
-void ui_event_pixel_item2(lv_event_t * e)
+void ui_event_bad_pixel_threshold(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -267,9 +267,9 @@ void ui_event_pixel_item2(lv_event_t * e)
                     ui_comp_get_child(obj, UI_COMP_MCITEM_MCP2P1L2),
                     "%u",
                     g_app.bad_point.threshold);
-                UiRequestInfraredSetBadPixelThreshold thresholdRequest;
-                thresholdRequest.threshold = g_app.bad_point.threshold;
-                UiIpcSendInfraredSetBadPixelThresholdRequest(global_parameters.sendMsgQueId, &thresholdRequest);
+                UiRequestInfraredSetBadPixelThreshold threshold_request;
+                threshold_request.threshold = g_app.bad_point.threshold;
+                UiIpcSendInfraredSetBadPixelThresholdRequest(global_parameters.send_msg_queue_id, &threshold_request);
             }
             break;
         case LV_KEY_DOWN:
@@ -286,9 +286,9 @@ void ui_event_pixel_item2(lv_event_t * e)
                     ui_comp_get_child(obj, UI_COMP_MCITEM_MCP2P1L2),
                     "%u",
                     g_app.bad_point.threshold);
-                UiRequestInfraredSetBadPixelThreshold thresholdRequest;
-                thresholdRequest.threshold = g_app.bad_point.threshold;
-                UiIpcSendInfraredSetBadPixelThresholdRequest(global_parameters.sendMsgQueId, &thresholdRequest);
+                UiRequestInfraredSetBadPixelThreshold threshold_request;
+                threshold_request.threshold = g_app.bad_point.threshold;
+                UiIpcSendInfraredSetBadPixelThresholdRequest(global_parameters.send_msg_queue_id, &threshold_request);
             }
             break;
         case LV_KEY_ENTER:
@@ -308,7 +308,7 @@ void ui_event_pixel_item2(lv_event_t * e)
     }
 }
 
-void ui_event_pixel_item3(lv_event_t * e)
+void ui_event_bad_pixel_clear(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -345,7 +345,7 @@ void ui_event_pixel_item3(lv_event_t * e)
     }
 }
 
-void ui_event_DialogPixelClearOk(lv_event_t * e)
+void ui_event_dialog_pixel_clear_ok(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
 
@@ -360,8 +360,8 @@ void ui_event_DialogPixelClearOk(lv_event_t * e)
             lv_group_focus_prev(keypad_group);
             break;
         case LV_KEY_ENTER:
-            infraredBadPixelOperate.opType = 0;
-            UiIpcSendInfraredBadPixelOperateRequest(global_parameters.sendMsgQueId, &infraredBadPixelOperate);
+            infrared_bad_pixel_operate.opType = 0;
+            UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &infrared_bad_pixel_operate);
             hidden_menu_page3_item3_item1_item3();
             break;
         case LV_KEY_ESC:
@@ -373,7 +373,7 @@ void ui_event_DialogPixelClearOk(lv_event_t * e)
     }
 }
 
-void ui_event_DialogPixelClearCancel(lv_event_t * e)
+void ui_event_dialog_pixel_clear_cancel(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
 
@@ -399,7 +399,7 @@ void ui_event_DialogPixelClearCancel(lv_event_t * e)
     }
 }
 
-void ui_event_pixel_item4(lv_event_t * e)
+void ui_event_bad_pixel_restore(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
 
@@ -414,8 +414,8 @@ void ui_event_pixel_item4(lv_event_t * e)
             lv_group_focus_prev(keypad_group);
             break;
         case LV_KEY_ENTER:
-            infraredBadPixelOperate.opType = 1;
-            UiIpcSendInfraredBadPixelOperateRequest(global_parameters.sendMsgQueId, &infraredBadPixelOperate);
+            infrared_bad_pixel_operate.opType = 1;
+            UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &infrared_bad_pixel_operate);
             break;
         case LV_KEY_ESC:
             hidden_menu_page3_item3_item1();
@@ -426,7 +426,7 @@ void ui_event_pixel_item4(lv_event_t * e)
     }
 }
 
-void ui_event_pixel_item5(lv_event_t * e)
+void ui_event_bad_pixel_save(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -442,8 +442,8 @@ void ui_event_pixel_item5(lv_event_t * e)
             lv_group_focus_prev(keypad_group);
             break;
         case LV_KEY_ENTER:
-            infraredBadPixelOperate.opType = 2;
-            UiIpcSendInfraredBadPixelOperateRequest(global_parameters.sendMsgQueId, &infraredBadPixelOperate);
+            infrared_bad_pixel_operate.opType = 2;
+            UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &infrared_bad_pixel_operate);
             break;
         case LV_KEY_ESC:
             hidden_menu_page3_item3_item1();
@@ -454,7 +454,7 @@ void ui_event_pixel_item5(lv_event_t * e)
     }
 }
 
-void ui_event_pixel_item6(lv_event_t * e)
+void ui_event_bad_pixel_return(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -494,7 +494,7 @@ void ui_event_pixel_item6(lv_event_t * e)
 static int state1 = 0;
 static int state2 = 0;
 
-void ui_event_CompassStart(lv_event_t * e)
+void ui_event_compass_start(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -517,28 +517,28 @@ void ui_event_CompassStart(lv_event_t * e)
         case LV_KEY_ENTER:
             if(state1 == 1 && state2 == 0) {
                 state1 = 0;
-                UiRequestStopCompassCalibration compassCalibration;
-                compassCalibration.saveFlag = 0;
-                UiIpcSendStopCompassCalibrationRequest(global_parameters.sendMsgQueId, &compassCalibration);
-                lv_label_set_text(ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
+                UiRequestStopCompassCalibration compass_calibration;
+                compass_calibration.saveFlag = 0;
+                UiIpcSendStopCompassCalibrationRequest(global_parameters.send_msg_queue_id, &compass_calibration);
+                lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
                                   "Confirm saving the result?");
                 lv_label_set_text(ui_comp_get_child(obj, UI_COMP_ROWITEM_LABEL), "Ok");
                 state2 = 1;
             } else if(state1 == 0 && state2 == 0) {
                 state1 = 1;
-                UiRequestStartCompassCalibration compassCalibration;
-                compassCalibration.method = 0;
-                compassCalibration.number = -1;
-                UiIpcSendStartCompassCalibrationRequest(global_parameters.sendMsgQueId, &compassCalibration);
+                UiRequestStartCompassCalibration compass_calibration;
+                compass_calibration.method = 0;
+                compass_calibration.number = -1;
+                UiIpcSendStartCompassCalibrationRequest(global_parameters.send_msg_queue_id, &compass_calibration);
                 lv_label_set_text(ui_comp_get_child(obj, UI_COMP_ROWITEM_LABEL), "Stop");
             } else if(state1 == 0 && state2 == 1) {
                 state2 = 0;
-                UiRequestStopCompassCalibration compassCalibration;
-                compassCalibration.saveFlag = 1;
-                UiIpcSendStopCompassCalibrationRequest(global_parameters.sendMsgQueId, &compassCalibration);
-                lv_label_set_text(ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGOK_LABEL),
+                UiRequestStopCompassCalibration compass_calibration;
+                compass_calibration.saveFlag = 1;
+                UiIpcSendStopCompassCalibrationRequest(global_parameters.send_msg_queue_id, &compass_calibration);
+                lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGOK_LABEL),
                                   "Start");
-                lv_label_set_text(ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
+                lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
                                   "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
                 hidden_menu_page3_item2_item1();
             }
@@ -552,7 +552,7 @@ void ui_event_CompassStart(lv_event_t * e)
     }
 }
 
-void ui_event_CompassCancel(lv_event_t * e)
+void ui_event_compass_cancel(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
 
@@ -573,13 +573,13 @@ void ui_event_CompassCancel(lv_event_t * e)
             break;
         case LV_KEY_ENTER: {
             if(state1 == 1) {
-                UiRequestStopCompassCalibration compassCalibration;
-                compassCalibration.saveFlag = 0;
-                UiIpcSendStopCompassCalibrationRequest(global_parameters.sendMsgQueId, &compassCalibration);
+                UiRequestStopCompassCalibration compass_calibration;
+                compass_calibration.saveFlag = 0;
+                UiIpcSendStopCompassCalibrationRequest(global_parameters.send_msg_queue_id, &compass_calibration);
             }
-            lv_label_set_text(ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGOK_LABEL),
+            lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGOK_LABEL),
                               "Start");
-            lv_label_set_text(ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
+            lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
                               "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
             hidden_menu_page3_item2_item1();
             state1 = 0;

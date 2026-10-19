@@ -17,10 +17,10 @@ static void * ui_thread_main(void * arg)
     while(!atomic_load(&parameters->g_quit)) {
         ui_ipc_process_pending_events();
 
-        uint32_t idleTime = lv_timer_handler();
-        if(idleTime == 0U) idleTime = 1U;
-        if(idleTime > 1000U) idleTime = 1000U;
-        ui_ipc_event_queue_wait(idleTime);
+        uint32_t idle_time = lv_timer_handler();
+        if(idle_time == 0U) idle_time = 1U;
+        if(idle_time > 1000U) idle_time = 1000U;
+        ui_ipc_event_queue_wait(idle_time);
     }
 
     return NULL;
@@ -29,16 +29,16 @@ static void * ui_thread_main(void * arg)
 static void * signal_thread_main(void * arg)
 {
     GlobalParameters * parameters = arg;
-    sigset_t signalSet;
-    int signalNumber;
+    sigset_t signal_set;
+    int signal_number;
 
-    sigemptyset(&signalSet);
-    sigaddset(&signalSet, SIGINT);
-    sigaddset(&signalSet, SIGTSTP);
-    sigaddset(&signalSet, SIGTERM);
+    sigemptyset(&signal_set);
+    sigaddset(&signal_set, SIGINT);
+    sigaddset(&signal_set, SIGTSTP);
+    sigaddset(&signal_set, SIGTERM);
 
-    while(sigwait(&signalSet, &signalNumber) == 0) {
-        switch(signalNumber) {
+    while(sigwait(&signal_set, &signal_number) == 0) {
+        switch(signal_number) {
         case SIGINT:
         case SIGTERM:
             atomic_store(&parameters->g_quit, 1);
@@ -57,45 +57,45 @@ static void * signal_thread_main(void * arg)
 
 ROE_S32 ui_runtime_run_linux(GlobalParameters * parameters)
 {
-    pthread_t receiverThread;
-    pthread_t uiThread;
-    pthread_t signalThread;
-    int signalThreadCreated;
-    int receiverThreadCreated;
-    int uiThreadCreated = 0;
+    pthread_t receiver_thread;
+    pthread_t ui_thread;
+    pthread_t signal_thread;
+    int signal_thread_created;
+    int receiver_thread_created;
+    int ui_thread_created = 0;
 
     if(!parameters) return ROE_FAILURE;
 
     LV_LOG_USER("[APP][INIT] starting Linux UI runtime");
     ui_ipc_event_queue_init();
-    signalThreadCreated = pthread_create(&signalThread, NULL, signal_thread_main, parameters) == 0;
-    receiverThreadCreated = pthread_create(&receiverThread, NULL, ui_ipc_receiver_thread, parameters) == 0;
+    signal_thread_created = pthread_create(&signal_thread, NULL, signal_thread_main, parameters) == 0;
+    receiver_thread_created = pthread_create(&receiver_thread, NULL, ui_ipc_receiver_thread, parameters) == 0;
 
-    while(receiverThreadCreated && !atomic_load(&parameters->g_quit) &&
+    while(receiver_thread_created && !atomic_load(&parameters->g_quit) &&
           !atomic_load(&parameters->ipc_ready)) {
         usleep(1000);
     }
 
-    if(receiverThreadCreated && atomic_load(&parameters->ipc_ready) &&
+    if(receiver_thread_created && atomic_load(&parameters->ipc_ready) &&
        !atomic_load(&parameters->g_quit)) {
-        uiThreadCreated = pthread_create(&uiThread, NULL, ui_thread_main, parameters) == 0;
+        ui_thread_created = pthread_create(&ui_thread, NULL, ui_thread_main, parameters) == 0;
     }
 
-    if(!signalThreadCreated || !receiverThreadCreated || !uiThreadCreated) {
+    if(!signal_thread_created || !receiver_thread_created || !ui_thread_created) {
         LV_LOG_ERROR("[APP][INIT] failed to create application thread");
         atomic_store(&parameters->g_quit, 1);
         ui_ipc_event_queue_stop();
     }
 
-    if(receiverThreadCreated) pthread_join(receiverThread, NULL);
-    if(uiThreadCreated) pthread_join(uiThread, NULL);
+    if(receiver_thread_created) pthread_join(receiver_thread, NULL);
+    if(ui_thread_created) pthread_join(ui_thread, NULL);
 
     ui_ipc_event_queue_stop();
-    if(signalThreadCreated) {
-        pthread_cancel(signalThread);
-        pthread_join(signalThread, NULL);
+    if(signal_thread_created) {
+        pthread_cancel(signal_thread);
+        pthread_join(signal_thread, NULL);
     }
 
     LV_LOG_USER("[APP][EXIT] Linux UI runtime stopped");
-    return (!signalThreadCreated || !receiverThreadCreated || !uiThreadCreated) ? ROE_FAILURE : ROE_SUCCESS;
+    return (!signal_thread_created || !receiver_thread_created || !ui_thread_created) ? ROE_FAILURE : ROE_SUCCESS;
 }

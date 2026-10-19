@@ -12,13 +12,13 @@ static UiRequestSetCompassDeclination s_declination_request;
 
 static float calculate_declination_value(void)
 {
-    int integer_part = magnetic.num1 * 100 + magnetic.num2 * 10 + magnetic.num3;
-    int fractional_part = magnetic.num4 * 10 + magnetic.num5;
+    int integer_part = UI_STATE_DECLINATION.deg_hundreds * 100 + UI_STATE_DECLINATION.deg_tens * 10 + UI_STATE_DECLINATION.deg_ones;
+    int fractional_part = UI_STATE_DECLINATION.frac_tenths * 10 + UI_STATE_DECLINATION.frac_hundredths;
     float value = (float)integer_part + (float)fractional_part / 100.0f;
 
-    if(magnetic.symbol == '-') value = -value;
-    if(magnetic.num1 == 0 && magnetic.num2 == 0 && magnetic.num3 == 0 && magnetic.num4 == 0 &&
-       magnetic.num5 == 0) {
+    if(UI_STATE_DECLINATION.sign == '-') value = -value;
+    if(UI_STATE_DECLINATION.deg_hundreds == 0 && UI_STATE_DECLINATION.deg_tens == 0 && UI_STATE_DECLINATION.deg_ones == 0 && UI_STATE_DECLINATION.frac_tenths == 0 &&
+       UI_STATE_DECLINATION.frac_hundredths == 0) {
         value = 0.0f;
     }
     return value;
@@ -26,9 +26,9 @@ static float calculate_declination_value(void)
 
 static void send_declination_update(void)
 {
-    magnetic.value = calculate_declination_value();
-    s_declination_request.declination = magnetic.value;
-    UiIpcSendSetCompassDeclinationRequest(global_parameters.sendMsgQueId, &s_declination_request);
+    UI_STATE_DECLINATION.value_deg = calculate_declination_value();
+    s_declination_request.declination = UI_STATE_DECLINATION.value_deg;
+    UiIpcSendSetCompassDeclinationRequest(global_parameters.send_msg_queue_id, &s_declination_request);
 }
 
 static void set_digit_arrows_hidden(lv_obj_t * parent, bool hidden)
@@ -68,8 +68,8 @@ static void handle_declination_digit_event(lv_event_t * event,
         if(!editing) {
             ui_focus_group_next();
         } else if(is_sign_digit) {
-            magnetic.symbol = (magnetic.symbol == '+') ? '-' : '+';
-            lv_label_set_text_fmt(value_label, "%c", magnetic.symbol);
+            UI_STATE_DECLINATION.sign = (UI_STATE_DECLINATION.sign == '+') ? '-' : '+';
+            lv_label_set_text_fmt(value_label, "%c", UI_STATE_DECLINATION.sign);
             send_declination_update();
         } else {
             *digit = (*digit + 1) % 10;
@@ -81,8 +81,8 @@ static void handle_declination_digit_event(lv_event_t * event,
         if(!editing) {
             ui_focus_group_prev();
         } else if(is_sign_digit) {
-            magnetic.symbol = (magnetic.symbol == '+') ? '-' : '+';
-            lv_label_set_text_fmt(value_label, "%c", magnetic.symbol);
+            UI_STATE_DECLINATION.sign = (UI_STATE_DECLINATION.sign == '+') ? '-' : '+';
+            lv_label_set_text_fmt(value_label, "%c", UI_STATE_DECLINATION.sign);
             send_declination_update();
         } else {
             *digit = (*digit + 9) % 10;
@@ -104,32 +104,32 @@ static void handle_declination_digit_event(lv_event_t * event,
     }
 }
 
-void ui_event_num1(lv_event_t * event)
+void ui_event_number_input_digit1(lv_event_t * event)
 {
     handle_declination_digit_event(event, NULL, true);
 }
 
-void ui_event_num2(lv_event_t * event)
+void ui_event_number_input_digit2(lv_event_t * event)
 {
-    handle_declination_digit_event(event, &magnetic.num1, false);
+    handle_declination_digit_event(event, &UI_STATE_DECLINATION.deg_hundreds, false);
 }
 
-void ui_event_num3(lv_event_t * event)
+void ui_event_number_input_digit3(lv_event_t * event)
 {
-    handle_declination_digit_event(event, &magnetic.num2, false);
+    handle_declination_digit_event(event, &UI_STATE_DECLINATION.deg_tens, false);
 }
 
-void ui_event_num4(lv_event_t * event)
+void ui_event_number_input_digit4(lv_event_t * event)
 {
-    handle_declination_digit_event(event, &magnetic.num3, false);
+    handle_declination_digit_event(event, &UI_STATE_DECLINATION.deg_ones, false);
 }
 
-void ui_event_num5(lv_event_t * event)
+void ui_event_number_input_digit5(lv_event_t * event)
 {
-    handle_declination_digit_event(event, &magnetic.num4, false);
+    handle_declination_digit_event(event, &UI_STATE_DECLINATION.frac_tenths, false);
 }
 
-void ui_event_num6(lv_event_t * event)
+void ui_event_number_input_digit6(lv_event_t * event)
 {
-    handle_declination_digit_event(event, &magnetic.num5, false);
+    handle_declination_digit_event(event, &UI_STATE_DECLINATION.frac_hundredths, false);
 }

@@ -11,67 +11,67 @@ void add_event_of_menu(void)
     /* 子菜单行（menu1row* / rowitem2* / rowswitch1 / rowitem1-5 / settingrow* /
      * reticlerow* / distancerow* / calibrationrow*）的事件已在 menu_sub_build()
      * 内随创建一并绑定（见 ui/business/menu/menu_subpages.c），此处不再重复注册。 */
-    lv_obj_add_event_cb(ui_comp_get_child(ui_num1, UI_COMP_NUM_PANELNUM), ui_event_num1, LV_EVENT_ALL, ui_num1);
-    lv_obj_add_event_cb(ui_comp_get_child(ui_num2, UI_COMP_NUM_PANELNUM), ui_event_num2, LV_EVENT_ALL, ui_num2);
-    lv_obj_add_event_cb(ui_comp_get_child(ui_num3, UI_COMP_NUM_PANELNUM), ui_event_num3, LV_EVENT_ALL, ui_num3);
-    lv_obj_add_event_cb(ui_comp_get_child(ui_num4, UI_COMP_NUM_PANELNUM), ui_event_num4, LV_EVENT_ALL, ui_num4);
-    lv_obj_add_event_cb(ui_comp_get_child(ui_num5, UI_COMP_NUM_PANELNUM), ui_event_num5, LV_EVENT_ALL, ui_num5);
-    lv_obj_add_event_cb(ui_comp_get_child(ui_num6, UI_COMP_NUM_PANELNUM), ui_event_num6, LV_EVENT_ALL, ui_num6);
-    lv_obj_add_event_cb(ui_rowitemOK, ui_event_rowitemOK, LV_EVENT_ALL, ui_rowitemOK);
-    lv_obj_add_event_cb(ui_rowitemCANCEL, ui_event_rowitemCANCEL, LV_EVENT_ALL, ui_rowitemCANCEL);
-    lv_obj_add_event_cb(ui_rowitemyear, ui_event_rowitemyear, LV_EVENT_ALL, ui_rowitemyear);
-    lv_obj_add_event_cb(ui_rowitemmonth, ui_event_rowitemmonth, LV_EVENT_ALL, ui_rowitemmonth);
-    lv_obj_add_event_cb(ui_rowitemday, ui_event_rowitemday, LV_EVENT_ALL, ui_rowitemday);
-    lv_obj_add_event_cb(ui_rowitemdateback, ui_event_rowitemback, LV_EVENT_ALL, ui_rowitemdateback);
-    lv_obj_add_event_cb(ui_rowitemhour, ui_event_rowitemhour, LV_EVENT_ALL, ui_rowitemhour);
-    lv_obj_add_event_cb(ui_rowitemmin, ui_event_rowitemmin, LV_EVENT_ALL, ui_rowitemmin);
-    lv_obj_add_event_cb(ui_rowitemtimeback, ui_event_rowitemtimeback, LV_EVENT_ALL, ui_rowitemtimeback);
-    lv_obj_add_event_cb(ui_resetOK, ui_event_resetOK, LV_EVENT_ALL, ui_resetOK);
-    lv_obj_add_event_cb(ui_resetCANCEL, ui_event_resetCANCEL, LV_EVENT_ALL, ui_resetCANCEL);
-    lv_obj_add_event_cb(ui_comp_get_child(ui_DialogFormattingSd, UI_COMP_DIALOGEG_DIALOGOK),
-                        ui_event_DialogFormattingSdOk,
+    lv_obj_add_event_cb(ui_comp_get_child(ui_number_digit1, UI_COMP_NUM_PANELNUM), ui_event_number_input_digit1, LV_EVENT_ALL, ui_number_digit1);
+    lv_obj_add_event_cb(ui_comp_get_child(ui_number_digit2, UI_COMP_NUM_PANELNUM), ui_event_number_input_digit2, LV_EVENT_ALL, ui_number_digit2);
+    lv_obj_add_event_cb(ui_comp_get_child(ui_number_digit3, UI_COMP_NUM_PANELNUM), ui_event_number_input_digit3, LV_EVENT_ALL, ui_number_digit3);
+    lv_obj_add_event_cb(ui_comp_get_child(ui_number_digit4, UI_COMP_NUM_PANELNUM), ui_event_number_input_digit4, LV_EVENT_ALL, ui_number_digit4);
+    lv_obj_add_event_cb(ui_comp_get_child(ui_number_digit5, UI_COMP_NUM_PANELNUM), ui_event_number_input_digit5, LV_EVENT_ALL, ui_number_digit5);
+    lv_obj_add_event_cb(ui_comp_get_child(ui_number_digit6, UI_COMP_NUM_PANELNUM), ui_event_number_input_digit6, LV_EVENT_ALL, ui_number_digit6);
+    lv_obj_add_event_cb(ui_number_input_ok, ui_event_number_input_ok, LV_EVENT_ALL, ui_number_input_ok);
+    lv_obj_add_event_cb(ui_number_input_cancel, ui_event_number_input_cancel, LV_EVENT_ALL, ui_number_input_cancel);
+    lv_obj_add_event_cb(ui_date_editor_year, ui_event_date_year, LV_EVENT_ALL, ui_date_editor_year);
+    lv_obj_add_event_cb(ui_date_editor_month, ui_event_date_month, LV_EVENT_ALL, ui_date_editor_month);
+    lv_obj_add_event_cb(ui_date_editor_day, ui_event_date_day, LV_EVENT_ALL, ui_date_editor_day);
+    lv_obj_add_event_cb(ui_date_editor_confirm, ui_event_date_confirm, LV_EVENT_ALL, ui_date_editor_confirm);
+    lv_obj_add_event_cb(ui_time_editor_hour, ui_event_time_hour, LV_EVENT_ALL, ui_time_editor_hour);
+    lv_obj_add_event_cb(ui_time_editor_minute, ui_event_time_minute, LV_EVENT_ALL, ui_time_editor_minute);
+    lv_obj_add_event_cb(ui_time_editor_confirm, ui_event_time_confirm, LV_EVENT_ALL, ui_time_editor_confirm);
+    lv_obj_add_event_cb(ui_dialog_factory_reset_ok, ui_event_dialog_factory_reset_ok, LV_EVENT_ALL, ui_dialog_factory_reset_ok);
+    lv_obj_add_event_cb(ui_dialog_factory_reset_cancel, ui_event_dialog_factory_reset_cancel, LV_EVENT_ALL, ui_dialog_factory_reset_cancel);
+    lv_obj_add_event_cb(ui_comp_get_child(ui_dialog_format_sd, UI_COMP_DIALOGEG_DIALOGOK),
+                        ui_event_dialog_format_sd_ok,
                         LV_EVENT_ALL,
-                        ui_comp_get_child(ui_DialogFormattingSd, UI_COMP_DIALOGEG_DIALOGOK));
-    lv_obj_add_event_cb(ui_comp_get_child(ui_DialogFormattingSd, UI_COMP_DIALOGEG_DIALOGCANCEL),
-                        ui_event_DialogFormattingSdCancel,
+                        ui_comp_get_child(ui_dialog_format_sd, UI_COMP_DIALOGEG_DIALOGOK));
+    lv_obj_add_event_cb(ui_comp_get_child(ui_dialog_format_sd, UI_COMP_DIALOGEG_DIALOGCANCEL),
+                        ui_event_dialog_format_sd_cancel,
                         LV_EVENT_ALL,
-                        ui_comp_get_child(ui_DialogFormattingSd, UI_COMP_DIALOGEG_DIALOGCANCEL));
-    lv_obj_add_event_cb(ui_infoOK, ui_event_infoOK, LV_EVENT_ALL, ui_infoOK);
+                        ui_comp_get_child(ui_dialog_format_sd, UI_COMP_DIALOGEG_DIALOGCANCEL));
+    lv_obj_add_event_cb(ui_dialog_info_ok, ui_event_dialog_info_ok, LV_EVENT_ALL, ui_dialog_info_ok);
     reticle_feature_init();
     reticle_feature_bind_events();
     play_event_init();
     lv_obj_add_event_cb(
-        ui_comp_get_child(ui_poweroff, UI_COMP_DIALOGEG_DIALOGOK),
-        ui_event_powerOffOK,
+        ui_comp_get_child(ui_dialog_power_off, UI_COMP_DIALOGEG_DIALOGOK),
+        ui_event_dialog_power_off_ok,
         LV_EVENT_ALL,
         NULL);
     lv_obj_add_event_cb(
-        ui_comp_get_child(ui_poweroff, UI_COMP_DIALOGEG_DIALOGCANCEL),
-        ui_event_powerOffCancel,
+        ui_comp_get_child(ui_dialog_power_off, UI_COMP_DIALOGEG_DIALOGCANCEL),
+        ui_event_dialog_power_off_cancel,
         LV_EVENT_ALL,
         NULL);
-    lv_obj_add_event_cb(ui_bad_pixel, ui_event_bad_pixel, LV_EVENT_ALL, ui_bad_pixel);
-    lv_obj_add_event_cb(ui_pixel_return, ui_event_pixel_return, LV_EVENT_ALL, ui_pixel_return);
-    lv_obj_add_event_cb(ui_bad_pixel_item2, ui_event_pixel_item2, LV_EVENT_ALL, ui_bad_pixel_item2);
-    lv_obj_add_event_cb(ui_bad_pixel_item3, ui_event_pixel_item3, LV_EVENT_ALL, ui_bad_pixel_item3);
-    lv_obj_add_event_cb(ui_bad_pixel_item4, ui_event_pixel_item4, LV_EVENT_ALL, ui_bad_pixel_item4);
-    lv_obj_add_event_cb(ui_bad_pixel_item5, ui_event_pixel_item5, LV_EVENT_ALL, ui_bad_pixel_item5);
-    lv_obj_add_event_cb(ui_bad_pixel_item6, ui_event_pixel_item6, LV_EVENT_ALL, ui_bad_pixel_item6);
-    lv_obj_add_event_cb(ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGOK),
-                        ui_event_CompassStart,
+    lv_obj_add_event_cb(ui_bad_pixel_repair_row, ui_event_bad_pixel_open, LV_EVENT_ALL, ui_bad_pixel_repair_row);
+    lv_obj_add_event_cb(ui_bad_pixel_menu_return, ui_event_bad_pixel_menu_return, LV_EVENT_ALL, ui_bad_pixel_menu_return);
+    lv_obj_add_event_cb(ui_bad_pixel_threshold_row, ui_event_bad_pixel_threshold, LV_EVENT_ALL, ui_bad_pixel_threshold_row);
+    lv_obj_add_event_cb(ui_bad_pixel_clear_row, ui_event_bad_pixel_clear, LV_EVENT_ALL, ui_bad_pixel_clear_row);
+    lv_obj_add_event_cb(ui_bad_pixel_restore_row, ui_event_bad_pixel_restore, LV_EVENT_ALL, ui_bad_pixel_restore_row);
+    lv_obj_add_event_cb(ui_bad_pixel_save_row, ui_event_bad_pixel_save, LV_EVENT_ALL, ui_bad_pixel_save_row);
+    lv_obj_add_event_cb(ui_bad_pixel_return_row, ui_event_bad_pixel_return, LV_EVENT_ALL, ui_bad_pixel_return_row);
+    lv_obj_add_event_cb(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGOK),
+                        ui_event_compass_start,
                         LV_EVENT_ALL,
-                        ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGOK));
-    lv_obj_add_event_cb(ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGCANCEL),
-                        ui_event_CompassCancel,
+                        ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGOK));
+    lv_obj_add_event_cb(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGCANCEL),
+                        ui_event_compass_cancel,
                         LV_EVENT_ALL,
-                        ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGCANCEL));
-    lv_obj_add_event_cb(ui_comp_get_child(ui_DialogPixelClear, UI_COMP_DIALOGEG_DIALOGOK),
-                        ui_event_DialogPixelClearOk,
+                        ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGCANCEL));
+    lv_obj_add_event_cb(ui_comp_get_child(ui_dialog_pixel_clear, UI_COMP_DIALOGEG_DIALOGOK),
+                        ui_event_dialog_pixel_clear_ok,
                         LV_EVENT_ALL,
-                        ui_comp_get_child(ui_DialogPixelClear, UI_COMP_DIALOGEG_DIALOGOK));
-    lv_obj_add_event_cb(ui_comp_get_child(ui_DialogPixelClear, UI_COMP_DIALOGEG_DIALOGCANCEL),
-                        ui_event_DialogPixelClearCancel,
+                        ui_comp_get_child(ui_dialog_pixel_clear, UI_COMP_DIALOGEG_DIALOGOK));
+    lv_obj_add_event_cb(ui_comp_get_child(ui_dialog_pixel_clear, UI_COMP_DIALOGEG_DIALOGCANCEL),
+                        ui_event_dialog_pixel_clear_cancel,
                         LV_EVENT_ALL,
-                        ui_comp_get_child(ui_DialogPixelClear, UI_COMP_DIALOGEG_DIALOGCANCEL));
-    lv_obj_add_event_cb(ui_self_button_label, ui_event_self_button, LV_EVENT_ALL, ui_self_button_label);
+                        ui_comp_get_child(ui_dialog_pixel_clear, UI_COMP_DIALOGEG_DIALOGCANCEL));
+    lv_obj_add_event_cb(ui_self_check_confirm_label, ui_event_self_check_confirm, LV_EVENT_ALL, ui_self_check_confirm_label);
 }

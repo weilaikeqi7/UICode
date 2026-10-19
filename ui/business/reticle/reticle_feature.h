@@ -63,7 +63,7 @@ void reticle_feature_wait_show_level3_on_dist_rsp(bool en);
 bool reticle_feature_consume_wait_show_level3_on_dist_rsp(void);
 
 /* 保存完成后的统一收口 */
-void reticle_feature_on_save_result(bool ok);
+void reticle_feature_on_save_result(bool success);
 
 /* 菜单层级切换 */
 void show_level3(void);

@@ -7,7 +7,7 @@
 
 // COMPONENT div_
 
-lv_obj_t * ui_div__create(lv_obj_t * comp_parent)
+lv_obj_t * ui_divider_create(lv_obj_t * comp_parent)
 {
 
     lv_obj_t * cui_div_;

@@ -8,13 +8,13 @@
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
 
-void ui_event_rowlrf(lv_event_t * e)
+void ui_event_top_row_lrf(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "LRF");
+        lv_label_set_text(ui_menu_page1_title, "LRF");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -28,8 +28,8 @@ void ui_event_rowlrf(lv_event_t * e)
             break;
         case LV_KEY_DOWN:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_set_hidden(ui_contpage1, true);
-                lv_obj_set_hidden(ui_lbltitle, true);
+                lv_obj_set_hidden(ui_menu_page1_window1, true);
+                lv_obj_set_hidden(ui_menu_page1_title, true);
                 show_menu_page3();
                 ui_focus_group_focus(ui_rowsetting);
             }
@@ -52,13 +52,13 @@ void ui_event_rowlrf(lv_event_t * e)
     }
 }
 
-void ui_event_rowreticle(lv_event_t * e)
+void ui_event_top_row_reticle(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "Reticle");
+        lv_label_set_text(ui_menu_page1_title, "Reticle");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -94,13 +94,13 @@ void ui_event_rowreticle(lv_event_t * e)
     }
 }
 
-void ui_event_rowballistic(lv_event_t * e)
+void ui_event_top_row_ballistic(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "Ballistic");
+        lv_label_set_text(ui_menu_page1_title, "Ballistic");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -128,7 +128,7 @@ void ui_event_rowballistic(lv_event_t * e)
                     .brightnessBall = (ROE_S8)-1,
                     .ballisticSolve = (ROE_S8)0,
                 };
-                UiIpcSendSetReticleCommonConfigRequest(global_parameters.sendMsgQueId, &req);
+                UiIpcSendSetReticleCommonConfigRequest(global_parameters.send_msg_queue_id, &req);
             } else {
                 UiRequestSetReticleCommonConfig req = {
                     .saveFlag = (ROE_U8)1,
@@ -137,7 +137,7 @@ void ui_event_rowballistic(lv_event_t * e)
                     .brightnessBall = (ROE_S8)-1,
                     .ballisticSolve = (ROE_S8)1,
                 };
-                UiIpcSendSetReticleCommonConfigRequest(global_parameters.sendMsgQueId, &req);
+                UiIpcSendSetReticleCommonConfigRequest(global_parameters.send_msg_queue_id, &req);
             }
             break;
         case LV_KEY_ESC:
@@ -150,13 +150,13 @@ void ui_event_rowballistic(lv_event_t * e)
     }
 }
 
-void ui_event_rowstandby(lv_event_t * e)
+void ui_event_top_row_standby(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle, "Standby Timer");
+        lv_label_set_text(ui_menu_page1_title, "Standby Timer");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -170,8 +170,8 @@ void ui_event_rowstandby(lv_event_t * e)
             break;
         case LV_KEY_DOWN:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_set_hidden(ui_contpage3, true);
-                lv_obj_set_hidden(ui_lbltitle, true);
+                lv_obj_set_hidden(ui_menu_page1_window3, true);
+                lv_obj_set_hidden(ui_menu_page1_title, true);
                 show_menu_page2();
                 ui_focus_group_focus(ui_rowrav);
             }

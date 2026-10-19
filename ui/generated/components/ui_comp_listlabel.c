@@ -8,7 +8,7 @@
 // COMPONENT LISTLABEL
 
 lv_obj_t *
-ui_LISTLABEL_create(lv_obj_t * comp_parent)
+ui_list_label_create(lv_obj_t * comp_parent)
 {
     lv_obj_t * cui_LISTLABEL;
     cui_LISTLABEL = lv_label_create(comp_parent);
@@ -30,6 +30,6 @@ ui_LISTLABEL_create(lv_obj_t * comp_parent)
     children[UI_COMP_LISTLABEL_LISTLABEL] = cui_LISTLABEL;
     lv_obj_add_event_cb(cui_LISTLABEL, get_component_child_event_cb, LV_EVENT_GET_COMP_CHILD, children);
     lv_obj_add_event_cb(cui_LISTLABEL, del_component_child_event_cb, LV_EVENT_DELETE, children);
-    ui_comp_LISTLABEL_create_hook(cui_LISTLABEL);
+    ui_comp_list_label_create_hook(cui_LISTLABEL);
     return cui_LISTLABEL;
 }

@@ -13,9 +13,9 @@ extern int cur_focus_index;
 void play_list_focus_relative(int step);
 void play_list_focus_index(uint32_t index);
 void play_media_list_request_init(UiRequestGetMediaFileList * request, ROE_U32 startIndex);
-void play_list_display(UiResponseGetMediaFileList * fileList, UiMediaFileInfo ** fileInfo);
+void play_list_display(UiResponseGetMediaFileList * file_list, UiMediaFileInfo ** file_info);
 
-void ui_event_play_or_del(lv_event_t * e);
-void ui_event_video_play(lv_event_t * e);
+void ui_event_playback_item_activate(lv_event_t * e);
+void ui_event_playbar_key(lv_event_t * e);
 
 #endif

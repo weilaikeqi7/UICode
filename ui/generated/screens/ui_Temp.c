@@ -4,56 +4,56 @@
 
 #include "ui.h"
 
-lv_obj_t * ui_Temp = NULL;
-lv_obj_t * ui_tempcontdistance = NULL;
-lv_obj_t * ui_tempdistancelabel = NULL;
+lv_obj_t * ui_temp_page = NULL;
+lv_obj_t * ui_temp_distance_box = NULL;
+lv_obj_t * ui_temp_distance_label = NULL;
 
-void ui_Temp_screen_init(void)
+void ui_temp_page_screen_init(void)
 {
-    ui_Temp = lv_obj_create(NULL);
-    lv_obj_set_scrollable(ui_Temp, false); /// Flags
-    ui_object_set_themeable_style_property(ui_Temp,
+    ui_temp_page = lv_obj_create(NULL);
+    lv_obj_set_scrollable(ui_temp_page, false); /// Flags
+    ui_object_set_themeable_style_property(ui_temp_page,
                                            LV_PART_MAIN | LV_STATE_DEFAULT,
                                            LV_STYLE_BG_COLOR,
                                            _ui_theme_color_transparent);
-    ui_object_set_themeable_style_property(ui_Temp,
+    ui_object_set_themeable_style_property(ui_temp_page,
                                            LV_PART_MAIN | LV_STATE_DEFAULT,
                                            LV_STYLE_BG_OPA,
                                            _ui_theme_alpha_transparent);
 
-    ui_tempcontdistance = ui_paneleg_create(ui_Temp);
-    lv_obj_set_width(ui_tempcontdistance, 120);
-    lv_obj_set_height(ui_tempcontdistance, 40);
-    lv_obj_set_x(ui_tempcontdistance, -20);
-    lv_obj_set_y(ui_tempcontdistance, 40);
-    lv_obj_set_align(ui_tempcontdistance, LV_ALIGN_TOP_RIGHT);
-    lv_obj_set_hidden(ui_tempcontdistance, true); /// Flags
+    ui_temp_distance_box = ui_panel_create(ui_temp_page);
+    lv_obj_set_width(ui_temp_distance_box, 120);
+    lv_obj_set_height(ui_temp_distance_box, 40);
+    lv_obj_set_x(ui_temp_distance_box, -20);
+    lv_obj_set_y(ui_temp_distance_box, 40);
+    lv_obj_set_align(ui_temp_distance_box, LV_ALIGN_TOP_RIGHT);
+    lv_obj_set_hidden(ui_temp_distance_box, true); /// Flags
 
-    ui_tempdistancelabel = lv_label_create(ui_tempcontdistance);
-    lv_obj_set_width(ui_tempdistancelabel, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_height(ui_tempdistancelabel, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_align(ui_tempdistancelabel, LV_ALIGN_RIGHT_MID);
-    lv_label_set_text(ui_tempdistancelabel, "----M");
-    ui_object_set_themeable_style_property(ui_tempdistancelabel,
+    ui_temp_distance_label = lv_label_create(ui_temp_distance_box);
+    lv_obj_set_width(ui_temp_distance_label, LV_SIZE_CONTENT); /// 1
+    lv_obj_set_height(ui_temp_distance_label, LV_SIZE_CONTENT); /// 1
+    lv_obj_set_align(ui_temp_distance_label, LV_ALIGN_RIGHT_MID);
+    lv_label_set_text(ui_temp_distance_label, "----M");
+    ui_object_set_themeable_style_property(ui_temp_distance_label,
                                            LV_PART_MAIN | LV_STATE_DEFAULT,
                                            LV_STYLE_TEXT_COLOR,
                                            _ui_theme_color_Text);
-    ui_object_set_themeable_style_property(ui_tempdistancelabel,
+    ui_object_set_themeable_style_property(ui_temp_distance_label,
                                            LV_PART_MAIN | LV_STATE_DEFAULT,
                                            LV_STYLE_TEXT_OPA,
                                            _ui_theme_alpha_Text);
-    lv_obj_set_style_text_font(ui_tempdistancelabel, ui_font_WebnarRegular24, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_temp_distance_label, ui_font_WebnarRegular24, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    lv_obj_move_to_index(ui_tempdistancelabel, 0);
+    lv_obj_move_to_index(ui_temp_distance_label, 0);
 }
 
-void ui_Temp_screen_destroy(void)
+void ui_temp_page_screen_destroy(void)
 {
-    if(ui_Temp)
-        lv_obj_del(ui_Temp);
+    if(ui_temp_page)
+        lv_obj_del(ui_temp_page);
 
     // NULL screen variables
-    ui_Temp = NULL;
-    ui_tempcontdistance = NULL;
-    ui_tempdistancelabel = NULL;
+    ui_temp_page = NULL;
+    ui_temp_distance_box = NULL;
+    ui_temp_distance_label = NULL;
 }

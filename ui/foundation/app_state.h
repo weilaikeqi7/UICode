@@ -4,20 +4,22 @@
 #include "ui/foundation/roeTypes.h"
 #include "ui/ipc/protocol/ui_ipc_protocol.h"
 
+/* 带标签的取值项（如距离单位、语言）：labels[] 为各选项文案，index 为当前项。 */
 typedef struct {
-    const char * des[10];
+    const char * labels[10];
     int count;
     int index;
 } app_item_t;
 
+/* 磁偏角：符号 + 三位整数 + 两位小数（ddd.dd）。 */
 typedef struct {
-    int symbol;
-    int num1;
-    int num2;
-    int num3;
-    int num4;
-    int num5;
-    float value;
+    int sign;              /* '+' / '-' */
+    int deg_hundreds;      /* 百位 */
+    int deg_tens;          /* 十位 */
+    int deg_ones;          /* 个位 */
+    int frac_tenths;       /* 十分位 */
+    int frac_hundredths;   /* 百分位 */
+    float value_deg;       /* 换算得到的十进制角度 */
 } app_magnetic_t;
 
 typedef struct {
@@ -66,7 +68,7 @@ typedef struct {
 typedef struct {
     app_zoom_t zoom;
     app_osd_t osd;
-    app_device_switch_t dev_switch;
+    app_device_switch_t device_switch;
     ROE_U8 freeze_on;
     ROE_U8 rangefinder_on;
     ROE_U8 mode;
@@ -101,7 +103,7 @@ typedef struct {
     app_ui_cache_t ui;
     app_badpoint_t bad_point;
     ROE_U8 reticle_state[UI_MAX_DIVIDING_PLATES_NUM];
-    ROE_U8 playPageFlag;
+    ROE_U8 play_page_flag;
 } app_state_t;
 
 extern app_state_t g_app;

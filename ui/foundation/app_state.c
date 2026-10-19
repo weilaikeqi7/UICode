@@ -2,20 +2,20 @@
 
 static const app_state_t g_app_default_state = {
     .mag_state = {
-        .symbol = '+',
-        .num1 = 0,
-        .num2 = 0,
-        .num3 = 0,
-        .num4 = 0,
-        .num5 = 0,
-        .value = 0.0f,
+        .sign = '+',
+        .deg_hundreds = 0,
+        .deg_tens = 0,
+        .deg_ones = 0,
+        .frac_tenths = 0,
+        .frac_hundredths = 0,
+        .value_deg = 0.0f,
     },
     .date_state = {0, 0, 0},
     .time_state = {0, 0, 0},
     .video = {
         .zoom = {.zoomValue = 1.0f, .precision = 0},
         .osd = {.all = 0, .datetime = 0},
-        .dev_switch = {.wifi = 0, .bluetooth = 0, .sle = 0},
+        .device_switch = {.wifi = 0, .bluetooth = 0, .sle = 0},
         .freeze_on = 0,
         .rangefinder_on = 0,
         .mode = 0,
@@ -42,12 +42,12 @@ static const app_state_t g_app_default_state = {
         .standby_switch = 0,
         .standby_time_min = 5,
         .distance_unit_item = {
-            .des = {"M", "Y"},
+            .labels = {"M", "Y"},
             .count = 2,
             .index = 0,
         },
         .language_item = {
-            .des = {"Chinese", "English", "Russian"},
+            .labels = {"Chinese", "English", "Russian"},
             .count = 3,
             .index = 0,
         },

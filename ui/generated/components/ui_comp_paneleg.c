@@ -7,7 +7,7 @@
 
 // COMPONENT paneleg
 
-lv_obj_t * ui_paneleg_create(lv_obj_t * comp_parent)
+lv_obj_t * ui_panel_create(lv_obj_t * comp_parent)
 {
 
     lv_obj_t * cui_paneleg;

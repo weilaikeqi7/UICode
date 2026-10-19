@@ -38,7 +38,7 @@ lv_obj_t * ui_num_create(lv_obj_t * comp_parent)
     lv_obj_set_scrollable(cui_Imageup, false);      /// Flags
 
     lv_obj_t * cui_panelnum;
-    cui_panelnum = ui_paneleg_create(cui_num);
+    cui_panelnum = ui_panel_create(cui_num);
     lv_obj_set_width(cui_panelnum, 36);
     lv_obj_set_height(cui_panelnum, 38);
     lv_obj_set_x(cui_panelnum, 0);

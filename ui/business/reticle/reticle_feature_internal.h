@@ -61,7 +61,7 @@ void focus_level4_calibration(void);
 void clear_reticle_edit_states(void);
 
 /* UI 刷新 */
-void ui_set_rowlabel_value(lv_obj_t * rowlabel, const char * fmt, int v);
+void ui_set_rowlabel_value(lv_obj_t * rowlabel, const char * fmt, int value);
 
 void sync_distance_mgr_to_model(void);
 
@@ -107,9 +107,9 @@ void ev_distance_item(lv_event_t * e);
 
 void restore_to_level2(void * user);
 
-void on_add_distance_ok(int v, void * user);
+void on_add_distance_ok(int distance, void * user);
 
-void on_modify_ok(int new_val, void * user);
+void on_modify_ok(int value, void * user);
 
 void on_modify_cancel(void * user);
 

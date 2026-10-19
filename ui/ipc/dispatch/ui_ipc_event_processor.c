@@ -11,9 +11,9 @@
 #include "ui_ipc_response_types.h"
 #include "ui_ipc_protocol.h"
 
-static ROE_S32 parse_notify_or_response(ROE_SL msgType, const UiIpcRawData * rawData)
+static ROE_S32 parse_notify_or_response(ROE_SL msgType, const UiIpcRawData * raw_data)
 {
-    return msgType >= MSG_4_REQ_RES_INIT ? UiIpcDispatchResponse(msgType, rawData) : UiIpcDispatchNotification(msgType, rawData);
+    return msgType >= MSG_4_REQ_RES_INIT ? UiIpcDispatchResponse(msgType, raw_data) : UiIpcDispatchNotification(msgType, raw_data);
 }
 
 void ui_ipc_process_pending_events(void)
@@ -25,14 +25,14 @@ void ui_ipc_process_pending_events(void)
             break;
         }
 
-        if(ui_ipc_validate_message(event.msgType, &event.rawData, event.receivedBytes) != ROE_SUCCESS) {
+        if(ui_ipc_validate_message(event.msgType, &event.raw_data, event.received_bytes) != ROE_SUCCESS) {
             LV_LOG_WARN("[IPC][DROP] invalid queued message type:%ld receivedBytes:%zu",
                         event.msgType,
-                        (size_t)event.receivedBytes);
+                        (size_t)event.received_bytes);
             continue;
         }
 
-        if(parse_notify_or_response(event.msgType, &event.rawData) != ROE_SUCCESS) {
+        if(parse_notify_or_response(event.msgType, &event.raw_data) != ROE_SUCCESS) {
             LV_LOG_ERROR("[IPC][DISPATCH] handler failed type:%ld", event.msgType);
         }
     }

@@ -34,13 +34,13 @@ static void format_dist_array_u16(char * buf, size_t buf_size, ROE_U8 count, con
     if(pos >= (int)buf_size) pos = (int)buf_size - 1;
 
     for(ROE_U8 i = 0; i < count && i < 20 && pos > -1 && pos < (int)buf_size - 2; i++) {
-        int n = lv_snprintf(buf + pos, buf_size - (size_t)pos, "%s%u", (i == 0U) ? "" : ",", (unsigned)dists[i]);
-        if(n < 0) break;
-        if(n >= (int)(buf_size - (size_t)pos)) {
+        int written = lv_snprintf(buf + pos, buf_size - (size_t)pos, "%s%u", (i == 0U) ? "" : ",", (unsigned)dists[i]);
+        if(written < 0) break;
+        if(written >= (int)(buf_size - (size_t)pos)) {
             pos = (int)buf_size - 1;
             break;
         }
-        pos += n;
+        pos += written;
     }
 
     if(pos < 0) pos = 0;
@@ -52,45 +52,45 @@ static inline uint8_t proto_idx_to_ui(ROE_U8 idx1)
     return idx1 > 0 ? (uint8_t)(idx1 - 1) : 0;
 }
 
-static reticle_distance_entry_t * get_dist_entry(reticle_gun_cfg_t * gc, ROE_U8 proto_dist_idx)
+static reticle_distance_entry_t * get_dist_entry(reticle_gun_cfg_t * gun_cfg, ROE_U8 proto_dist_idx)
 {
-    if(gc == NULL) return NULL;
+    if(gun_cfg == NULL) return NULL;
 
     uint8_t idx = proto_idx_to_ui(proto_dist_idx);
     if(idx >= RETICLE_MAX_DISTANCE_ITEMS) return NULL;
-    if(idx >= gc->count) gc->count = (uint8_t)(idx + 1);
-    gc->items[idx].tag_idx = idx;
-    return &gc->items[idx];
+    if(idx >= gun_cfg->count) gun_cfg->count = (uint8_t)(idx + 1);
+    gun_cfg->items[idx].tag_idx = idx;
+    return &gun_cfg->items[idx];
 }
 
 /* 用底层返回的完整距离列表直接覆盖当前枪型模型。
  * 注意：这里不做本地排序，顺序完全信底层。
  * zero 信息只保留同一索引标签的旧值；当前操作标签的 zero 会在具体响应里再覆盖。 */
-static void sync_dist_list(reticle_gun_cfg_t * gc, ROE_U8 count, const ROE_U16 * dists)
+static void sync_dist_list(reticle_gun_cfg_t * gun_cfg, ROE_U8 count, const ROE_U16 * dists)
 {
-    if(gc == NULL || (count > 0U && dists == NULL)) return;
+    if(gun_cfg == NULL || (count > 0U && dists == NULL)) return;
 
     /* 协议里的 shootDistances[] 顺序按“标签索引”返回，不是 UI 排序后的显示顺序。
      * 模型层必须按标签索引(0..count-1)保存；显示排序交给 distance_mgr。 */
     if(count > RETICLE_MAX_DISTANCE_ITEMS) count = RETICLE_MAX_DISTANCE_ITEMS;
 
     reticle_distance_entry_t old_items[RETICLE_MAX_DISTANCE_ITEMS];
-    ROE_U8 old_count = gc->count;
+    ROE_U8 old_count = gun_cfg->count;
     for(ROE_U8 i = 0; i < old_count && i < RETICLE_MAX_DISTANCE_ITEMS; i++) {
-        old_items[i] = gc->items[i];
+        old_items[i] = gun_cfg->items[i];
     }
 
-    gc->count = count;
+    gun_cfg->count = count;
     for(ROE_U8 i = 0; i < count; i++) {
-        gc->items[i].tag_idx = i;
-        gc->items[i].dist = dists[i];
+        gun_cfg->items[i].tag_idx = i;
+        gun_cfg->items[i].dist = dists[i];
         if(i < old_count) {
-            gc->items[i].zero = old_items[i].zero; /* 同一标签索引的零位信息保留 */
+            gun_cfg->items[i].zero = old_items[i].zero; /* 同一标签索引的零位信息保留 */
         } else {
-            gc->items[i].zero.abs_x = 0;
-            gc->items[i].zero.abs_y = 0;
-            gc->items[i].zero.rel_x = 0;
-            gc->items[i].zero.rel_y = 0;
+            gun_cfg->items[i].zero.abs_x = 0;
+            gun_cfg->items[i].zero.abs_y = 0;
+            gun_cfg->items[i].zero.rel_x = 0;
+            gun_cfg->items[i].zero.rel_y = 0;
         }
     }
 }
@@ -174,16 +174,16 @@ ROE_S32 UiIpcHandleResponseWeaponMarkConfigOperate(ROE_U8 * msgData)
         return ROE_FAILURE;
     }
 
-    reticle_gun_cfg_t * gc = &cfg->guns[cfg->cur_gun];
-    gc->style = result->reticleTypeIndex;
-    gc->color = result->reticleColorIndex;
-    gc->default_idx = proto_idx_to_ui(result->defaultDistanceIndex);
-    sync_dist_list(gc, result->shootDistanceCount, result->shootDistances);
+    reticle_gun_cfg_t * gun_cfg = &cfg->guns[cfg->cur_gun];
+    gun_cfg->style = result->reticleTypeIndex;
+    gun_cfg->color = result->reticleColorIndex;
+    gun_cfg->default_idx = proto_idx_to_ui(result->defaultDistanceIndex);
+    sync_dist_list(gun_cfg, result->shootDistanceCount, result->shootDistances);
 
-    reticle_feature_set_active_distance_tag(gc->default_idx);
+    reticle_feature_set_active_distance_tag(gun_cfg->default_idx);
     reticle_feature_reload_from_model();
     if(reticle_distance_mgr_count() > 0) {
-        reticle_distance_mgr_set_selected_by_tag(gc->default_idx);
+        reticle_distance_mgr_set_selected_by_tag(gun_cfg->default_idx);
     }
 
     if(reticle_feature_consume_weapon_mark_op() != 0) {
@@ -191,7 +191,7 @@ ROE_S32 UiIpcHandleResponseWeaponMarkConfigOperate(ROE_U8 * msgData)
     }
 
     if(reticle_feature_is_open()) {
-        bool menu_hidden = lv_obj_is_hidden(ui_contmenureticle);
+        bool menu_hidden = lv_obj_is_hidden(ui_menu_reticle);
         if(menu_hidden) {
             reticle_feature_show_menu_after_query();
         }
@@ -273,12 +273,12 @@ ROE_S32 UiIpcHandleResponseWeaponSetDefaultShootDistance(ROE_U8 * msgData)
     uint8_t gun = proto_idx_to_ui(result->weaponIndex);
     if(gun >= RETICLE_GUN_COUNT) return ROE_FAILURE;
 
-    reticle_gun_cfg_t * gc = &cfg->guns[gun];
+    reticle_gun_cfg_t * gun_cfg = &cfg->guns[gun];
 
     /* 设置优先距离按协议标签索引生效。 */
-    gc->default_idx = proto_idx_to_ui(result->defaultDistanceIndex);
+    gun_cfg->default_idx = proto_idx_to_ui(result->defaultDistanceIndex);
 
-    reticle_distance_entry_t * e = get_dist_entry(gc, result->defaultDistanceIndex);
+    reticle_distance_entry_t * e = get_dist_entry(gun_cfg, result->defaultDistanceIndex);
     apply_zero_to_entry(
         e,
         result->defaultDistance,
@@ -324,7 +324,7 @@ ROE_S32 UiIpcHandleResponseWeaponOperateShootDistance(ROE_U8 * msgData)
     uint8_t gun = proto_idx_to_ui(result->weaponIndex);
     if(gun >= RETICLE_GUN_COUNT) return ROE_FAILURE;
 
-    reticle_gun_cfg_t * gc = &cfg->guns[gun];
+    reticle_gun_cfg_t * gun_cfg = &cfg->guns[gun];
     uint8_t dist_op = reticle_feature_consume_dist_op();
 
     uint8_t op_tag = proto_idx_to_ui(result->distanceIndex);
@@ -336,7 +336,7 @@ ROE_S32 UiIpcHandleResponseWeaponOperateShootDistance(ROE_U8 * msgData)
                                               result->shootDistances,
                                               op_tag,
                                               result->distanceValue);
-        reticle_distance_entry_t * e = get_dist_entry(gc, result->distanceIndex);
+        reticle_distance_entry_t * e = get_dist_entry(gun_cfg, result->distanceIndex);
         if(e) {
             apply_zero_to_entry(e, cur_dist, result->absX, result->absY, result->relX, result->relY);
         }
@@ -355,23 +355,23 @@ ROE_S32 UiIpcHandleResponseWeaponOperateShootDistance(ROE_U8 * msgData)
     }
 
     /* 默认标签按协议返回的 defaultDistanceIndex 生效，它表示“标签身份”，不是当前排序位置。 */
-    gc->default_idx = proto_idx_to_ui(result->defaultDistanceIndex);
+    gun_cfg->default_idx = proto_idx_to_ui(result->defaultDistanceIndex);
 
     if(dist_op == 1) {
         /* Add：列表直接以返回的 shootDistances[] 为准，不再使用 opDistValue 回填。 */
-        sync_dist_list(gc, result->shootDistanceCount, result->shootDistances);
+        sync_dist_list(gun_cfg, result->shootDistanceCount, result->shootDistances);
         reticle_feature_reload_from_model();
         reticle_feature_mark_user_dirty();
         focus_level2_reticle();
-        ui_focus_group_focus(ui_reticlerow7);
+        ui_focus_group_focus(ui_reticle_row_add_distance);
         return ROE_SUCCESS;
     }
 
     if(dist_op == 2) {
         /* Delete：按返回的剩余列表重建；若删掉当前活动标签，则回退到默认标签。 */
-        sync_dist_list(gc, result->shootDistanceCount, result->shootDistances);
+        sync_dist_list(gun_cfg, result->shootDistanceCount, result->shootDistances);
         if(reticle_feature_get_active_distance_tag() == op_tag)
-            reticle_feature_set_active_distance_tag(gc->default_idx);
+            reticle_feature_set_active_distance_tag(gun_cfg->default_idx);
         reticle_feature_reload_from_model();
         reticle_feature_mark_user_dirty();
         reticle_feature_focus_selected_distance_level2();
@@ -383,12 +383,12 @@ ROE_S32 UiIpcHandleResponseWeaponOperateShootDistance(ROE_U8 * msgData)
          * 1) 列表整体以 shootDistances[] 为准
          * 2) 当前被修改标签的 zero 再按本次响应覆盖
          * 3) 焦点和页码按活动标签恢复 */
-        sync_dist_list(gc, result->shootDistanceCount, result->shootDistances);
+        sync_dist_list(gun_cfg, result->shootDistanceCount, result->shootDistances);
         ROE_U16 cur_dist = pick_dist_from_rsp(result->shootDistanceCount,
                                               result->shootDistances,
                                               op_tag,
                                               result->distanceValue);
-        reticle_distance_entry_t * e = get_dist_entry(gc, result->distanceIndex);
+        reticle_distance_entry_t * e = get_dist_entry(gun_cfg, result->distanceIndex);
         if(e) apply_zero_to_entry(e, cur_dist, result->absX, result->absY, result->relX, result->relY);
         reticle_feature_set_active_distance_tag(op_tag);
         reticle_feature_reload_from_model();
@@ -425,8 +425,8 @@ ROE_S32 UiIpcHandleResponseWeaponSetShootPosition(ROE_U8 * msgData)
     uint8_t gun = proto_idx_to_ui(result->weaponIndex);
     if(gun >= RETICLE_GUN_COUNT) return ROE_FAILURE;
 
-    reticle_gun_cfg_t * gc = &cfg->guns[gun];
-    reticle_distance_entry_t * e = get_dist_entry(gc, result->distanceIndex);
+    reticle_gun_cfg_t * gun_cfg = &cfg->guns[gun];
+    reticle_distance_entry_t * e = get_dist_entry(gun_cfg, result->distanceIndex);
     apply_zero_to_entry(e, result->distanceValue, result->absX, result->absY, result->relX, result->relY);
     reticle_distance_entry_t * de = reticle_distance_mgr_entry_by_tag(proto_idx_to_ui(result->distanceIndex));
     if(de) apply_zero_to_entry(de, result->distanceValue, result->absX, result->absY, result->relX, result->relY);
@@ -461,8 +461,8 @@ ROE_S32 UiIpcHandleResponseWeaponSetShootZero(ROE_U8 * msgData)
     uint8_t gun = proto_idx_to_ui(result->weaponIndex);
     if(gun >= RETICLE_GUN_COUNT) return ROE_FAILURE;
 
-    reticle_gun_cfg_t * gc = &cfg->guns[gun];
-    reticle_distance_entry_t * e = get_dist_entry(gc, result->distanceIndex);
+    reticle_gun_cfg_t * gun_cfg = &cfg->guns[gun];
+    reticle_distance_entry_t * e = get_dist_entry(gun_cfg, result->distanceIndex);
     apply_zero_to_entry(e, result->distanceValue, result->absX, result->absY, result->relX, result->relY);
     reticle_distance_entry_t * de = reticle_distance_mgr_entry_by_tag(proto_idx_to_ui(result->distanceIndex));
     if(de) apply_zero_to_entry(de, result->distanceValue, result->absX, result->absY, result->relX, result->relY);

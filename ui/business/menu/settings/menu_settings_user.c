@@ -15,22 +15,22 @@ void ui_rowswitch_set_checked(lv_obj_t * row, ROE_U8 checked)
 {
     if(row == NULL) return;
 
-    lv_obj_t * sw = ui_comp_get_child(row, UI_COMP_ROWSWITCH_CONTPILL_SWITCH);
-    if(sw == NULL) return;
+    lv_obj_t * switch_obj = ui_comp_get_child(row, UI_COMP_ROWSWITCH_CONTPILL_SWITCH);
+    if(switch_obj == NULL) return;
 
     if(checked) {
-        lv_obj_add_state(sw, LV_STATE_CHECKED);
+        lv_obj_add_state(switch_obj, LV_STATE_CHECKED);
     } else {
-        lv_obj_clear_state(sw, LV_STATE_CHECKED);
+        lv_obj_clear_state(switch_obj, LV_STATE_CHECKED);
     }
 
-    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_send_event(switch_obj, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
 int standby_timeout_sec_to_ui_min(ROE_U16 sec)
 {
     if(sec == 0) {
-        return (StandbyTime > 0) ? StandbyTime : 5;
+        return (UI_STATE_STANDBY_MINUTES > 0) ? UI_STATE_STANDBY_MINUTES : 5;
     }
 
     {
@@ -62,7 +62,7 @@ void send_user_common_config_partial(ROE_S8 showDateTime,
     req.distanceUnit = distanceUnit;
     req.batteryLevel = -1;
 
-    UiIpcSendSetUserCommonConfigRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendSetUserCommonConfigRequest(global_parameters.send_msg_queue_id, &req);
 }
 
 void send_user_media_config_partial(ROE_S8 burstCount,
@@ -81,88 +81,88 @@ void send_user_media_config_partial(ROE_S8 burstCount,
     req.recoilPreRecordDuration = recoilPreRecordDuration;
     req.micSwitch = micSwitch;
 
-    UiIpcSendSetUserMediaConfigRequest(global_parameters.sendMsgQueId, &req);
+    UiIpcSendSetUserMediaConfigRequest(global_parameters.send_msg_queue_id, &req);
 }
 
 void ui_apply_user_common_config(void)
 {
-    DistanceUnit.index = (userCommonConfig.distanceUnit < DistanceUnit.count) ? userCommonConfig.distanceUnit : 0;
+    UI_STATE_DISTANCE_UNIT.index = (UI_STATE_USER_COMMON.distanceUnit < UI_STATE_DISTANCE_UNIT.count) ? UI_STATE_USER_COMMON.distanceUnit : 0;
 
-    g_osd.datetime = userCommonConfig.showDateTime;
+    UI_STATE_OSD.datetime = UI_STATE_USER_COMMON.showDateTime;
 
-    if(userCommonConfig.showDateTime) {
-        if(ui_contitemdate) lv_obj_set_hidden(ui_contitemdate, false);
-        if(ui_contitemtime) lv_obj_set_hidden(ui_contitemtime, false);
+    if(UI_STATE_USER_COMMON.showDateTime) {
+        if(ui_status_date_item) lv_obj_set_hidden(ui_status_date_item, false);
+        if(ui_status_time_item) lv_obj_set_hidden(ui_status_time_item, false);
     } else {
-        if(ui_contitemdate) lv_obj_set_hidden(ui_contitemdate, true);
-        if(ui_contitemtime) lv_obj_set_hidden(ui_contitemtime, true);
+        if(ui_status_date_item) lv_obj_set_hidden(ui_status_date_item, true);
+        if(ui_status_time_item) lv_obj_set_hidden(ui_status_time_item, true);
     }
 
-    if(ui_menu1row4) {
-        lv_label_set_text(ui_comp_get_child(ui_menu1row4, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1),
-                          DistanceUnit.des[DistanceUnit.index]);
+    if(ui_lrf_row_unit) {
+        lv_label_set_text(ui_comp_get_child(ui_lrf_row_unit, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1),
+                          UI_STATE_DISTANCE_UNIT.labels[UI_STATE_DISTANCE_UNIT.index]);
     }
 
-    if(ui_distancelabel) {
-        switch_distance_label_unit(ui_distancelabel, (target_unit_t)DistanceUnit.index);
+    if(ui_range_readout_label) {
+        switch_distance_label_unit(ui_range_readout_label, (target_unit_t)UI_STATE_DISTANCE_UNIT.index);
     }
-    if(ui_tempdistancelabel) {
-        switch_distance_label_unit(ui_tempdistancelabel, (target_unit_t)DistanceUnit.index);
-    }
-
-    g_standby_switch = (userCommonConfig.standbyTimeout == 0) ? OFF : ON;
-    StandbyTime = standby_timeout_sec_to_ui_min(userCommonConfig.standbyTimeout);
-
-    if(ui_rowswitch1) {
-        ui_rowswitch_set_checked(ui_rowswitch1, g_standby_switch);
+    if(ui_temp_distance_label) {
+        switch_distance_label_unit(ui_temp_distance_label, (target_unit_t)UI_STATE_DISTANCE_UNIT.index);
     }
 
-    if(ui_rowitem1) {
-        lv_label_set_text_fmt(ui_comp_get_child(ui_rowitem1, UI_COMP_ROWITEM1_LABEL),
+    UI_STATE_STANDBY_SWITCH = (UI_STATE_USER_COMMON.standbyTimeout == 0) ? OFF : ON;
+    UI_STATE_STANDBY_MINUTES = standby_timeout_sec_to_ui_min(UI_STATE_USER_COMMON.standbyTimeout);
+
+    if(ui_standby_row_switch) {
+        ui_rowswitch_set_checked(ui_standby_row_switch, UI_STATE_STANDBY_SWITCH);
+    }
+
+    if(ui_standby_row_time) {
+        lv_label_set_text_fmt(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
                               "%d minutes",
-                              StandbyTime);
+                              UI_STATE_STANDBY_MINUTES);
     }
 }
 
 void ui_apply_user_media_config(void)
 {
     if(ui_rowmic) {
-        ui_rowswitch_set_checked(ui_rowmic, userMediaConfig.micSwitch);
+        ui_rowswitch_set_checked(ui_rowmic, UI_STATE_USER_MEDIA.micSwitch);
     }
 
     if(ui_rowrav) {
-        ui_rowswitch_set_checked(ui_rowrav, userMediaConfig.recoilPreRecordSwitch);
+        ui_rowswitch_set_checked(ui_rowrav, UI_STATE_USER_MEDIA.recoilPreRecordSwitch);
     }
 }
 
 void usercfg_set_show_datetime(ROE_U8 show)
 {
-    userCommonConfig.showDateTime = show ? 1 : 0;
-    send_user_common_config_partial((ROE_S8)userCommonConfig.showDateTime, -1, -1, -1, 1);
+    UI_STATE_USER_COMMON.showDateTime = show ? 1 : 0;
+    send_user_common_config_partial((ROE_S8)UI_STATE_USER_COMMON.showDateTime, -1, -1, -1, 1);
 }
 
 void usercfg_set_shutdown_timeout_sec(ROE_U16 sec)
 {
-    userCommonConfig.shutdownTimeout = sec;
-    send_user_common_config_partial(-1, -1, (ROE_S16)userCommonConfig.shutdownTimeout, -1, 1);
+    UI_STATE_USER_COMMON.shutdownTimeout = sec;
+    send_user_common_config_partial(-1, -1, (ROE_S16)UI_STATE_USER_COMMON.shutdownTimeout, -1, 1);
 }
 
 void usermedia_set_burst_count(ROE_U8 count)
 {
-    userMediaConfig.burstCount = count;
-    send_user_media_config_partial((ROE_S8)userMediaConfig.burstCount, -1, -1, -1, -1, 1);
+    UI_STATE_USER_MEDIA.burstCount = count;
+    send_user_media_config_partial((ROE_S8)UI_STATE_USER_MEDIA.burstCount, -1, -1, -1, -1, 1);
 }
 
 void usermedia_set_max_record_duration_sec(ROE_U16 sec)
 {
-    userMediaConfig.maxRecordDuration = sec;
-    send_user_media_config_partial(-1, (ROE_S16)userMediaConfig.maxRecordDuration, -1, -1, -1, 1);
+    UI_STATE_USER_MEDIA.maxRecordDuration = sec;
+    send_user_media_config_partial(-1, (ROE_S16)UI_STATE_USER_MEDIA.maxRecordDuration, -1, -1, -1, 1);
 }
 
 void usermedia_set_recoil_pre_record_duration_sec(ROE_U16 sec)
 {
-    userMediaConfig.recoilPreRecordDuration = sec;
-    send_user_media_config_partial(-1, -1, -1, (ROE_S16)userMediaConfig.recoilPreRecordDuration, -1, 1);
+    UI_STATE_USER_MEDIA.recoilPreRecordDuration = sec;
+    send_user_media_config_partial(-1, -1, -1, (ROE_S16)UI_STATE_USER_MEDIA.recoilPreRecordDuration, -1, 1);
 }
 
 void switch_distance_label_unit(lv_obj_t * label, target_unit_t target_unit)
@@ -206,12 +206,12 @@ void switch_distance_label_unit(lv_obj_t * label, target_unit_t target_unit)
 
 void restore_declination(void)
 {
-    float v = magnetic.value;
-    float absVal = (v < 0) ? -v : v;
-    magnetic.symbol = (v < 0) ? '-' : '+';
-    magnetic.num1 = (int)(absVal / 100) % 10;
-    magnetic.num2 = (int)(absVal / 10) % 10;
-    magnetic.num3 = (int)absVal % 10;
-    magnetic.num4 = (int)(absVal * 10) % 10;
-    magnetic.num5 = (int)(absVal * 100) % 10;
+    float decl_value = UI_STATE_DECLINATION.value_deg;
+    float abs_value = (decl_value < 0) ? -decl_value : decl_value;
+    UI_STATE_DECLINATION.sign = (decl_value < 0) ? '-' : '+';
+    UI_STATE_DECLINATION.deg_hundreds = (int)(abs_value / 100) % 10;
+    UI_STATE_DECLINATION.deg_tens = (int)(abs_value / 10) % 10;
+    UI_STATE_DECLINATION.deg_ones = (int)abs_value % 10;
+    UI_STATE_DECLINATION.frac_tenths = (int)(abs_value * 10) % 10;
+    UI_STATE_DECLINATION.frac_hundredths = (int)(abs_value * 100) % 10;
 }

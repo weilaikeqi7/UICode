@@ -38,7 +38,7 @@ struct sm_row {
     uint32_t recolor;       /* 图标染色 0xRRGGBB（recolor_opa 非 0 时生效） */
     uint8_t recolor_opa;    /* 染色不透明度；0 = 不染色（允许 0x000000 + 40 这类） */
     uint8_t flags;          /* SM_F_* */
-    /* 可选几何覆盖（SM_ITEM1：0 = 用组件默认值），仅 ui_rowitem1(待机分钟) 用到 */
+    /* 可选几何覆盖（SM_ITEM1：0 = 用组件默认值），仅 ui_standby_row_time(待机分钟) 用到 */
     int16_t label_w;
     int16_t label_h;
     int16_t img_right_x;

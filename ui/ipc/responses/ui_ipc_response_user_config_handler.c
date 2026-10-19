@@ -12,10 +12,10 @@ static void update_user_common_from_rsp(ROE_U8 showDateTime,
                                         ROE_U16 shutdownTimeout,
                                         ROE_U8 distanceUnit)
 {
-    userCommonConfig.showDateTime = showDateTime;
-    userCommonConfig.standbyTimeout = standbyTimeout;
-    userCommonConfig.shutdownTimeout = shutdownTimeout;
-    userCommonConfig.distanceUnit = distanceUnit;
+    UI_STATE_USER_COMMON.showDateTime = showDateTime;
+    UI_STATE_USER_COMMON.standbyTimeout = standbyTimeout;
+    UI_STATE_USER_COMMON.shutdownTimeout = shutdownTimeout;
+    UI_STATE_USER_COMMON.distanceUnit = distanceUnit;
     ui_apply_user_common_config();
 }
 
@@ -25,11 +25,11 @@ static void update_user_media_from_rsp(ROE_U8 burstCount,
                                        ROE_U16 recoilPreRecordDuration,
                                        ROE_U8 micSwitch)
 {
-    userMediaConfig.burstCount = burstCount;
-    userMediaConfig.maxRecordDuration = maxRecordDuration;
-    userMediaConfig.recoilPreRecordSwitch = recoilPreRecordSwitch;
-    userMediaConfig.recoilPreRecordDuration = recoilPreRecordDuration;
-    userMediaConfig.micSwitch = micSwitch;
+    UI_STATE_USER_MEDIA.burstCount = burstCount;
+    UI_STATE_USER_MEDIA.maxRecordDuration = maxRecordDuration;
+    UI_STATE_USER_MEDIA.recoilPreRecordSwitch = recoilPreRecordSwitch;
+    UI_STATE_USER_MEDIA.recoilPreRecordDuration = recoilPreRecordDuration;
+    UI_STATE_USER_MEDIA.micSwitch = micSwitch;
     ui_apply_user_media_config();
 }
 

@@ -30,8 +30,8 @@ static void
 self_timer_cb(lv_timer_t * timer)
 {
     (void)timer;
-    if(ui_MainPage != NULL) {
-        lv_disp_load_scr(ui_MainPage);
+    if(ui_main_page != NULL) {
+        lv_disp_load_scr(ui_main_page);
     }
     if(self_timer != NULL) {
         lv_timer_delete(self_timer);
@@ -44,28 +44,28 @@ ROE_S32 UiIpcHandleNotificationInitialMagneticDeclination(ROE_U8 * msgData)
     if(msgData == NULL) return ROE_FAILURE;
     UiNotificationInitialMagneticDeclination * magneticDeclination =
         (UiNotificationInitialMagneticDeclination *)msgData;
-    magnetic.value = magneticDeclination->magneticDeclination;
-    float v = magnetic.value;
-    float absVal = (v < 0) ? -v : v;
-    magnetic.symbol = (v < 0) ? '-' : '+';
-    magnetic.num1 = (int)(absVal / 100) % 10;
-    magnetic.num2 = (int)(absVal / 10) % 10;
-    magnetic.num3 = (int)absVal % 10;
-    magnetic.num4 = (int)(absVal * 10) % 10;
-    magnetic.num5 = (int)(absVal * 100) % 10;
+    UI_STATE_DECLINATION.value_deg = magneticDeclination->magneticDeclination;
+    float decl_value = UI_STATE_DECLINATION.value_deg;
+    float abs_value = (decl_value < 0) ? -decl_value : decl_value;
+    UI_STATE_DECLINATION.sign = (decl_value < 0) ? '-' : '+';
+    UI_STATE_DECLINATION.deg_hundreds = (int)(abs_value / 100) % 10;
+    UI_STATE_DECLINATION.deg_tens = (int)(abs_value / 10) % 10;
+    UI_STATE_DECLINATION.deg_ones = (int)abs_value % 10;
+    UI_STATE_DECLINATION.frac_tenths = (int)(abs_value * 10) % 10;
+    UI_STATE_DECLINATION.frac_hundredths = (int)(abs_value * 100) % 10;
     char text[8];
-    lv_snprintf(text, sizeof(text), "%c", magnetic.symbol);
-    set_magnetic_label(ui_num1, text);
-    lv_snprintf(text, sizeof(text), "%d", magnetic.num1);
-    set_magnetic_label(ui_num2, text);
-    lv_snprintf(text, sizeof(text), "%d", magnetic.num2);
-    set_magnetic_label(ui_num3, text);
-    lv_snprintf(text, sizeof(text), "%d", magnetic.num3);
-    set_magnetic_label(ui_num4, text);
-    lv_snprintf(text, sizeof(text), "%d", magnetic.num4);
-    set_magnetic_label(ui_num5, text);
-    lv_snprintf(text, sizeof(text), "%d", magnetic.num5);
-    set_magnetic_label(ui_num6, text);
+    lv_snprintf(text, sizeof(text), "%c", UI_STATE_DECLINATION.sign);
+    set_magnetic_label(ui_number_digit1, text);
+    lv_snprintf(text, sizeof(text), "%d", UI_STATE_DECLINATION.deg_hundreds);
+    set_magnetic_label(ui_number_digit2, text);
+    lv_snprintf(text, sizeof(text), "%d", UI_STATE_DECLINATION.deg_tens);
+    set_magnetic_label(ui_number_digit3, text);
+    lv_snprintf(text, sizeof(text), "%d", UI_STATE_DECLINATION.deg_ones);
+    set_magnetic_label(ui_number_digit4, text);
+    lv_snprintf(text, sizeof(text), "%d", UI_STATE_DECLINATION.frac_tenths);
+    set_magnetic_label(ui_number_digit5, text);
+    lv_snprintf(text, sizeof(text), "%d", UI_STATE_DECLINATION.frac_hundredths);
+    set_magnetic_label(ui_number_digit6, text);
     return ROE_SUCCESS;
 }
 
@@ -80,33 +80,33 @@ ROE_S32 UiIpcHandleNotificationPeripheralSelfTestInfo(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
 
-    UiNotificationPeripheralSelfTestInfo * selfCheck = (UiNotificationPeripheralSelfTestInfo *)msgData;
-    if(ui_self == NULL || ui_self_item_label[0] == NULL) {
+    UiNotificationPeripheralSelfTestInfo * self_check = (UiNotificationPeripheralSelfTestInfo *)msgData;
+    if(ui_self_check_page == NULL || ui_self_check_item_labels[0] == NULL) {
         LV_LOG_WARN("[SELFTEST][DROP] self-check screen is not initialized");
         return ROE_FAILURE;
     }
 
     int sum = 0;
-    LV_LOG_USER("selfCheck->selfCheckState = %d", selfCheck->selfCheckState);
-    for(int i = 0; i < SELF_ITEM_NUM; i++) {
-        ROE_U8 state = selfCheck->selfItem[i];
+    LV_LOG_USER("selfCheck->selfCheckState = %d", self_check->selfCheckState);
+    for(int item_idx = 0; item_idx < SELF_ITEM_NUM; item_idx++) {
+        ROE_U8 state = self_check->selfItem[item_idx];
         if(state >= 3U) {
-            LV_LOG_WARN("[SELFTEST][DROP] invalid item state index:%d value:%u", i, (unsigned)state);
+            LV_LOG_WARN("[SELFTEST][DROP] invalid item state index:%d value:%u", item_idx, (unsigned)state);
             state = 0;
         }
-        if(ui_self_item_label[i] == NULL) continue;
+        if(ui_self_check_item_labels[item_idx] == NULL) continue;
 
-        lv_label_set_text(ui_self_item_label[i], self_info[state]);
-        LV_LOG_USER("selfCheck->selfItem[%d] = %d", i, state);
+        lv_label_set_text(ui_self_check_item_labels[item_idx], self_info[state]);
+        LV_LOG_USER("selfCheck->selfItem[%d] = %d", item_idx, state);
         if(state == 2) {
-            lv_obj_set_style_text_color(ui_self_item_label[i], lv_color_hex(0xFF3B30), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_color(ui_self_check_item_labels[item_idx], lv_color_hex(0xFF3B30), LV_PART_MAIN | LV_STATE_DEFAULT);
         } else {
-            lv_obj_set_style_text_color(ui_self_item_label[i], lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_color(ui_self_check_item_labels[item_idx], lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
         }
     }
-    if(selfCheck->selfCheckState == 1) {
-        for(int i = 0; i < SELF_ITEM_NUM; i++) {
-            ROE_U8 state = selfCheck->selfItem[i];
+    if(self_check->selfCheckState == 1) {
+        for(int item_idx = 0; item_idx < SELF_ITEM_NUM; item_idx++) {
+            ROE_U8 state = self_check->selfItem[item_idx];
             sum += (state < 3U) ? state : 0;
         }
 
@@ -117,19 +117,19 @@ ROE_S32 UiIpcHandleNotificationPeripheralSelfTestInfo(ROE_U8 * msgData)
             }
             self_timer = lv_timer_create(self_timer_cb, 1000, NULL);
         } else {
-            if(ui_self_button_label != NULL) {
-                lv_obj_set_hidden(ui_self_button_label, false);
+            if(ui_self_check_confirm_label != NULL) {
+                lv_obj_set_hidden(ui_self_check_confirm_label, false);
             }
-            if(lv_screen_active() != ui_self) {
-                lv_screen_load(ui_self);
+            if(lv_screen_active() != ui_self_check_page) {
+                lv_screen_load(ui_self_check_page);
             }
             popup_stack_push(&g_popup_stack, &g_popup_self);
         }
-        if(ui_imgsd != NULL) {
-            if(selfCheck->selfItem[2] == 1) {
-                lv_obj_set_style_image_recolor_opa(ui_imgsd, LV_OPA_100, LV_PART_MAIN);
+        if(ui_status_sd_icon != NULL) {
+            if(self_check->selfItem[2] == 1) {
+                lv_obj_set_style_image_recolor_opa(ui_status_sd_icon, LV_OPA_100, LV_PART_MAIN);
             } else {
-                lv_obj_set_style_image_recolor_opa(ui_imgsd, LV_OPA_0, LV_PART_MAIN);
+                lv_obj_set_style_image_recolor_opa(ui_status_sd_icon, LV_OPA_0, LV_PART_MAIN);
             }
         }
     }
@@ -153,18 +153,18 @@ ROE_S32 UiIpcHandleNotificationGnssData(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationPeripheralRealTimeInfo(ROE_U8 * msgData)
 {
-    if(msgData == NULL || ui_labelsd == NULL || ui_imgbattery == NULL) return ROE_FAILURE;
-    UiNotificationPeripheralRealTimeInfo * realTimeInfo = (UiNotificationPeripheralRealTimeInfo *)msgData;
-    lv_label_set_text_fmt(ui_labelsd, "%.1fG", realTimeInfo->sdAvailableGB);
+    if(msgData == NULL || ui_status_sd_label == NULL || ui_status_battery_icon == NULL) return ROE_FAILURE;
+    UiNotificationPeripheralRealTimeInfo * real_time_info = (UiNotificationPeripheralRealTimeInfo *)msgData;
+    lv_label_set_text_fmt(ui_status_sd_label, "%.1fG", real_time_info->sdAvailableGB);
 
-    if(realTimeInfo->batteryPercent >= 75) {
-        lv_image_set_src(ui_imgbattery, IMAGES_PATH "Battery4.png");
-    } else if(realTimeInfo->batteryPercent >= 50) {
-        lv_image_set_src(ui_imgbattery, IMAGES_PATH "Battery3.png");
-    } else if(realTimeInfo->batteryPercent >= 25) {
-        lv_image_set_src(ui_imgbattery, IMAGES_PATH "Battery2.png");
+    if(real_time_info->batteryPercent >= 75) {
+        lv_image_set_src(ui_status_battery_icon, IMAGES_PATH "Battery4.png");
+    } else if(real_time_info->batteryPercent >= 50) {
+        lv_image_set_src(ui_status_battery_icon, IMAGES_PATH "Battery3.png");
+    } else if(real_time_info->batteryPercent >= 25) {
+        lv_image_set_src(ui_status_battery_icon, IMAGES_PATH "Battery2.png");
     } else {
-        lv_image_set_src(ui_imgbattery, IMAGES_PATH "Battery1.png");
+        lv_image_set_src(ui_status_battery_icon, IMAGES_PATH "Battery1.png");
     }
     return ROE_SUCCESS;
 }
@@ -184,21 +184,21 @@ ROE_S32 UiIpcHandleNotificationDialogBoxDisplay(ROE_U8 * msgData)
     if(dialog->dialogType == 0) {
         if(dialog->option == 0) {
             if(&g_popup_self == popup_stack_get_top(&g_popup_stack)) {
-                lv_disp_load_scr(ui_MainPage);
+                lv_disp_load_scr(ui_main_page);
             }
             popup_stack_pop(&g_popup_stack);
             if(popup_stack_depth(&g_popup_stack) == 0) {
-                UiIpcSendExitDialogBoxRequest(global_parameters.sendMsgQueId);
+                UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
             }
         } else if(dialog->option == 1) {
             int depth = popup_stack_depth(&g_popup_stack);
-            for(int i = 0; i < depth; i++) {
+            for(int item_idx = 0; item_idx < depth; item_idx++) {
                 if(&g_popup_self == popup_stack_get_top(&g_popup_stack)) {
-                    lv_disp_load_scr(ui_MainPage);
+                    lv_disp_load_scr(ui_main_page);
                 }
                 popup_stack_pop(&g_popup_stack);
             }
-            UiIpcSendExitDialogBoxRequest(global_parameters.sendMsgQueId);
+            UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
         }
     } else if(dialog->dialogType == 2) {
         popup_stack_push(&g_popup_stack, &g_popup_poweroff);
@@ -226,10 +226,10 @@ ROE_S32 UiIpcHandleNotificationMainMenuOperate(ROE_U8 * msgData)
 ROE_S32 UiIpcHandleNotificationKeyEventInfo(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
-    UiNotificationKeyEventInfo * menuKey = (UiNotificationKeyEventInfo *)msgData;
-    if(menuKey->inMenu == 1) {
+    UiNotificationKeyEventInfo * menu_key = (UiNotificationKeyEventInfo *)msgData;
+    if(menu_key->inMenu == 1) {
         // LV_LOG_USER("menuKey->keyCode:%d, menuKey->keyEvent:%d", menuKey->keyCode, menuKey->keyEvent);
-        switch(menuKey->keyCode) {
+        switch(menu_key->keyCode) {
         case 0:
             g_my_keypad_btn_points[2] = 1;
             break;
@@ -251,73 +251,73 @@ ROE_S32 UiIpcHandleNotificationResourcePathInfo(ROE_U8 * msgData)
     if(msgData == NULL) return ROE_FAILURE;
     UiNotificationResourcePathInfo * path = (UiNotificationResourcePathInfo *)msgData;
     const ROE_U8 * data = path->pathData;
-    char pathText[4][256] = {{0}};
+    char path_text[4][256] = {{0}};
 
-    for(ROE_U8 i = 0; i < 4; i++) {
-        ROE_U8 pathLen = *data++;
-        ROE_SIZE copyLen = pathLen;
-        if(copyLen >= sizeof(pathText[i])) {
-            copyLen = sizeof(pathText[i]) - 1U;
+    for(ROE_U8 item_idx = 0; item_idx < 4; item_idx++) {
+        ROE_U8 path_len = *data++;
+        ROE_SIZE copy_len = path_len;
+        if(copy_len >= sizeof(path_text[item_idx])) {
+            copy_len = sizeof(path_text[item_idx]) - 1U;
         }
-        memcpy(pathText[i], data, copyLen);
-        pathText[i][copyLen] = '\0';
-        data += pathLen;
+        memcpy(path_text[item_idx], data, copy_len);
+        path_text[item_idx][copy_len] = '\0';
+        data += path_len;
     }
     LV_LOG_USER("resource paths: media=%s bitmap=%s handheld=%s calibration=%s",
-                pathText[0],
-                pathText[1],
-                pathText[2],
-                pathText[3]);
+                path_text[0],
+                path_text[1],
+                path_text[2],
+                path_text[3]);
     return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationReticleOverallInfo(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
-    UiNotificationReticleOverallInfo * reticleInfo = (UiNotificationReticleOverallInfo *)msgData;
+    UiNotificationReticleOverallInfo * reticle_info = (UiNotificationReticleOverallInfo *)msgData;
     LV_LOG_USER(
         "[RETICLE][NTF][2.18 overall] gunCount=%u styleCount=%u colorCount=%u display=%u rotate=%u ballistic=%u curGun=%u maxDist=%u defaultDistanceIndex=%u defaultDistance=%u",
-        (unsigned)reticleInfo->weaponTypeCount,
-        (unsigned)reticleInfo->reticleTypeCount,
-        (unsigned)reticleInfo->colorCount,
-        (unsigned)reticleInfo->displaySwitch,
-        (unsigned)reticleInfo->rotateSwitch,
-        (unsigned)reticleInfo->ballisticSwitch,
-        (unsigned)reticleInfo->currentWeaponIndex,
-        (unsigned)reticleInfo->maxDistanceCount,
-        (unsigned)reticleInfo->defaultDistanceIndex,
-        (unsigned)reticleInfo->defaultDistance);
+        (unsigned)reticle_info->weaponTypeCount,
+        (unsigned)reticle_info->reticleTypeCount,
+        (unsigned)reticle_info->colorCount,
+        (unsigned)reticle_info->displaySwitch,
+        (unsigned)reticle_info->rotateSwitch,
+        (unsigned)reticle_info->ballisticSwitch,
+        (unsigned)reticle_info->currentWeaponIndex,
+        (unsigned)reticle_info->maxDistanceCount,
+        (unsigned)reticle_info->defaultDistanceIndex,
+        (unsigned)reticle_info->defaultDistance);
     reticle_cfg_t * cfg = reticle_model_cfg();
     if(!cfg) return ROE_FAILURE;
 
-    cfg->gun_count = reticleInfo->weaponTypeCount ? reticleInfo->weaponTypeCount : 1;
-    cfg->style_count = reticleInfo->reticleTypeCount ? reticleInfo->reticleTypeCount : 1;
-    cfg->color_count = reticleInfo->colorCount ? reticleInfo->colorCount : 1;
+    cfg->gun_count = reticle_info->weaponTypeCount ? reticle_info->weaponTypeCount : 1;
+    cfg->style_count = reticle_info->reticleTypeCount ? reticle_info->reticleTypeCount : 1;
+    cfg->color_count = reticle_info->colorCount ? reticle_info->colorCount : 1;
     if(cfg->gun_count > RETICLE_GUN_COUNT) cfg->gun_count = RETICLE_GUN_COUNT;
-    cfg->visible = !!reticleInfo->displaySwitch;
-    cfg->rotate = !!reticleInfo->rotateSwitch;
-    cfg->ballistic = !!reticleInfo->ballisticSwitch;
+    cfg->visible = !!reticle_info->displaySwitch;
+    cfg->rotate = !!reticle_info->rotateSwitch;
+    cfg->ballistic = !!reticle_info->ballisticSwitch;
     ui_set_rowswitch_checked(ui_rowballistic, cfg->ballistic);
-    cfg->cur_gun = (reticleInfo->currentWeaponIndex > 0) ? (uint8_t)(reticleInfo->currentWeaponIndex - 1) : 0;
+    cfg->cur_gun = (reticle_info->currentWeaponIndex > 0) ? (uint8_t)(reticle_info->currentWeaponIndex - 1) : 0;
     if(cfg->cur_gun >= RETICLE_GUN_COUNT) cfg->cur_gun = 0;
-    if(ui_imggun != NULL) {
-        lv_label_set_text_fmt(ui_imggun, "G%d", cfg->cur_gun + 1);
+    if(ui_status_gun_label != NULL) {
+        lv_label_set_text_fmt(ui_status_gun_label, "G%d", cfg->cur_gun + 1);
     }
-    reticle_gun_cfg_t * gc = &cfg->guns[cfg->cur_gun];
-    if(reticleInfo->defaultDistanceIndex > 0)
-        gc->default_idx = (uint8_t)(reticleInfo->defaultDistanceIndex - 1);
+    reticle_gun_cfg_t * gun_cfg = &cfg->guns[cfg->cur_gun];
+    if(reticle_info->defaultDistanceIndex > 0)
+        gun_cfg->default_idx = (uint8_t)(reticle_info->defaultDistanceIndex - 1);
     else
-        gc->default_idx = 0;
+        gun_cfg->default_idx = 0;
 
-    if(gc->count == 0) gc->count = 1;
-    if(gc->default_idx >= RETICLE_MAX_DISTANCE_ITEMS) gc->default_idx = 0;
-    if(gc->default_idx >= gc->count) gc->count = (uint8_t)(gc->default_idx + 1);
-    if(gc->count > RETICLE_MAX_DISTANCE_ITEMS) gc->count = RETICLE_MAX_DISTANCE_ITEMS;
+    if(gun_cfg->count == 0) gun_cfg->count = 1;
+    if(gun_cfg->default_idx >= RETICLE_MAX_DISTANCE_ITEMS) gun_cfg->default_idx = 0;
+    if(gun_cfg->default_idx >= gun_cfg->count) gun_cfg->count = (uint8_t)(gun_cfg->default_idx + 1);
+    if(gun_cfg->count > RETICLE_MAX_DISTANCE_ITEMS) gun_cfg->count = RETICLE_MAX_DISTANCE_ITEMS;
 
-    gc->items[gc->default_idx].tag_idx = gc->default_idx;
-    gc->items[gc->default_idx].dist = reticleInfo->defaultDistance;
-    if(ui_labeldistance != NULL) {
-        lv_label_set_text_fmt(ui_labeldistance, "%d", gc->items[gc->default_idx].dist);
+    gun_cfg->items[gun_cfg->default_idx].tag_idx = gun_cfg->default_idx;
+    gun_cfg->items[gun_cfg->default_idx].dist = reticle_info->defaultDistance;
+    if(ui_status_distance_label != NULL) {
+        lv_label_set_text_fmt(ui_status_distance_label, "%d", gun_cfg->items[gun_cfg->default_idx].dist);
     }
     /* 2.18 只更新概览模型，不在通知后立刻查询 3.62/3.66。 */
     return ROE_SUCCESS;
@@ -361,10 +361,10 @@ ROE_S32 UiIpcHandleNotificationDeviceAbility(ROE_U8 * msgData)
 ROE_S32 UiIpcHandleNotificationInfraredBadPixelThreshold(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
-    UiNotificationInfraredBadPixelThreshold * badPixelThreshold = (UiNotificationInfraredBadPixelThreshold *)msgData;
-    g_app.bad_point.threshold = badPixelThreshold->defaultValue;
-    g_app.bad_point.threshold_max = badPixelThreshold->maxValue;
-    g_app.bad_point.threshold_min = badPixelThreshold->minValue;
+    UiNotificationInfraredBadPixelThreshold * bad_pixel_threshold = (UiNotificationInfraredBadPixelThreshold *)msgData;
+    g_app.bad_point.threshold = bad_pixel_threshold->defaultValue;
+    g_app.bad_point.threshold_max = bad_pixel_threshold->maxValue;
+    g_app.bad_point.threshold_min = bad_pixel_threshold->minValue;
     LV_LOG_USER("threshold:%d, threshold_max:%d, threshold_min:%d",
                 g_app.bad_point.threshold,
                 g_app.bad_point.threshold_max,
@@ -374,10 +374,10 @@ ROE_S32 UiIpcHandleNotificationInfraredBadPixelThreshold(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationInfraredBadPixelCount(ROE_U8 * msgData)
 {
-    if(msgData == NULL || ui_bad_pixel_item1 == NULL) return ROE_FAILURE;
+    if(msgData == NULL || ui_bad_pixel_count_row == NULL) return ROE_FAILURE;
     UiNotificationInfraredBadPixelCount * badPixelCount = (UiNotificationInfraredBadPixelCount *)msgData;
     g_app.bad_point.bpnum = badPixelCount->badPixelCount;
-    lv_obj_t * count_label = ui_comp_get_child(ui_bad_pixel_item1, UI_COMP_MCITEM_MCP2P1L2);
+    lv_obj_t * count_label = ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L2);
     if(count_label == NULL) {
         LV_LOG_WARN("[INFRARED][NTF] bad-pixel count control is not initialized");
         return ROE_FAILURE;
@@ -390,9 +390,9 @@ ROE_S32 UiIpcHandleNotificationInfraredBadPixelCount(ROE_U8 * msgData)
 ROE_S32 UiIpcHandleNotificationDeviceInitConfig(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
-    UiNotificationDeviceInitConfig * initConfig = (UiNotificationDeviceInitConfig *)msgData;
-    if(initConfig->language >= (ROE_U8)g_app.ui.language_item.count) return ROE_FAILURE;
-    g_app.ui.language_item.index = initConfig->language;
+    UiNotificationDeviceInitConfig * init_config = (UiNotificationDeviceInitConfig *)msgData;
+    if(init_config->language >= (ROE_U8)g_app.ui.language_item.count) return ROE_FAILURE;
+    g_app.ui.language_item.index = init_config->language;
     return ROE_SUCCESS;
 }
 
@@ -427,16 +427,16 @@ ROE_S32 UiIpcHandleNotificationInfraredHotPixelRepairCorrection(ROE_U8 * msgData
 ROE_S32 UiIpcHandleNotificationReticleInfoUpdate(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
-    UiNotificationReticleInfoUpdate * reticleUpdate = (UiNotificationReticleInfoUpdate *)msgData;
-    UiReticleEntry * reticleEntries[UI_MAX_DIVIDING_PLATES_NUM];
+    UiNotificationReticleInfoUpdate * reticle_update = (UiNotificationReticleInfoUpdate *)msgData;
+    UiReticleEntry * reticle_entries[UI_MAX_DIVIDING_PLATES_NUM];
 
-    ROE_S8 reticleCount = reticleUpdate->reticleCount;
-    ROE_U8 * dataPtr = reticleUpdate->reticleData;
-    const char * imageName[UI_MAX_DIVIDING_PLATES_NUM] = {
+    ROE_S8 reticleCount = reticle_update->reticleCount;
+    ROE_U8 * data_ptr = reticle_update->reticleData;
+    const char * image_name[UI_MAX_DIVIDING_PLATES_NUM] = {
         "/run/reticleUi0.bmp", "/run/reticleUi1.bmp", "/run/reticleUi2.bmp"
     };
     char name[256];
-    char logName[256];
+    char log_name[256];
 
     if(reticleCount < 0) {
         LV_LOG_WARN("[RETICLE][NTF] invalid reticle count:%d", reticleCount);
@@ -446,78 +446,78 @@ ROE_S32 UiIpcHandleNotificationReticleInfoUpdate(ROE_U8 * msgData)
         reticleCount = UI_MAX_DIVIDING_PLATES_NUM;
     }
 
-    for(ROE_S8 i = 0; i < reticleCount; i++) {
-        reticleEntries[i] = (UiReticleEntry *)dataPtr;
-        dataPtr += sizeof(UiReticleEntry) + reticleEntries[i]->nameLength;
+    for(ROE_S8 item_idx = 0; item_idx < reticleCount; item_idx++) {
+        reticle_entries[item_idx] = (UiReticleEntry *)data_ptr;
+        data_ptr += sizeof(UiReticleEntry) + reticle_entries[item_idx]->nameLength;
 
-        ROE_SIZE logNameLen = reticleEntries[i]->nameLength;
-        if(logNameLen >= sizeof(logName)) {
-            logNameLen = sizeof(logName) - 1U;
+        ROE_SIZE log_nameLen = reticle_entries[item_idx]->nameLength;
+        if(log_nameLen >= sizeof(log_name)) {
+            log_nameLen = sizeof(log_name) - 1U;
         }
-        memcpy(logName, reticleEntries[i]->name, logNameLen);
-        logName[logNameLen] = '\0';
+        memcpy(log_name, reticle_entries[item_idx]->name, log_nameLen);
+        log_name[log_nameLen] = '\0';
 
         LV_LOG_USER(
             "state:%d, width:%d, height:%d, displayX:%d, displayY:%d, cuttingX:%d, cuttingY:%d, cuttingWidth:%d, cuttingHeight:%d, nameLength:%d, name:%s",
-            reticleEntries[i]->state,
-            reticleEntries[i]->width,
-            reticleEntries[i]->height,
-            reticleEntries[i]->displayX,
-            reticleEntries[i]->displayY,
-            reticleEntries[i]->cuttingX,
-            reticleEntries[i]->cuttingY,
-            reticleEntries[i]->cuttingWidth,
-            reticleEntries[i]->cuttingHeight,
-            reticleEntries[i]->nameLength,
-            logName);
+            reticle_entries[item_idx]->state,
+            reticle_entries[item_idx]->width,
+            reticle_entries[item_idx]->height,
+            reticle_entries[item_idx]->displayX,
+            reticle_entries[item_idx]->displayY,
+            reticle_entries[item_idx]->cuttingX,
+            reticle_entries[item_idx]->cuttingY,
+            reticle_entries[item_idx]->cuttingWidth,
+            reticle_entries[item_idx]->cuttingHeight,
+            reticle_entries[item_idx]->nameLength,
+            log_name);
 
         /* -1 means unchanged. Do not resize or reload its image. */
-        if(reticleEntries[i]->state == -1) {
+        if(reticle_entries[item_idx]->state == -1) {
             continue;
         }
-        if(reticleEntries[i]->state != 0 && reticleEntries[i]->state != 1) {
+        if(reticle_entries[item_idx]->state != 0 && reticle_entries[item_idx]->state != 1) {
             continue;
         }
 
         /* Keep the latest state while the playback page is active. */
-        g_app.reticle_state[i] = reticleEntries[i]->state;
-        if(g_app.playPageFlag != 0) {
+        g_app.reticle_state[item_idx] = reticle_entries[item_idx]->state;
+        if(g_app.play_page_flag != 0) {
             continue;
         }
 
-        if(ui_dividing_contimage[i] == NULL || ui_dividing_image[i] == NULL) {
-            LV_LOG_WARN("[RETICLE][NTF] reticle controls are not initialized index:%d", i);
+        if(ui_reticle_overlay_boxes[item_idx] == NULL || ui_reticle_overlay_images[item_idx] == NULL) {
+            LV_LOG_WARN("[RETICLE][NTF] reticle controls are not initialized index:%d", item_idx);
             continue;
         }
 
-        if(reticleEntries[i]->state == 0) {
-            lv_obj_set_hidden(ui_dividing_contimage[i], true);
+        if(reticle_entries[item_idx]->state == 0) {
+            lv_obj_set_hidden(ui_reticle_overlay_boxes[item_idx], true);
             continue;
         }
 
-        lv_obj_set_hidden(ui_dividing_contimage[i], false);
-        lv_obj_set_width(ui_dividing_contimage[i], reticleEntries[i]->cuttingWidth);
-        lv_obj_set_height(ui_dividing_contimage[i], reticleEntries[i]->cuttingHeight);
-        lv_obj_set_pos(ui_dividing_contimage[i],
-                       reticleEntries[i]->displayX + reticleEntries[i]->cuttingX,
-                       reticleEntries[i]->displayY + reticleEntries[i]->cuttingY);
-        lv_obj_set_pos(ui_dividing_image[i],
-                       -reticleEntries[i]->cuttingX,
-                       -reticleEntries[i]->cuttingY);
-        char sourceName[256] = {0};
-        ROE_SIZE nameLength = reticleEntries[i]->nameLength;
-        if(nameLength >= sizeof(sourceName)) {
-            nameLength = sizeof(sourceName) - 1U;
+        lv_obj_set_hidden(ui_reticle_overlay_boxes[item_idx], false);
+        lv_obj_set_width(ui_reticle_overlay_boxes[item_idx], reticle_entries[item_idx]->cuttingWidth);
+        lv_obj_set_height(ui_reticle_overlay_boxes[item_idx], reticle_entries[item_idx]->cuttingHeight);
+        lv_obj_set_pos(ui_reticle_overlay_boxes[item_idx],
+                       reticle_entries[item_idx]->displayX + reticle_entries[item_idx]->cuttingX,
+                       reticle_entries[item_idx]->displayY + reticle_entries[item_idx]->cuttingY);
+        lv_obj_set_pos(ui_reticle_overlay_images[item_idx],
+                       -reticle_entries[item_idx]->cuttingX,
+                       -reticle_entries[item_idx]->cuttingY);
+        char source_name[256] = {0};
+        ROE_SIZE nameLength = reticle_entries[item_idx]->nameLength;
+        if(nameLength >= sizeof(source_name)) {
+            nameLength = sizeof(source_name) - 1U;
         }
-        memcpy(sourceName, reticleEntries[i]->name, nameLength);
-        sourceName[nameLength] = '\0';
-        if(sourceName[0] != '\0') {
-            rename(sourceName, imageName[i]);
+        memcpy(source_name, reticle_entries[item_idx]->name, nameLength);
+        source_name[nameLength] = '\0';
+        if(source_name[0] != '\0') {
+            rename(source_name, image_name[item_idx]);
         }
         lv_memset(name, 0, 256);
-        snprintf(name, sizeof(name), "A:%s", imageName[i]);
-        lv_image_set_src(ui_dividing_image[i], name);
-        lv_obj_update_layout(ui_dividing_contimage[i]);
+        snprintf(name, sizeof(name), "A:%s", image_name[item_idx]);
+        lv_image_set_src(ui_reticle_overlay_images[item_idx], name);
+        lv_obj_update_layout(ui_reticle_overlay_boxes[item_idx]);
     }
 
     return ROE_SUCCESS;

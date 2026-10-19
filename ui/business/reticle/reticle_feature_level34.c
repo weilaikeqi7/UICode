@@ -9,17 +9,17 @@ void ev_level3(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        if(obj == ui_distancerow1) {
-            lv_label_set_text(ui_lbltitle5, "Zeroing profile");
+        if(obj == ui_distance_row_calibration) {
+            lv_label_set_text(ui_menu_distance_title, "Zeroing profile");
         }
-        if(obj == ui_distancerow2) {
-            lv_label_set_text(ui_lbltitle5, "Set Primacy Distance");
+        if(obj == ui_distance_row_set_primary) {
+            lv_label_set_text(ui_menu_distance_title, "Set Primacy Distance");
         }
-        if(obj == ui_distancerow3) {
-            lv_label_set_text(ui_lbltitle5, "Modify Distance");
+        if(obj == ui_distance_row_modify) {
+            lv_label_set_text(ui_menu_distance_title, "Modify Distance");
         }
-        if(obj == ui_distancerow4) {
-            lv_label_set_text(ui_lbltitle5, "Delete Distance");
+        if(obj == ui_distance_row_delete) {
+            lv_label_set_text(ui_menu_distance_title, "Delete Distance");
         }
     }
 
@@ -39,15 +39,15 @@ void ev_level3(lv_event_t * e)
     if(key == LV_KEY_ESC) {
         // 返回二级
         clear_reticle_edit_states();
-        lv_obj_set_hidden(ui_contmenudistance, true);
-        lv_obj_set_hidden(ui_contmenucalibration, true);
+        lv_obj_set_hidden(ui_menu_distance, true);
+        lv_obj_set_hidden(ui_menu_calibration, true);
         // 退出距离编辑：清除距离条目 USER_1（若为优先距离则保留 USER_2）
         set_selected_distance_editing(false);
         focus_level2_reticle();
         if(reticle_distance_mgr_count() > 0)
             ui_focus_group_focus(reticle_distance_mgr_obj(reticle_distance_mgr_get_selected()));
         else
-            ui_focus_group_focus(ui_reticlerow7);
+            ui_focus_group_focus(ui_reticle_row_add_distance);
         return;
     }
 
@@ -59,27 +59,27 @@ void ev_level3(lv_event_t * e)
     if(!en) en = reticle_distance_mgr_entry(sel);
     if(!en) return;
 
-    if(obj == ui_distancerow1) {
+    if(obj == ui_distance_row_calibration) {
         show_level4();
         return;
     }
 
-    if(obj == ui_distancerow2) {
+    if(obj == ui_distance_row_set_primary) {
         UiRequestWeaponSetDefaultShootDistance req = {
             .videoChannel = 0,
             .weaponIndex = ui_idx_to_proto(reticle_model_get_cur_gun()),
             .defaultDistanceIndex = ui_idx_to_proto(reticle_feature_get_active_distance_tag()),
         };
-        UiIpcSendWeaponSetDefaultShootDistanceRequest(global_parameters.sendMsgQueId, &req);
+        UiIpcSendWeaponSetDefaultShootDistanceRequest(global_parameters.send_msg_queue_id, &req);
         return;
     }
 
-    if(obj == ui_distancerow3) {
+    if(obj == ui_distance_row_modify) {
         s_modify_old_idx = sel;
         /* Modify Distance：弹窗靠右显示；弹窗期间高亮 Modify Distance 行 */
         distance_editor_open_ex(
             (int)en->dist,
-            ui_distancerow3,
+            ui_distance_row_modify,
             true,
             on_modify_ok,
             NULL,
@@ -90,7 +90,7 @@ void ev_level3(lv_event_t * e)
         return;
     }
 
-    if(obj == ui_distancerow4) {
+    if(obj == ui_distance_row_delete) {
         UiRequestWeaponOperateShootDistance req = {
             .videoChannel = 0,
             .weaponIndex = ui_idx_to_proto(reticle_model_get_cur_gun()),
@@ -100,10 +100,10 @@ void ev_level3(lv_event_t * e)
             .syncMoveReticle = 0,
         };
         reticle_feature_note_dist_op(req.opType);
-        UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.sendMsgQueId, &req);
+        UiIpcSendWeaponOperateShootDistanceRequest(global_parameters.send_msg_queue_id, &req);
 
-        lv_obj_set_hidden(ui_contmenudistance, true);
-        lv_obj_set_hidden(ui_contmenucalibration, true);
+        lv_obj_set_hidden(ui_menu_distance, true);
+        lv_obj_set_hidden(ui_menu_calibration, true);
         set_selected_distance_editing(false);
         focus_level2_reticle();
         return;
@@ -126,20 +126,20 @@ void ev_level4(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        if(obj == ui_calibrationrow1) {
-            lv_label_set_text(ui_lbltitle6, "Zero Modify(X)");
+        if(obj == ui_calibration_row_zero_x) {
+            lv_label_set_text(ui_menu_calibration_title, "Zero Modify(X)");
         }
-        if(obj == ui_calibrationrow2) {
-            lv_label_set_text(ui_lbltitle6, "Zero Modify(Y)");
+        if(obj == ui_calibration_row_zero_y) {
+            lv_label_set_text(ui_menu_calibration_title, "Zero Modify(Y)");
         }
-        if(obj == ui_calibrationrow3) {
-            lv_label_set_text(ui_lbltitle6, "Zero Clear/Reset");
+        if(obj == ui_calibration_row_zero_clear) {
+            lv_label_set_text(ui_menu_calibration_title, "Zero Clear/Reset");
         }
-        if(obj == ui_calibrationrow4) {
-            lv_label_set_text(ui_lbltitle6, "Digtal Zoom");
+        if(obj == ui_calibration_row_digital_zoom) {
+            lv_label_set_text(ui_menu_calibration_title, "Digtal Zoom");
         }
-        if(obj == ui_calibrationrow5) {
-            lv_label_set_text(ui_lbltitle6, "Freeze");
+        if(obj == ui_calibration_row_freeze) {
+            lv_label_set_text(ui_menu_calibration_title, "Freeze");
         }
     }
 
@@ -156,18 +156,18 @@ void ev_level4(lv_event_t * e)
     if(key == LV_KEY_ESC) {
         send_move_req(-1);
         clear_reticle_edit_states();
-        lv_obj_set_hidden(ui_contmenucalibration, true);
+        lv_obj_set_hidden(ui_menu_calibration, true);
 
         /* 退出四级：恢复前面三个菜单可见 */
-        lv_obj_set_hidden(ui_contpage2, false);
-        lv_obj_set_hidden(ui_lbltitle, false);
-        lv_obj_set_hidden(ui_contmenureticle, false);
-        lv_obj_set_hidden(ui_contmenudistance, false);
+        lv_obj_set_hidden(ui_menu_page1_window2, false);
+        lv_obj_set_hidden(ui_menu_page1_title, false);
+        lv_obj_set_hidden(ui_menu_reticle, false);
+        lv_obj_set_hidden(ui_menu_distance, false);
         if(g_app.video.tilt == ON)
-            lv_obj_set_hidden(ui_controll, true);
+            lv_obj_set_hidden(ui_attitude_roll, true);
         focus_level3_distance();
         set_selected_distance_editing(true);
-        ui_focus_group_focus(ui_distancerow1);
+        ui_focus_group_focus(ui_distance_row_calibration);
         return;
     }
 
@@ -185,7 +185,7 @@ void ev_level4(lv_event_t * e)
 
     if(key == LV_KEY_ENTER) {
         // X/Y/Zoom：切换编辑态
-        if(obj == ui_calibrationrow1 || obj == ui_calibrationrow2 || obj == ui_calibrationrow4) {
+        if(obj == ui_calibration_row_zero_x || obj == ui_calibration_row_zero_y || obj == ui_calibration_row_digital_zoom) {
             if(editing)
                 lv_obj_clear_state(obj, LV_STATE_USER_1);
             else
@@ -194,48 +194,48 @@ void ev_level4(lv_event_t * e)
         }
 
         // Zero Clear/Reset：弹框选择并确认（需求表 10/11：弹框确认后清零）
-        if(obj == ui_calibrationrow3) {
+        if(obj == ui_calibration_row_zero_clear) {
             ensure_zero_dialog();
             // 文案可改为中文
             lv_label_set_text(dialog_text_label(s_dlg_zero), "Clear or Reset zero?");
             lv_label_set_text(dialog_ok_label(s_dlg_zero), "Clear");
             lv_label_set_text(dialog_cancel_label(s_dlg_zero), "Reset");
-            dialog_open(s_dlg_zero, DLG_ZERO_ACTION, ui_calibrationrow3);
+            dialog_open(s_dlg_zero, DLG_ZERO_ACTION, ui_calibration_row_zero_clear);
             return;
         }
 
         // Freeze：切换开关
-        if(obj == ui_calibrationrow5) {
-            UiRequestFreezeVideoInput req = {.freeze = g_freeze_switch ? 0 : 1};
-            UiIpcSendFreezeVideoInputRequest(global_parameters.sendMsgQueId, &req);
+        if(obj == ui_calibration_row_freeze) {
+            UiRequestFreezeVideoInput req = {.freeze = UI_STATE_FREEZE_ON ? 0 : 1};
+            UiIpcSendFreezeVideoInputRequest(global_parameters.send_msg_queue_id, &req);
             return;
         }
     }
 
     if(editing) {
-        if(obj == ui_calibrationrow1) {
+        if(obj == ui_calibration_row_zero_x) {
             if(key == LV_KEY_UP)
                 send_move_req(4); /* X+ -> 右 */
             else if(key == LV_KEY_DOWN)
                 send_move_req(3); /* X- -> 左 */
             return;
         }
-        if(obj == ui_calibrationrow2) {
+        if(obj == ui_calibration_row_zero_y) {
             if(key == LV_KEY_UP)
                 send_move_req(1); /* Y+ -> 上 */
             else if(key == LV_KEY_DOWN)
                 send_move_req(2); /* Y- -> 下 */
             return;
         }
-        if(obj == ui_calibrationrow4) {
+        if(obj == ui_calibration_row_digital_zoom) {
             UiRequestAdjustVideoZoom req;
 
             if(key == LV_KEY_UP) {
                 req.direction = 1; /* 正向 */
-                UiIpcSendVideoZoomRequest(global_parameters.sendMsgQueId, &req);
+                UiIpcSendVideoZoomRequest(global_parameters.send_msg_queue_id, &req);
             } else if(key == LV_KEY_DOWN) {
                 req.direction = 0; /* 反向 */
-                UiIpcSendVideoZoomRequest(global_parameters.sendMsgQueId, &req);
+                UiIpcSendVideoZoomRequest(global_parameters.send_msg_queue_id, &req);
             }
             return;
         }

@@ -6,7 +6,7 @@
 #include "ui.h"
 
 void
-ui_event_comp_BTN_BTN(lv_event_t * e)
+ui_event_component_button(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t ** comp_BTN = lv_event_get_user_data(e);
@@ -32,7 +32,7 @@ ui_event_comp_BTN_BTN(lv_event_t * e)
 // COMPONENT BTN
 
 lv_obj_t *
-ui_BTN_create(lv_obj_t * comp_parent)
+ui_button_create(lv_obj_t * comp_parent)
 {
     lv_obj_t * cui_BTN;
     cui_BTN = lv_obj_create(comp_parent);
@@ -74,7 +74,7 @@ ui_BTN_create(lv_obj_t * comp_parent)
     children[UI_COMP_BTN_BTNL] = cui_BTNL;
     lv_obj_add_event_cb(cui_BTN, get_component_child_event_cb, LV_EVENT_GET_COMP_CHILD, children);
     lv_obj_add_event_cb(cui_BTN, del_component_child_event_cb, LV_EVENT_DELETE, children);
-    lv_obj_add_event_cb(cui_BTN, ui_event_comp_BTN_BTN, LV_EVENT_ALL, children);
-    ui_comp_BTN_create_hook(cui_BTN);
+    lv_obj_add_event_cb(cui_BTN, ui_event_component_button, LV_EVENT_ALL, children);
+    ui_comp_button_create_hook(cui_BTN);
     return cui_BTN;
 }

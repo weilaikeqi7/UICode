@@ -44,14 +44,14 @@ ROE_S32 UiIpcHandleResponseGetAppVersion(ROE_U8 * msgData)
         return ROE_FAILURE;
     }
 
-    char versionStr[256] = {0};
-    ROE_SIZE copyLen = result->versionLength;
-    if(copyLen >= sizeof(versionStr)) {
-        copyLen = sizeof(versionStr) - 1U;
+    char version_str[256] = {0};
+    ROE_SIZE copy_len = result->versionLength;
+    if(copy_len >= sizeof(version_str)) {
+        copy_len = sizeof(version_str) - 1U;
     }
-    memcpy(versionStr, result->version, copyLen);
-    versionStr[copyLen] = '\0';
-    if(ui_infoLabel == NULL) return ROE_FAILURE;
-    lv_label_set_text(ui_infoLabel, versionStr);
+    memcpy(version_str, result->version, copy_len);
+    version_str[copy_len] = '\0';
+    if(ui_dialog_info_label == NULL) return ROE_FAILURE;
+    lv_label_set_text(ui_dialog_info_label, version_str);
     return ROE_SUCCESS;
 }

@@ -16,47 +16,47 @@
 static const menu_row_desc_t kTopRows[] = {
     /* ---- 第一页 ---- */
     { IMAGES_PATH "LRF.png",        "OFF",       MENU_ROW_LABEL_ENTER,  MENU_ID_LRF,
-      "LRF",                ui_event_rowlrf },
+      "LRF",                ui_event_top_row_lrf },
     { IMAGES_PATH "ImageMode.png",  "White Hot", MENU_ROW_LABEL_ENTER,  MENU_ID_IMGMODE,
-      "Image Mode",         ui_event_rowimagemode },
+      "Image Mode",         ui_event_top_row_image_mode },
     { IMAGES_PATH "Brightness.png", NULL,        MENU_ROW_LABEL,        MENU_ID_BRIGHT,
-      "Brightness",         ui_event_rowbrightness },
+      "Brightness",         ui_event_top_row_brightness },
     { IMAGES_PATH "Contrast.png",   NULL,        MENU_ROW_LABEL,        MENU_ID_CONTRAST,
-      "Contrast",           ui_event_rowcontrast },
+      "Contrast",           ui_event_top_row_contrast },
     { IMAGES_PATH "Sharpness.png",  NULL,        MENU_ROW_LABEL,        MENU_ID_SHARP,
-      "Sharpness",          ui_event_rowsharpness },
+      "Sharpness",          ui_event_top_row_sharpness },
     { IMAGES_PATH "Extend.png",     NULL,        MENU_ROW_SWITCH,       MENU_ID_EXPAND,
-      "Extend",             ui_event_rowexpansion },
+      "Extend",             ui_event_top_row_extend },
     { IMAGES_PATH "PIP.png",        NULL,        MENU_ROW_SWITCH,       MENU_ID_PIP,
-      "PIP",                ui_event_rowpip },
+      "PIP",                ui_event_top_row_pip },
     /* ---- 第二页 ---- */
     { IMAGES_PATH "Wi-Fi.png",      NULL,        MENU_ROW_SWITCH,       MENU_ID_WIFI,
-      "Wi-Fi",              ui_event_rowwifi },
+      "Wi-Fi",              ui_event_top_row_wifi },
     { IMAGES_PATH "Tilt.png",       NULL,        MENU_ROW_SWITCH,       MENU_ID_TILT,
-      "Tilt",               ui_event_rowtilt },
+      "Tilt",               ui_event_top_row_tilt },
     { IMAGES_PATH "Compass.png",    NULL,        MENU_ROW_SWITCH,       MENU_ID_COMPASS,
-      "Compass",            ui_event_rowcompass },
+      "Compass",            ui_event_top_row_compass },
     { IMAGES_PATH "Reticle.png",    NULL,        MENU_ROW_ENTER,        MENU_ID_RETICLE,
-      "Reticle",            ui_event_rowreticle },
+      "Reticle",            ui_event_top_row_reticle },
     { IMAGES_PATH "Ballistic.png",  NULL,        MENU_ROW_SWITCH,       MENU_ID_BALLISTIC,
-      "Ballistic",          ui_event_rowballistic },
+      "Ballistic",          ui_event_top_row_ballistic },
     { IMAGES_PATH "Microphone.png", NULL,        MENU_ROW_SWITCH,       MENU_ID_MIC,
-      "Microphone",         ui_event_rowmic },
+      "Microphone",         ui_event_top_row_microphone },
     { IMAGES_PATH "RAVRecording.png", NULL,      MENU_ROW_SWITCH,       MENU_ID_RAV,
-      "RAV Recording",      ui_event_rowrav },
+      "RAV Recording",      ui_event_top_row_rav },
     /* ---- 第三页 ---- */
     { IMAGES_PATH "StandbyTimer.png", NULL,      MENU_ROW_ENTER,        MENU_ID_STANDBY,
-      "Standby Timer",      ui_event_rowstandby },
+      "Standby Timer",      ui_event_top_row_standby },
     { IMAGES_PATH "CompassCalibration.png", NULL, MENU_ROW_ENTER,       MENU_ID_CCALIB,
-      "Compass Calibration", ui_event_rowcompasscalibration },
+      "Compass Calibration", ui_event_top_row_compass_calib },
     { IMAGES_PATH "DeadPixelRepair.png", NULL,   MENU_ROW_ENTER,        MENU_ID_DEADPIXEL,
-      "Dead Pixel Repair",  ui_event_rowdeadpixel },
+      "Dead Pixel Repair",  ui_event_top_row_bad_pixel },
     { IMAGES_PATH "StatusBar.png",  NULL,        MENU_ROW_SWITCH,       MENU_ID_STATUSBAR,
-      "Status Bar",         ui_event_rowstatusbar },
+      "Status Bar",         ui_event_top_row_status_bar },
     { IMAGES_PATH "PlayBack.png",   NULL,        MENU_ROW_ENTER,        MENU_ID_PLAYBACK,
-      "Playback",           ui_event_rowdeletefile },
+      "Playback",           ui_event_top_row_playback },
     { IMAGES_PATH "Setting.png",    NULL,        MENU_ROW_ENTER,        MENU_ID_SETTING,
-      "Setting",            ui_event_rowsetting },
+      "Setting",            ui_event_top_row_settings },
 };
 
 static const menu_page_desc_t kTopMenu = {
@@ -102,26 +102,26 @@ void menu_top_apply_initial_state(void)
 {
     /* 亮度 / 对比度 / 锐度 数值 */
     char buf[16];
-    lv_snprintf(buf, sizeof(buf), "%d", (int)Brightness);
+    lv_snprintf(buf, sizeof(buf), "%d", (int)UI_STATE_BRIGHTNESS);
     menu_row_set_item(MENU_ID_BRIGHT, buf);
-    lv_snprintf(buf, sizeof(buf), "%d", (int)Contrast);
+    lv_snprintf(buf, sizeof(buf), "%d", (int)UI_STATE_CONTRAST);
     menu_row_set_item(MENU_ID_CONTRAST, buf);
-    lv_snprintf(buf, sizeof(buf), "%d", (int)Sharpness);
+    lv_snprintf(buf, sizeof(buf), "%d", (int)UI_STATE_SHARPNESS);
     menu_row_set_item(MENU_ID_SHARP, buf);
 
     /* 默认开启的开关 */
     menu_row_refresh_switch(MENU_ID_STATUSBAR, true);
 
     /* Tilt：开启时同步勾选并显示俯仰/横滚条 */
-    if(g_tilt == ON) {
+    if(UI_STATE_TILT == ON) {
         menu_row_refresh_switch(MENU_ID_TILT, true);
-        lv_obj_set_hidden(ui_controll, false);
-        lv_obj_set_hidden(ui_contpitch, false);
+        lv_obj_set_hidden(ui_attitude_roll, false);
+        lv_obj_set_hidden(ui_attitude_pitch, false);
     }
 
     /* Compass：开启时同步勾选并显示偏航条 */
-    if(g_compass == ON) {
+    if(UI_STATE_COMPASS == ON) {
         menu_row_refresh_switch(MENU_ID_COMPASS, true);
-        lv_obj_set_hidden(ui_contyaw, false);
+        lv_obj_set_hidden(ui_attitude_yaw, false);
     }
 }

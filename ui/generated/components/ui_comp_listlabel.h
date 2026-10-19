@@ -15,7 +15,7 @@ extern "C" {
 // COMPONENT LISTLABEL
 #define UI_COMP_LISTLABEL_LISTLABEL 0
 #define _UI_COMP_LISTLABEL_NUM      1
-lv_obj_t* ui_LISTLABEL_create(lv_obj_t* comp_parent);
+lv_obj_t* ui_list_label_create(lv_obj_t* comp_parent);
 
 #ifdef __cplusplus
 } /*extern "C"*/

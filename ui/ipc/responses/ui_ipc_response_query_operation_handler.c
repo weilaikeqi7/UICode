@@ -2,10 +2,10 @@
 #include "ui_ipc_response_handler.h"
 #include "ui_ipc_response_helpers.h"
 
-#define DEFINE_RESULT_HANDLER(functionName, responseType) \
-    ROE_S32 functionName(ROE_U8 * msgData) \
+#define DEFINE_RESULT_HANDLER(function_name, response_type) \
+    ROE_S32 function_name(ROE_U8 * msgData) \
     { \
-        UI_IPC_RETURN_RESPONSE(msgData, responseType); \
+        UI_IPC_RETURN_RESPONSE(msgData, response_type); \
     }
 
 DEFINE_RESULT_HANDLER(UiIpcHandleResponseGetVideoOutputParameters, UiResponseGetVideoOutputParameters)

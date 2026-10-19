@@ -7,9 +7,9 @@
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
 
-void ui_event_rowitemOK(lv_event_t * e)
+void ui_event_number_input_ok(lv_event_t * e)
 {
-    UiRequestSetCompassDeclination setCompassDeclination;
+    UiRequestSetCompassDeclination set_compass_declination;
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
@@ -34,20 +34,20 @@ void ui_event_rowitemOK(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page3_item2_item2();
-            int integer = magnetic.num1 * 100 + magnetic.num2 * 10 + magnetic.num3;
-            int frac = magnetic.num4 * 10 + magnetic.num5;
-            float v = (float)integer + (float)frac / 100.0f;
-            if(magnetic.symbol == '-') {
-                v = -v;
+            int integer = UI_STATE_DECLINATION.deg_hundreds * 100 + UI_STATE_DECLINATION.deg_tens * 10 + UI_STATE_DECLINATION.deg_ones;
+            int frac = UI_STATE_DECLINATION.frac_tenths * 10 + UI_STATE_DECLINATION.frac_hundredths;
+            float value = (float)integer + (float)frac / 100.0f;
+            if(UI_STATE_DECLINATION.sign == '-') {
+                value = -value;
             }
-            if(magnetic.num1 == 0 && magnetic.num2 == 0 && magnetic.num3 == 0 && magnetic.num4 == 0 && magnetic.num5 ==
+            if(UI_STATE_DECLINATION.deg_hundreds == 0 && UI_STATE_DECLINATION.deg_tens == 0 && UI_STATE_DECLINATION.deg_ones == 0 && UI_STATE_DECLINATION.frac_tenths == 0 && UI_STATE_DECLINATION.frac_hundredths ==
                0) {
-                v = 0.00f;
+                value = 0.00f;
             }
-            magnetic.value = v;
-            setCompassDeclination.declination = magnetic.value;
-            UiIpcSendSetCompassDeclinationRequest(global_parameters.sendMsgQueId, &setCompassDeclination);
-            UiIpcSendSaveCompassConfigRequest(global_parameters.sendMsgQueId);
+            UI_STATE_DECLINATION.value_deg = value;
+            set_compass_declination.declination = UI_STATE_DECLINATION.value_deg;
+            UiIpcSendSetCompassDeclinationRequest(global_parameters.send_msg_queue_id, &set_compass_declination);
+            UiIpcSendSaveCompassConfigRequest(global_parameters.send_msg_queue_id);
             break;
         case LV_KEY_ESC:
             hidden_menu_page3_item2_item2();
@@ -59,7 +59,7 @@ void ui_event_rowitemOK(lv_event_t * e)
     }
 }
 
-void ui_event_rowitemCANCEL(lv_event_t * e)
+void ui_event_number_input_cancel(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -97,13 +97,13 @@ void ui_event_rowitemCANCEL(lv_event_t * e)
     }
 }
 
-void ui_event_settingrow1(lv_event_t * e)
+void ui_event_settings_date(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle3, "Date");
+        lv_label_set_text(ui_menu_settings_title, "Date");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -138,13 +138,13 @@ void ui_event_settingrow1(lv_event_t * e)
     }
 }
 
-void ui_event_settingrow2(lv_event_t * e)
+void ui_event_settings_time(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle3, "Time");
+        lv_label_set_text(ui_menu_settings_title, "Time");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -179,14 +179,14 @@ void ui_event_settingrow2(lv_event_t * e)
     }
 }
 
-void ui_event_settingrow3(lv_event_t * e)
+void ui_event_settings_language(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
-    UiRequestSaveLanguageConfig saveLanguageConfig;
+    UiRequestSaveLanguageConfig save_language_config;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle3, "Langauge");
+        lv_label_set_text(ui_menu_settings_title, "Langauge");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -197,22 +197,22 @@ void ui_event_settingrow3(lv_event_t * e)
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
                 lv_group_focus_next(keypad_group);
             } else {
-                Language.index = (Language.index + 1) % Language.count;
+                UI_STATE_LANGUAGE.index = (UI_STATE_LANGUAGE.index + 1) % UI_STATE_LANGUAGE.count;
                 lv_label_set_text(ui_comp_get_child(obj, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1),
-                                  Language.des[Language.index]);
-                saveLanguageConfig.langType = Language.index;
-                UiIpcSendSaveLanguageConfigRequest(global_parameters.sendMsgQueId, &saveLanguageConfig);
+                                  UI_STATE_LANGUAGE.labels[UI_STATE_LANGUAGE.index]);
+                save_language_config.langType = UI_STATE_LANGUAGE.index;
+                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &save_language_config);
             }
             break;
         case LV_KEY_DOWN:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
                 lv_group_focus_prev(keypad_group);
             } else {
-                Language.index = (Language.index - 1 + Language.count) % Language.count;
+                UI_STATE_LANGUAGE.index = (UI_STATE_LANGUAGE.index - 1 + UI_STATE_LANGUAGE.count) % UI_STATE_LANGUAGE.count;
                 lv_label_set_text(ui_comp_get_child(obj, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1),
-                                  Language.des[Language.index]);
-                saveLanguageConfig.langType = Language.index;
-                UiIpcSendSaveLanguageConfigRequest(global_parameters.sendMsgQueId, &saveLanguageConfig);
+                                  UI_STATE_LANGUAGE.labels[UI_STATE_LANGUAGE.index]);
+                save_language_config.langType = UI_STATE_LANGUAGE.index;
+                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &save_language_config);
             }
             break;
         case LV_KEY_ENTER:
@@ -232,13 +232,13 @@ void ui_event_settingrow3(lv_event_t * e)
     }
 }
 
-void ui_event_settingrow4(lv_event_t * e)
+void ui_event_settings_factory_reset(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle3, "Factory Reset");
+        lv_label_set_text(ui_menu_settings_title, "Factory Reset");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -273,13 +273,13 @@ void ui_event_settingrow4(lv_event_t * e)
     }
 }
 
-void ui_event_settingrow5(lv_event_t * e)
+void ui_event_settings_system_info(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle3, "System Info");
+        lv_label_set_text(ui_menu_settings_title, "System Info");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -302,8 +302,8 @@ void ui_event_settingrow5(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            UiIpcSendGetAppVersionRequest(global_parameters.sendMsgQueId);
-            UiIpcSendGetWifiInfoRequest(global_parameters.sendMsgQueId);
+            UiIpcSendGetAppVersionRequest(global_parameters.send_msg_queue_id);
+            UiIpcSendGetWifiInfoRequest(global_parameters.send_msg_queue_id);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -315,13 +315,13 @@ void ui_event_settingrow5(lv_event_t * e)
     }
 }
 
-void ui_event_settingrow6(lv_event_t * e)
+void ui_event_settings_format_sd(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_lbltitle3, "Formatting SD");
+        lv_label_set_text(ui_menu_settings_title, "Formatting SD");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }

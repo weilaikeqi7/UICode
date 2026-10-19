@@ -13,31 +13,31 @@
 void show_menu_page1(void)
 {
     menu_top_show_page(0);
-    lv_obj_set_hidden(ui_lbltitle, false);
+    lv_obj_set_hidden(ui_menu_page1_title, false);
     if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_controll, true);
+        lv_obj_set_hidden(ui_attitude_roll, true);
 }
 
 void hidden_menu_page1(void)
 {
     menu_top_hide();
-    lv_obj_set_hidden(ui_lbltitle, true);
+    lv_obj_set_hidden(ui_menu_page1_title, true);
     if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_controll, false);
-    UiIpcSendExitMenuRequest(global_parameters.sendMsgQueId);
+        lv_obj_set_hidden(ui_attitude_roll, false);
+    UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
 }
 
 void show_menu_page1_item1(void)
 {
-    lv_obj_set_hidden(ui_contmenu2, false);
+    lv_obj_set_hidden(ui_menu_page2, false);
 
-    lv_obj_t * objects[] = {ui_menu1row1, ui_menu1row2, ui_menu1row3, ui_menu1row4, ui_menu1row5};
+    lv_obj_t * objects[] = {ui_lrf_row_switch, ui_lrf_row_single_measure, ui_lrf_row_continuous_measure, ui_lrf_row_unit, ui_lrf_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page1_item1(void)
 {
-    lv_obj_set_hidden(ui_contmenu2, true);
+    lv_obj_set_hidden(ui_menu_page2, true);
     lv_obj_set_state(ui_rowlrf, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -49,18 +49,18 @@ void hidden_menu_page1_item1(void)
 
 void show_menu_page1_item2(void)
 {
-    lv_obj_set_hidden(ui_contitem2, false);
+    lv_obj_set_hidden(ui_submenu_image_mode, false);
 
     lv_obj_t * objects[] = {
-        ui_rowitem21, ui_rowitem22, ui_rowitem23, ui_rowitem24, ui_rowitem25,
-        ui_rowitem26, ui_rowitem27, ui_rowitem28, ui_rowitem29,
+        ui_image_mode_row_white_hot, ui_image_mode_row_black_hot, ui_image_mode_row_iron_red, ui_image_mode_row_desert_yellow, ui_image_mode_row_green_hot,
+        ui_image_mode_row_red_hot, ui_image_mode_row_highlight, ui_image_mode_row_outline, ui_image_mode_row_return,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page1_item2(void)
 {
-    lv_obj_set_hidden(ui_contitem2, true);
+    lv_obj_set_hidden(ui_submenu_image_mode, true);
     lv_obj_set_state(ui_rowimagemode, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -75,48 +75,48 @@ void hidden_menu_page1_item2(void)
 void show_menu_page2(void)
 {
     menu_top_show_page(1);
-    lv_obj_set_hidden(ui_lbltitle, false);
+    lv_obj_set_hidden(ui_menu_page1_title, false);
     if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_controll, true);
+        lv_obj_set_hidden(ui_attitude_roll, true);
 }
 
 void hidden_menu_page2(void)
 {
     menu_top_hide();
-    lv_obj_set_hidden(ui_lbltitle, true);
+    lv_obj_set_hidden(ui_menu_page1_title, true);
     if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_controll, false);
-    UiIpcSendExitMenuRequest(global_parameters.sendMsgQueId);
+        lv_obj_set_hidden(ui_attitude_roll, false);
+    UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
 }
 
 void show_menu_page3(void)
 {
     menu_top_show_page(2);
-    lv_obj_set_hidden(ui_lbltitle, false);
+    lv_obj_set_hidden(ui_menu_page1_title, false);
     if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_controll, true);
+        lv_obj_set_hidden(ui_attitude_roll, true);
 }
 
 void hidden_menu_page3(void)
 {
     menu_top_hide();
-    lv_obj_set_hidden(ui_lbltitle, true);
+    lv_obj_set_hidden(ui_menu_page1_title, true);
     if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_controll, false);
-    UiIpcSendExitMenuRequest(global_parameters.sendMsgQueId);
+        lv_obj_set_hidden(ui_attitude_roll, false);
+    UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
 }
 
 void show_menu_page3_item1(void)
 {
-    lv_obj_set_hidden(ui_page3item1, false);
+    lv_obj_set_hidden(ui_submenu_standby, false);
 
-    lv_obj_t * objects[] = {ui_rowswitch1, ui_rowitem1, ui_rowitem2};
+    lv_obj_t * objects[] = {ui_standby_row_switch, ui_standby_row_time, ui_standby_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page3_item1(void)
 {
-    lv_obj_set_hidden(ui_page3item1, true);
+    lv_obj_set_hidden(ui_submenu_standby, true);
     lv_obj_set_state(ui_rowstandby, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -128,15 +128,15 @@ void hidden_menu_page3_item1(void)
 
 void show_menu_page3_item2(void)
 {
-    lv_obj_set_hidden(ui_page3item2, false);
+    lv_obj_set_hidden(ui_submenu_compass_calib, false);
 
-    lv_obj_t * objects[] = {ui_rowitem3, ui_rowitem4, ui_rowitem5};
+    lv_obj_t * objects[] = {ui_compass_calib_row_calibration, ui_compass_calib_row_declination, ui_compass_calib_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page3_item2(void)
 {
-    lv_obj_set_hidden(ui_page3item2, true);
+    lv_obj_set_hidden(ui_submenu_compass_calib, true);
     lv_obj_set_state(ui_rowcompasscalibration, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -149,15 +149,15 @@ void hidden_menu_page3_item2(void)
 
 void show_menu_page3_item3(void)
 {
-    lv_obj_set_hidden(ui_dead_pixels_cont, false);
+    lv_obj_set_hidden(ui_bad_pixel_menu, false);
 
-    lv_obj_t * objects[] = {ui_bad_pixel, ui_pixel_return};
+    lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_bad_pixel_menu_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page3_item3(void)
 {
-    lv_obj_set_hidden(ui_dead_pixels_cont, true);
+    lv_obj_set_hidden(ui_bad_pixel_menu, true);
     lv_obj_set_state(ui_rowdeadpixel, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -171,78 +171,78 @@ void hidden_menu_page3_item3(void)
 void hidden_all_menu(void)
 {
     if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_controll, false);
-    lv_obj_set_hidden(ui_lbltitle, true);
-    lv_obj_set_hidden(ui_contpage1, true);
-    lv_obj_set_hidden(ui_contpage2, true);
-    lv_obj_set_hidden(ui_contpage3, true);
-    lv_obj_set_hidden(ui_contmenu2, true);
+        lv_obj_set_hidden(ui_attitude_roll, false);
+    lv_obj_set_hidden(ui_menu_page1_title, true);
+    lv_obj_set_hidden(ui_menu_page1_window1, true);
+    lv_obj_set_hidden(ui_menu_page1_window2, true);
+    lv_obj_set_hidden(ui_menu_page1_window3, true);
+    lv_obj_set_hidden(ui_menu_page2, true);
     lv_obj_set_state(ui_rowlrf, LV_STATE_USER_1, false);
     lv_obj_set_state(ui_rowimagemode, LV_STATE_USER_1, false);
     lv_obj_set_state(ui_rowbrightness, LV_STATE_USER_1, false);
     lv_obj_set_state(ui_rowcontrast, LV_STATE_USER_1, false);
     lv_obj_set_state(ui_rowsharpness, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_menu1row4, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_contitem2, true);
+    lv_obj_set_state(ui_lrf_row_unit, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_submenu_image_mode, true);
     lv_obj_set_state(ui_rowreticle, LV_STATE_USER_1, false);
-    dialog_close(ui_savereticle);
-    dialog_close(ui_savechanges);
+    dialog_close(ui_dialog_save_reticle);
+    dialog_close(ui_dialog_save_changes);
     dialog_close(s_dlg_zero);
     distance_editor_close();
     reticle_feature_clear_user_dirty();
     reticle_feature_close();
-    lv_obj_set_hidden(ui_page3item1, true);
+    lv_obj_set_hidden(ui_submenu_standby, true);
     lv_obj_set_state(ui_rowstandby, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_page3item2, true);
+    lv_obj_set_hidden(ui_submenu_compass_calib, true);
     lv_obj_set_state(ui_rowcompasscalibration, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_dead_pixels_cont, true);
+    lv_obj_set_hidden(ui_bad_pixel_menu, true);
     lv_obj_set_state(ui_rowdeadpixel, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_DialogPixelClear, true);
-    lv_obj_set_state(ui_bad_pixel_item3, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_contmenusetting, true);
+    lv_obj_set_hidden(ui_dialog_pixel_clear, true);
+    lv_obj_set_state(ui_bad_pixel_clear_row, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_menu_settings, true);
     lv_obj_set_state(ui_rowsetting, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_rowitem1, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_DialogCompass, true);
-    lv_obj_set_state(ui_rowitem3, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_numInput, true);
-    lv_obj_set_state(ui_rowitem4, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_comp_get_child(ui_num1, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_comp_get_child(ui_num2, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_comp_get_child(ui_num3, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_comp_get_child(ui_num4, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_comp_get_child(ui_num5, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_comp_get_child(ui_num6, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num1, UI_COMP_NUM_IMAGEUP), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num1, UI_COMP_NUM_IMAGEDOWN), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num2, UI_COMP_NUM_IMAGEUP), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num2, UI_COMP_NUM_IMAGEDOWN), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num3, UI_COMP_NUM_IMAGEUP), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num3, UI_COMP_NUM_IMAGEDOWN), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num4, UI_COMP_NUM_IMAGEUP), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num4, UI_COMP_NUM_IMAGEDOWN), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num5, UI_COMP_NUM_IMAGEUP), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num5, UI_COMP_NUM_IMAGEDOWN), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num6, UI_COMP_NUM_IMAGEUP), true);
-    lv_obj_set_hidden(ui_comp_get_child(ui_num6, UI_COMP_NUM_IMAGEDOWN), true);
-    lv_obj_set_hidden(ui_bad_pixel_cont, true);
-    lv_obj_set_state(ui_bad_pixel, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_bad_pixel_item2, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_contdate, true);
-    lv_obj_set_state(ui_settingrow1, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_conttime, true);
-    lv_obj_set_state(ui_settingrow2, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_settingrow3, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_DialogReset, true);
-    lv_obj_set_state(ui_settingrow4, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_DialogInfo, true);
-    lv_obj_set_state(ui_settingrow5, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(ui_DialogFormattingSd, true);
-    lv_obj_set_state(ui_settingrow6, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_rowitemyear, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_rowitemmonth, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_rowitemday, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_rowitemhour, LV_STATE_USER_1, false);
-    lv_obj_set_state(ui_rowitemmin, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_standby_row_time, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_dialog_compass_calib, true);
+    lv_obj_set_state(ui_compass_calib_row_calibration, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_number_input, true);
+    lv_obj_set_state(ui_compass_calib_row_declination, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_comp_get_child(ui_number_digit1, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_comp_get_child(ui_number_digit2, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_comp_get_child(ui_number_digit3, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_comp_get_child(ui_number_digit4, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_comp_get_child(ui_number_digit5, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_comp_get_child(ui_number_digit6, UI_COMP_NUM_PANELNUM), LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit1, UI_COMP_NUM_IMAGEUP), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit1, UI_COMP_NUM_IMAGEDOWN), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit2, UI_COMP_NUM_IMAGEUP), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit2, UI_COMP_NUM_IMAGEDOWN), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit3, UI_COMP_NUM_IMAGEUP), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit3, UI_COMP_NUM_IMAGEDOWN), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit4, UI_COMP_NUM_IMAGEUP), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit4, UI_COMP_NUM_IMAGEDOWN), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit5, UI_COMP_NUM_IMAGEUP), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit5, UI_COMP_NUM_IMAGEDOWN), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit6, UI_COMP_NUM_IMAGEUP), true);
+    lv_obj_set_hidden(ui_comp_get_child(ui_number_digit6, UI_COMP_NUM_IMAGEDOWN), true);
+    lv_obj_set_hidden(ui_bad_pixel_panel, true);
+    lv_obj_set_state(ui_bad_pixel_repair_row, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_bad_pixel_threshold_row, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_date_editor, true);
+    lv_obj_set_state(ui_settings_row_date, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_time_editor, true);
+    lv_obj_set_state(ui_settings_row_time, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_settings_row_language, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_dialog_factory_reset, true);
+    lv_obj_set_state(ui_settings_row_factory_reset, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_dialog_info, true);
+    lv_obj_set_state(ui_settings_row_system_info, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_dialog_format_sd, true);
+    lv_obj_set_state(ui_settings_row_format_sd, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_date_editor_year, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_date_editor_month, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_date_editor_day, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_time_editor_hour, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_time_editor_minute, LV_STATE_USER_1, false);
     ui_focus_group_clear();
-    UiIpcSendExitMenuRequest(global_parameters.sendMsgQueId);
+    UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
 }

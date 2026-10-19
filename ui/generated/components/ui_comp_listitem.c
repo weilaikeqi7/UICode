@@ -5,7 +5,7 @@
 #include "ui_comp_listitem.h"
 
 void
-ui_event_comp_ListItem(lv_event_t * e)
+ui_event_component_list_item(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t ** comp_ListItem = lv_event_get_user_data(e);
@@ -64,7 +64,7 @@ ui_event_comp_ListItem(lv_event_t * e)
     }
 }
 
-lv_obj_t * ui_listItem_create(lv_obj_t * comp_parent)
+lv_obj_t * ui_list_item_create(lv_obj_t * comp_parent)
 {
     lv_obj_t * cui_List_Header = lv_obj_create(comp_parent);
     lv_obj_set_width(cui_List_Header, 928);
@@ -144,7 +144,7 @@ lv_obj_t * ui_listItem_create(lv_obj_t * comp_parent)
     children[UI_COMP_LISTITEM_4] = cui_List_Header_Item4;
     lv_obj_add_event_cb(cui_List_Header, get_component_child_event_cb, LV_EVENT_GET_COMP_CHILD, children);
     lv_obj_add_event_cb(cui_List_Header, del_component_child_event_cb, LV_EVENT_DELETE, children);
-    lv_obj_add_event_cb(cui_List_Header, ui_event_comp_ListItem, LV_EVENT_ALL, children);
-    ui_comp_ListItem_create_hook(cui_List_Header);
+    lv_obj_add_event_cb(cui_List_Header, ui_event_component_list_item, LV_EVENT_ALL, children);
+    ui_comp_list_item_create_hook(cui_List_Header);
     return cui_List_Header;
 }

@@ -20,141 +20,141 @@ static void log_dist_req_array(const char * tag, const UiRequestWeaponOperateSho
                 (unsigned) req->syncMoveReticle);
 }
 
-ROE_S32 UiIpcSendSetReticleCommonConfigRequest(ROE_S32 msgQueId, UiRequestSetReticleCommonConfig * setReticleCommonConfig)
+ROE_S32 UiIpcSendSetReticleCommonConfigRequest(ROE_S32 msg_queue_id, UiRequestSetReticleCommonConfig * set_reticle_common_config)
 {
-    if(setReticleCommonConfig == NULL) return ROE_FAILURE;
+    if(set_reticle_common_config == NULL) return ROE_FAILURE;
 
     LV_LOG_USER("[RETICLE][REQ][3.61 common] save=%d show=%d rotate=%d ballistic=%d",
-                (int) setReticleCommonConfig->saveFlag,
-                (int) setReticleCommonConfig->showReticle,
-                (int) setReticleCommonConfig->rotateReticle,
-                (int) setReticleCommonConfig->ballisticSolve);
-    return UiIpcSendRequest(msgQueId,
+                (int) set_reticle_common_config->saveFlag,
+                (int) set_reticle_common_config->showReticle,
+                (int) set_reticle_common_config->rotateReticle,
+                (int) set_reticle_common_config->ballisticSolve);
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG,
-                         setReticleCommonConfig,
+                         set_reticle_common_config,
                          sizeof(UiRequestSetReticleCommonConfig),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWeaponMarkConfigOperateRequest(ROE_S32 msgQueId, UiRequestWeaponMarkConfigOperate * weaponMarkConfigOperate)
+ROE_S32 UiIpcSendWeaponMarkConfigOperateRequest(ROE_S32 msg_queue_id, UiRequestWeaponMarkConfigOperate * weapon_mark_config_operate)
 {
-    if(weaponMarkConfigOperate == NULL) return ROE_FAILURE;
+    if(weapon_mark_config_operate == NULL) return ROE_FAILURE;
 
     LV_LOG_USER("[RETICLE][REQ][3.62 weaponCfg] video=%u weapon=%u opType=%u",
-                (unsigned) weaponMarkConfigOperate->videoChannel,
-                (unsigned) weaponMarkConfigOperate->weaponIndex,
-                (unsigned) weaponMarkConfigOperate->opType);
-    return UiIpcSendRequest(msgQueId,
+                (unsigned) weapon_mark_config_operate->videoChannel,
+                (unsigned) weapon_mark_config_operate->weaponIndex,
+                (unsigned) weapon_mark_config_operate->opType);
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG,
-                         weaponMarkConfigOperate,
+                         weapon_mark_config_operate,
                          sizeof(UiRequestWeaponMarkConfigOperate),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWeaponSetReticleStyleRequest(ROE_S32 msgQueId, UiRequestWeaponSetReticleStyle * weaponSetReticleStyle)
+ROE_S32 UiIpcSendWeaponSetReticleStyleRequest(ROE_S32 msg_queue_id, UiRequestWeaponSetReticleStyle * weapon_set_reticle_style)
 {
-    if(weaponSetReticleStyle == NULL) return ROE_FAILURE;
+    if(weapon_set_reticle_style == NULL) return ROE_FAILURE;
 
     LV_LOG_USER("[RETICLE][REQ][3.63 style] video=%u weapon=%u style=%u",
-                (unsigned) weaponSetReticleStyle->videoChannel,
-                (unsigned) weaponSetReticleStyle->weaponIndex,
-                (unsigned) weaponSetReticleStyle->reticleTypeIndex);
-    return UiIpcSendRequest(msgQueId,
+                (unsigned) weapon_set_reticle_style->videoChannel,
+                (unsigned) weapon_set_reticle_style->weaponIndex,
+                (unsigned) weapon_set_reticle_style->reticleTypeIndex);
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE,
-                         weaponSetReticleStyle,
+                         weapon_set_reticle_style,
                          sizeof(UiRequestWeaponSetReticleStyle),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWeaponSetReticleColorRequest(ROE_S32 msgQueId, UiRequestWeaponSetReticleColor * weaponSetReticleColor)
+ROE_S32 UiIpcSendWeaponSetReticleColorRequest(ROE_S32 msg_queue_id, UiRequestWeaponSetReticleColor * weapon_set_reticle_color)
 {
-    if(weaponSetReticleColor == NULL) return ROE_FAILURE;
+    if(weapon_set_reticle_color == NULL) return ROE_FAILURE;
 
     LV_LOG_USER("[RETICLE][REQ][3.64 color] video=%u weapon=%u color=%u",
-                (unsigned) weaponSetReticleColor->videoChannel,
-                (unsigned) weaponSetReticleColor->weaponIndex,
-                (unsigned) weaponSetReticleColor->reticleColorIndex);
-    return UiIpcSendRequest(msgQueId,
+                (unsigned) weapon_set_reticle_color->videoChannel,
+                (unsigned) weapon_set_reticle_color->weaponIndex,
+                (unsigned) weapon_set_reticle_color->reticleColorIndex);
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR,
-                         weaponSetReticleColor,
+                         weapon_set_reticle_color,
                          sizeof(UiRequestWeaponSetReticleColor),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWeaponSetReticleBrightnessRequest(ROE_S32 msgQueId,
-                                                   UiRequestWeaponSetReticleBrightness * weaponSetBrightness)
+ROE_S32 UiIpcSendWeaponSetReticleBrightnessRequest(ROE_S32 msg_queue_id,
+                                                   UiRequestWeaponSetReticleBrightness * weapon_set_brightness)
 {
-    if(weaponSetBrightness == NULL) return ROE_FAILURE;
+    if(weapon_set_brightness == NULL) return ROE_FAILURE;
 
-    return UiIpcSendRequest(msgQueId,
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA,
-                         weaponSetBrightness,
+                         weapon_set_brightness,
                          sizeof(UiRequestWeaponSetReticleBrightness),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWeaponSetDefaultShootDistanceRequest(ROE_S32 msgQueId,
-                                              UiRequestWeaponSetDefaultShootDistance * weaponSetDefaultShootDistance)
+ROE_S32 UiIpcSendWeaponSetDefaultShootDistanceRequest(ROE_S32 msg_queue_id,
+                                              UiRequestWeaponSetDefaultShootDistance * weapon_set_default_shoot_distance)
 {
-    if(weaponSetDefaultShootDistance == NULL) return ROE_FAILURE;
+    if(weapon_set_default_shoot_distance == NULL) return ROE_FAILURE;
 
     LV_LOG_USER("[RETICLE][REQ][3.65 defaultDistance] video=%u weapon=%u distanceIndex=%u",
-                (unsigned) weaponSetDefaultShootDistance->videoChannel,
-                (unsigned) weaponSetDefaultShootDistance->weaponIndex,
-                (unsigned) weaponSetDefaultShootDistance->defaultDistanceIndex);
-    return UiIpcSendRequest(msgQueId,
+                (unsigned) weapon_set_default_shoot_distance->videoChannel,
+                (unsigned) weapon_set_default_shoot_distance->weaponIndex,
+                (unsigned) weapon_set_default_shoot_distance->defaultDistanceIndex);
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE,
-                         weaponSetDefaultShootDistance,
+                         weapon_set_default_shoot_distance,
                          sizeof(UiRequestWeaponSetDefaultShootDistance),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWeaponOperateShootDistanceRequest(ROE_S32 msgQueId, UiRequestWeaponOperateShootDistance * weaponSetShootDistance)
+ROE_S32 UiIpcSendWeaponOperateShootDistanceRequest(ROE_S32 msg_queue_id, UiRequestWeaponOperateShootDistance * weapon_set_shoot_distance)
 {
-    if(weaponSetShootDistance == NULL) return ROE_FAILURE;
+    if(weapon_set_shoot_distance == NULL) return ROE_FAILURE;
 
-    log_dist_req_array("3.66 distOp", weaponSetShootDistance);
-    return UiIpcSendRequest(msgQueId,
+    log_dist_req_array("3.66 distOp", weapon_set_shoot_distance);
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE,
-                         weaponSetShootDistance,
+                         weapon_set_shoot_distance,
                          sizeof(UiRequestWeaponOperateShootDistance),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWeaponSetShootPositionRequest(ROE_S32 msgQueId, UiRequestWeaponSetShootPosition * weaponSetShootPosition)
+ROE_S32 UiIpcSendWeaponSetShootPositionRequest(ROE_S32 msg_queue_id, UiRequestWeaponSetShootPosition * weapon_set_shoot_position)
 {
-    if(weaponSetShootPosition == NULL) return ROE_FAILURE;
+    if(weapon_set_shoot_position == NULL) return ROE_FAILURE;
 
     LV_LOG_USER("[RETICLE][REQ][3.67 shootPos] video=%u weapon=%u distanceIndex=%u moveDir=%u",
-                (unsigned) weaponSetShootPosition->videoChannel,
-                (unsigned) weaponSetShootPosition->weaponIndex,
-                (unsigned) weaponSetShootPosition->distanceIndex,
-                (unsigned) weaponSetShootPosition->moveDir);
-    return UiIpcSendRequest(msgQueId,
+                (unsigned) weapon_set_shoot_position->videoChannel,
+                (unsigned) weapon_set_shoot_position->weaponIndex,
+                (unsigned) weapon_set_shoot_position->distanceIndex,
+                (unsigned) weapon_set_shoot_position->moveDir);
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION,
-                         weaponSetShootPosition,
+                         weapon_set_shoot_position,
                          sizeof(UiRequestWeaponSetShootPosition),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWeaponSetShootZeroRequest(ROE_S32 msgQueId, UiRequestWeaponSetShootZero * weaponSetShootZero)
+ROE_S32 UiIpcSendWeaponSetShootZeroRequest(ROE_S32 msg_queue_id, UiRequestWeaponSetShootZero * weapon_set_shoot_zero)
 {
-    if(weaponSetShootZero == NULL) return ROE_FAILURE;
+    if(weapon_set_shoot_zero == NULL) return ROE_FAILURE;
 
     LV_LOG_USER("[RETICLE][REQ][3.68 zero] video=%u weapon=%u distanceIndex=%u zeroType=%u",
-                (unsigned) weaponSetShootZero->videoChannel,
-                (unsigned) weaponSetShootZero->weaponIndex,
-                (unsigned) weaponSetShootZero->distanceIndex,
-                (unsigned) weaponSetShootZero->zeroType);
-    return UiIpcSendRequest(msgQueId,
+                (unsigned) weapon_set_shoot_zero->videoChannel,
+                (unsigned) weapon_set_shoot_zero->weaponIndex,
+                (unsigned) weapon_set_shoot_zero->distanceIndex,
+                (unsigned) weapon_set_shoot_zero->zeroType);
+    return UiIpcSendRequest(msg_queue_id,
                          MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO,
-                         weaponSetShootZero,
+                         weapon_set_shoot_zero,
                          sizeof(UiRequestWeaponSetShootZero),
                          ROE_NULL);
 }
 
-ROE_S32 UiIpcSendWeaponSaveConfigRequest(ROE_S32 msgQueId)
+ROE_S32 UiIpcSendWeaponSaveConfigRequest(ROE_S32 msg_queue_id)
 {
     LV_LOG_USER("[RETICLE][REQ][3.69 save] send");
-    return UiIpcSendRequest(msgQueId, MSG_4_REQ_RES_WEAPON_SAVE_CONFIG, ROE_NULL, 0, ROE_NULL);
+    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_WEAPON_SAVE_CONFIG, ROE_NULL, 0, ROE_NULL);
 }

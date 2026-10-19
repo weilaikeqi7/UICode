@@ -4,7 +4,7 @@
 // 当前版本设计原则：
 // 1. 距离条目的最终顺序完全以底层返回的 cfg->items[] 顺序为准。
 // 2. UI 侧不再做二次排序，也不再推导默认距离索引。
-// 3. s_sel 表示当前 UI 逻辑选中项；s_primary 表示默认距离所在项。
+// 3. s_selected_idx 表示当前 UI 逻辑选中项；s_primary_idx 表示默认距离所在项。
 // 4. LV_STATE_USER_2 用于给默认距离打样式标记；距离条目本身不再用 USER_1 做高亮。
 
 #ifndef RETICLE_DISTANCE_MGR_H

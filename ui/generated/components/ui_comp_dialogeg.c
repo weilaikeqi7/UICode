@@ -7,7 +7,7 @@
 
 // COMPONENT dialogeg
 
-lv_obj_t * ui_dialogeg_create(lv_obj_t * comp_parent)
+lv_obj_t * ui_dialog_create(lv_obj_t * comp_parent)
 {
 
     lv_obj_t * cui_dialogeg;
@@ -34,7 +34,7 @@ lv_obj_t * ui_dialogeg_create(lv_obj_t * comp_parent)
     lv_obj_set_style_pad_column(cui_dialogeg, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_t * cui_dialogtext;
-    cui_dialogtext = ui_paneleg_create(cui_dialogeg);
+    cui_dialogtext = ui_panel_create(cui_dialogeg);
     lv_obj_set_width(cui_dialogtext, lv_pct(100));
     lv_obj_set_height(cui_dialogtext, lv_pct(65));
     lv_obj_set_x(cui_dialogtext, 0);
@@ -58,7 +58,7 @@ lv_obj_t * ui_dialogeg_create(lv_obj_t * comp_parent)
 
     lv_obj_move_to_index(cui_Label, 0);
     lv_obj_t * cui_option;
-    cui_option = ui_paneleg_create(cui_dialogeg);
+    cui_option = ui_panel_create(cui_dialogeg);
     lv_obj_set_width(cui_option, lv_pct(100));
     lv_obj_set_height(cui_option, lv_pct(36));
     lv_obj_set_x(cui_option, 0);

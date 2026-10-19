@@ -17,12 +17,12 @@ typedef struct {
     int sec; /* 0-59 */
 } DateTime;
 
-void datetime_get_local(DateTime * d);
+void datetime_get_local(DateTime * out_datetime);
 
 void timer_init(void);
 
 void timer_deinit(void);
 
-extern DateTime datatime;
-extern lv_timer_t * timer_datetime;
+extern DateTime g_datetime;
+extern lv_timer_t * g_datetime_timer;
 #endif //ZKSL_75_6LC_TIMER_HANDLE_H

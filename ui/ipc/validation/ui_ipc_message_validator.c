@@ -5,8 +5,8 @@
 #include "ui_ipc_request_types.h"
 
 typedef struct {
-    ROE_SL firstType;
-    ROE_SL endType;
+    ROE_SL first_type;
+    ROE_SL end_type;
 } UiIpcMessageTypeRange;
 
 static const UiIpcMessageTypeRange g_requestResponseTypeRanges[] = {
@@ -54,10 +54,10 @@ static const UiIpcMessageTypeRange g_notificationTypeRanges[] = {
 
 static int message_type_in_ranges(ROE_SL msgType,
                                   const UiIpcMessageTypeRange * ranges,
-                                  ROE_SIZE rangeCount)
+                                  ROE_SIZE range_count)
 {
-    for(ROE_SIZE i = 0; i < rangeCount; i++) {
-        if(msgType >= ranges[i].firstType && msgType < ranges[i].endType) return 1;
+    for(ROE_SIZE i = 0; i < range_count; i++) {
+        if(msgType >= ranges[i].first_type && msgType < ranges[i].end_type) return 1;
     }
     return 0;
 }
@@ -78,7 +78,7 @@ static int is_notification_type(ROE_SL msgType)
 
 static ROE_SIZE response_min_size(ROE_SL msgType, int * known)
 {
-    const ROE_SIZE resultSize = sizeof(UiIpcMessageHeader) + sizeof(ROE_U8);
+    const ROE_SIZE result_size = sizeof(UiIpcMessageHeader) + sizeof(ROE_U8);
     *known = is_request_response_type(msgType);
     if(!*known) return 0;
 
@@ -270,7 +270,7 @@ static ROE_SIZE response_min_size(ROE_SL msgType, int * known)
     case MSG_4_REQ_RES_GET_PERIPHERAL_PANTILT_PARA:
         return sizeof(UiResponseGetPeripheralPanTiltParameters);
     default:
-        return resultSize;
+        return result_size;
     }
 }
 
@@ -367,125 +367,125 @@ static ROE_SIZE notify_min_size(ROE_SL msgType, int * known)
 
 static ROE_S32 validate_length_prefixed_strings(const ROE_U8 * data,
                                                 ROE_SIZE dataLength,
-                                                ROE_SIZE fixedSize,
-                                                ROE_U8 stringCount)
+                                                ROE_SIZE fixed_size,
+                                                ROE_U8 string_count)
 {
-    ROE_SIZE offset = fixedSize;
-    for(ROE_U8 i = 0; i < stringCount; i++) {
+    ROE_SIZE offset = fixed_size;
+    for(ROE_U8 i = 0; i < string_count; i++) {
         if(offset > dataLength || dataLength - offset < sizeof(ROE_U8)) {
             return ROE_FAILURE;
         }
 
-        ROE_SIZE stringLength = data[offset++];
-        if(stringLength > dataLength - offset) {
+        ROE_SIZE string_length = data[offset++];
+        if(string_length > dataLength - offset) {
             return ROE_FAILURE;
         }
-        offset += stringLength;
+        offset += string_length;
     }
     return offset == dataLength ? ROE_SUCCESS : ROE_FAILURE;
 }
 
 static ROE_S32 validate_media_items(const ROE_U8 * data,
                                     ROE_SIZE dataLength,
-                                    ROE_SIZE fixedSize,
+                                    ROE_SIZE fixed_size,
                                     ROE_U8 fileCount)
 {
-    if(fileCount > UI_MAX_MEDIA_FILE_NUM_ONE_PAGE || fixedSize > dataLength) {
+    if(fileCount > UI_MAX_MEDIA_FILE_NUM_ONE_PAGE || fixed_size > dataLength) {
         return ROE_FAILURE;
     }
 
-    ROE_SIZE offset = fixedSize;
+    ROE_SIZE offset = fixed_size;
     for(ROE_U8 i = 0; i < fileCount; i++) {
         if(dataLength - offset < sizeof(UiMediaFileInfo)) {
             return ROE_FAILURE;
         }
 
         const UiMediaFileInfo * info = (const UiMediaFileInfo *)(data + offset);
-        ROE_SIZE itemSize = sizeof(UiMediaFileInfo) + (ROE_SIZE)info->nameLength;
-        if(itemSize > dataLength - offset) {
+        ROE_SIZE item_size = sizeof(UiMediaFileInfo) + (ROE_SIZE)info->nameLength;
+        if(item_size > dataLength - offset) {
             return ROE_FAILURE;
         }
-        offset += itemSize;
+        offset += item_size;
     }
     return offset == dataLength ? ROE_SUCCESS : ROE_FAILURE;
 }
 
 static ROE_S32 validate_reticle_items(const ROE_U8 * data, ROE_SIZE dataLength)
 {
-    const ROE_SIZE fixedSize = sizeof(UiNotificationReticleInfoUpdate);
-    if(fixedSize > dataLength) return ROE_FAILURE;
+    const ROE_SIZE fixed_size = sizeof(UiNotificationReticleInfoUpdate);
+    if(fixed_size > dataLength) return ROE_FAILURE;
 
     const UiNotificationReticleInfoUpdate * update = (const UiNotificationReticleInfoUpdate *)data;
     if(update->reticleCount < 0 || update->reticleCount > UI_MAX_DIVIDING_PLATES_NUM) return ROE_FAILURE;
 
-    ROE_SIZE offset = fixedSize;
+    ROE_SIZE offset = fixed_size;
     for(ROE_S8 i = 0; i < update->reticleCount; i++) {
         if(dataLength - offset < sizeof(UiReticleEntry)) return ROE_FAILURE;
 
         const UiReticleEntry * plate = (const UiReticleEntry *)(data + offset);
-        ROE_SIZE itemSize = sizeof(UiReticleEntry) + (ROE_SIZE)plate->nameLength;
-        if(itemSize > dataLength - offset) return ROE_FAILURE;
-        offset += itemSize;
+        ROE_SIZE item_size = sizeof(UiReticleEntry) + (ROE_SIZE)plate->nameLength;
+        if(item_size > dataLength - offset) return ROE_FAILURE;
+        offset += item_size;
     }
     return offset == dataLength ? ROE_SUCCESS : ROE_FAILURE;
 }
 
 ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
-                             const UiIpcRawData * rawData,
-                             ROE_SIZE receivedBytes)
+                             const UiIpcRawData * raw_data,
+                             ROE_SIZE received_bytes)
 {
-    if(!rawData || receivedBytes < sizeof(rawData->dataLength) || receivedBytes > sizeof(*rawData)) {
+    if(!raw_data || received_bytes < sizeof(raw_data->dataLength) || received_bytes > sizeof(*raw_data)) {
         return ROE_FAILURE;
     }
 
-    ROE_SIZE actualDataLength = receivedBytes - sizeof(rawData->dataLength);
-    if(rawData->dataLength < 0 || (ROE_SIZE)rawData->dataLength != actualDataLength ||
-       actualDataLength > sizeof(rawData->data)) {
+    ROE_SIZE actual_data_length = received_bytes - sizeof(raw_data->dataLength);
+    if(raw_data->dataLength < 0 || (ROE_SIZE)raw_data->dataLength != actual_data_length ||
+       actual_data_length > sizeof(raw_data->data)) {
         return ROE_FAILURE;
     }
-    if(actualDataLength < sizeof(UiIpcMessageHeader)) return ROE_FAILURE;
+    if(actual_data_length < sizeof(UiIpcMessageHeader)) return ROE_FAILURE;
 
-    const UiIpcMessageHeader * header = (const UiIpcMessageHeader *)rawData->data;
+    const UiIpcMessageHeader * header = (const UiIpcMessageHeader *)raw_data->data;
     if(header->version != UI_IPC_MESSAGE_VERSION) return ROE_FAILURE;
 
-    ROE_SL baseType = msgType >= MSG_4_REQ_RES_INIT ? MSG_4_REQ_RES_INIT : MSG_4_NOTIFY_INIT;
-    if(header->concreteMsgType != (ROE_U8)(msgType - baseType)) return ROE_FAILURE;
+    ROE_SL base_type = msgType >= MSG_4_REQ_RES_INIT ? MSG_4_REQ_RES_INIT : MSG_4_NOTIFY_INIT;
+    if(header->concreteMsgType != (ROE_U8)(msgType - base_type)) return ROE_FAILURE;
 
     int known = 0;
-    ROE_SIZE minSize = 0;
+    ROE_SIZE min_size = 0;
     if(msgType >= MSG_4_REQ_RES_INIT) {
-        minSize = response_min_size(msgType, &known);
+        min_size = response_min_size(msgType, &known);
     } else {
-        minSize = notify_min_size(msgType, &known);
+        min_size = notify_min_size(msgType, &known);
     }
-    if(!known || actualDataLength < minSize) return ROE_FAILURE;
+    if(!known || actual_data_length < min_size) return ROE_FAILURE;
 
     switch(msgType) {
     case MSG_4_REQ_RES_GET_VERSION_INFO: {
-        const UiResponseGetAppVersion * result = (const UiResponseGetAppVersion *)rawData->data;
+        const UiResponseGetAppVersion * result = (const UiResponseGetAppVersion *)raw_data->data;
         ROE_SIZE needed = sizeof(UiResponseGetAppVersion) + (ROE_SIZE)result->versionLength;
-        return needed == actualDataLength ? ROE_SUCCESS : ROE_FAILURE;
+        return needed == actual_data_length ? ROE_SUCCESS : ROE_FAILURE;
     }
     case MSG_4_REQ_RES_GET_WIFI_INFO:
-        return validate_length_prefixed_strings(rawData->data,
-                                                actualDataLength,
+        return validate_length_prefixed_strings(raw_data->data,
+                                                actual_data_length,
                                                 sizeof(UiResponseGetWifiInfo),
                                                 3);
     case MSG_4_REQ_RES_GET_MEDIA_FILE_LIST: {
-        const UiResponseGetMediaFileList * result = (const UiResponseGetMediaFileList *)rawData->data;
-        return validate_media_items(rawData->data,
-                                    actualDataLength,
+        const UiResponseGetMediaFileList * result = (const UiResponseGetMediaFileList *)raw_data->data;
+        return validate_media_items(raw_data->data,
+                                    actual_data_length,
                                     sizeof(UiResponseGetMediaFileList),
                                     result->fileCount);
     }
     case MSG_4_NOTIFY_RESOURCE_PATH_INFO:
-        return validate_length_prefixed_strings(rawData->data,
-                                                actualDataLength,
+        return validate_length_prefixed_strings(raw_data->data,
+                                                actual_data_length,
                                                 sizeof(UiNotificationResourcePathInfo),
                                                 4);
     case MSG_4_NOTIFY_RETICLE_INFO_UPDATING:
-        return validate_reticle_items(rawData->data, actualDataLength);
+        return validate_reticle_items(raw_data->data, actual_data_length);
     default:
-        return actualDataLength == minSize ? ROE_SUCCESS : ROE_FAILURE;
+        return actual_data_length == min_size ? ROE_SUCCESS : ROE_FAILURE;
     }
 }

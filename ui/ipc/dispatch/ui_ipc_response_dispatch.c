@@ -185,11 +185,11 @@ static const UiIpcResponseHandler g_panTiltHandlers[MSG_4_REQ_RES_PERIPHERAL_PAN
     UiIpcHandleResponsePanTiltSpeedControl,
 };
 
-ROE_S32 UiIpcDispatchResponse(ROE_SL msgType, const UiIpcRawData * rawData)
+ROE_S32 UiIpcDispatchResponse(ROE_SL msgType, const UiIpcRawData * raw_data)
 {
-    if(!rawData) return ROE_FAILURE;
+    if(!raw_data) return ROE_FAILURE;
 
-    static const UiIpcHandlerRange handlerRanges[] = {
+    static const UiIpcHandlerRange handler_ranges[] = {
         {MSG_4_REQ_RES_SYSTEM_GENERAL_OFFSET, MSG_4_REQ_RES_SYSTEM_GENERAL_BUTT, g_systemGeneralHandlers},
         {MSG_4_REQ_RES_SYSTEM_CONFIG_OFFSET, MSG_4_REQ_RES_SYSTEM_CONFIG_BUTT, g_systemConfigHandlers},
         {MSG_4_REQ_RES_SYSTEM_USER_INTERFACE_OFFSET, MSG_4_REQ_RES_SYSTEM_USER_INTERFACE_BUTT, g_systemUiHandlers},
@@ -220,9 +220,9 @@ ROE_S32 UiIpcDispatchResponse(ROE_SL msgType, const UiIpcRawData * rawData)
     };
 
     ROE_S32 result = ui_ipc_dispatch_message(msgType,
-                                          (ROE_U8 *)rawData->data,
-                                          handlerRanges,
-                                          sizeof(handlerRanges) / sizeof(handlerRanges[0]));
+                                          (ROE_U8 *)raw_data->data,
+                                          handler_ranges,
+                                          sizeof(handler_ranges) / sizeof(handler_ranges[0]));
     if(result != ROE_SUCCESS) {
         LV_LOG_ERROR("[IPC][RESPONSE] no handler or handler failed type:%ld", msgType);
     }

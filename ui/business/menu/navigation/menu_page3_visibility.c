@@ -7,52 +7,52 @@
 
 void show_menu_page3_item2_item2(void)
 {
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num1, UI_COMP_NUM_PANELNUM_LABEL), "%c", magnetic.symbol);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num2, UI_COMP_NUM_PANELNUM_LABEL), "%d", magnetic.num1);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num3, UI_COMP_NUM_PANELNUM_LABEL), "%d", magnetic.num2);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num4, UI_COMP_NUM_PANELNUM_LABEL), "%d", magnetic.num3);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num5, UI_COMP_NUM_PANELNUM_LABEL), "%d", magnetic.num4);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_num6, UI_COMP_NUM_PANELNUM_LABEL), "%d", magnetic.num5);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_number_digit1, UI_COMP_NUM_PANELNUM_LABEL), "%c", UI_STATE_DECLINATION.sign);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_number_digit2, UI_COMP_NUM_PANELNUM_LABEL), "%d", UI_STATE_DECLINATION.deg_hundreds);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_number_digit3, UI_COMP_NUM_PANELNUM_LABEL), "%d", UI_STATE_DECLINATION.deg_tens);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_number_digit4, UI_COMP_NUM_PANELNUM_LABEL), "%d", UI_STATE_DECLINATION.deg_ones);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_number_digit5, UI_COMP_NUM_PANELNUM_LABEL), "%d", UI_STATE_DECLINATION.frac_tenths);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_number_digit6, UI_COMP_NUM_PANELNUM_LABEL), "%d", UI_STATE_DECLINATION.frac_hundredths);
 
-    lv_obj_set_hidden(ui_numInput, false);
+    lv_obj_set_hidden(ui_number_input, false);
 
     lv_obj_t * objects[] = {
-        ui_comp_get_child(ui_num1, UI_COMP_NUM_PANELNUM),
-        ui_comp_get_child(ui_num2, UI_COMP_NUM_PANELNUM),
-        ui_comp_get_child(ui_num3, UI_COMP_NUM_PANELNUM),
-        ui_comp_get_child(ui_num4, UI_COMP_NUM_PANELNUM),
-        ui_comp_get_child(ui_num5, UI_COMP_NUM_PANELNUM),
-        ui_comp_get_child(ui_num6, UI_COMP_NUM_PANELNUM),
-        ui_rowitemOK,
-        ui_rowitemCANCEL,
+        ui_comp_get_child(ui_number_digit1, UI_COMP_NUM_PANELNUM),
+        ui_comp_get_child(ui_number_digit2, UI_COMP_NUM_PANELNUM),
+        ui_comp_get_child(ui_number_digit3, UI_COMP_NUM_PANELNUM),
+        ui_comp_get_child(ui_number_digit4, UI_COMP_NUM_PANELNUM),
+        ui_comp_get_child(ui_number_digit5, UI_COMP_NUM_PANELNUM),
+        ui_comp_get_child(ui_number_digit6, UI_COMP_NUM_PANELNUM),
+        ui_number_input_ok,
+        ui_number_input_cancel,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page3_item2_item2(void)
 {
-    lv_obj_set_hidden(ui_numInput, true);
-    lv_obj_set_state(ui_rowitem4, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_number_input, true);
+    lv_obj_set_state(ui_compass_calib_row_declination, LV_STATE_USER_1, false);
 
-    lv_obj_t * objects[] = {ui_rowitem3, ui_rowitem4, ui_rowitem5};
+    lv_obj_t * objects[] = {ui_compass_calib_row_calibration, ui_compass_calib_row_declination, ui_compass_calib_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_rowitem4);
+    ui_focus_group_focus(ui_compass_calib_row_declination);
 }
 
 void show_menu_page3_item6(void)
 {
-    lv_obj_set_hidden(ui_contmenusetting, false);
+    lv_obj_set_hidden(ui_menu_settings, false);
 
     lv_obj_t * objects[] = {
-        ui_settingrow1, ui_settingrow2, ui_settingrow3,
-        ui_settingrow4, ui_settingrow6, ui_settingrow5,
+        ui_settings_row_date, ui_settings_row_time, ui_settings_row_language,
+        ui_settings_row_factory_reset, ui_settings_row_format_sd, ui_settings_row_system_info,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page3_item6(void)
 {
-    lv_obj_set_hidden(ui_contmenusetting, true);
+    lv_obj_set_hidden(ui_menu_settings, true);
     lv_obj_set_state(ui_rowsetting, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -65,114 +65,114 @@ void hidden_menu_page3_item6(void)
 
 void show_menu_page3_item6_item1(void)
 {
-    lv_obj_set_hidden(ui_contdate, false);
+    lv_obj_set_hidden(ui_date_editor, false);
 
     lv_obj_t * objects[] = {
-        ui_rowitemyear, ui_rowitemmonth, ui_rowitemday, ui_rowitemdateback,
+        ui_date_editor_year, ui_date_editor_month, ui_date_editor_day, ui_date_editor_confirm,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    date.year = (ROE_S16)datatime.year;
-    date.month = (ROE_S8)datatime.month;
-    date.day = (ROE_S8)datatime.day;
-    tim.hour = (ROE_S8)datatime.hour;
-    tim.min = (ROE_S8)datatime.min;
-    tim.sec = (ROE_S8)0;
-    lv_label_set_text_fmt(ui_comp_get_child(ui_rowitemyear, UI_COMP_ROWITEM1_LABEL), "%d", date.year);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_rowitemmonth, UI_COMP_ROWITEM1_LABEL), "%d", date.month);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_rowitemday, UI_COMP_ROWITEM1_LABEL), "%d", date.day);
+    UI_STATE_DATE.year = (ROE_S16)g_datetime.year;
+    UI_STATE_DATE.month = (ROE_S8)g_datetime.month;
+    UI_STATE_DATE.day = (ROE_S8)g_datetime.day;
+    UI_STATE_TIME.hour = (ROE_S8)g_datetime.hour;
+    UI_STATE_TIME.min = (ROE_S8)g_datetime.min;
+    UI_STATE_TIME.sec = (ROE_S8)0;
+    lv_label_set_text_fmt(ui_comp_get_child(ui_date_editor_year, UI_COMP_ROWITEM1_LABEL), "%d", UI_STATE_DATE.year);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_date_editor_month, UI_COMP_ROWITEM1_LABEL), "%d", UI_STATE_DATE.month);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_date_editor_day, UI_COMP_ROWITEM1_LABEL), "%d", UI_STATE_DATE.day);
 }
 
 void hidden_menu_page3_item6_item1(void)
 {
-    lv_obj_set_hidden(ui_contdate, true);
-    lv_obj_set_state(ui_settingrow1, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_date_editor, true);
+    lv_obj_set_state(ui_settings_row_date, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
-        ui_settingrow1, ui_settingrow2, ui_settingrow3,
-        ui_settingrow4, ui_settingrow6, ui_settingrow5,
+        ui_settings_row_date, ui_settings_row_time, ui_settings_row_language,
+        ui_settings_row_factory_reset, ui_settings_row_format_sd, ui_settings_row_system_info,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void show_menu_page3_item6_item2(void)
 {
-    lv_obj_set_hidden(ui_conttime, false);
+    lv_obj_set_hidden(ui_time_editor, false);
 
-    lv_obj_t * objects[] = {ui_rowitemhour, ui_rowitemmin, ui_rowitemtimeback};
+    lv_obj_t * objects[] = {ui_time_editor_hour, ui_time_editor_minute, ui_time_editor_confirm};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    date.year = (ROE_S16)datatime.year;
-    date.month = (ROE_S8)datatime.month;
-    date.day = (ROE_S8)datatime.day;
-    tim.hour = (ROE_S8)datatime.hour;
-    tim.min = (ROE_S8)datatime.min;
-    tim.sec = (ROE_S8)0;
-    lv_label_set_text_fmt(ui_comp_get_child(ui_rowitemhour, UI_COMP_ROWITEM1_LABEL), "%02d", tim.hour);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_rowitemmin, UI_COMP_ROWITEM1_LABEL), "%02d", tim.min);
+    UI_STATE_DATE.year = (ROE_S16)g_datetime.year;
+    UI_STATE_DATE.month = (ROE_S8)g_datetime.month;
+    UI_STATE_DATE.day = (ROE_S8)g_datetime.day;
+    UI_STATE_TIME.hour = (ROE_S8)g_datetime.hour;
+    UI_STATE_TIME.min = (ROE_S8)g_datetime.min;
+    UI_STATE_TIME.sec = (ROE_S8)0;
+    lv_label_set_text_fmt(ui_comp_get_child(ui_time_editor_hour, UI_COMP_ROWITEM1_LABEL), "%02d", UI_STATE_TIME.hour);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_time_editor_minute, UI_COMP_ROWITEM1_LABEL), "%02d", UI_STATE_TIME.min);
 }
 
 void hidden_menu_page3_item6_item2(void)
 {
-    lv_obj_set_hidden(ui_conttime, true);
-    lv_obj_set_state(ui_settingrow2, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_time_editor, true);
+    lv_obj_set_state(ui_settings_row_time, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
-        ui_settingrow1, ui_settingrow2, ui_settingrow3,
-        ui_settingrow4, ui_settingrow6, ui_settingrow5,
+        ui_settings_row_date, ui_settings_row_time, ui_settings_row_language,
+        ui_settings_row_factory_reset, ui_settings_row_format_sd, ui_settings_row_system_info,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_settingrow2);
+    ui_focus_group_focus(ui_settings_row_time);
 }
 
 void show_menu_page3_item6_item4(void)
 {
-    lv_obj_set_hidden(ui_DialogReset, false);
+    lv_obj_set_hidden(ui_dialog_factory_reset, false);
 
-    lv_obj_t * objects[] = {ui_resetOK, ui_resetCANCEL};
+    lv_obj_t * objects[] = {ui_dialog_factory_reset_ok, ui_dialog_factory_reset_cancel};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_resetCANCEL);
+    ui_focus_group_focus(ui_dialog_factory_reset_cancel);
 }
 
 void hidden_menu_page3_item6_item4(void)
 {
-    lv_obj_set_hidden(ui_DialogReset, true);
-    lv_obj_set_state(ui_settingrow4, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_dialog_factory_reset, true);
+    lv_obj_set_state(ui_settings_row_factory_reset, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
-        ui_settingrow1, ui_settingrow2, ui_settingrow3,
-        ui_settingrow4, ui_settingrow6, ui_settingrow5,
+        ui_settings_row_date, ui_settings_row_time, ui_settings_row_language,
+        ui_settings_row_factory_reset, ui_settings_row_format_sd, ui_settings_row_system_info,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_settingrow4);
+    ui_focus_group_focus(ui_settings_row_factory_reset);
 }
 
 void show_menu_page3_item6_item5(void)
 {
-    lv_obj_set_hidden(ui_DialogInfo, false);
+    lv_obj_set_hidden(ui_dialog_info, false);
 
-    lv_obj_t * objects[] = {ui_infoOK};
+    lv_obj_t * objects[] = {ui_dialog_info_ok};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page3_item6_item5(void)
 {
-    lv_obj_set_hidden(ui_DialogInfo, true);
-    lv_obj_set_state(ui_settingrow5, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_dialog_info, true);
+    lv_obj_set_state(ui_settings_row_system_info, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
-        ui_settingrow1, ui_settingrow2, ui_settingrow3,
-        ui_settingrow4, ui_settingrow6, ui_settingrow5,
+        ui_settings_row_date, ui_settings_row_time, ui_settings_row_language,
+        ui_settings_row_factory_reset, ui_settings_row_format_sd, ui_settings_row_system_info,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_settingrow5);
+    ui_focus_group_focus(ui_settings_row_system_info);
 }
 
 void show_menu_page3_item6_item6(void)
 {
-    lv_obj_set_hidden(ui_DialogFormattingSd, false);
+    lv_obj_set_hidden(ui_dialog_format_sd, false);
 
     lv_obj_t * objects[] = {
-        ui_comp_get_child(ui_DialogFormattingSd, UI_COMP_DIALOGEG_DIALOGOK),
-        ui_comp_get_child(ui_DialogFormattingSd, UI_COMP_DIALOGEG_DIALOGCANCEL),
+        ui_comp_get_child(ui_dialog_format_sd, UI_COMP_DIALOGEG_DIALOGOK),
+        ui_comp_get_child(ui_dialog_format_sd, UI_COMP_DIALOGEG_DIALOGCANCEL),
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
     ui_focus_group_focus(objects[1]);
@@ -180,35 +180,35 @@ void show_menu_page3_item6_item6(void)
 
 void hidden_menu_page3_item6_item6(void)
 {
-    lv_obj_set_hidden(ui_DialogFormattingSd, true);
-    lv_obj_set_state(ui_settingrow6, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_dialog_format_sd, true);
+    lv_obj_set_state(ui_settings_row_format_sd, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
-        ui_settingrow1, ui_settingrow2, ui_settingrow3,
-        ui_settingrow4, ui_settingrow6, ui_settingrow5,
+        ui_settings_row_date, ui_settings_row_time, ui_settings_row_language,
+        ui_settings_row_factory_reset, ui_settings_row_format_sd, ui_settings_row_system_info,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_settingrow6);
+    ui_focus_group_focus(ui_settings_row_format_sd);
 }
 
 void show_menu_page3_item3_item1(void)
 {
-    lv_obj_set_hidden(ui_bad_pixel_cont, false);
+    lv_obj_set_hidden(ui_bad_pixel_panel, false);
 
     lv_obj_t * objects[] = {
-        ui_bad_pixel_item2, ui_bad_pixel_item3, ui_bad_pixel_item4,
-        ui_bad_pixel_item5, ui_bad_pixel_item6,
+        ui_bad_pixel_threshold_row, ui_bad_pixel_clear_row, ui_bad_pixel_restore_row,
+        ui_bad_pixel_save_row, ui_bad_pixel_return_row,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_item2, UI_COMP_MCITEM_MCP2P1L2),
+    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L2),
                           "%u",
                           g_app.bad_point.threshold);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_item1, UI_COMP_MCITEM_MCP2P1L2), "%u", g_app.bad_point.bpnum);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L2), "%u", g_app.bad_point.bpnum);
 }
 
 void hidden_menu_page3_item3_item1(void)
 {
-    lv_obj_set_hidden(ui_bad_pixel_cont, true);
+    lv_obj_set_hidden(ui_bad_pixel_panel, true);
     lv_obj_set_state(ui_rowdeadpixel, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
@@ -221,45 +221,45 @@ void hidden_menu_page3_item3_item1(void)
 
 void show_menu_page3_item2_item1(void)
 {
-    lv_obj_set_hidden(ui_DialogCompass, false);
+    lv_obj_set_hidden(ui_dialog_compass_calib, false);
 
     lv_obj_t * objects[] = {
-        ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGOK),
-        ui_comp_get_child(ui_DialogCompass, UI_COMP_DIALOGEG_DIALOGCANCEL),
+        ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGOK),
+        ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGCANCEL),
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page3_item2_item1(void)
 {
-    lv_obj_set_hidden(ui_DialogCompass, true);
-    lv_obj_set_state(ui_rowitem3, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_dialog_compass_calib, true);
+    lv_obj_set_state(ui_compass_calib_row_calibration, LV_STATE_USER_1, false);
 
-    lv_obj_t * objects[] = {ui_rowitem3, ui_rowitem4, ui_rowitem5};
+    lv_obj_t * objects[] = {ui_compass_calib_row_calibration, ui_compass_calib_row_declination, ui_compass_calib_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_rowitem3);
+    ui_focus_group_focus(ui_compass_calib_row_calibration);
 }
 
 void show_menu_page3_item3_item1_item3(void)
 {
-    lv_obj_set_hidden(ui_DialogPixelClear, false);
+    lv_obj_set_hidden(ui_dialog_pixel_clear, false);
 
     lv_obj_t * objects[] = {
-        ui_comp_get_child(ui_DialogPixelClear, UI_COMP_DIALOGEG_DIALOGOK),
-        ui_comp_get_child(ui_DialogPixelClear, UI_COMP_DIALOGEG_DIALOGCANCEL),
+        ui_comp_get_child(ui_dialog_pixel_clear, UI_COMP_DIALOGEG_DIALOGOK),
+        ui_comp_get_child(ui_dialog_pixel_clear, UI_COMP_DIALOGEG_DIALOGCANCEL),
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 }
 
 void hidden_menu_page3_item3_item1_item3(void)
 {
-    lv_obj_set_hidden(ui_DialogPixelClear, true);
-    lv_obj_set_state(ui_bad_pixel_item3, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_dialog_pixel_clear, true);
+    lv_obj_set_state(ui_bad_pixel_clear_row, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {
-        ui_bad_pixel_item2, ui_bad_pixel_item3, ui_bad_pixel_item4,
-        ui_bad_pixel_item5, ui_bad_pixel_item6,
+        ui_bad_pixel_threshold_row, ui_bad_pixel_clear_row, ui_bad_pixel_restore_row,
+        ui_bad_pixel_save_row, ui_bad_pixel_return_row,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_bad_pixel_item3);
+    ui_focus_group_focus(ui_bad_pixel_clear_row);
 }

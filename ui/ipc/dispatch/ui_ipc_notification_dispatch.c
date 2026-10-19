@@ -109,12 +109,12 @@ static const UiIpcHandlerRange g_notifyHandlerRanges[] = {
     {MSG_4_NOTIFY_PERIPHERAL_PANTILT_OFFSET, MSG_4_NOTIFY_PERIPHERAL_PANTILT_BUTT, f_holder},
 };
 
-ROE_S32 UiIpcDispatchNotification(ROE_SL msgType, const UiIpcRawData * rawData)
+ROE_S32 UiIpcDispatchNotification(ROE_SL msgType, const UiIpcRawData * raw_data)
 {
-    if(!rawData) return ROE_FAILURE;
+    if(!raw_data) return ROE_FAILURE;
 
     ROE_S32 result = ui_ipc_dispatch_message(msgType,
-                                          (ROE_U8 *)rawData->data,
+                                          (ROE_U8 *)raw_data->data,
                                           g_notifyHandlerRanges,
                                           sizeof(g_notifyHandlerRanges) / sizeof(g_notifyHandlerRanges[0]));
     if(result != ROE_SUCCESS) {

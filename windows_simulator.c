@@ -10,8 +10,8 @@
 #define SIMULATOR_HEIGHT 1024
 
 GlobalParameters global_parameters = {
-    .sendMsgQueId = -1,
-    .recvMsgQueId = -1,
+    .send_msg_queue_id = -1,
+    .recv_msg_queue_id = -1,
     .ipc_ready = 1,
     .g_quit = 0,
 };
@@ -19,8 +19,8 @@ GlobalParameters global_parameters = {
 AppArgs app_args = {
     .language_index = 0,
     .self_pass_index = 0,
-    .sendKey = 2027,
-    .recvKey = 2026,
+    .send_key = 2027,
+    .recv_key = 2026,
     .set_w_res = SIMULATOR_WIDTH,
     .set_h_res = SIMULATOR_HEIGHT,
     .fonts_path = UI_SIMULATOR_FONT_PATH,

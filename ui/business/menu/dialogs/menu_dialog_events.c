@@ -7,7 +7,7 @@
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
 
-void ui_event_resetOK(lv_event_t * e)
+void ui_event_dialog_factory_reset_ok(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -33,7 +33,7 @@ void ui_event_resetOK(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page3_item6_item4();
-            UiIpcSendRestoreFactoryRequest(global_parameters.sendMsgQueId);
+            UiIpcSendRestoreFactoryRequest(global_parameters.send_msg_queue_id);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -45,7 +45,7 @@ void ui_event_resetOK(lv_event_t * e)
     }
 }
 
-void ui_event_resetCANCEL(lv_event_t * e)
+void ui_event_dialog_factory_reset_cancel(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -82,7 +82,7 @@ void ui_event_resetCANCEL(lv_event_t * e)
     }
 }
 
-void ui_event_infoOK(lv_event_t * e)
+void ui_event_dialog_info_ok(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -119,7 +119,7 @@ void ui_event_infoOK(lv_event_t * e)
     }
 }
 
-void ui_event_DialogFormattingSdOk(lv_event_t * e)
+void ui_event_dialog_format_sd_ok(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -140,7 +140,7 @@ void ui_event_DialogFormattingSdOk(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             hidden_menu_page3_item6_item6();
-            UiIpcSendFormatDiskRequest(global_parameters.sendMsgQueId);
+            UiIpcSendFormatDiskRequest(global_parameters.send_msg_queue_id);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -152,7 +152,7 @@ void ui_event_DialogFormattingSdOk(lv_event_t * e)
     }
 }
 
-void ui_event_DialogFormattingSdCancel(lv_event_t * e)
+void ui_event_dialog_format_sd_cancel(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
@@ -184,7 +184,7 @@ void ui_event_DialogFormattingSdCancel(lv_event_t * e)
     }
 }
 
-void ui_event_powerOffOK(lv_event_t * e)
+void ui_event_dialog_power_off_ok(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
 
@@ -199,16 +199,16 @@ void ui_event_powerOffOK(lv_event_t * e)
             lv_group_focus_prev(g_popup_poweroff.group);
             break;
         case LV_KEY_ENTER:
-            UiIpcSendShutdownRequest(global_parameters.sendMsgQueId);
+            UiIpcSendShutdownRequest(global_parameters.send_msg_queue_id);
             popup_stack_pop(&g_popup_stack);
             if(popup_stack_depth(&g_popup_stack) == 0) {
-                UiIpcSendExitDialogBoxRequest(global_parameters.sendMsgQueId);
+                UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
             }
             break;
         case LV_KEY_ESC:
             popup_stack_pop(&g_popup_stack);
             if(popup_stack_depth(&g_popup_stack) == 0) {
-                UiIpcSendExitDialogBoxRequest(global_parameters.sendMsgQueId);
+                UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
             }
             break;
         default:
@@ -217,7 +217,7 @@ void ui_event_powerOffOK(lv_event_t * e)
     }
 }
 
-void ui_event_powerOffCancel(lv_event_t * e)
+void ui_event_dialog_power_off_cancel(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
 
@@ -235,7 +235,7 @@ void ui_event_powerOffCancel(lv_event_t * e)
         case LV_KEY_ESC:
             popup_stack_pop(&g_popup_stack);
             if(popup_stack_depth(&g_popup_stack) == 0) {
-                UiIpcSendExitDialogBoxRequest(global_parameters.sendMsgQueId);
+                UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
             }
             break;
         default:
@@ -244,7 +244,7 @@ void ui_event_powerOffCancel(lv_event_t * e)
     }
 }
 
-void ui_event_self_button(lv_event_t * e)
+void ui_event_self_check_confirm(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_KEY) {
@@ -253,9 +253,9 @@ void ui_event_self_button(lv_event_t * e)
         if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
             popup_stack_pop(&g_popup_stack);
             if(popup_stack_depth(&g_popup_stack) == 0) {
-                UiIpcSendExitDialogBoxRequest(global_parameters.sendMsgQueId);
+                UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
             }
-            lv_disp_load_scr(ui_MainPage);
+            lv_disp_load_scr(ui_main_page);
         }
     }
 }

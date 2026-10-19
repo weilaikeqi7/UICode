@@ -9,24 +9,24 @@
 /* Host-only descriptors. Their pointers are used while building a message
  * and are never copied to the wire. */
 typedef struct {
-    ROE_U8 stringNum;
-    const ROE_S8 * pStringList[UI_MAX_EXTEND_STRING_NUM];
+    ROE_U8 string_num;
+    const ROE_S8 * p_string_list[UI_MAX_EXTEND_STRING_NUM];
 } UiIpcStringList;
 
 typedef struct {
     ROE_U8 version;
-    ROE_U8 concreteType;
-    const void * pFormatParam;
-    ROE_S32 formatParamSize;
-    UiIpcStringList strData;
+    ROE_U8 concrete_type;
+    const void * p_format_param;
+    ROE_S32 format_param_size;
+    UiIpcStringList str_data;
 } UiIpcRequestBuildParams;
 
 
 
-ROE_S32 UiIpcSendRequest(ROE_S32 msgQueId,
+ROE_S32 UiIpcSendRequest(ROE_S32 msg_queue_id,
                       ROE_S32 msgType,
                       const void * arg,
-                      ROE_S32 argSize,
-                      const UiIpcStringList * pStrData);
+                      ROE_S32 arg_size,
+                      const UiIpcStringList * p_str_data);
 
 #endif // ZKSL_75_6LC_UI_IPC_REQUEST_INTERNAL_H

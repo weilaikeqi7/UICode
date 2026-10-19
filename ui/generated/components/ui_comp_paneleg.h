@@ -15,7 +15,7 @@ extern "C" {
 // COMPONENT paneleg
 #define UI_COMP_PANELEG_PANELEG 0
 #define _UI_COMP_PANELEG_NUM 1
-lv_obj_t * ui_paneleg_create(lv_obj_t * comp_parent);
+lv_obj_t * ui_panel_create(lv_obj_t * comp_parent);
 
 #ifdef __cplusplus
 } /*extern "C"*/

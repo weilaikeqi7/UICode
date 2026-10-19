@@ -72,11 +72,11 @@ void dialog_close(lv_obj_t * dlg)
          * 弹框可能在任意层级打开（2/3/4级）。
          * 恢复焦点时按当前可见的菜单层级重建 group，确保焦点回到触发控件。
          */
-        if(!lv_obj_is_hidden(ui_contmenucalibration)) {
+        if(!lv_obj_is_hidden(ui_menu_calibration)) {
             focus_level4_calibration();
-        } else if(!lv_obj_is_hidden(ui_contmenudistance)) {
+        } else if(!lv_obj_is_hidden(ui_menu_distance)) {
             focus_level3_distance();
-        } else if(!lv_obj_is_hidden(ui_contmenureticle)) {
+        } else if(!lv_obj_is_hidden(ui_menu_reticle)) {
             focus_level2_reticle();
         } else {
             focus_page2_main_only();
@@ -113,7 +113,7 @@ void ensure_zero_dialog(void)
     if(s_dlg_zero) return;
 
     // 把 dialog 放在 MainPage 上层（不依赖 SquareLine 生成对象）
-    s_dlg_zero = ui_dialogeg_create(ui_MainPage);
+    s_dlg_zero = ui_dialog_create(ui_main_page);
     if(s_dlg_zero == NULL) {
         LV_LOG_ERROR("failed to create zero dialog");
         return;
@@ -122,19 +122,19 @@ void ensure_zero_dialog(void)
     lv_obj_set_hidden(s_dlg_zero, true);
 
     // 设置默认文案（可按需改中文/英文）
-    lv_obj_t * text = dialog_text_label(s_dlg_zero);
-    lv_obj_t * ok = dialog_ok_label(s_dlg_zero);
-    lv_obj_t * cancel = dialog_cancel_label(s_dlg_zero);
-    if(text != NULL) lv_label_set_text(text, "Zero Action?");
-    if(ok != NULL) lv_label_set_text(ok, "Clear");
-    if(cancel != NULL) lv_label_set_text(cancel, "Reset");
+    lv_obj_t * text_label = dialog_text_label(s_dlg_zero);
+    lv_obj_t * ok_label = dialog_ok_label(s_dlg_zero);
+    lv_obj_t * cancel_label = dialog_cancel_label(s_dlg_zero);
+    if(text_label != NULL) lv_label_set_text(text_label, "Zero Action?");
+    if(ok_label != NULL) lv_label_set_text(ok_label, "Clear");
+    if(cancel_label != NULL) lv_label_set_text(cancel_label, "Reset");
 }
 
 void show_level2(void)
 {
-    lv_obj_set_hidden(ui_contmenureticle, false);
-    lv_obj_set_hidden(ui_contmenudistance, true);
-    lv_obj_set_hidden(ui_contmenucalibration, true);
+    lv_obj_set_hidden(ui_menu_reticle, false);
+    lv_obj_set_hidden(ui_menu_distance, true);
+    lv_obj_set_hidden(ui_menu_calibration, true);
 
     clear_reticle_edit_states();
 
@@ -148,37 +148,37 @@ void show_level2(void)
     set_selected_distance_editing(false);
 
     if(reticle_distance_mgr_count() > 0) {
-        reticle_gun_cfg_t * gc = reticle_model_cur_gun_cfg();
-        reticle_feature_set_active_distance_tag(gc->default_idx);
-        reticle_distance_mgr_set_selected_by_tag(gc->default_idx);
+        reticle_gun_cfg_t * gun_cfg = reticle_model_cur_gun_cfg();
+        reticle_feature_set_active_distance_tag(gun_cfg->default_idx);
+        reticle_distance_mgr_set_selected_by_tag(gun_cfg->default_idx);
     }
-    ui_focus_group_focus(ui_reticlerow1);
+    ui_focus_group_focus(ui_reticle_row_visible);
 }
 
 void show_level3(void)
 {
-    lv_obj_set_hidden(ui_contmenudistance, false);
-    lv_obj_set_hidden(ui_contmenucalibration, true);
+    lv_obj_set_hidden(ui_menu_distance, false);
+    lv_obj_set_hidden(ui_menu_calibration, true);
 
     clear_reticle_edit_states();
     focus_level3_distance();
     // 进入三级菜单：围绕当前活动距离标签工作
     reticle_feature_sync_selected_to_active_tag();
     set_selected_distance_editing(true);
-    ui_focus_group_focus(ui_distancerow1);
+    ui_focus_group_focus(ui_distance_row_calibration);
 }
 
 void show_level4(void)
 {
     send_move_req(0);
     /* 需求变更：进入四级菜单时，隐藏前面三个菜单（主菜单/二级/三级），仅显示四级 */
-    lv_obj_set_hidden(ui_contpage2, true);
-    lv_obj_set_hidden(ui_lbltitle, true);
-    lv_obj_set_hidden(ui_contmenureticle, true);
-    lv_obj_set_hidden(ui_contmenudistance, true);
+    lv_obj_set_hidden(ui_menu_page1_window2, true);
+    lv_obj_set_hidden(ui_menu_page1_title, true);
+    lv_obj_set_hidden(ui_menu_reticle, true);
+    lv_obj_set_hidden(ui_menu_distance, true);
     if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_controll, false);
-    lv_obj_set_hidden(ui_contmenucalibration, false);
+        lv_obj_set_hidden(ui_attitude_roll, false);
+    lv_obj_set_hidden(ui_menu_calibration, false);
 
     clear_reticle_edit_states();
     reticle_feature_sync_selected_to_active_tag();
@@ -188,7 +188,7 @@ void show_level4(void)
     set_selected_distance_editing(true);
 
     focus_level4_calibration();
-    ui_focus_group_focus(ui_calibrationrow1);
+    ui_focus_group_focus(ui_calibration_row_zero_x);
 }
 
 void set_selected_distance_editing(bool en)
@@ -212,9 +212,9 @@ void ev_dialog_button(lv_event_t * e)
 
     lv_obj_t * dlg = NULL;
     if(s_dlg_kind == DLG_SAVE_ROW)
-        dlg = ui_savereticle;
+        dlg = ui_dialog_save_reticle;
     else if(s_dlg_kind == DLG_EXIT_PROMPT)
-        dlg = ui_savechanges;
+        dlg = ui_dialog_save_changes;
     else if(s_dlg_kind == DLG_ZERO_ACTION)
         dlg = s_dlg_zero;
     else
@@ -243,7 +243,7 @@ void ev_dialog_button(lv_event_t * e)
     if(s_dlg_kind == DLG_SAVE_ROW) {
         if(is_ok) {
             s_save_pending = SAVE_PENDING_ROW;
-            UiIpcSendWeaponSaveConfigRequest(global_parameters.sendMsgQueId);
+            UiIpcSendWeaponSaveConfigRequest(global_parameters.send_msg_queue_id);
         }
         dialog_close(dlg);
         return;
@@ -252,7 +252,7 @@ void ev_dialog_button(lv_event_t * e)
     if(s_dlg_kind == DLG_EXIT_PROMPT) {
         if(is_ok) {
             s_save_pending = SAVE_PENDING_EXIT;
-            UiIpcSendWeaponSaveConfigRequest(global_parameters.sendMsgQueId);
+            UiIpcSendWeaponSaveConfigRequest(global_parameters.send_msg_queue_id);
             dialog_close(dlg);
             return;
         }

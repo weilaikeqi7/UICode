@@ -8,7 +8,7 @@
 // COMPONENT DateItem
 
 lv_obj_t *
-ui_DateItem_create(lv_obj_t * comp_parent)
+ui_date_item_create(lv_obj_t * comp_parent)
 {
     lv_obj_t * cui_DateItem;
     cui_DateItem = lv_obj_create(comp_parent);
@@ -88,6 +88,6 @@ ui_DateItem_create(lv_obj_t * comp_parent)
     children[UI_COMP_DATEITEM_SUB] = cui_sub;
     lv_obj_add_event_cb(cui_DateItem, get_component_child_event_cb, LV_EVENT_GET_COMP_CHILD, children);
     lv_obj_add_event_cb(cui_DateItem, del_component_child_event_cb, LV_EVENT_DELETE, children);
-    ui_comp_DateItem_create_hook(cui_DateItem);
+    ui_comp_date_item_create_hook(cui_DateItem);
     return cui_DateItem;
 }

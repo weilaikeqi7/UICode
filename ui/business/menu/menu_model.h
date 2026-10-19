@@ -63,7 +63,7 @@ struct menu_row_desc {
     const char * item;         /* 行内文字（rowlabel 的 itemlabel / rowenter 初始值），可为 NULL */
     menu_row_kind_t kind;
     uint8_t id;                /* MENU_ID_xxx */
-    const char * title;        /* 聚焦时 ui_lbltitle 显示的标题；NULL = 保持当前标题不变 */
+    const char * title;        /* 聚焦时 ui_menu_page1_title 显示的标题；NULL = 保持当前标题不变 */
     /*
      * 行事件回调（即现有的 ui_event_xxx）。构建器负责创建行、设置图标/文字、
      * 处理"循环导航 + 自动分页"（接管未进入调整态时的 UP/DOWN），其余

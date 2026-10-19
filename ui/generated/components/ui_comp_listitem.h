@@ -18,7 +18,7 @@ extern "C" {
 #define UI_COMP_LISTITEM_3        3
 #define UI_COMP_LISTITEM_4        4
 #define _UI_COMP_LISTITEM_NUM     5
-lv_obj_t* ui_listItem_create(lv_obj_t* comp_parent);
+lv_obj_t* ui_list_item_create(lv_obj_t* comp_parent);
 
 #ifdef __cplusplus
 } /*extern "C"*/
