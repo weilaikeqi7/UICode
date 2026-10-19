@@ -9,15 +9,20 @@
 #include <getopt.h>
 #include "ui/runtime/ui_runtime.h"
 
-GlobalParameters global_parameters = {.sendMsgQueId = -1, .recvMsgQueId = -1, .ipc_ready = 0, .g_quit = 0};
+GlobalParameters global_parameters = {
+    .send_msg_queue_id = -1,
+    .recv_msg_queue_id = -1,
+    .ipc_ready = 0,
+    .g_quit = 0,
+};
 AppArgs app_args;
 
 static void app_args_init(AppArgs * args)
 {
     args->language_index = 0;
     args->self_pass_index = 0;
-    args->sendKey = 2027;
-    args->recvKey = 2026;
+    args->send_key = 2027;
+    args->recv_key = 2026;
     args->set_w_res = 1024;
     args->set_h_res = 768;
     args->fonts_path = "./assets/fonts/";
@@ -118,13 +123,13 @@ int main(int argc, char * argv[])
             }
             break;
         case 's':
-            if(parse_init(optarg, &app_args.sendKey)) {
+            if(parse_init(optarg, &app_args.send_key)) {
                 usage();
                 return 1;
             }
             break;
         case 'r':
-            if(parse_init(optarg, &app_args.recvKey)) {
+            if(parse_init(optarg, &app_args.recv_key)) {
                 usage();
                 return 1;
             }
