@@ -241,17 +241,17 @@ ROE_S32 UiIpcHandleNotificationDeviceStatus(ROE_U8 * msgData)
     UiNotificationDeviceStatus * device_status = (UiNotificationDeviceStatus *)msgData;
     if(device_status->bluetooth == -1 || device_status->bluetooth == OFF || device_status->bluetooth == ON) {
         if(device_status->bluetooth != -1) {
-            g_app.video.dev_switch.bluetooth = device_status->bluetooth;
+            g_app.video.device_switch.bluetooth = device_status->bluetooth;
         }
     }
     if(device_status->wifi == -1 || device_status->wifi == OFF || device_status->wifi == ON) {
         if(device_status->wifi != -1) {
-            g_app.video.dev_switch.wifi = device_status->wifi;
+            g_app.video.device_switch.wifi = device_status->wifi;
         }
     }
     if(device_status->sle == -1 || device_status->sle == OFF || device_status->sle == ON) {
         if(device_status->sle != -1) {
-            g_app.video.dev_switch.sle = device_status->sle;
+            g_app.video.device_switch.sle = device_status->sle;
         }
     }
     lv_obj_t * wifi_switch = ui_comp_get_child(ui_rowwifi, UI_COMP_ROWSWITCH_CONTPILL_SWITCH);
@@ -260,10 +260,10 @@ ROE_S32 UiIpcHandleNotificationDeviceStatus(ROE_U8 * msgData)
         return ROE_FAILURE;
     }
     LV_LOG_USER("device switch: bluetooth=%d wifi=%d sle=%d",
-                g_app.video.dev_switch.bluetooth,
-                g_app.video.dev_switch.wifi,
-                g_app.video.dev_switch.sle);
-    if(g_app.video.dev_switch.wifi == OFF) {
+                g_app.video.device_switch.bluetooth,
+                g_app.video.device_switch.wifi,
+                g_app.video.device_switch.sle);
+    if(g_app.video.device_switch.wifi == OFF) {
         lv_obj_set_state(wifi_switch, LV_STATE_CHECKED, false);
         lv_obj_send_event(wifi_switch, LV_EVENT_VALUE_CHANGED, NULL);
         lv_obj_set_style_image_recolor_opa(ui_status_wifi_icon, LV_OPA_30, LV_PART_MAIN);
