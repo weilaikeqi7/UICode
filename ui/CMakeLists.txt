@@ -123,6 +123,7 @@ set(UI_MENU_MODEL_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_builder.c
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_subpages.c
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_subuilder.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal/menu_layout.c
 )
 
 set(UI_MENU_NAVIGATION_SOURCES
@@ -297,6 +298,7 @@ set(UI_MENU_HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_visibility.h
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal/menu_event_internal.h
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal/menu_user_settings_internal.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal/menu_layout.h
 )
 
 set(UI_PLAYBACK_HEADERS

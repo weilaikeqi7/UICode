@@ -2,6 +2,7 @@
 // 分划板弹框与层级切换逻辑
 
 #include "reticle_feature_internal.h"
+#include "menu_layout.h"
 
 static void dialog_owner_mark_open(lv_obj_t * owner)
 {
@@ -153,6 +154,7 @@ void show_level2(void)
         reticle_distance_mgr_set_selected_by_tag(gun_cfg->default_idx);
     }
     ui_focus_group_focus(ui_reticle_row_visible);
+    menu_layout_apply();
 }
 
 void show_level3(void)
@@ -166,6 +168,7 @@ void show_level3(void)
     reticle_feature_sync_selected_to_active_tag();
     set_selected_distance_editing(true);
     ui_focus_group_focus(ui_distance_row_calibration);
+    menu_layout_apply();
 }
 
 void show_level4(void)
@@ -189,6 +192,7 @@ void show_level4(void)
 
     focus_level4_calibration();
     ui_focus_group_focus(ui_calibration_row_zero_x);
+    menu_layout_apply();
 }
 
 void set_selected_distance_editing(bool en)

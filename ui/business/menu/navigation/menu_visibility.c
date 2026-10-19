@@ -3,6 +3,7 @@
 //
 
 #include "menu_visibility.h"
+#include "menu_layout.h"
 
 #include "ui/business/reticle/distance_editor.h"
 #include "ui_ipc_request_sender.h"
@@ -16,6 +17,7 @@ void show_menu_page1(void)
     lv_obj_set_hidden(ui_menu_page1_title, false);
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_attitude_roll, true);
+    menu_layout_apply();
 }
 
 void hidden_menu_page1(void)
@@ -25,6 +27,7 @@ void hidden_menu_page1(void)
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_attitude_roll, false);
     UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
+    menu_layout_apply();
 }
 
 void show_menu_page1_item1(void)
@@ -33,6 +36,7 @@ void show_menu_page1_item1(void)
 
     lv_obj_t * objects[] = {ui_lrf_row_switch, ui_lrf_row_single_measure, ui_lrf_row_continuous_measure, ui_lrf_row_unit, ui_lrf_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    menu_layout_apply();
 }
 
 void hidden_menu_page1_item1(void)
@@ -45,6 +49,7 @@ void hidden_menu_page1_item1(void)
         ui_rowsharpness, ui_rowexpansion, ui_rowpip,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    menu_layout_apply();
 }
 
 void show_menu_page1_item2(void)
@@ -56,6 +61,7 @@ void show_menu_page1_item2(void)
         ui_image_mode_row_red_hot, ui_image_mode_row_highlight, ui_image_mode_row_outline, ui_image_mode_row_return,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    menu_layout_apply();
 }
 
 void hidden_menu_page1_item2(void)
@@ -70,6 +76,7 @@ void hidden_menu_page1_item2(void)
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
 
     ui_focus_group_focus(ui_rowimagemode);
+    menu_layout_apply();
 }
 
 void show_menu_page2(void)
@@ -78,6 +85,7 @@ void show_menu_page2(void)
     lv_obj_set_hidden(ui_menu_page1_title, false);
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_attitude_roll, true);
+    menu_layout_apply();
 }
 
 void hidden_menu_page2(void)
@@ -87,6 +95,7 @@ void hidden_menu_page2(void)
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_attitude_roll, false);
     UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
+    menu_layout_apply();
 }
 
 void show_menu_page3(void)
@@ -95,6 +104,7 @@ void show_menu_page3(void)
     lv_obj_set_hidden(ui_menu_page1_title, false);
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_attitude_roll, true);
+    menu_layout_apply();
 }
 
 void hidden_menu_page3(void)
@@ -104,6 +114,7 @@ void hidden_menu_page3(void)
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_attitude_roll, false);
     UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
+    menu_layout_apply();
 }
 
 void show_menu_page3_item1(void)
@@ -112,6 +123,7 @@ void show_menu_page3_item1(void)
 
     lv_obj_t * objects[] = {ui_standby_row_switch, ui_standby_row_time, ui_standby_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    menu_layout_apply();
 }
 
 void hidden_menu_page3_item1(void)
@@ -124,6 +136,7 @@ void hidden_menu_page3_item1(void)
         ui_rowstatusbar, ui_rowdeletefile, ui_rowsetting,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    menu_layout_apply();
 }
 
 void show_menu_page3_item2(void)
@@ -132,6 +145,7 @@ void show_menu_page3_item2(void)
 
     lv_obj_t * objects[] = {ui_compass_calib_row_calibration, ui_compass_calib_row_declination, ui_compass_calib_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    menu_layout_apply();
 }
 
 void hidden_menu_page3_item2(void)
@@ -145,6 +159,7 @@ void hidden_menu_page3_item2(void)
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
     ui_focus_group_focus(ui_rowcompasscalibration);
+    menu_layout_apply();
 }
 
 void show_menu_page3_item3(void)
@@ -153,6 +168,7 @@ void show_menu_page3_item3(void)
 
     lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_bad_pixel_menu_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    menu_layout_apply();
 }
 
 void hidden_menu_page3_item3(void)
@@ -166,6 +182,7 @@ void hidden_menu_page3_item3(void)
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
     ui_focus_group_focus(ui_rowdeadpixel);
+    menu_layout_apply();
 }
 
 void hidden_all_menu(void)
@@ -245,4 +262,5 @@ void hidden_all_menu(void)
     lv_obj_set_state(ui_time_editor_minute, LV_STATE_USER_1, false);
     ui_focus_group_clear();
     UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
+    menu_layout_apply();
 }
