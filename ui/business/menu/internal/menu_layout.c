@@ -92,7 +92,19 @@ static void sync_all_title_visibility(void)
 
     for(uint32_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
         if(pairs[i].container == NULL || pairs[i].title == NULL) continue;
-        lv_obj_set_hidden(pairs[i].title, lv_obj_is_hidden(pairs[i].container));
+
+        bool visible = !lv_obj_is_hidden(pairs[i].container);
+
+        /*
+         * 一级菜单是通过隐藏三个 window 子对象来整体隐藏的，
+         * 容器本身始终可见，因此还要检查 window 状态。
+         */
+        if(visible && pairs[i].container == ui_menu_page1) {
+            visible = !lv_obj_is_hidden(ui_menu_page1_window1) ||
+                      !lv_obj_is_hidden(ui_menu_page1_window2) ||
+                      !lv_obj_is_hidden(ui_menu_page1_window3);
+        }
+        lv_obj_set_hidden(pairs[i].title, !visible);
     }
 }
 
