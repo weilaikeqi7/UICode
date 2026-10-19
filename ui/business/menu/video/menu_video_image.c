@@ -24,16 +24,6 @@ void ui_event_top_row_image_mode(lv_event_t * e)
         uint32_t key = lv_indev_get_key(lv_indev_active());
 
         switch(key) {
-        case LV_KEY_UP:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_group_focus_next(keypad_group);
-            }
-            break;
-        case LV_KEY_DOWN:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_group_focus_prev(keypad_group);
-            }
-            break;
         case LV_KEY_ENTER:
             if(lv_obj_has_state(obj, LV_STATE_USER_1)) {
                 lv_obj_set_state(obj, LV_STATE_USER_1, false);

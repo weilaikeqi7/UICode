@@ -6,6 +6,7 @@
 #include "menu_event_internal.h"
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
+#include "menu_event_bind.h"
 
 /* 辅助函数：闰年 & 当月天数 */
 int is_leap_year(int year)
@@ -386,3 +387,32 @@ void ui_event_time_confirm(lv_event_t * e)
 
 
 
+
+/* ============================ 事件自注册 ============================ */
+
+void datetime_bind_events(void)
+{
+    lv_obj_t * objects[] = {
+        ui_date_editor_year,
+        ui_date_editor_month,
+        ui_date_editor_day,
+        ui_date_editor_confirm,
+        ui_time_editor_hour,
+        ui_time_editor_minute,
+        ui_time_editor_confirm,
+    };
+    lv_event_cb_t handlers[] = {
+        ui_event_date_year,
+        ui_event_date_month,
+        ui_event_date_day,
+        ui_event_date_confirm,
+        ui_event_time_hour,
+        ui_event_time_minute,
+        ui_event_time_confirm,
+    };
+
+    for(uint32_t i = 0; i < sizeof(objects) / sizeof(objects[0]); i++) {
+        if(objects[i] == NULL) continue;
+        lv_obj_add_event_cb(objects[i], handlers[i], LV_EVENT_ALL, objects[i]);
+    }
+}

@@ -6,6 +6,7 @@
 #include "menu_event_internal.h"
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
+#include "menu_event_bind.h"
 
 void ui_event_number_input_ok(lv_event_t * e)
 {
@@ -353,5 +354,42 @@ void ui_event_settings_format_sd(lv_event_t * e)
         default:
             break;
         }
+    }
+}
+
+/* ============================ 事件自注册 ============================ */
+
+void number_input_bind_events(void)
+{
+    static const lv_event_cb_t digit_handlers[] = {
+        ui_event_number_input_digit1,
+        ui_event_number_input_digit2,
+        ui_event_number_input_digit3,
+        ui_event_number_input_digit4,
+        ui_event_number_input_digit5,
+        ui_event_number_input_digit6,
+    };
+    lv_obj_t * const digits[] = {
+        ui_number_digit1,
+        ui_number_digit2,
+        ui_number_digit3,
+        ui_number_digit4,
+        ui_number_digit5,
+        ui_number_digit6,
+    };
+
+    for(uint32_t i = 0; i < sizeof(digits) / sizeof(digits[0]); i++) {
+        if(digits[i] == NULL) continue;
+        lv_obj_add_event_cb(ui_comp_get_child(digits[i], UI_COMP_NUM_PANELNUM),
+                            digit_handlers[i],
+                            LV_EVENT_ALL,
+                            digits[i]);
+    }
+
+    if(ui_number_input_ok != NULL) {
+        lv_obj_add_event_cb(ui_number_input_ok, ui_event_number_input_ok, LV_EVENT_ALL, ui_number_input_ok);
+    }
+    if(ui_number_input_cancel != NULL) {
+        lv_obj_add_event_cb(ui_number_input_cancel, ui_event_number_input_cancel, LV_EVENT_ALL, ui_number_input_cancel);
     }
 }

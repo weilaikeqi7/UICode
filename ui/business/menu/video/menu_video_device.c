@@ -26,19 +26,6 @@ void ui_event_top_row_wifi(lv_event_t * e)
         uint32_t key = lv_indev_get_key(lv_indev_active());
 
         switch(key) {
-        case LV_KEY_UP:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_group_focus_next(keypad_group);
-            }
-            break;
-        case LV_KEY_DOWN:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_set_hidden(ui_menu_page1_window2, true);
-                lv_obj_set_hidden(ui_menu_page1_title, true);
-                show_menu_page1();
-                ui_focus_group_focus(ui_rowpip);
-            }
-            break;
         case LV_KEY_ENTER:
             if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
                 wifi_switch.sw = OFF;
@@ -73,16 +60,6 @@ void ui_event_top_row_tilt(lv_event_t * e)
         uint32_t key = lv_indev_get_key(lv_indev_active());
 
         switch(key) {
-        case LV_KEY_UP:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_group_focus_next(keypad_group);
-            }
-            break;
-        case LV_KEY_DOWN:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_group_focus_prev(keypad_group);
-            }
-            break;
         case LV_KEY_ENTER:
             if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
                 lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, false);
@@ -131,16 +108,6 @@ void ui_event_top_row_compass(lv_event_t * e)
         uint32_t key = lv_indev_get_key(lv_indev_active());
 
         switch(key) {
-        case LV_KEY_UP:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_group_focus_next(keypad_group);
-            }
-            break;
-        case LV_KEY_DOWN:
-            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_group_focus_prev(keypad_group);
-            }
-            break;
         case LV_KEY_ENTER:
             if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
                 lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, false);

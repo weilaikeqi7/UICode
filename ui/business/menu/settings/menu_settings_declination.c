@@ -6,6 +6,7 @@
 #include "menu_event_internal.h"
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
+#include "menu_event_bind.h"
 
 static UiRequestInfraredBadPixelOperate infrared_bad_pixel_operate;
 
@@ -592,5 +593,34 @@ void ui_event_compass_cancel(lv_event_t * e)
         default:
             break;
         }
+    }
+}
+
+/* ============================ 事件自注册 ============================ */
+
+void bad_pixel_bind_events(void)
+{
+    lv_obj_t * objects[] = {
+        ui_bad_pixel_repair_row,
+        ui_bad_pixel_menu_return,
+        ui_bad_pixel_threshold_row,
+        ui_bad_pixel_clear_row,
+        ui_bad_pixel_restore_row,
+        ui_bad_pixel_save_row,
+        ui_bad_pixel_return_row,
+    };
+    lv_event_cb_t handlers[] = {
+        ui_event_bad_pixel_open,
+        ui_event_bad_pixel_menu_return,
+        ui_event_bad_pixel_threshold,
+        ui_event_bad_pixel_clear,
+        ui_event_bad_pixel_restore,
+        ui_event_bad_pixel_save,
+        ui_event_bad_pixel_return,
+    };
+
+    for(uint32_t i = 0; i < sizeof(objects) / sizeof(objects[0]); i++) {
+        if(objects[i] == NULL) continue;
+        lv_obj_add_event_cb(objects[i], handlers[i], LV_EVENT_ALL, objects[i]);
     }
 }
