@@ -140,11 +140,9 @@ static void top_nav_cb(lv_event_t * e)
 
     /* 切到目标行所在窗口（焦点组只含当前窗口的行，切换窗口需重建）。 */
     show_window(s_rows[target_idx].window);
-    /* 与 show_menu_pageN() 保持一致：恢复标题，tilt 开启时隐藏 roll 条。 */
+    /* 与 show_menu_pageN() 保持一致：恢复标题，并隐藏与菜单重叠的横滚条。 */
     lv_obj_set_hidden(ui_menu_page1_title, false);
-    if(g_app.video.tilt == ON) {
-        lv_obj_set_hidden(ui_attitude_roll, true);
-    }
+    lv_obj_set_hidden(ui_attitude_roll, true);
     focus_window(s_rows[target_idx].window);
     lv_group_focus_obj(s_rows[target_idx].row);
     lv_event_stop_processing(e);

@@ -15,8 +15,9 @@ void show_menu_page1(void)
 {
     menu_top_show_page(0);
     lv_obj_set_hidden(ui_menu_page1_title, false);
-    if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_attitude_roll, true);
+    /* 菜单打开时一律隐藏横滚条：它会与菜单区域重叠。
+     * 不依赖 tilt 状态，避免状态不同步时残留。 */
+    lv_obj_set_hidden(ui_attitude_roll, true);
     menu_layout_apply();
 }
 
@@ -83,8 +84,7 @@ void show_menu_page2(void)
 {
     menu_top_show_page(1);
     lv_obj_set_hidden(ui_menu_page1_title, false);
-    if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_attitude_roll, true);
+    lv_obj_set_hidden(ui_attitude_roll, true);
     menu_layout_apply();
 }
 
@@ -102,8 +102,7 @@ void show_menu_page3(void)
 {
     menu_top_show_page(2);
     lv_obj_set_hidden(ui_menu_page1_title, false);
-    if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_attitude_roll, true);
+    lv_obj_set_hidden(ui_attitude_roll, true);
     menu_layout_apply();
 }
 
