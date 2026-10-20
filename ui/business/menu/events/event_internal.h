@@ -1,10 +1,10 @@
 #ifndef ZKSL_75_6LC_MAINPAGE_EVENT_INTERNAL_H
 #define ZKSL_75_6LC_MAINPAGE_EVENT_INTERNAL_H
 
-#include "menu_event_registry.h"
-#include "ui/ipc/requests/ui_ipc_request_sender.h"
-#include "ui/foundation/ui_focus_manager.h"
-#include "menu_visibility.h"
+#include "event_registry.h"
+#include "ui/ipc/requests/request_sender.h"
+#include "ui/core/ui_focus_manager.h"
+#include "visibility.h"
 
 void ui_apply_user_common_config(void);
 

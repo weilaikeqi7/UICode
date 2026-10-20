@@ -2,7 +2,7 @@
 // 子菜单构建器（实现）
 //
 
-#include "menu_submodel.h"
+#include "submodel.h"
 #include "ui.h"
 
 #include <stddef.h>

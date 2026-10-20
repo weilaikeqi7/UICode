@@ -3,9 +3,9 @@
 //
 
 #include "reticle_feature.h"
-#include "menu_event_registry.h"
-#include "menu_event_internal.h"
-#include "menu_event_bind.h"
+#include "event_registry.h"
+#include "event_internal.h"
+#include "event_bind.h"
 
 /*
  * 事件注册总入口（保留以兼容 ui_init 现有调用）。

@@ -2,8 +2,8 @@
 // Created by jinxing on 2026/1/8.
 //
 
-#include "menu_event_registry.h"
-#include "menu_event_internal.h"
+#include "event_registry.h"
+#include "event_internal.h"
 #include "reticle_model.h"
 
 #include <stdbool.h>

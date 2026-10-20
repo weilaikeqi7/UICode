@@ -1,9 +1,9 @@
 #include "ui_runtime.h"
 
 #include "lvgl/lvgl.h"
-#include "ui_ipc_event_queue.h"
-#include "ui_ipc_receiver.h"
-#include "ui_ipc_message.h"
+#include "event_queue.h"
+#include "receiver.h"
+#include "message.h"
 
 #include <pthread.h>
 #include <signal.h>

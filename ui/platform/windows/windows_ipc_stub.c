@@ -1,4 +1,4 @@
-#include "ui/ipc/requests/ui_ipc_request_internal.h"
+#include "ui/ipc/requests/request_internal.h"
 
 ROE_S32 UiIpcSendRequest(ROE_S32 msg_queue_id,
                        ROE_S32 msgType,

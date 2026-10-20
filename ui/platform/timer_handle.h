@@ -6,7 +6,7 @@
 #define ZKSL_75_6LC_TIMER_HANDLE_H
 
 #include "ui/generated/core/ui.h"
-#include "ui/foundation/types.h"
+#include "ui/core/types.h"
 
 typedef struct {
     int year;

@@ -2,8 +2,8 @@
 #define ZKSL_75_6LC_PLAY_HANDLE_INTERNAL_H
 
 #include "playback_controller.h"
-#include "ui/ipc/requests/ui_ipc_request_sender.h"
-#include "ui/ipc/protocol/ui_ipc_response_types.h"
+#include "ui/ipc/requests/request_sender.h"
+#include "ui/ipc/protocol/response_types.h"
 
 #define PLAYLIST_MEDIA_FIRST_INDEX 9U
 #define PLAYLIST_ACTION_ITEM_COUNT 3U

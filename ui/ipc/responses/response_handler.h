@@ -5,7 +5,7 @@
 #ifndef ZKSL_75_6LC_UI_IPC_RESPONSE_HANDLER_H
 #define ZKSL_75_6LC_UI_IPC_RESPONSE_HANDLER_H
 
-#include "ui/foundation/roeTypes.h"
+#include "ui/core/roe_types.h"
 
 ROE_S32 UiIpcHandleResponseRegister(ROE_U8 * msgData);
 

@@ -2,10 +2,10 @@
 // Created by jinxing on 2026/3/2.
 //
 
-#include "ui_ipc_response_types.h"
+#include "response_types.h"
 #include "lvgl/lvgl.h"
-#include "ui_ipc_response_handler.h"
-#include "menu_event_registry.h"
+#include "response_handler.h"
+#include "event_registry.h"
 
 static void update_user_common_from_rsp(ROE_U8 showDateTime,
                                         ROE_U16 standbyTimeout,

@@ -6,11 +6,11 @@
 // 2. UI 不再二次排序，也不再按旧值推导默认索引。
 // 3. 3.66 查询/新增/删除/修改统一围绕“协议距离标签索引”工作。
 
-#include "ui_ipc_response_types.h"
+#include "response_types.h"
 #include "ui.h"
 #include "lvgl/lvgl.h"
-#include "ui_ipc_response_handler.h"
-#include "ui_ipc_response_helpers.h"
+#include "response_handler.h"
+#include "response_helpers.h"
 #include "reticle_model.h"
 #include "reticle_distance_mgr.h"
 #include "reticle_feature.h"

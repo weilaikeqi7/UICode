@@ -4,13 +4,13 @@
 
 #include "ui.h"
 #include "lvgl/lvgl.h"
-#include "ui_ipc_notification_handler.h"
+#include "notification_handler.h"
 
-#include "ui_ipc_notification_types.h"
-#include "ui_ipc_request_sender.h"
+#include "notification_types.h"
+#include "request_sender.h"
 #include "reticle_model.h"
 #include "reticle_feature.h"
-#include "menu_event_registry.h"
+#include "event_registry.h"
 #include <stdio.h>
 #include <string.h>
 

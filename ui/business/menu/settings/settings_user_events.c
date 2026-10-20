@@ -2,12 +2,12 @@
 // Created by jinxing on 2026/1/8.
 //
 
-#include "menu_event_registry.h"
-#include "menu_event_internal.h"
-#include "ui_ipc_request_sender.h"
+#include "event_registry.h"
+#include "event_internal.h"
+#include "request_sender.h"
 #include "reticle_model.h"
 
-#include "menu_user_settings_internal.h"
+#include "user_settings_internal.h"
 
 void ui_event_lrf_unit(lv_event_t * e)
 {

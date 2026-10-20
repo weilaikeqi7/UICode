@@ -3,13 +3,13 @@
 //
 
 #include "lvgl/lvgl.h"
-#include "ui_ipc_message.h"
-#include "ui_ipc_event_queue.h"
-#include "ui_ipc_message_validator.h"
-#include "ui_ipc_dispatch.h"
-#include "ui_ipc_notification_types.h"
-#include "ui_ipc_response_types.h"
-#include "ui_ipc_protocol.h"
+#include "message.h"
+#include "event_queue.h"
+#include "message_validator.h"
+#include "dispatch.h"
+#include "notification_types.h"
+#include "response_types.h"
+#include "protocol.h"
 
 static ROE_S32 parse_notify_or_response(ROE_SL msgType, const UiIpcRawData * raw_data)
 {

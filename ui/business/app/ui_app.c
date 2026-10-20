@@ -7,12 +7,12 @@
 
 #include "ui_app.h"
 #include "ui.h"
-#include "ui/foundation/app_state.h"
+#include "ui/core/app_state.h"
 
 #include "ui/business/reticle/reticle_distance_mgr.h"
-#include "ui/business/menu/navigation/menu_event_registry.h"
-#include "menu_builder.h"
-#include "menu_subpages.h"
+#include "ui/business/menu/navigation/event_registry.h"
+#include "ui/business/menu/builder/builder.h"
+#include "ui/business/menu/model/subpages.h"
 
 /* SquareLine 惯用的空动作对象（保留以兼容既有引用）。 */
 lv_obj_t * ui_initial_actions;

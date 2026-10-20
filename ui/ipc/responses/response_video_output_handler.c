@@ -2,9 +2,9 @@
 // Created by jinxing on 2026/3/2.
 //
 
-#include "ui_ipc_response_types.h"
-#include "ui_ipc_response_handler.h"
-#include "ui_ipc_response_helpers.h"
+#include "response_types.h"
+#include "response_handler.h"
+#include "response_helpers.h"
 
 ROE_S32 UiIpcHandleResponseAdjustPipSwitch(ROE_U8 * msgData)
 {

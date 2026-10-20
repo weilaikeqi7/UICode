@@ -2,9 +2,9 @@
 // Created by jinxing on 2026/2/11.
 //
 
-#include "ui_ipc_request_sender.h"
-#include "ui_ipc_request_internal.h"
-#include "ui_ipc_message.h"
+#include "request_sender.h"
+#include "request_internal.h"
+#include "message.h"
 #include "lvgl/lvgl.h"
 #include <errno.h>
 #include <limits.h>

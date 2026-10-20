@@ -1,7 +1,7 @@
 #ifndef ZKSL_75_6LC_MAINPAGE_EVENT_USERCFG_INTERNAL_H
 #define ZKSL_75_6LC_MAINPAGE_EVENT_USERCFG_INTERNAL_H
 
-#include "menu_event_registry.h"
+#include "event_registry.h"
 
 void ui_rowswitch_set_checked(lv_obj_t * row, ROE_U8 checked);
 int standby_timeout_sec_to_ui_min(ROE_U16 sec);

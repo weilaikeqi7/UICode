@@ -5,8 +5,8 @@
 #ifndef ZKSL_75_6LC_UI_IPC_NOTIFICATION_TYPES_H
 #define ZKSL_75_6LC_UI_IPC_NOTIFICATION_TYPES_H
 
-#include "ui/foundation/roeTypes.h"
-#include "ui/ipc/protocol/ui_ipc_protocol.h"
+#include "ui/core/roe_types.h"
+#include "ui/ipc/protocol/protocol.h"
 #include "ui_Self.h"
 
 /* Wire-format notification payloads. Keep field order and widths aligned

@@ -21,18 +21,18 @@ extern "C" {
 #include "ui_events.h"
 #include "ui_theme_manager.h"
 #include "ui_themes.h"
-#include "ui/foundation/lv_port_indev.h"
-#include "ui/business/menu/navigation/menu_event_registry.h"
-#include "ui/business/menu/navigation/menu_visibility.h"
-#include "ui/foundation/font.h"
+#include "ui/platform/lv_port_indev.h"
+#include "ui/business/menu/navigation/event_registry.h"
+#include "ui/business/menu/navigation/visibility.h"
+#include "ui/platform/font.h"
 #include "ui/business/playback/playback_controller.h"
-#include "ui/foundation/timer_handle.h"
-#include "ui/foundation/types.h"
+#include "ui/platform/timer_handle.h"
+#include "ui/core/types.h"
 #include <time.h>
 #include "ui/business/display/ui_attitude_scale.h"
-#include "ui/ipc/protocol/ui_ipc_protocol.h"
-#include "ui/ipc/protocol/ui_ipc_message.h"
-#include "ui/foundation/popup_stack.h"
+#include "ui/ipc/protocol/protocol.h"
+#include "ui/ipc/protocol/message.h"
+#include "ui/core/popup_stack.h"
 #include <semaphore.h>
 ///////////////////// SCREENS ////////////////////
 

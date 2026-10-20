@@ -1,6 +1,6 @@
-#include "ui_ipc_response_types.h"
-#include "ui_ipc_response_handler.h"
-#include "ui_ipc_response_helpers.h"
+#include "response_types.h"
+#include "response_handler.h"
+#include "response_helpers.h"
 
 #define DEFINE_RESULT_HANDLER(function_name, response_type) \
     ROE_S32 function_name(ROE_U8 * msgData) \

@@ -2,11 +2,11 @@
 // Created by jinxing on 2026/3/2.
 //
 
-#include "ui_ipc_response_types.h"
+#include "response_types.h"
 #include "lvgl/lvgl.h"
-#include "ui_ipc_response_handler.h"
-#include "ui_ipc_response_helpers.h"
-#include "menu_visibility.h"
+#include "response_handler.h"
+#include "response_helpers.h"
+#include "visibility.h"
 #include <string.h>
 
 ROE_S32 UiIpcHandleResponseAdjustWifiSwitch(ROE_U8 * msgData)

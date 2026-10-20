@@ -142,7 +142,7 @@ target_compile_definitions(lvgl
 add_subdirectory(ui)
 
 if(WIN32)
-    add_executable(${PROJECT_NAME} windows_simulator.c)
+    add_executable(${PROJECT_NAME} simulator.c)
     target_compile_definitions(${PROJECT_NAME}
             PRIVATE
             UI_SIMULATOR_FONT_PATH="${PROJECT_SOURCE_DIR}/ui/fonts/"

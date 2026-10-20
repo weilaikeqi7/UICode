@@ -5,7 +5,7 @@
 #ifndef ZKSL_75_6LC_MENU_HANDLE_H
 #define ZKSL_75_6LC_MENU_HANDLE_H
 
-#include "ui/foundation/types.h"
+#include "ui/core/types.h"
 #include "ui.h"
 
 void menu_show_top_page1(void);

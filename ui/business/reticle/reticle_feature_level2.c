@@ -2,7 +2,7 @@
 // 分划板二级菜单事件处理
 
 #include "reticle_feature_internal.h"
-#include "menu_layout.h"
+#include "layout.h"
 
 uint8_t s_modify_old_idx = 0;
 

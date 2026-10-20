@@ -5,7 +5,7 @@
 #ifndef ZKSL_75_6LC_UI_IPC_NOTIFICATION_HANDLER_H
 #define ZKSL_75_6LC_UI_IPC_NOTIFICATION_HANDLER_H
 
-#include "ui/foundation/roeTypes.h"
+#include "ui/core/roe_types.h"
 
 #define YARDS_PER_METER 1.09361f
 #define METERS_PER_YARD 0.9144f

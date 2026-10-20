@@ -2,9 +2,9 @@
 // Created by jinxing on 2026/1/8.
 //
 
-#include "menu_event_registry.h"
-#include "menu_event_internal.h"
-#include "ui_ipc_request_sender.h"
+#include "event_registry.h"
+#include "event_internal.h"
+#include "request_sender.h"
 #include "reticle_model.h"
 
 static UiRequestAdjustInfraredPseudoColor infrared_pseudo_color;

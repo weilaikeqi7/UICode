@@ -1,4 +1,4 @@
-#include "ui_ipc_event_queue.h"
+#include "event_queue.h"
 
 #include <errno.h>
 #include <pthread.h>

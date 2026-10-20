@@ -1,7 +1,7 @@
 #ifndef ZKSL_75_6LC_UI_IPC_PROTOCOL_H
 #define ZKSL_75_6LC_UI_IPC_PROTOCOL_H
 
-#include "ui/foundation/roeTypes.h"
+#include "ui/core/roe_types.h"
 #include <stdint.h>
 
 #define UI_RETICLE_NUM 2

@@ -2,10 +2,10 @@
 // Created by jinxing on 2026/2/11.
 //
 
-#include "ui_ipc_response_types.h"
-#include "ui_ipc_dispatch.h"
-#include "ui_ipc_dispatch_internal.h"
-#include "ui_ipc_response_handler.h"
+#include "response_types.h"
+#include "dispatch.h"
+#include "dispatch_internal.h"
+#include "response_handler.h"
 #include "lvgl/lvgl.h"
 
 typedef UiIpcMessageHandler UiIpcResponseHandler;

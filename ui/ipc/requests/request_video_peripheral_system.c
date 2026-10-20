@@ -2,8 +2,8 @@
 // Created by jinxing on 2026/2/11.
 //
 
-#include "ui_ipc_request_sender.h"
-#include "ui_ipc_request_internal.h"
+#include "request_sender.h"
+#include "request_internal.h"
 
 ROE_S32 UiIpcSendRangeFinderOperateRequest(ROE_S32 msg_queue_id, UiRequestRangeFinderOperate * range_finder_operation)
 {

@@ -3,11 +3,11 @@
 //
 
 #include "reticle_feature.h"
-#include "menu_event_registry.h"
-#include "menu_event_internal.h"
+#include "event_registry.h"
+#include "event_internal.h"
 #include <string.h>
-#include "ui_ipc_request_sender.h"
-#include "menu_user_settings_internal.h"
+#include "request_sender.h"
+#include "user_settings_internal.h"
 #include "reticle_model.h"
 
 static UiRequestAdjustInfraredPseudoColor infrared_pseudo_color;

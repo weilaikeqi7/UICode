@@ -1,7 +1,7 @@
 #ifndef ZKSL_75_6LC_UI_IPC_REQUEST_SENDER_H
 #define ZKSL_75_6LC_UI_IPC_REQUEST_SENDER_H
 
-#include "ui_ipc_request_types.h"
+#include "request_types.h"
 
 ROE_S32 UiIpcSendRegisterRequest(ROE_S32 msg_queue_id, UiRequestRegister * register_type);
 

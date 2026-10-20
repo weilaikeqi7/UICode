@@ -2,7 +2,7 @@
 #define ZKSL_75_6LC_UI_IPC_RESPONSE_HELPERS_H
 
 #include "lvgl/lvgl.h"
-#include "ui/foundation/roeTypes.h"
+#include "ui/core/roe_types.h"
 
 static inline ROE_S32 ui_ipc_response_result(const void * msgData,
                                           ROE_U8 result,

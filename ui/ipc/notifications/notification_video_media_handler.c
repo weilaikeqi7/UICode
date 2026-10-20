@@ -4,11 +4,11 @@
 
 #include "ui.h"
 #include "lvgl/lvgl.h"
-#include "ui_ipc_notification_handler.h"
-#include "ui_ipc_notification_types.h"
+#include "notification_handler.h"
+#include "notification_types.h"
 #include "reticle_model.h"
 #include "reticle_feature.h"
-#include "menu_event_registry.h"
+#include "event_registry.h"
 
 // 函数：将米 (Meter) 转换为码 (Yard)
 float meter_to_yard(float meters)

@@ -2,12 +2,12 @@
 #define RETICLE_FEATURE_INTERNAL_H
 
 #include "ui/business/reticle/distance_editor.h"
-#include "menu_event_registry.h"
+#include "event_registry.h"
 #include "ui/business/reticle/reticle_distance_mgr.h"
 #include "ui/business/reticle/reticle_feature.h"
 #include "ui/business/reticle/reticle_model.h"
-#include "ui/foundation/ui_focus_manager.h"
-#include "ui/ipc/requests/ui_ipc_request_sender.h"
+#include "ui/core/ui_focus_manager.h"
+#include "ui/ipc/requests/request_sender.h"
 #include "ui.h"
 
 /* 保存对话框来源 */

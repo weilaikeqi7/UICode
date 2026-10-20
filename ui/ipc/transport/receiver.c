@@ -1,10 +1,10 @@
-#include "ui_ipc_receiver.h"
+#include "receiver.h"
 
 #include "lvgl/lvgl.h"
-#include "ui_ipc_event_queue.h"
-#include "ui_ipc_message_validator.h"
-#include "ui_ipc_request_sender.h"
-#include "ui_ipc_message.h"
+#include "event_queue.h"
+#include "message_validator.h"
+#include "request_sender.h"
+#include "message.h"
 
 #include <errno.h>
 #include <string.h>

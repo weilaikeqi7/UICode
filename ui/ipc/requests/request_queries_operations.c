@@ -1,5 +1,5 @@
-#include "ui_ipc_request_sender.h"
-#include "ui_ipc_request_internal.h"
+#include "request_sender.h"
+#include "request_internal.h"
 #include <limits.h>
 
 static ROE_S32 send_empty_request(ROE_S32 msg_queue_id, ROE_S32 msgType)

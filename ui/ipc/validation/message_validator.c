@@ -1,8 +1,8 @@
-#include "ui_ipc_message_validator.h"
+#include "message_validator.h"
 
-#include "ui_ipc_notification_types.h"
-#include "ui_ipc_response_types.h"
-#include "ui_ipc_request_types.h"
+#include "notification_types.h"
+#include "response_types.h"
+#include "request_types.h"
 
 typedef struct {
     ROE_SL first_type;

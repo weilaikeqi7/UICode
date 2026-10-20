@@ -15,11 +15,11 @@
 //  无需再手工把行在三页之间搬运。
 //
 
-#include "menu_builder.h"
-#include "menu_pages.h"
+#include "builder.h"
+#include "pages.h"
 #include "ui.h"
-#include "ui/foundation/ui_focus_manager.h"
-#include "ui/foundation/app_state.h"
+#include "ui/core/ui_focus_manager.h"
+#include "ui/core/app_state.h"
 #include "lvgl.h"
 
 #include <stdint.h>

@@ -2,10 +2,10 @@
 // Created by jinxing on 2026/1/5.
 //
 
-#include "menu_visibility.h"
-#include "menu_layout.h"
+#include "visibility.h"
+#include "layout.h"
 #include "ui_focus_manager.h"
-#include "menu_event_internal.h"
+#include "event_internal.h"
 
 /* 磁偏角数字输入：把当前值刷新到 6 个数字位上。 */
 void declination_editor_refresh(void)

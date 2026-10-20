@@ -1,7 +1,7 @@
 #ifndef ZKSL_75_6LC_UI_IPC_DISPATCH_INTERNAL_H
 #define ZKSL_75_6LC_UI_IPC_DISPATCH_INTERNAL_H
 
-#include "ui/foundation/roeTypes.h"
+#include "ui/core/roe_types.h"
 
 typedef ROE_S32 (*UiIpcMessageHandler)(ROE_U8 * msgData);
 

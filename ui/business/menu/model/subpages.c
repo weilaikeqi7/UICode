@@ -5,10 +5,10 @@
 // 即为容器内 flex 排列顺序（settingrow 的 4/6/5 顺序与生成代码一致）。
 //
 
-#include "menu_subpages.h"
-#include "menu_submodel.h"
+#include "subpages.h"
+#include "submodel.h"
 #include "ui.h"
-#include "menu_event_internal.h"
+#include "event_internal.h"
 #include "reticle_feature_internal.h"
 
 #include <stddef.h>

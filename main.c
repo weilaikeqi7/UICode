@@ -5,7 +5,7 @@
 #include <pthread.h>
 #include "lvgl/lvgl.h"
 #include "ui/generated/core/ui.h"
-#include "ui/foundation/app_state.h"
+#include "ui/core/app_state.h"
 #include <getopt.h>
 #include "ui/runtime/ui_runtime.h"
 

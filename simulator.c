@@ -2,7 +2,7 @@
 #include "lvgl/drivers/sdl/lv_sdl_mouse.h"
 #include "lvgl/drivers/sdl/lv_sdl_window.h"
 #include "ui/generated/core/ui.h"
-#include "ui/foundation/app_state.h"
+#include "ui/core/app_state.h"
 
 #include <stdint.h>
 

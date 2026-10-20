@@ -1,7 +1,7 @@
 // reticle_feature.c
 // 分划板主流程：分页、焦点、菜单显示/隐藏、协议请求发送
 #include "reticle_feature_internal.h"
-#include "menu_layout.h"
+#include "layout.h"
 #include "ui_focus_manager.h"
 
 /* ===================== 状态/dirty ===================== */

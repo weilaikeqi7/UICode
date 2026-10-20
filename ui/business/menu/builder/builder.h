@@ -14,7 +14,7 @@
 #ifndef UI_MENU_BUILDER_H
 #define UI_MENU_BUILDER_H
 
-#include "menu_model.h"
+#include "model.h"
 #include "lvgl.h"
 
 #ifdef __cplusplus

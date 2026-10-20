@@ -5,7 +5,7 @@
 #ifndef UI_MENU_PAGES_H
 #define UI_MENU_PAGES_H
 
-#include "menu_model.h"
+#include "model.h"
 
 #ifdef __cplusplus
 extern "C" {

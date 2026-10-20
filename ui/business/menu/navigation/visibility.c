@@ -2,14 +2,14 @@
 // Created by jinxing on 2026/1/5.
 //
 
-#include "menu_visibility.h"
-#include "menu_layout.h"
+#include "visibility.h"
+#include "layout.h"
 
 #include "ui/business/reticle/distance_editor.h"
-#include "ui_ipc_request_sender.h"
+#include "request_sender.h"
 #include "reticle_feature.h"
 #include "ui_focus_manager.h"
-#include "menu_builder.h"
+#include "builder.h"
 
 /* 顶层菜单三页共用同一套显隐逻辑，仅页序号不同。 */
 static void top_page_show(uint8_t page_idx)

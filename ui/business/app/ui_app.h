@@ -15,7 +15,7 @@
 #define UI_APP_H
 
 #include "lvgl.h"
-#include "ui/foundation/popup_stack.h"
+#include "ui/core/popup_stack.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -1,7 +1,7 @@
 // reticle_distance_mgr_ui.c
 #include "reticle_distance_mgr.h"
 #include "ui.h"
-#include "menu_event_registry.h"
+#include "event_registry.h"
 
 static lv_obj_t * calibration_label(lv_obj_t * row)
 {

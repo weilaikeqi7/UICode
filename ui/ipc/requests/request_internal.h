@@ -1,7 +1,7 @@
 #ifndef ZKSL_75_6LC_UI_IPC_REQUEST_INTERNAL_H
 #define ZKSL_75_6LC_UI_IPC_REQUEST_INTERNAL_H
 
-#include "ui_ipc_request_types.h"
+#include "request_types.h"
 
 #define UI_MAX(x, y) ((x) > (y) ? (x) : (y))
 #define UI_MAX_EXTEND_STRING_NUM UI_MAX(UI_MAX_MEDIA_FILE_NUM_ONE_PAGE, UI_RETICLE_NUM)

@@ -6,11 +6,11 @@
 // 里加一个 MENU_ID_xxx）。
 //
 
-#include "menu_pages.h"
-#include "menu_builder.h"
+#include "pages.h"
+#include "builder.h"
 #include "ui.h"
 #include "reticle_model.h"
-#include "menu_event_internal.h"
+#include "event_internal.h"
 
 /* 20 行循环列表（顺序 = 原 page1 → page2 → page3）。 */
 static const menu_row_desc_t kTopRows[] = {

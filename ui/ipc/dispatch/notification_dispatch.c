@@ -2,10 +2,10 @@
 // Created by jinxing on 2026/2/11.
 //
 
-#include "ui_ipc_notification_types.h"
-#include "ui_ipc_dispatch.h"
-#include "ui_ipc_dispatch_internal.h"
-#include "ui_ipc_notification_handler.h"
+#include "notification_types.h"
+#include "dispatch.h"
+#include "dispatch_internal.h"
+#include "notification_handler.h"
 #include "lvgl/lvgl.h"
 
 typedef UiIpcMessageHandler UiIpcNotificationHandler;

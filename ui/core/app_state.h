@@ -1,8 +1,8 @@
 #ifndef ZKSL_75_6LC_APP_STATE_H
 #define ZKSL_75_6LC_APP_STATE_H
 
-#include "ui/foundation/roeTypes.h"
-#include "ui/ipc/protocol/ui_ipc_protocol.h"
+#include "ui/core/roe_types.h"
+#include "ui/ipc/protocol/protocol.h"
 
 /* 带标签的取值项（如距离单位、语言）：labels[] 为各选项文案，index 为当前项。 */
 typedef struct {

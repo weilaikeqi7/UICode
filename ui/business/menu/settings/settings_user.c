@@ -3,12 +3,12 @@
 //
 
 #include "reticle_feature.h"
-#include "menu_event_registry.h"
-#include "menu_event_internal.h"
+#include "event_registry.h"
+#include "event_internal.h"
 #include <stdlib.h>
 #include <string.h>
-#include "ui_ipc_notification_handler.h"
-#include "ui_ipc_request_sender.h"
+#include "notification_handler.h"
+#include "request_sender.h"
 #include "reticle_model.h"
 
 void ui_rowswitch_set_checked(lv_obj_t * row, ROE_U8 checked)
