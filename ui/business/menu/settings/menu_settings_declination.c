@@ -611,14 +611,16 @@ void ui_event_hot_pixel_open(lv_event_t * e)
             lv_obj_set_hidden(ui_hot_pixel_panel, false);
             bad_pixel_unify_row_width();
             menu_layout_apply();
-            /* 布局完成后再设焦点，否则控件尚未参与布局会导致焦点丢失 */
+
+            /* Correction 行只显示数值、不参与操作，故不加入焦点组；
+             * 默认聚焦 Clear。 */
             {
                 lv_obj_t * objects[] = {
-                    ui_hot_pixel_correction_row, ui_hot_pixel_clear_row,
-                    ui_hot_pixel_restore_row, ui_hot_pixel_save_row, ui_hot_pixel_return_row,
+                    ui_hot_pixel_clear_row, ui_hot_pixel_restore_row,
+                    ui_hot_pixel_save_row, ui_hot_pixel_return_row,
                 };
                 ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-                ui_focus_group_focus(ui_hot_pixel_correction_row);
+                ui_focus_group_focus(ui_hot_pixel_clear_row);
             }
             break;
         case LV_KEY_ESC:
