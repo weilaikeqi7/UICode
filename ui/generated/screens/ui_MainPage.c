@@ -6,9 +6,6 @@
 #include "ui.h"
 #include "ui/business/app/ui_app.h"
 
-/* 坏点 / 热像素面板内各行的统一宽度（否则带箭头的 Threshold 行会比其他行宽）。 */
-#define BAD_PIXEL_ROW_WIDTH 260
-
 lv_obj_t * ui_main_page = NULL;
 lv_obj_t * ui_status_bar = NULL;
 lv_obj_t * ui_status_items = NULL;
@@ -1580,12 +1577,10 @@ void ui_main_page_screen_init(void)
 
     /* 面板内每行宽度保持一致（Threshold 行多了两个箭头图标，否则会更宽）。 */
     ui_bad_pixel_count_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
-    lv_obj_set_width(ui_bad_pixel_count_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L1), "Number");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_bad_pixel_threshold_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
-    lv_obj_set_width(ui_bad_pixel_threshold_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L1), "Threshold");
     lv_image_set_src(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1I2), IMAGES_PATH "left.png");
     /* 阈值初值依赖业务数据（g_app.bad_point.threshold），
@@ -1594,22 +1589,18 @@ void ui_main_page_screen_init(void)
     lv_image_set_src(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1I3), IMAGES_PATH "right.png");
 
     ui_bad_pixel_clear_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
-    lv_obj_set_width(ui_bad_pixel_clear_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L1), "Clear");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_bad_pixel_restore_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
-    lv_obj_set_width(ui_bad_pixel_restore_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L1), "Restore");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_bad_pixel_save_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
-    lv_obj_set_width(ui_bad_pixel_save_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_save_row, UI_COMP_MCITEM_MCP2P1L1), "Save");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_save_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_bad_pixel_return_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
-    lv_obj_set_width(ui_bad_pixel_return_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_return_row, UI_COMP_MCITEM_MCP2P1L1), "return");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_return_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
@@ -1636,27 +1627,22 @@ void ui_main_page_screen_init(void)
     lv_obj_set_style_pad_column(ui_hot_pixel_panel, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_hot_pixel_correction_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
-    lv_obj_set_width(ui_hot_pixel_correction_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_correction_row, UI_COMP_MCITEM_MCP2P1L1), "Correction");
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_correction_row, UI_COMP_MCITEM_MCP2P1L2), "0");
 
     ui_hot_pixel_clear_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
-    lv_obj_set_width(ui_hot_pixel_clear_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L1), "Clear");
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_hot_pixel_restore_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
-    lv_obj_set_width(ui_hot_pixel_restore_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L1), "Restore");
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_hot_pixel_save_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
-    lv_obj_set_width(ui_hot_pixel_save_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_save_row, UI_COMP_MCITEM_MCP2P1L1), "Save");
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_save_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_hot_pixel_return_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
-    lv_obj_set_width(ui_hot_pixel_return_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_return_row, UI_COMP_MCITEM_MCP2P1L1), "return");
     lv_label_set_text(ui_comp_get_child(ui_hot_pixel_return_row, UI_COMP_MCITEM_MCP2P1L2), "");
 

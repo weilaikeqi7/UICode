@@ -5,6 +5,7 @@
 #include "menu_visibility.h"
 #include "menu_layout.h"
 #include "ui_focus_manager.h"
+#include "menu_event_internal.h"
 
 void show_menu_page3_item2_item2(void)
 {
@@ -209,6 +210,7 @@ void hidden_menu_page3_item6_item6(void)
 void show_menu_page3_item3_item1(void)
 {
     lv_obj_set_hidden(ui_bad_pixel_panel, false);
+    bad_pixel_unify_row_width();
 
     lv_obj_t * objects[] = {
         ui_bad_pixel_threshold_row, ui_bad_pixel_clear_row, ui_bad_pixel_restore_row,

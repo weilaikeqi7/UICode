@@ -609,6 +609,7 @@ void ui_event_hot_pixel_open(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             lv_obj_set_hidden(ui_hot_pixel_panel, false);
+            bad_pixel_unify_row_width();
             {
                 lv_obj_t * objects[] = {
                     ui_hot_pixel_correction_row, ui_hot_pixel_clear_row,
@@ -690,4 +691,46 @@ void ui_event_hot_pixel_return(lv_event_t * e)
     default:
         break;
     }
+}
+
+/* ============================ 面板行宽统一 ============================ */
+
+/*
+ * 坏点/热像素面板里，Threshold 行带左右箭头图标，自然宽度最大。
+ * 以它的实际宽度为基准，把面板内其余行统一成同宽，
+ * 避免各行右边参差不齐。需在布局完成（控件已创建且已知宽度）后调用。
+ */
+static void unify_panel_row_width(lv_obj_t * panel, lv_obj_t * const * rows, uint32_t count, lv_obj_t * width_ref)
+{
+    if(panel == NULL || width_ref == NULL) return;
+
+    lv_obj_update_layout(panel);
+    lv_coord_t width = lv_obj_get_width(width_ref);
+    if(width <= 0) return;
+
+    for(uint32_t i = 0; i < count; i++) {
+        if(rows[i] == NULL || rows[i] == width_ref) continue;
+        lv_obj_set_width(rows[i], width);
+    }
+}
+
+void bad_pixel_unify_row_width(void)
+{
+    /* Bad Pixel 面板：以 Threshold 行为宽 */
+    lv_obj_t * const bad_rows[] = {
+        ui_bad_pixel_count_row, ui_bad_pixel_threshold_row, ui_bad_pixel_clear_row,
+        ui_bad_pixel_restore_row, ui_bad_pixel_save_row, ui_bad_pixel_return_row,
+    };
+    unify_panel_row_width(ui_bad_pixel_panel, bad_rows,
+                          (uint32_t)(sizeof(bad_rows) / sizeof(bad_rows[0])),
+                          ui_bad_pixel_threshold_row);
+
+    /* Hot Pixel 面板：以 Clear 行为宽（该面板没有带箭头的行，取任一即可） */
+    lv_obj_t * const hot_rows[] = {
+        ui_hot_pixel_correction_row, ui_hot_pixel_clear_row, ui_hot_pixel_restore_row,
+        ui_hot_pixel_save_row, ui_hot_pixel_return_row,
+    };
+    unify_panel_row_width(ui_hot_pixel_panel, hot_rows,
+                          (uint32_t)(sizeof(hot_rows) / sizeof(hot_rows[0])),
+                          ui_hot_pixel_clear_row);
 }

@@ -190,6 +190,8 @@ void ui_event_hot_pixel_save(lv_event_t * e);
 
 void ui_event_hot_pixel_return(lv_event_t * e);
 
+void bad_pixel_unify_row_width(void);
+
 void ui_event_compass_start(lv_event_t * e);
 
 void ui_event_compass_cancel(lv_event_t * e);
