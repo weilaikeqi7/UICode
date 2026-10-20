@@ -329,70 +329,17 @@ void ui_event_bad_pixel_clear(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            if(lv_obj_has_state(obj, LV_STATE_USER_1)) {
-                lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            } else {
-                lv_obj_set_state(obj, LV_STATE_USER_1, true);
-            }
-            show_menu_page3_item3_item1_item3();
+            /*
+             * 需求：Clear 不再弹确认框，按下即执行清除。
+             * 与 Restore / Save 保持一致，直接下发操作请求。
+             */
+            lv_obj_set_state(obj, LV_STATE_USER_1, false);
+            infrared_bad_pixel_operate.opType = 0;
+            UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &infrared_bad_pixel_operate);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
             hidden_menu_page3_item3_item1();
-            break;
-        default:
-            break;
-        }
-    }
-}
-
-void ui_event_dialog_pixel_clear_ok(lv_event_t * e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-
-    if(event_code == LV_EVENT_KEY) {
-        uint32_t key = lv_indev_get_key(lv_indev_active());
-
-        switch(key) {
-        case LV_KEY_UP:
-            lv_group_focus_next(keypad_group);
-            break;
-        case LV_KEY_DOWN:
-            lv_group_focus_prev(keypad_group);
-            break;
-        case LV_KEY_ENTER:
-            infrared_bad_pixel_operate.opType = 0;
-            UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &infrared_bad_pixel_operate);
-            hidden_menu_page3_item3_item1_item3();
-            break;
-        case LV_KEY_ESC:
-            hidden_menu_page3_item3_item1_item3();
-            break;
-        default:
-            break;
-        }
-    }
-}
-
-void ui_event_dialog_pixel_clear_cancel(lv_event_t * e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-
-    if(event_code == LV_EVENT_KEY) {
-        uint32_t key = lv_indev_get_key(lv_indev_active());
-
-        switch(key) {
-        case LV_KEY_UP:
-            lv_group_focus_next(keypad_group);
-            break;
-        case LV_KEY_DOWN:
-            lv_group_focus_prev(keypad_group);
-            break;
-        case LV_KEY_ENTER:
-            hidden_menu_page3_item3_item1_item3();
-            break;
-        case LV_KEY_ESC:
-            hidden_menu_page3_item3_item1_item3();
             break;
         default:
             break;

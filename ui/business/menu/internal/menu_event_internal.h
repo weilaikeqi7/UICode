@@ -184,8 +184,4 @@ void ui_event_compass_start(lv_event_t * e);
 
 void ui_event_compass_cancel(lv_event_t * e);
 
-void ui_event_dialog_pixel_clear_ok(lv_event_t * e);
-
-void ui_event_dialog_pixel_clear_cancel(lv_event_t * e);
-
 #endif

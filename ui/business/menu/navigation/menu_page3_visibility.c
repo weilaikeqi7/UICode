@@ -259,28 +259,3 @@ void hidden_menu_page3_item2_item1(void)
     menu_layout_apply();
 }
 
-void show_menu_page3_item3_item1_item3(void)
-{
-    lv_obj_set_hidden(ui_dialog_pixel_clear, false);
-
-    lv_obj_t * objects[] = {
-        ui_comp_get_child(ui_dialog_pixel_clear, UI_COMP_DIALOGEG_DIALOGOK),
-        ui_comp_get_child(ui_dialog_pixel_clear, UI_COMP_DIALOGEG_DIALOGCANCEL),
-    };
-    ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    menu_layout_apply();
-}
-
-void hidden_menu_page3_item3_item1_item3(void)
-{
-    lv_obj_set_hidden(ui_dialog_pixel_clear, true);
-    lv_obj_set_state(ui_bad_pixel_clear_row, LV_STATE_USER_1, false);
-
-    lv_obj_t * objects[] = {
-        ui_bad_pixel_threshold_row, ui_bad_pixel_clear_row, ui_bad_pixel_restore_row,
-        ui_bad_pixel_save_row, ui_bad_pixel_return_row,
-    };
-    ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_bad_pixel_clear_row);
-    menu_layout_apply();
-}

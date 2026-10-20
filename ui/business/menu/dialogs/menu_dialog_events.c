@@ -310,10 +310,6 @@ void menu_dialogs_bind_events(void)
     bind_dialog_buttons(ui_dialog_compass_calib,
                         ui_event_compass_start, NULL,
                         ui_event_compass_cancel, NULL);
-    /* 坏点清除确认框。 */
-    bind_dialog_buttons(ui_dialog_pixel_clear,
-                        ui_event_dialog_pixel_clear_ok, NULL,
-                        ui_event_dialog_pixel_clear_cancel, NULL);
 }
 
 void self_check_bind_events(void)

@@ -78,7 +78,4 @@ void hidden_menu_page3_item2_item1(void);
 
 void hidden_all_menu(void);
 
-void show_menu_page3_item3_item1_item3(void);
-
-void hidden_menu_page3_item3_item1_item3(void);
 #endif //ZKSL_75_6LC_MENU_HANDLE_H
