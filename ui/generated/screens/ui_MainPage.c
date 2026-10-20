@@ -6,6 +6,9 @@
 #include "ui.h"
 #include "ui/business/app/ui_app.h"
 
+/* 坏点 / 热像素面板内各行的统一宽度（否则带箭头的 Threshold 行会比其他行宽）。 */
+#define BAD_PIXEL_ROW_WIDTH 260
+
 lv_obj_t * ui_main_page = NULL;
 lv_obj_t * ui_status_bar = NULL;
 lv_obj_t * ui_status_items = NULL;
@@ -176,6 +179,7 @@ lv_obj_t * ui_dialog_power_off = NULL;
 lv_obj_t * ui_snapshot_image = NULL;
 lv_obj_t * ui_bad_pixel_menu = NULL;
 lv_obj_t * ui_bad_pixel_repair_row = NULL;
+lv_obj_t * ui_hot_pixel_repair_row = NULL;
 lv_obj_t * ui_bad_pixel_menu_return = NULL;
 lv_obj_t * ui_bad_pixel_panel = NULL;
 lv_obj_t * ui_bad_pixel_count_row = NULL;
@@ -185,6 +189,12 @@ lv_obj_t * ui_bad_pixel_restore_row = NULL;
 lv_obj_t * ui_bad_pixel_save_row = NULL;
 lv_obj_t * ui_bad_pixel_return_row = NULL;
 lv_obj_t * ui_bad_pixel_repair_return = NULL;
+lv_obj_t * ui_hot_pixel_panel = NULL;
+lv_obj_t * ui_hot_pixel_correction_row = NULL;
+lv_obj_t * ui_hot_pixel_clear_row = NULL;
+lv_obj_t * ui_hot_pixel_restore_row = NULL;
+lv_obj_t * ui_hot_pixel_save_row = NULL;
+lv_obj_t * ui_hot_pixel_return_row = NULL;
 lv_obj_t * ui_dialog_compass_calib = NULL;
 lv_obj_t * ui_dialog_pixel_clear = NULL;
 lv_obj_t * ui_reticle_overlay_boxes[UI_MAX_DIVIDING_PLATES_NUM];
@@ -1535,6 +1545,12 @@ void ui_main_page_screen_init(void)
 
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_repair_row, UI_COMP_ROWITEM_LABEL), "Bad Pixel Repair");
 
+    ui_hot_pixel_repair_row = ui_rowitem_create(ui_bad_pixel_menu);
+    lv_obj_set_x(ui_hot_pixel_repair_row, 0);
+    lv_obj_set_y(ui_hot_pixel_repair_row, 0);
+
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_repair_row, UI_COMP_ROWITEM_LABEL), "Hot Pixel Repair");
+
     ui_bad_pixel_menu_return = ui_rowitem_create(ui_bad_pixel_menu);
     lv_obj_set_x(ui_bad_pixel_menu_return, 0);
     lv_obj_set_y(ui_bad_pixel_menu_return, 0);
@@ -1562,11 +1578,14 @@ void ui_main_page_screen_init(void)
     lv_obj_set_style_pad_row(ui_bad_pixel_panel, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_column(ui_bad_pixel_panel, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 
+    /* 面板内每行宽度保持一致（Threshold 行多了两个箭头图标，否则会更宽）。 */
     ui_bad_pixel_count_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
+    lv_obj_set_width(ui_bad_pixel_count_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L1), "Number");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_bad_pixel_threshold_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
+    lv_obj_set_width(ui_bad_pixel_threshold_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L1), "Threshold");
     lv_image_set_src(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1I2), IMAGES_PATH "left.png");
     /* 阈值初值依赖业务数据（g_app.bad_point.threshold），
@@ -1575,20 +1594,71 @@ void ui_main_page_screen_init(void)
     lv_image_set_src(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1I3), IMAGES_PATH "right.png");
 
     ui_bad_pixel_clear_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
+    lv_obj_set_width(ui_bad_pixel_clear_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L1), "Clear");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_bad_pixel_restore_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
+    lv_obj_set_width(ui_bad_pixel_restore_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L1), "Restore");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_bad_pixel_save_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
+    lv_obj_set_width(ui_bad_pixel_save_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_save_row, UI_COMP_MCITEM_MCP2P1L1), "Save");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_save_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_bad_pixel_return_row = ui_multi_choice_item_create(ui_bad_pixel_panel);
+    lv_obj_set_width(ui_bad_pixel_return_row, BAD_PIXEL_ROW_WIDTH);
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_return_row, UI_COMP_MCITEM_MCP2P1L1), "return");
     lv_label_set_text(ui_comp_get_child(ui_bad_pixel_return_row, UI_COMP_MCITEM_MCP2P1L2), "");
+
+    /* 热像素修复面板（第三层）：修正值 + Clear / Restore / Save / return */
+    ui_hot_pixel_panel = ui_panel_create(ui_main_page);
+    lv_obj_set_width(ui_hot_pixel_panel, LV_SIZE_CONTENT);
+    lv_obj_set_height(ui_hot_pixel_panel, LV_SIZE_CONTENT); /// 1
+    lv_obj_set_x(ui_hot_pixel_panel, 210);
+    lv_obj_set_y(ui_hot_pixel_panel, 130);
+    lv_obj_set_align(ui_hot_pixel_panel, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_hidden(ui_hot_pixel_panel, true); /// Flags
+    lv_obj_set_flex_flow(ui_hot_pixel_panel, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(ui_hot_pixel_panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_radius(ui_hot_pixel_panel, 8, LV_PART_MAIN | LV_STATE_DEFAULT);
+    ui_object_set_themeable_style_property(ui_hot_pixel_panel,
+                                           LV_PART_MAIN | LV_STATE_DEFAULT,
+                                           LV_STYLE_BG_COLOR,
+                                           _ui_theme_color_menubg);
+    ui_object_set_themeable_style_property(ui_hot_pixel_panel,
+                                           LV_PART_MAIN | LV_STATE_DEFAULT,
+                                           LV_STYLE_BG_OPA,
+                                           _ui_theme_alpha_menubg);
+    lv_obj_set_style_pad_row(ui_hot_pixel_panel, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_column(ui_hot_pixel_panel, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    ui_hot_pixel_correction_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
+    lv_obj_set_width(ui_hot_pixel_correction_row, BAD_PIXEL_ROW_WIDTH);
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_correction_row, UI_COMP_MCITEM_MCP2P1L1), "Correction");
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_correction_row, UI_COMP_MCITEM_MCP2P1L2), "0");
+
+    ui_hot_pixel_clear_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
+    lv_obj_set_width(ui_hot_pixel_clear_row, BAD_PIXEL_ROW_WIDTH);
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L1), "Clear");
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L2), "");
+
+    ui_hot_pixel_restore_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
+    lv_obj_set_width(ui_hot_pixel_restore_row, BAD_PIXEL_ROW_WIDTH);
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L1), "Restore");
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L2), "");
+
+    ui_hot_pixel_save_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
+    lv_obj_set_width(ui_hot_pixel_save_row, BAD_PIXEL_ROW_WIDTH);
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_save_row, UI_COMP_MCITEM_MCP2P1L1), "Save");
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_save_row, UI_COMP_MCITEM_MCP2P1L2), "");
+
+    ui_hot_pixel_return_row = ui_multi_choice_item_create(ui_hot_pixel_panel);
+    lv_obj_set_width(ui_hot_pixel_return_row, BAD_PIXEL_ROW_WIDTH);
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_return_row, UI_COMP_MCITEM_MCP2P1L1), "return");
+    lv_label_set_text(ui_comp_get_child(ui_hot_pixel_return_row, UI_COMP_MCITEM_MCP2P1L2), "");
 
     ui_dialog_compass_calib = ui_dialog_create(ui_main_page);
     lv_obj_set_x(ui_dialog_compass_calib, 390);
@@ -1798,6 +1868,7 @@ void ui_main_page_screen_destroy(void)
     ui_snapshot_image = NULL;
     ui_bad_pixel_menu = NULL;
     ui_bad_pixel_repair_row = NULL;
+    ui_hot_pixel_repair_row = NULL;
     ui_bad_pixel_menu_return = NULL;
     ui_bad_pixel_panel = NULL;
     ui_bad_pixel_count_row = NULL;
@@ -1807,6 +1878,12 @@ void ui_main_page_screen_destroy(void)
     ui_bad_pixel_save_row = NULL;
     ui_bad_pixel_return_row = NULL;
     ui_bad_pixel_repair_return = NULL;
+    ui_hot_pixel_panel = NULL;
+    ui_hot_pixel_correction_row = NULL;
+    ui_hot_pixel_clear_row = NULL;
+    ui_hot_pixel_restore_row = NULL;
+    ui_hot_pixel_save_row = NULL;
+    ui_hot_pixel_return_row = NULL;
     ui_dialog_compass_calib = NULL;
     ui_dialog_pixel_clear = NULL;
     for(int i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {

@@ -180,6 +180,16 @@ void ui_event_bad_pixel_save(lv_event_t * e);
 
 void ui_event_bad_pixel_return(lv_event_t * e);
 
+void ui_event_hot_pixel_open(lv_event_t * e);
+
+void ui_event_hot_pixel_clear(lv_event_t * e);
+
+void ui_event_hot_pixel_restore(lv_event_t * e);
+
+void ui_event_hot_pixel_save(lv_event_t * e);
+
+void ui_event_hot_pixel_return(lv_event_t * e);
+
 void ui_event_compass_start(lv_event_t * e);
 
 void ui_event_compass_cancel(lv_event_t * e);

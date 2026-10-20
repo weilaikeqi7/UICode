@@ -419,8 +419,16 @@ ROE_S32 UiIpcHandleNotificationMainDisplayStatus(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationInfraredHotPixelRepairCorrection(ROE_U8 * msgData)
 {
-    if(msgData == NULL) return ROE_FAILURE;
-    LV_LOG_USER("[INFRARED][NTF] hot pixel correction value received");
+    if(msgData == NULL || ui_hot_pixel_correction_row == NULL) return ROE_FAILURE;
+    UiNotificationInfraredHotPixelRepairCorrection * correction =
+        (UiNotificationInfraredHotPixelRepairCorrection *)msgData;
+    lv_obj_t * label = ui_comp_get_child(ui_hot_pixel_correction_row, UI_COMP_MCITEM_MCP2P1L2);
+    if(label == NULL) {
+        LV_LOG_WARN("[INFRARED][NTF] hot-pixel correction control is not initialized");
+        return ROE_FAILURE;
+    }
+    lv_label_set_text_fmt(label, "%u", (unsigned)correction->value);
+    LV_LOG_USER("[INFRARED][NTF] hot pixel correction value:%u", (unsigned)correction->value);
     return ROE_SUCCESS;
 }
 

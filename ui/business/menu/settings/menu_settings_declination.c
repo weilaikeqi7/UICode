@@ -7,6 +7,7 @@
 #include "ui_ipc_request_sender.h"
 #include "reticle_model.h"
 #include "menu_event_bind.h"
+#include "menu_layout.h"
 
 static UiRequestInfraredBadPixelOperate infrared_bad_pixel_operate;
 
@@ -549,25 +550,144 @@ void bad_pixel_bind_events(void)
 {
     lv_obj_t * objects[] = {
         ui_bad_pixel_repair_row,
+        ui_hot_pixel_repair_row,
         ui_bad_pixel_menu_return,
         ui_bad_pixel_threshold_row,
         ui_bad_pixel_clear_row,
         ui_bad_pixel_restore_row,
         ui_bad_pixel_save_row,
         ui_bad_pixel_return_row,
+        ui_hot_pixel_clear_row,
+        ui_hot_pixel_restore_row,
+        ui_hot_pixel_save_row,
+        ui_hot_pixel_return_row,
     };
     lv_event_cb_t handlers[] = {
         ui_event_bad_pixel_open,
+        ui_event_hot_pixel_open,
         ui_event_bad_pixel_menu_return,
         ui_event_bad_pixel_threshold,
         ui_event_bad_pixel_clear,
         ui_event_bad_pixel_restore,
         ui_event_bad_pixel_save,
         ui_event_bad_pixel_return,
+        ui_event_hot_pixel_clear,
+        ui_event_hot_pixel_restore,
+        ui_event_hot_pixel_save,
+        ui_event_hot_pixel_return,
     };
 
     for(uint32_t i = 0; i < sizeof(objects) / sizeof(objects[0]); i++) {
         if(objects[i] == NULL) continue;
         lv_obj_add_event_cb(objects[i], handlers[i], LV_EVENT_ALL, objects[i]);
+    }
+}
+
+/* ============================ 热像素修复（第三层） ============================ */
+
+static UiRequestInfraredHotPixelRepair s_hot_pixel_repair;
+
+/* 第二层：Hot Pixel Repair 行 -> 打开第三层面板 */
+void ui_event_hot_pixel_open(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+    lv_obj_t * obj = lv_event_get_user_data(e);
+
+    if(event_code == LV_EVENT_KEY) {
+        uint32_t key = lv_indev_get_key(lv_indev_active());
+
+        switch(key) {
+        case LV_KEY_UP:
+            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
+                lv_group_focus_next(keypad_group);
+            }
+            break;
+        case LV_KEY_DOWN:
+            if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
+                lv_group_focus_prev(keypad_group);
+            }
+            break;
+        case LV_KEY_ENTER:
+            lv_obj_set_hidden(ui_hot_pixel_panel, false);
+            {
+                lv_obj_t * objects[] = {
+                    ui_hot_pixel_correction_row, ui_hot_pixel_clear_row,
+                    ui_hot_pixel_restore_row, ui_hot_pixel_save_row, ui_hot_pixel_return_row,
+                };
+                ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+                ui_focus_group_focus(ui_hot_pixel_correction_row);
+            }
+            menu_layout_apply();
+            break;
+        case LV_KEY_ESC:
+            lv_obj_set_state(obj, LV_STATE_USER_1, false);
+            hidden_menu_page3_item3();
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+/* 第三层：Clear / Restore / Save 分别对应 opType 0/1/2 */
+static void hot_pixel_operate(lv_event_t * e, ROE_U8 op_type)
+{
+    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
+
+    uint32_t key = lv_indev_get_key(lv_indev_active());
+    switch(key) {
+    case LV_KEY_UP:
+        lv_group_focus_next(keypad_group);
+        break;
+    case LV_KEY_DOWN:
+        lv_group_focus_prev(keypad_group);
+        break;
+    case LV_KEY_ENTER:
+        s_hot_pixel_repair.opType = op_type;
+        UiIpcSendInfraredHotPixelRepairRequest(global_parameters.send_msg_queue_id, &s_hot_pixel_repair);
+        break;
+    case LV_KEY_ESC:
+        lv_obj_set_hidden(ui_hot_pixel_panel, true);
+        {
+            lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_hot_pixel_repair_row, ui_bad_pixel_menu_return};
+            ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+            ui_focus_group_focus(ui_hot_pixel_repair_row);
+        }
+        menu_layout_apply();
+        break;
+    default:
+        break;
+    }
+}
+
+void ui_event_hot_pixel_clear(lv_event_t * e)   { hot_pixel_operate(e, 0); }
+void ui_event_hot_pixel_restore(lv_event_t * e) { hot_pixel_operate(e, 1); }
+void ui_event_hot_pixel_save(lv_event_t * e)    { hot_pixel_operate(e, 2); }
+
+/* 第三层：return -> 回到第二层 */
+void ui_event_hot_pixel_return(lv_event_t * e)
+{
+    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
+
+    uint32_t key = lv_indev_get_key(lv_indev_active());
+    switch(key) {
+    case LV_KEY_UP:
+        lv_group_focus_next(keypad_group);
+        break;
+    case LV_KEY_DOWN:
+        lv_group_focus_prev(keypad_group);
+        break;
+    case LV_KEY_ENTER:
+    case LV_KEY_ESC:
+        lv_obj_set_hidden(ui_hot_pixel_panel, true);
+        {
+            lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_hot_pixel_repair_row, ui_bad_pixel_menu_return};
+            ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+            ui_focus_group_focus(ui_hot_pixel_repair_row);
+        }
+        menu_layout_apply();
+        break;
+    default:
+        break;
     }
 }

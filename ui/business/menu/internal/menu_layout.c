@@ -163,12 +163,15 @@ void menu_layout_apply(void)
         ui_menu_settings,          /* 设置 */
         ui_menu_reticle,           /* 分划板 */
         ui_bad_pixel_menu,         /* 坏点修复 */
-        ui_bad_pixel_panel,        /* 坏点修复面板 */
     };
     apply_layer(layer2, (uint8_t)(sizeof(layer2) / sizeof(layer2[0])), &cursor_right);
 
-    /* 第三层：分划板 - 距离。 */
-    lv_obj_t * const layer3[] = {ui_menu_distance};
+    /* 第三层：分划板 - 距离 / 坏点修复面板（同一时刻只显示一个）。 */
+    lv_obj_t * const layer3[] = {
+        ui_menu_distance,          /* 分划板 - 距离 */
+        ui_bad_pixel_panel,        /* 坏点修复 - 操作面板 */
+        ui_hot_pixel_panel,        /* 热像素修复 - 操作面板 */
+    };
     apply_layer(layer3, (uint8_t)(sizeof(layer3) / sizeof(layer3[0])), &cursor_right);
 
     /* 第四层：分划板 - 校准（显示时二、三层已隐藏，故紧跟一级）。 */
