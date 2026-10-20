@@ -174,6 +174,8 @@ void hidden_menu_page3_item3(void)
 {
     lv_obj_set_hidden(ui_bad_pixel_menu, true);
     lv_obj_set_hidden(ui_hot_pixel_panel, true);
+    lv_obj_set_state(ui_bad_pixel_repair_row, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_hot_pixel_repair_row, LV_STATE_USER_1, false);
     lv_obj_set_state(ui_rowdeadpixel, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {

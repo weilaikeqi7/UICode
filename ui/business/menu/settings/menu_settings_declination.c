@@ -608,6 +608,8 @@ void ui_event_hot_pixel_open(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
+            /* 进入第三层时标记本行为编辑态，与 Bad Pixel Repair 行保持一致 */
+            lv_obj_set_state(obj, LV_STATE_USER_1, true);
             lv_obj_set_hidden(ui_hot_pixel_panel, false);
             bad_pixel_unify_row_width();
             menu_layout_apply();

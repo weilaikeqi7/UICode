@@ -234,6 +234,7 @@ void hidden_menu_page3_item3_item1(void)
     lv_obj_set_hidden(ui_bad_pixel_panel, true);
     lv_obj_set_hidden(ui_bad_pixel_menu, false);
     lv_obj_set_state(ui_bad_pixel_repair_row, LV_STATE_USER_1, false);
+    lv_obj_set_state(ui_hot_pixel_repair_row, LV_STATE_USER_1, false);
 
     lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_hot_pixel_repair_row, ui_bad_pixel_menu_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
