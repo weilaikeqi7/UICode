@@ -610,6 +610,8 @@ void ui_event_hot_pixel_open(lv_event_t * e)
         case LV_KEY_ENTER:
             lv_obj_set_hidden(ui_hot_pixel_panel, false);
             bad_pixel_unify_row_width();
+            menu_layout_apply();
+            /* 布局完成后再设焦点，否则控件尚未参与布局会导致焦点丢失 */
             {
                 lv_obj_t * objects[] = {
                     ui_hot_pixel_correction_row, ui_hot_pixel_clear_row,
@@ -618,7 +620,6 @@ void ui_event_hot_pixel_open(lv_event_t * e)
                 ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
                 ui_focus_group_focus(ui_hot_pixel_correction_row);
             }
-            menu_layout_apply();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
@@ -628,6 +629,19 @@ void ui_event_hot_pixel_open(lv_event_t * e)
             break;
         }
     }
+}
+
+/* 从第三层（热像素面板）返回第二层，并恢复焦点 */
+static void hot_pixel_back_to_menu(void)
+{
+    lv_obj_set_hidden(ui_hot_pixel_panel, true);
+    lv_obj_set_hidden(ui_bad_pixel_menu, false);
+    lv_obj_set_state(ui_hot_pixel_repair_row, LV_STATE_USER_1, false);
+
+    lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_hot_pixel_repair_row, ui_bad_pixel_menu_return};
+    ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    ui_focus_group_focus(ui_hot_pixel_repair_row);
+    menu_layout_apply();
 }
 
 /* 第三层：Clear / Restore / Save 分别对应 opType 0/1/2 */
@@ -648,13 +662,7 @@ static void hot_pixel_operate(lv_event_t * e, ROE_U8 op_type)
         UiIpcSendInfraredHotPixelRepairRequest(global_parameters.send_msg_queue_id, &s_hot_pixel_repair);
         break;
     case LV_KEY_ESC:
-        lv_obj_set_hidden(ui_hot_pixel_panel, true);
-        {
-            lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_hot_pixel_repair_row, ui_bad_pixel_menu_return};
-            ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-            ui_focus_group_focus(ui_hot_pixel_repair_row);
-        }
-        menu_layout_apply();
+        hot_pixel_back_to_menu();
         break;
     default:
         break;
@@ -680,13 +688,7 @@ void ui_event_hot_pixel_return(lv_event_t * e)
         break;
     case LV_KEY_ENTER:
     case LV_KEY_ESC:
-        lv_obj_set_hidden(ui_hot_pixel_panel, true);
-        {
-            lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_hot_pixel_repair_row, ui_bad_pixel_menu_return};
-            ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-            ui_focus_group_focus(ui_hot_pixel_repair_row);
-        }
-        menu_layout_apply();
+        hot_pixel_back_to_menu();
         break;
     default:
         break;

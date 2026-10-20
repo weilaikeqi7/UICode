@@ -212,29 +212,32 @@ void show_menu_page3_item3_item1(void)
     lv_obj_set_hidden(ui_bad_pixel_panel, false);
     bad_pixel_unify_row_width();
 
+    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L2),
+                          "%u",
+                          g_app.bad_point.threshold);
+    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L2), "%u", g_app.bad_point.bpnum);
+
+    /* 布局完成后再设焦点，避免控件尚未参与布局导致焦点丢失 */
+    menu_layout_apply();
+
     lv_obj_t * objects[] = {
         ui_bad_pixel_threshold_row, ui_bad_pixel_clear_row, ui_bad_pixel_restore_row,
         ui_bad_pixel_save_row, ui_bad_pixel_return_row,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L2),
-                          "%u",
-                          g_app.bad_point.threshold);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L2), "%u", g_app.bad_point.bpnum);
-    menu_layout_apply();
+    ui_focus_group_focus(ui_bad_pixel_threshold_row);
 }
 
 void hidden_menu_page3_item3_item1(void)
 {
+    /* 第三层 -> 第二层（Bad Pixel Repair / Hot Pixel Repair / Return） */
     lv_obj_set_hidden(ui_bad_pixel_panel, true);
-    lv_obj_set_state(ui_rowdeadpixel, LV_STATE_USER_1, false);
+    lv_obj_set_hidden(ui_bad_pixel_menu, false);
+    lv_obj_set_state(ui_bad_pixel_repair_row, LV_STATE_USER_1, false);
 
-    lv_obj_t * objects[] = {
-        ui_rowstandby, ui_rowcompasscalibration, ui_rowdeadpixel,
-        ui_rowstatusbar, ui_rowdeletefile, ui_rowsetting,
-    };
+    lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_hot_pixel_repair_row, ui_bad_pixel_menu_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(ui_rowdeadpixel);
+    ui_focus_group_focus(ui_bad_pixel_repair_row);
     menu_layout_apply();
 }
 
