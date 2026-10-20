@@ -126,18 +126,28 @@ void menu_layout_apply(void)
     /* 一级标题：脱离菜单宽度约束，独立挂在 ui_main_page 下。 */
     reparent_title(ui_menu_page1, MENU_L1_X, MENU_TOP_Y + 15);
 
+    /*
+     * 横滚角条与一级菜单同处 x=20，菜单打开时必然重叠。
+     * 这里统一按「菜单是否打开」管理，不依赖调用方是否判断过 tilt：
+     *   - 菜单打开：强制隐藏
+     *   - 菜单关闭：按 tilt 状态恢复
+     * 关闭菜单的路径有多条（hidden_menu_pageN / hidden_all_menu 等），
+     * 集中在这里处理可避免遗漏。
+     */
+    bool menu_open = !lv_obj_is_hidden(ui_menu_page1_window1) ||
+                     !lv_obj_is_hidden(ui_menu_page1_window2) ||
+                     !lv_obj_is_hidden(ui_menu_page1_window3);
+    if(menu_open) {
+        lv_obj_set_hidden(ui_attitude_roll, true);
+    } else if(g_app.video.tilt == ON) {
+        lv_obj_set_hidden(ui_attitude_roll, false);
+    }
+
     /* 未显示一级菜单时不必排布右侧各层，但仍需同步标题显隐。 */
     if(lv_obj_is_hidden(ui_menu_page1)) {
         sync_all_title_visibility();
         return;
     }
-
-    /*
-     * 菜单打开时，横滚角条（x=20，与一级菜单同位置）会与其重叠，
-     * 这里统一隐藏，不依赖调用方是否判断过 tilt 状态。
-     * 菜单关闭后由 hidden_menu_pageN() 按 tilt 状态恢复。
-     */
-    lv_obj_set_hidden(ui_attitude_roll, true);
 
     /* 先整体刷新一次：部分容器宽度是 LV_SIZE_CONTENT，需要布局后才能取到真实宽度。 */
     lv_obj_update_layout(ui_main_page);

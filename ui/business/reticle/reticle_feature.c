@@ -1,6 +1,7 @@
 // reticle_feature.c
 // 分划板主流程：分页、焦点、菜单显示/隐藏、协议请求发送
 #include "reticle_feature_internal.h"
+#include "menu_layout.h"
 #include "ui_focus_manager.h"
 
 /* ===================== 状态/dirty ===================== */
@@ -254,6 +255,7 @@ void hide_all_submenus(void)
     lv_obj_set_hidden(ui_menu_reticle, true);
     lv_obj_set_hidden(ui_menu_distance, true);
     lv_obj_set_hidden(ui_menu_calibration, true);
+    menu_layout_apply();
 }
 
 void focus_page2_main_only(void)

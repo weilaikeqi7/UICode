@@ -2,6 +2,7 @@
 // 分划板三级 / 四级菜单事件处理
 
 #include "reticle_feature_internal.h"
+#include "menu_layout.h"
 
 void ev_level3(lv_event_t * e)
 {
@@ -41,6 +42,7 @@ void ev_level3(lv_event_t * e)
         clear_reticle_edit_states();
         lv_obj_set_hidden(ui_menu_distance, true);
         lv_obj_set_hidden(ui_menu_calibration, true);
+        menu_layout_apply();
         // 退出距离编辑：清除距离条目 USER_1（若为优先距离则保留 USER_2）
         set_selected_distance_editing(false);
         focus_level2_reticle();
@@ -104,6 +106,7 @@ void ev_level3(lv_event_t * e)
 
         lv_obj_set_hidden(ui_menu_distance, true);
         lv_obj_set_hidden(ui_menu_calibration, true);
+        menu_layout_apply();
         set_selected_distance_editing(false);
         focus_level2_reticle();
         return;
@@ -160,11 +163,12 @@ void ev_level4(lv_event_t * e)
 
         /* 退出四级：恢复前面三个菜单可见 */
         lv_obj_set_hidden(ui_menu_page1_window2, false);
-        lv_obj_set_hidden(ui_menu_page1_title, false);
         lv_obj_set_hidden(ui_menu_reticle, false);
         lv_obj_set_hidden(ui_menu_distance, false);
         if(g_app.video.tilt == ON)
             lv_obj_set_hidden(ui_attitude_roll, true);
+        /* 先重排，再让标题显隐跟随容器状态 */
+        menu_layout_apply();
         focus_level3_distance();
         set_selected_distance_editing(true);
         ui_focus_group_focus(ui_distance_row_calibration);

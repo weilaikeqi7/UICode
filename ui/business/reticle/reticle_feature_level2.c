@@ -2,6 +2,7 @@
 // 分划板二级菜单事件处理
 
 #include "reticle_feature_internal.h"
+#include "menu_layout.h"
 
 uint8_t s_modify_old_idx = 0;
 
@@ -85,6 +86,7 @@ void on_modify_ok(int value, void * user)
 
     lv_obj_set_hidden(ui_menu_distance, true);
     lv_obj_set_hidden(ui_menu_calibration, true);
+    menu_layout_apply();
     set_selected_distance_editing(false);
     focus_level2_reticle();
 }
