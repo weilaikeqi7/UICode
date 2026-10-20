@@ -35,11 +35,11 @@ void ui_event_lrf_return(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item1();
+            menu_hide_lrf_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item1();
+            menu_hide_lrf_submenu();
             break;
         default:
             break;
@@ -71,13 +71,13 @@ void ui_event_image_mode_white_hot(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             infrared_pseudo_color.mode = 0;
             UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         default:
             break;
@@ -110,13 +110,13 @@ void ui_event_image_mode_black_hot(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             infrared_pseudo_color.mode = 1;
             UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         default:
             break;
@@ -149,13 +149,13 @@ void ui_event_image_mode_iron_red(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             infrared_pseudo_color.mode = 2;
             UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         default:
             break;
@@ -188,13 +188,13 @@ void ui_event_image_mode_desert_yellow(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             infrared_pseudo_color.mode = 3;
             UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         default:
             break;
@@ -227,13 +227,13 @@ void ui_event_image_mode_green_hot(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             infrared_pseudo_color.mode = 4;
             UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         default:
             break;
@@ -266,13 +266,13 @@ void ui_event_image_mode_red_hot(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             infrared_pseudo_color.mode = 5;
             UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         default:
             break;
@@ -305,13 +305,13 @@ void ui_event_image_mode_highlight(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             infrared_pseudo_color.mode = 6;
             UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         default:
             break;
@@ -344,13 +344,13 @@ void ui_event_image_mode_outline(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             infrared_pseudo_color.mode = 7;
             UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &infrared_pseudo_color);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         default:
             break;
@@ -383,11 +383,11 @@ void ui_event_image_mode_return(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item2();
+            menu_hide_image_mode_submenu();
             break;
         default:
             break;

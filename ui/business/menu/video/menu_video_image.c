@@ -30,11 +30,11 @@ void ui_event_top_row_image_mode(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page1_item2();
+            menu_show_image_mode_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1();
+            menu_hide_top_page1();
             break;
         default:
             break;
@@ -80,7 +80,7 @@ void ui_event_lrf_switch(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item1();
+            menu_hide_lrf_submenu();
             break;
         default:
             break;
@@ -129,7 +129,7 @@ void ui_event_lrf_single_measure(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item1();
+            menu_hide_lrf_submenu();
             break;
         default:
             break;
@@ -197,7 +197,7 @@ void ui_event_lrf_continuous_measure(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item1();
+            menu_hide_lrf_submenu();
             break;
         default:
             break;

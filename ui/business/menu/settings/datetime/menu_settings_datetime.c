@@ -86,7 +86,7 @@ void ui_event_date_year(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item1();
+            menu_hide_date_editor();
             break;
         default:
             break;
@@ -145,7 +145,7 @@ void ui_event_date_month(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item1();
+            menu_hide_date_editor();
             break;
         default:
             break;
@@ -198,7 +198,7 @@ void ui_event_date_day(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item1();
+            menu_hide_date_editor();
             break;
         default:
             break;
@@ -232,11 +232,11 @@ void ui_event_date_confirm(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             set_system();
-            hidden_menu_page3_item6_item1();
+            menu_hide_date_editor();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item1();
+            menu_hide_date_editor();
             break;
         default:
             break;
@@ -287,7 +287,7 @@ void ui_event_time_hour(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item2();
+            menu_hide_time_editor();
             break;
         default:
             break;
@@ -338,7 +338,7 @@ void ui_event_time_minute(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item2();
+            menu_hide_time_editor();
             break;
         default:
             break;
@@ -372,11 +372,11 @@ void ui_event_time_confirm(lv_event_t * e)
             break;
         case LV_KEY_ENTER:
             set_system();
-            hidden_menu_page3_item6_item2();
+            menu_hide_time_editor();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item2();
+            menu_hide_time_editor();
             break;
         default:
             break;

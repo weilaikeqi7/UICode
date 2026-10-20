@@ -131,7 +131,7 @@ void menu_layout_apply(void)
      * 这里统一按「菜单是否打开」管理，不依赖调用方是否判断过 tilt：
      *   - 菜单打开：强制隐藏
      *   - 菜单关闭：按 tilt 状态恢复
-     * 关闭菜单的路径有多条（hidden_menu_pageN / hidden_all_menu 等），
+     * 关闭菜单的路径有多条（menu_hide_top_pageN / menu_hide_all 等），
      * 集中在这里处理可避免遗漏。
      */
     bool menu_open = !lv_obj_is_hidden(ui_menu_page1_window1) ||

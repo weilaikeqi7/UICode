@@ -11,27 +11,32 @@
 #include "ui_focus_manager.h"
 #include "menu_builder.h"
 
-void show_menu_page1(void)
+/* 顶层菜单三页共用同一套显隐逻辑，仅页序号不同。 */
+static void top_page_show(uint8_t page_idx)
 {
-    menu_top_show_page(0);
+    menu_top_show_page(page_idx);
     lv_obj_set_hidden(ui_menu_page1_title, false);
-    /* 菜单打开时一律隐藏横滚条：它会与菜单区域重叠。
+    /* 菜单打开时一律隐藏横滚条：它与菜单区域重叠。
      * 不依赖 tilt 状态，避免状态不同步时残留。 */
     lv_obj_set_hidden(ui_attitude_roll, true);
     menu_layout_apply();
 }
 
-void hidden_menu_page1(void)
+static void top_page_hide(void)
 {
     menu_top_hide();
     lv_obj_set_hidden(ui_menu_page1_title, true);
-    if(g_app.video.tilt == ON)
+    if(g_app.video.tilt == ON) {
         lv_obj_set_hidden(ui_attitude_roll, false);
+    }
     UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
     menu_layout_apply();
 }
 
-void show_menu_page1_item1(void)
+void menu_show_top_page1(void) { top_page_show(0); }
+void menu_hide_top_page1(void) { top_page_hide(); }
+
+void menu_show_lrf_submenu(void)
 {
     lv_obj_set_hidden(ui_menu_page2, false);
 
@@ -40,7 +45,7 @@ void show_menu_page1_item1(void)
     menu_layout_apply();
 }
 
-void hidden_menu_page1_item1(void)
+void menu_hide_lrf_submenu(void)
 {
     lv_obj_set_hidden(ui_menu_page2, true);
     lv_obj_set_state(ui_rowlrf, LV_STATE_USER_1, false);
@@ -53,7 +58,7 @@ void hidden_menu_page1_item1(void)
     menu_layout_apply();
 }
 
-void show_menu_page1_item2(void)
+void menu_show_image_mode_submenu(void)
 {
     lv_obj_set_hidden(ui_submenu_image_mode, false);
 
@@ -65,7 +70,7 @@ void show_menu_page1_item2(void)
     menu_layout_apply();
 }
 
-void hidden_menu_page1_item2(void)
+void menu_hide_image_mode_submenu(void)
 {
     lv_obj_set_hidden(ui_submenu_image_mode, true);
     lv_obj_set_state(ui_rowimagemode, LV_STATE_USER_1, false);
@@ -80,43 +85,10 @@ void hidden_menu_page1_item2(void)
     menu_layout_apply();
 }
 
-void show_menu_page2(void)
-{
-    menu_top_show_page(1);
-    lv_obj_set_hidden(ui_menu_page1_title, false);
-    lv_obj_set_hidden(ui_attitude_roll, true);
-    menu_layout_apply();
-}
+void menu_hide_top_page2(void) { top_page_hide(); }
+void menu_hide_top_page3(void) { top_page_hide(); }
 
-void hidden_menu_page2(void)
-{
-    menu_top_hide();
-    lv_obj_set_hidden(ui_menu_page1_title, true);
-    if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_attitude_roll, false);
-    UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
-    menu_layout_apply();
-}
-
-void show_menu_page3(void)
-{
-    menu_top_show_page(2);
-    lv_obj_set_hidden(ui_menu_page1_title, false);
-    lv_obj_set_hidden(ui_attitude_roll, true);
-    menu_layout_apply();
-}
-
-void hidden_menu_page3(void)
-{
-    menu_top_hide();
-    lv_obj_set_hidden(ui_menu_page1_title, true);
-    if(g_app.video.tilt == ON)
-        lv_obj_set_hidden(ui_attitude_roll, false);
-    UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
-    menu_layout_apply();
-}
-
-void show_menu_page3_item1(void)
+void menu_show_standby_submenu(void)
 {
     lv_obj_set_hidden(ui_submenu_standby, false);
 
@@ -125,7 +97,7 @@ void show_menu_page3_item1(void)
     menu_layout_apply();
 }
 
-void hidden_menu_page3_item1(void)
+void menu_hide_standby_submenu(void)
 {
     lv_obj_set_hidden(ui_submenu_standby, true);
     lv_obj_set_state(ui_rowstandby, LV_STATE_USER_1, false);
@@ -138,7 +110,7 @@ void hidden_menu_page3_item1(void)
     menu_layout_apply();
 }
 
-void show_menu_page3_item2(void)
+void menu_show_compass_submenu(void)
 {
     lv_obj_set_hidden(ui_submenu_compass_calib, false);
 
@@ -147,7 +119,7 @@ void show_menu_page3_item2(void)
     menu_layout_apply();
 }
 
-void hidden_menu_page3_item2(void)
+void menu_hide_compass_submenu(void)
 {
     lv_obj_set_hidden(ui_submenu_compass_calib, true);
     lv_obj_set_state(ui_rowcompasscalibration, LV_STATE_USER_1, false);
@@ -161,7 +133,7 @@ void hidden_menu_page3_item2(void)
     menu_layout_apply();
 }
 
-void show_menu_page3_item3(void)
+void menu_show_bad_pixel_submenu(void)
 {
     lv_obj_set_hidden(ui_bad_pixel_menu, false);
 
@@ -170,7 +142,7 @@ void show_menu_page3_item3(void)
     menu_layout_apply();
 }
 
-void hidden_menu_page3_item3(void)
+void menu_hide_bad_pixel_submenu(void)
 {
     lv_obj_set_hidden(ui_bad_pixel_menu, true);
     lv_obj_set_hidden(ui_hot_pixel_panel, true);
@@ -187,7 +159,7 @@ void hidden_menu_page3_item3(void)
     menu_layout_apply();
 }
 
-void hidden_all_menu(void)
+void menu_hide_all(void)
 {
     if(g_app.video.tilt == ON)
         lv_obj_set_hidden(ui_attitude_roll, false);

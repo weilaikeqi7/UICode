@@ -47,7 +47,7 @@ set(UI_FOUNDATION_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/lv_port_indev.c
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/popup_stack.c
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/timer_handle.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/foundation/ui_attitude_scale.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/display/ui_attitude_scale.c
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/ui_focus_manager.c
 )
 
@@ -119,18 +119,18 @@ else()
 endif()
 
 set(UI_MENU_MODEL_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_pages.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_builder.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_subpages.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/menu_subuilder.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal/menu_layout.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model/menu_pages.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/builder/menu_builder.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model/menu_subpages.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/builder/menu_subuilder.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/layout/menu_layout.c
 )
 
 set(UI_MENU_NAVIGATION_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_event_registry.c
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_main_rows.c
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_visibility.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_page3_visibility.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_dialogs_visibility.c
 )
 
 set(UI_MENU_VIDEO_SOURCES
@@ -144,10 +144,10 @@ set(UI_MENU_VIDEO_SOURCES
 set(UI_MENU_SETTINGS_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/menu_settings_user.c
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/menu_settings_user_events.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/menu_settings_datetime.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/menu_settings_declination.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/menu_settings_declination_digits.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/menu_settings_declination_editor.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/datetime/menu_settings_datetime.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/declination/menu_settings_declination.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/declination/menu_settings_declination_digits.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/declination/menu_settings_declination_editor.c
 )
 
 set(UI_MENU_DIALOG_SOURCES
@@ -163,6 +163,7 @@ set(UI_MENU_SOURCES
 )
 
 set(UI_PLAYBACK_CORE_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/display
         ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_controller.c
         ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_navigation.c
 )
@@ -203,7 +204,7 @@ set(UI_FOUNDATION_HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/roeTypes.h
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/timer_handle.h
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/types.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/foundation/ui_attitude_scale.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/display/ui_attitude_scale.h
         ${CMAKE_CURRENT_SOURCE_DIR}/foundation/ui_focus_manager.h
 )
 
@@ -296,9 +297,13 @@ set(UI_RUNTIME_HEADERS
 set(UI_MENU_HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_event_registry.h
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/menu_visibility.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal/menu_event_internal.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/events/menu_event_internal.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/events/menu_event_bind.h
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal/menu_user_settings_internal.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal/menu_layout.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/layout/menu_layout.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model/menu_model.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model/menu_submodel.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/builder/menu_builder.h
 )
 
 set(UI_PLAYBACK_HEADERS
@@ -353,11 +358,17 @@ target_include_directories(ui_app
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/responses
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/builder
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/video
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/declination
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/datetime
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/dialogs
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/layout
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/events
         ${CMAKE_CURRENT_SOURCE_DIR}/business/playback
         ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle
         ${PROJECT_SOURCE_DIR}

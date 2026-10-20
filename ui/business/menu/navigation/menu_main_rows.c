@@ -27,11 +27,11 @@ void ui_event_top_row_lrf(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page1_item1();
+            menu_show_lrf_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1();
+            menu_hide_top_page1();
             break;
         default:
             break;
@@ -64,7 +64,7 @@ void ui_event_top_row_reticle(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page2();
+            menu_hide_top_page2();
         default:
             break;
         }
@@ -109,7 +109,7 @@ void ui_event_top_row_ballistic(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page2();
+            menu_hide_top_page2();
             break;
         default:
             break;
@@ -136,11 +136,11 @@ void ui_event_top_row_standby(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item1();
+            menu_show_standby_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3();
+            menu_hide_top_page3();
             break;
         default:
             break;

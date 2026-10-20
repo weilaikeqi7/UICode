@@ -36,11 +36,11 @@ void ui_event_standby_return(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item1();
+            menu_hide_standby_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item1();
+            menu_hide_standby_submenu();
             break;
         default:
             break;
@@ -78,11 +78,11 @@ void ui_event_compass_calib_start(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item2_item1();
+            menu_show_compass_calib_dialog();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item2();
+            menu_hide_compass_submenu();
             break;
         default:
             break;
@@ -120,11 +120,11 @@ void ui_event_compass_calib_declination(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item2_item2();
+            menu_show_declination_editor();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item2();
+            menu_hide_compass_submenu();
             break;
         default:
             break;
@@ -157,11 +157,11 @@ void ui_event_compass_calib_return(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item2();
+            menu_hide_compass_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item2();
+            menu_hide_compass_submenu();
             break;
         default:
             break;
@@ -199,11 +199,11 @@ void ui_event_bad_pixel_open(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item3_item1();
+            menu_show_bad_pixel_panel();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item3();
+            menu_hide_bad_pixel_submenu();
             break;
         default:
             break;
@@ -236,11 +236,11 @@ void ui_event_bad_pixel_menu_return(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item3();
+            menu_hide_bad_pixel_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item3();
+            menu_hide_bad_pixel_submenu();
             break;
         default:
             break;
@@ -302,7 +302,7 @@ void ui_event_bad_pixel_threshold(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item3_item1();
+            menu_hide_bad_pixel_panel();
             break;
         default:
             break;
@@ -340,7 +340,7 @@ void ui_event_bad_pixel_clear(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item3_item1();
+            menu_hide_bad_pixel_panel();
             break;
         default:
             break;
@@ -367,7 +367,7 @@ void ui_event_bad_pixel_restore(lv_event_t * e)
             UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &infrared_bad_pixel_operate);
             break;
         case LV_KEY_ESC:
-            hidden_menu_page3_item3_item1();
+            menu_hide_bad_pixel_panel();
             break;
         default:
             break;
@@ -395,7 +395,7 @@ void ui_event_bad_pixel_save(lv_event_t * e)
             UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &infrared_bad_pixel_operate);
             break;
         case LV_KEY_ESC:
-            hidden_menu_page3_item3_item1();
+            menu_hide_bad_pixel_panel();
             break;
         default:
             break;
@@ -428,11 +428,11 @@ void ui_event_bad_pixel_return(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item3_item1();
+            menu_hide_bad_pixel_panel();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item3_item1();
+            menu_hide_bad_pixel_panel();
             break;
         default:
             break;
@@ -489,11 +489,11 @@ void ui_event_compass_start(lv_event_t * e)
                                   "Start");
                 lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
                                   "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
-                hidden_menu_page3_item2_item1();
+                menu_hide_compass_calib_dialog();
             }
             break;
         case LV_KEY_ESC:
-            hidden_menu_page3_item2_item1();
+            menu_hide_compass_calib_dialog();
             break;
         default:
             break;
@@ -530,13 +530,13 @@ void ui_event_compass_cancel(lv_event_t * e)
                               "Start");
             lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
                               "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
-            hidden_menu_page3_item2_item1();
+            menu_hide_compass_calib_dialog();
             state1 = 0;
             state2 = 0;
             break;
         }
         case LV_KEY_ESC:
-            hidden_menu_page3_item2_item1();
+            menu_hide_compass_calib_dialog();
             break;
         default:
             break;
@@ -627,7 +627,7 @@ void ui_event_hot_pixel_open(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item3();
+            menu_hide_bad_pixel_submenu();
             break;
         default:
             break;

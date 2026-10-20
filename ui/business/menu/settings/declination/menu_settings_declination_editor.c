@@ -34,7 +34,7 @@ void ui_event_number_input_ok(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item2_item2();
+            menu_hide_declination_editor();
             int integer = UI_STATE_DECLINATION.deg_hundreds * 100 + UI_STATE_DECLINATION.deg_tens * 10 + UI_STATE_DECLINATION.deg_ones;
             int frac = UI_STATE_DECLINATION.frac_tenths * 10 + UI_STATE_DECLINATION.frac_hundredths;
             float value = (float)integer + (float)frac / 100.0f;
@@ -51,7 +51,7 @@ void ui_event_number_input_ok(lv_event_t * e)
             UiIpcSendSaveCompassConfigRequest(global_parameters.send_msg_queue_id);
             break;
         case LV_KEY_ESC:
-            hidden_menu_page3_item2_item2();
+            menu_hide_declination_editor();
             restore_declination();
             break;
         default:
@@ -85,11 +85,11 @@ void ui_event_number_input_cancel(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item2_item2();
+            menu_hide_declination_editor();
             restore_declination();
             break;
         case LV_KEY_ESC:
-            hidden_menu_page3_item2_item2();
+            menu_hide_declination_editor();
             restore_declination();
             break;
         default:
@@ -127,11 +127,11 @@ void ui_event_settings_date(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item6_item1();
+            menu_show_date_editor();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6();
+            menu_hide_settings_submenu();
             break;
         default:
             break;
@@ -168,11 +168,11 @@ void ui_event_settings_time(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item6_item2();
+            menu_show_time_editor();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6();
+            menu_hide_settings_submenu();
             break;
         default:
             break;
@@ -225,7 +225,7 @@ void ui_event_settings_language(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6();
+            menu_hide_settings_submenu();
             break;
         default:
             break;
@@ -262,11 +262,11 @@ void ui_event_settings_factory_reset(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item6_item4();
+            menu_show_factory_reset_dialog();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6();
+            menu_hide_settings_submenu();
             break;
         default:
             break;
@@ -308,7 +308,7 @@ void ui_event_settings_system_info(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6();
+            menu_hide_settings_submenu();
             break;
         default:
             break;
@@ -345,11 +345,11 @@ void ui_event_settings_format_sd(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item6_item6();
+            menu_show_format_sd_dialog();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6();
+            menu_hide_settings_submenu();
             break;
         default:
             break;

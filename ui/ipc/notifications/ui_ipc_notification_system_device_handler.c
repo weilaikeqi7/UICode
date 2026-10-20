@@ -215,10 +215,10 @@ ROE_S32 UiIpcHandleNotificationMainMenuOperate(ROE_U8 * msgData)
         if(menu->option == 0) {
             g_my_keypad_btn_points[3] = 1;
         } else if(menu->option == 1) {
-            hidden_all_menu();
+            menu_hide_all();
         }
     } else if(menu->action == 1) {
-        show_menu_page1();
+        menu_show_top_page1();
     }
     return ROE_SUCCESS;
 }

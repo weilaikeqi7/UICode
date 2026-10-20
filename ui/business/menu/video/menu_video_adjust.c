@@ -60,7 +60,7 @@ void ui_event_top_row_brightness(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1();
+            menu_hide_top_page1();
             break;
         default:
             break;
@@ -117,7 +117,7 @@ void ui_event_top_row_contrast(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1();
+            menu_hide_top_page1();
             break;
         default:
             break;
@@ -174,7 +174,7 @@ void ui_event_top_row_sharpness(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1();
+            menu_hide_top_page1();
             break;
         default:
             break;
@@ -206,7 +206,7 @@ void ui_event_top_row_extend(lv_event_t * e)
         }
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1();
+            menu_hide_top_page1();
             break;
         default:
             break;
@@ -246,7 +246,7 @@ void ui_event_top_row_pip(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1();
+            menu_hide_top_page1();
             break;
         default:
             break;

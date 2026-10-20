@@ -29,7 +29,7 @@ extern "C" {
 #include "ui/foundation/timer_handle.h"
 #include "ui/foundation/types.h"
 #include <time.h>
-#include "ui/foundation/ui_attitude_scale.h"
+#include "ui/business/display/ui_attitude_scale.h"
 #include "ui/ipc/protocol/ui_ipc_protocol.h"
 #include "ui/ipc/protocol/ui_ipc_message.h"
 #include "ui/foundation/popup_stack.h"

@@ -55,7 +55,7 @@ void ui_event_lrf_unit(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page1_item1();
+            menu_hide_lrf_submenu();
             break;
         default:
             break;
@@ -84,7 +84,7 @@ void ui_event_top_row_microphone(lv_event_t * e)
         }
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page2();
+            menu_hide_top_page2();
             break;
         default:
             break;
@@ -113,7 +113,7 @@ void ui_event_top_row_rav(lv_event_t * e)
         }
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page2();
+            menu_hide_top_page2();
             break;
         default:
             break;
@@ -153,7 +153,7 @@ void ui_event_standby_switch(lv_event_t * e)
         }
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item1();
+            menu_hide_standby_submenu();
             break;
         default:
             break;
@@ -233,7 +233,7 @@ void ui_event_standby_time(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item1();
+            menu_hide_standby_submenu();
             break;
         default:
             break;

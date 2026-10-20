@@ -96,7 +96,7 @@ static void handle_declination_digit_event(lv_event_t * event,
         break;
     case LV_KEY_ESC:
         lv_obj_set_state(edit_target, LV_STATE_USER_1, false);
-        hidden_menu_page3_item2_item2();
+        menu_hide_declination_editor();
         restore_declination();
         break;
     default:

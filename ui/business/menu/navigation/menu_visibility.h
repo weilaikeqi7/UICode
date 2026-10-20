@@ -8,74 +8,70 @@
 #include "ui/foundation/types.h"
 #include "ui.h"
 
-void show_menu_page1(void);
+void menu_show_top_page1(void);
 
-void hidden_menu_page1(void);
+void menu_hide_top_page1(void);
 
-void show_menu_page1_item1(void);
+void menu_show_lrf_submenu(void);
 
-void hidden_menu_page1_item1(void);
+void menu_hide_lrf_submenu(void);
 
-void show_menu_page1_item2(void);
+void menu_show_image_mode_submenu(void);
 
-void hidden_menu_page1_item2(void);
+void menu_hide_image_mode_submenu(void);
 
-void show_menu_page2(void);
+void menu_hide_top_page2(void);
 
-void hidden_menu_page2(void);
+void menu_hide_top_page3(void);
 
-void show_menu_page3(void);
+void menu_show_standby_submenu(void);
 
-void hidden_menu_page3(void);
+void menu_hide_standby_submenu(void);
 
-void show_menu_page3_item1(void);
+void menu_show_compass_submenu(void);
 
-void hidden_menu_page3_item1(void);
+void menu_hide_compass_submenu(void);
 
-void show_menu_page3_item2(void);
+void menu_show_declination_editor(void);
 
-void hidden_menu_page3_item2(void);
+void menu_hide_declination_editor(void);
 
-void show_menu_page3_item2_item2(void);
+void menu_show_settings_submenu(void);
 
-void hidden_menu_page3_item2_item2(void);
+void menu_hide_settings_submenu(void);
 
-void show_menu_page3_item6(void);
+void menu_show_date_editor(void);
 
-void hidden_menu_page3_item6(void);
+void menu_hide_date_editor(void);
 
-void show_menu_page3_item6_item1(void);
+void menu_show_time_editor(void);
 
-void hidden_menu_page3_item6_item1(void);
+void menu_hide_time_editor(void);
 
-void show_menu_page3_item6_item2(void);
+void menu_show_factory_reset_dialog(void);
 
-void hidden_menu_page3_item6_item2(void);
+void menu_hide_factory_reset_dialog(void);
 
-void show_menu_page3_item6_item4(void);
+void menu_show_info_dialog(void);
 
-void hidden_menu_page3_item6_item4(void);
+void menu_hide_info_dialog(void);
 
-void show_menu_page3_item6_item5(void);
+void menu_show_format_sd_dialog(void);
 
-void hidden_menu_page3_item6_item5(void);
+void menu_hide_format_sd_dialog(void);
 
-void show_menu_page3_item6_item6(void);
+void menu_show_bad_pixel_submenu(void);
 
-void hidden_menu_page3_item6_item6(void);
+void menu_hide_bad_pixel_submenu(void);
 
-void show_menu_page3_item3(void);
+void menu_show_bad_pixel_panel(void);
 
-void hidden_menu_page3_item3(void);
+void menu_hide_bad_pixel_panel(void);
 
-void show_menu_page3_item3_item1(void);
+void menu_show_compass_calib_dialog(void);
 
-void hidden_menu_page3_item3_item1(void);
+void menu_hide_compass_calib_dialog(void);
 
-void show_menu_page3_item2_item1(void);
-
-void hidden_menu_page3_item2_item1(void);
-
-void hidden_all_menu(void);
+void menu_hide_all(void);
 
 #endif //ZKSL_75_6LC_MENU_HANDLE_H

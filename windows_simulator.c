@@ -46,7 +46,7 @@ static void simulator_key_clicked(lv_event_t * event)
     /* Linux creates this focus list after the menu notification arrives. The
      * standalone simulator creates the equivalent initial menu locally. */
     if(keypad_group != NULL && lv_group_get_obj_count(keypad_group) == 0U) {
-        show_menu_page1();
+        menu_show_top_page1();
     }
 
     lv_port_indev_simulate_key(key->key_index);

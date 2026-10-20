@@ -37,7 +37,7 @@ void ui_event_top_row_wifi(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page2();
+            menu_hide_top_page2();
             break;
         default:
             break;
@@ -85,7 +85,7 @@ void ui_event_top_row_tilt(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page2();
+            menu_hide_top_page2();
             break;
         default:
             break;
@@ -129,7 +129,7 @@ void ui_event_top_row_compass(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page2();
+            menu_hide_top_page2();
             break;
         default:
             break;

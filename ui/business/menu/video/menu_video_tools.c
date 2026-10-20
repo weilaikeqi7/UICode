@@ -28,11 +28,11 @@ void ui_event_top_row_compass_calib(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item2();
+            menu_show_compass_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3();
+            menu_hide_top_page3();
             break;
         default:
             break;
@@ -60,11 +60,11 @@ void ui_event_top_row_bad_pixel(lv_event_t * e)
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
             /* 进入第二层：Bad Pixel Repair / Hot Pixel Repair / Return */
-            show_menu_page3_item3();
+            menu_show_bad_pixel_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3();
+            menu_hide_top_page3();
             break;
         default:
             break;
@@ -104,7 +104,7 @@ void ui_event_top_row_status_bar(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3();
+            menu_hide_top_page3();
             break;
         default:
             break;
@@ -130,7 +130,7 @@ void ui_event_top_row_playback(lv_event_t * e)
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3();
+            menu_hide_top_page3();
             break;
         default:
             break;
@@ -157,11 +157,11 @@ void ui_event_top_row_settings(lv_event_t * e)
             } else {
                 lv_obj_set_state(obj, LV_STATE_USER_1, true);
             }
-            show_menu_page3_item6();
+            menu_show_settings_submenu();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3();
+            menu_hide_top_page3();
             break;
         default:
             break;

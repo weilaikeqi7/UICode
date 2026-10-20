@@ -33,12 +33,12 @@ void ui_event_dialog_factory_reset_ok(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item6_item4();
+            menu_hide_factory_reset_dialog();
             UiIpcSendRestoreFactoryRequest(global_parameters.send_msg_queue_id);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item4();
+            menu_hide_factory_reset_dialog();
             break;
         default:
             break;
@@ -71,11 +71,11 @@ void ui_event_dialog_factory_reset_cancel(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item6_item4();
+            menu_hide_factory_reset_dialog();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item4();
+            menu_hide_factory_reset_dialog();
             break;
         default:
             break;
@@ -108,11 +108,11 @@ void ui_event_dialog_info_ok(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item6_item5();
+            menu_hide_info_dialog();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item5();
+            menu_hide_info_dialog();
             break;
         default:
             break;
@@ -140,12 +140,12 @@ void ui_event_dialog_format_sd_ok(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item6_item6();
+            menu_hide_format_sd_dialog();
             UiIpcSendFormatDiskRequest(global_parameters.send_msg_queue_id);
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item6();
+            menu_hide_format_sd_dialog();
             break;
         default:
             break;
@@ -173,11 +173,11 @@ void ui_event_dialog_format_sd_cancel(lv_event_t * e)
             }
             break;
         case LV_KEY_ENTER:
-            hidden_menu_page3_item6_item6();
+            menu_hide_format_sd_dialog();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);
-            hidden_menu_page3_item6_item6();
+            menu_hide_format_sd_dialog();
             break;
         default:
             break;

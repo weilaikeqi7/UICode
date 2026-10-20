@@ -49,7 +49,7 @@ ROE_S32 UiIpcHandleResponseGetWifiInfo(ROE_U8 * msgData)
                           wifi_info[0],
                           wifi_info[1],
                           wifi_info[2]);
-    show_menu_page3_item6_item5();
+    menu_show_info_dialog();
     return ROE_SUCCESS;
 }
 
