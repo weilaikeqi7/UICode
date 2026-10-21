@@ -237,7 +237,7 @@ ROE_S32 UiIpcHandleNotificationOsdShowSwitch(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationDeviceStatus(ROE_U8 * msgData)
 {
-    if(msgData == NULL || ui_rowwifi == NULL || ui_status_wifi_icon == NULL) return ROE_FAILURE;
+    if(msgData == NULL || ui_rowwifi == NULL || ui_rowbluetooth == NULL || ui_status_wifi_icon == NULL) return ROE_FAILURE;
     UiNotificationDeviceStatus * device_status = (UiNotificationDeviceStatus *)msgData;
     if(device_status->bluetooth == -1 || device_status->bluetooth == OFF || device_status->bluetooth == ON) {
         if(device_status->bluetooth != -1) {
@@ -254,15 +254,13 @@ ROE_S32 UiIpcHandleNotificationDeviceStatus(ROE_U8 * msgData)
             g_app.video.device_switch.sle = device_status->sle;
         }
     }
+
+    /* Update WiFi switch UI */
     lv_obj_t * wifi_switch = ui_comp_get_child(ui_rowwifi, UI_COMP_ROWSWITCH_CONTPILL_SWITCH);
     if(wifi_switch == NULL) {
         LV_LOG_WARN("[VIDEO][NTF] wifi switch control is not initialized");
         return ROE_FAILURE;
     }
-    LV_LOG_USER("device switch: bluetooth=%d wifi=%d sle=%d",
-                g_app.video.device_switch.bluetooth,
-                g_app.video.device_switch.wifi,
-                g_app.video.device_switch.sle);
     if(g_app.video.device_switch.wifi == OFF) {
         lv_obj_set_state(wifi_switch, LV_STATE_CHECKED, false);
         lv_obj_send_event(wifi_switch, LV_EVENT_VALUE_CHANGED, NULL);
@@ -272,6 +270,21 @@ ROE_S32 UiIpcHandleNotificationDeviceStatus(ROE_U8 * msgData)
         lv_obj_send_event(wifi_switch, LV_EVENT_VALUE_CHANGED, NULL);
         lv_obj_set_style_image_recolor_opa(ui_status_wifi_icon, LV_OPA_0, LV_PART_MAIN);
     }
+
+    /* Update Bluetooth switch UI */
+    lv_obj_t * bluetooth_switch = ui_comp_get_child(ui_rowbluetooth, UI_COMP_ROWSWITCH_CONTPILL_SWITCH);
+    if(bluetooth_switch == NULL) {
+        LV_LOG_WARN("[VIDEO][NTF] bluetooth switch control is not initialized");
+        return ROE_FAILURE;
+    }
+    if(g_app.video.device_switch.bluetooth == OFF) {
+        lv_obj_set_state(bluetooth_switch, LV_STATE_CHECKED, false);
+        lv_obj_send_event(bluetooth_switch, LV_EVENT_VALUE_CHANGED, NULL);
+    } else {
+        lv_obj_set_state(bluetooth_switch, LV_STATE_CHECKED, true);
+        lv_obj_send_event(bluetooth_switch, LV_EVENT_VALUE_CHANGED, NULL);
+    }
+
     return ROE_SUCCESS;
 }
 

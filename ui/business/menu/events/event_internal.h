@@ -92,6 +92,8 @@ void ui_event_image_mode_return(lv_event_t * e);
 
 void ui_event_top_row_wifi(lv_event_t * e);
 
+void ui_event_top_row_bluetooth(lv_event_t * e);
+
 void ui_event_top_row_tilt(lv_event_t * e);
 
 void ui_event_top_row_compass(lv_event_t * e);

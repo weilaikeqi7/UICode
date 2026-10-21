@@ -71,7 +71,6 @@ ROE_S32 UiIpcHandleNotificationInitialMagneticDeclination(ROE_U8 * msgData)
 ROE_S32 UiIpcHandleNotificationObserveMode(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
-    LV_LOG_USER("[VIDEO][NTF] observe mode received");
     return ROE_SUCCESS;
 }
 
@@ -335,7 +334,6 @@ ROE_S32 UiIpcHandleNotificationPanTiltVerticalRunningStatus(ROE_U8 * msgData)
 ROE_S32 UiIpcHandleNotificationDeviceAbility(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
-    LV_LOG_USER("[DEVICE][NTF] capability received");
     return ROE_SUCCESS;
 }
 

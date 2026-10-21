@@ -93,7 +93,12 @@ static lv_obj_t * build_row(lv_obj_t * parent, const menu_row_desc_t * row_desc)
     case MENU_ROW_SWITCH:
     case MENU_ROW_ENTER_SWITCH: {
         row = ui_rowswitch_create(parent);
-        lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWSWITCH_IMGICON), row_desc->icon);
+        lv_obj_t * icon = ui_comp_get_child(row, UI_COMP_ROWSWITCH_IMGICON);
+        lv_image_set_src(icon, row_desc->icon);
+        /* 蓝牙图标设置 60% 不透明度 */
+        if(row_desc->id == MENU_ID_BLUETOOTH) {
+            lv_obj_set_style_opa(icon, LV_OPA_60, LV_PART_MAIN);
+        }
         lv_image_set_src(ui_comp_get_child(row, UI_COMP_ROWSWITCH_SPACER), IMAGES_PATH "Dots.png");
         break;
     }

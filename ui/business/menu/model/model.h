@@ -40,13 +40,14 @@ enum {
     MENU_ID_PIP,
     /* 第二层 */
     MENU_ID_WIFI,
+    MENU_ID_BLUETOOTH,
     MENU_ID_TILT,
     MENU_ID_COMPASS,
     MENU_ID_RETICLE,
     MENU_ID_BALLISTIC,
     MENU_ID_MIC,
-    MENU_ID_RAV,
     /* 第三层 */
+    MENU_ID_RAV,
     MENU_ID_STANDBY,
     MENU_ID_CCALIB,
     MENU_ID_DEADPIXEL,

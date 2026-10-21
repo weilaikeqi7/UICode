@@ -61,6 +61,7 @@ lv_obj_t * ui_rowexpansion = NULL;
 lv_obj_t * ui_rowpip = NULL;
 lv_obj_t * ui_menu_page1_window2 = NULL;
 lv_obj_t * ui_rowwifi = NULL;
+lv_obj_t * ui_rowbluetooth = NULL;
 lv_obj_t * ui_rowtilt = NULL;
 lv_obj_t * ui_rowcompass = NULL;
 lv_obj_t * ui_rowreticle = NULL;
@@ -1739,6 +1740,7 @@ void ui_main_page_screen_destroy(void)
     ui_rowpip = NULL;
     ui_menu_page1_window2 = NULL;
     ui_rowwifi = NULL;
+    ui_rowbluetooth = NULL;
     ui_rowtilt = NULL;
     ui_rowcompass = NULL;
     ui_rowreticle = NULL;

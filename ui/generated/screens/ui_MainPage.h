@@ -73,6 +73,7 @@ extern lv_obj_t * ui_rowexpansion;
 extern lv_obj_t * ui_rowpip;
 extern lv_obj_t * ui_menu_page1_window2;
 extern lv_obj_t * ui_rowwifi;
+extern lv_obj_t * ui_rowbluetooth;
 extern lv_obj_t * ui_rowtilt;
 extern lv_obj_t * ui_rowcompass;
 extern lv_obj_t * ui_rowreticle;

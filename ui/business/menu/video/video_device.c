@@ -45,6 +45,41 @@ void ui_event_top_row_wifi(lv_event_t * e)
     }
 }
 
+void ui_event_top_row_bluetooth(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+    lv_obj_t * obj = lv_event_get_user_data(e);
+    UiRequestAdjustBluetoothSwitch bluetooth_switch;
+
+    if(event_code == LV_EVENT_FOCUSED) {
+        lv_label_set_text(ui_menu_page1_title, "Bluetooth");
+    }
+    if(event_code == LV_EVENT_DEFOCUSED) {
+    }
+
+    if(event_code == LV_EVENT_KEY) {
+        uint32_t key = lv_indev_get_key(lv_indev_active());
+
+        switch(key) {
+        case LV_KEY_ENTER:
+            if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
+                bluetooth_switch.sw = OFF;
+                UiIpcSendBluetoothSwitchRequest(global_parameters.send_msg_queue_id, &bluetooth_switch);
+            } else {
+                bluetooth_switch.sw = ON;
+                UiIpcSendBluetoothSwitchRequest(global_parameters.send_msg_queue_id, &bluetooth_switch);
+            }
+            break;
+        case LV_KEY_ESC:
+            lv_obj_set_state(obj, LV_STATE_USER_1, false);
+            menu_hide_top_page2();
+            break;
+        default:
+            break;
+        }
+    }
+}
+
 void ui_event_top_row_tilt(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);

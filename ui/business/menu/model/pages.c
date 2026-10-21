@@ -32,6 +32,8 @@ static const menu_row_desc_t kTopRows[] = {
     /* ---- 第二页 ---- */
     { IMAGES_PATH "Wi-Fi.png",      NULL,        MENU_ROW_SWITCH,       MENU_ID_WIFI,
       "Wi-Fi",              ui_event_top_row_wifi },
+    { IMAGES_PATH "Bluetooth.png",  NULL,        MENU_ROW_SWITCH,       MENU_ID_BLUETOOTH,
+      "Bluetooth",          ui_event_top_row_bluetooth },
     { IMAGES_PATH "Tilt.png",       NULL,        MENU_ROW_SWITCH,       MENU_ID_TILT,
       "Tilt",               ui_event_top_row_tilt },
     { IMAGES_PATH "Compass.png",    NULL,        MENU_ROW_SWITCH,       MENU_ID_COMPASS,
@@ -42,9 +44,9 @@ static const menu_row_desc_t kTopRows[] = {
       "Ballistic",          ui_event_top_row_ballistic },
     { IMAGES_PATH "Microphone.png", NULL,        MENU_ROW_SWITCH,       MENU_ID_MIC,
       "Microphone",         ui_event_top_row_microphone },
+    /* ---- 第三页 ---- */
     { IMAGES_PATH "RAVRecording.png", NULL,      MENU_ROW_SWITCH,       MENU_ID_RAV,
       "RAV Recording",      ui_event_top_row_rav },
-    /* ---- 第三页 ---- */
     { IMAGES_PATH "StandbyTimer.png", NULL,      MENU_ROW_ENTER,        MENU_ID_STANDBY,
       "Standby Timer",      ui_event_top_row_standby },
     { IMAGES_PATH "CompassCalibration.png", NULL, MENU_ROW_ENTER,       MENU_ID_CCALIB,
@@ -81,6 +83,7 @@ void menu_bind_row_global(uint8_t id, lv_obj_t * row)
     case MENU_ID_EXPAND:    ui_rowexpansion = row; break;
     case MENU_ID_PIP:       ui_rowpip = row; break;
     case MENU_ID_WIFI:      ui_rowwifi = row; break;
+    case MENU_ID_BLUETOOTH: ui_rowbluetooth = row; break;
     case MENU_ID_TILT:      ui_rowtilt = row; break;
     case MENU_ID_COMPASS:   ui_rowcompass = row; break;
     case MENU_ID_RETICLE:   ui_rowreticle = row; break;
