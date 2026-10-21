@@ -226,20 +226,10 @@ void menu_hide_format_sd_dialog(void)
     menu_layout_apply();
 }
 
-/* 坏点面板：把当前坏点数量与阈值刷新到控件。 */
-static void bad_pixel_panel_refresh(void)
-{
-    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L2),
-                          "%u",
-                          g_app.bad_point.threshold);
-    lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L2), "%u", g_app.bad_point.bpnum);
-}
-
 void menu_show_bad_pixel_panel(void)
 {
     lv_obj_set_hidden(ui_bad_pixel_panel, false);
     bad_pixel_unify_row_width();
-    bad_pixel_panel_refresh();
 
     /* 布局完成后再设焦点，避免控件尚未参与布局导致焦点丢失 */
     menu_layout_apply();

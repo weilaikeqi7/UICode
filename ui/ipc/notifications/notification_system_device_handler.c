@@ -360,12 +360,19 @@ ROE_S32 UiIpcHandleNotificationDeviceAbility(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationInfraredBadPixelThreshold(ROE_U8 * msgData)
 {
-    if(msgData == NULL) return ROE_FAILURE;
+    if(msgData == NULL || ui_bad_pixel_threshold_row == NULL) return ROE_FAILURE;
     UiNotificationInfraredBadPixelThreshold * bad_pixel_threshold = (UiNotificationInfraredBadPixelThreshold *)msgData;
     g_app.bad_point.threshold = bad_pixel_threshold->defaultValue;
     g_app.bad_point.threshold_max = bad_pixel_threshold->maxValue;
     g_app.bad_point.threshold_min = bad_pixel_threshold->minValue;
-    LV_LOG_USER("threshold:%d, threshold_max:%d, threshold_min:%d",
+
+    lv_obj_t * threshold_label = ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L2);
+    if(threshold_label == NULL) {
+        LV_LOG_WARN("[INFRARED][NTF] bad-pixel threshold control is not initialized");
+        return ROE_FAILURE;
+    }
+    lv_label_set_text_fmt(threshold_label, "%u", g_app.bad_point.threshold);
+    LV_LOG_USER("[INFRARED][NTF] threshold:%u, threshold_max:%u, threshold_min:%u",
                 g_app.bad_point.threshold,
                 g_app.bad_point.threshold_max,
                 g_app.bad_point.threshold_min);
