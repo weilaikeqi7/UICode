@@ -39,13 +39,17 @@ ROE_S32 UiIpcHandleResponseGetWifiInfo(ROE_U8 * msgData)
     }
 
     char info_str[512];
+    memset(info_str, 0, sizeof(info_str));
     lv_snprintf(info_str, sizeof(info_str), "%s", lv_label_get_text(ui_dialog_info_label));
     lv_label_set_text_fmt(ui_dialog_info_label,
-                          "Version:%s\nHotspot Name:%s\nPassword:%s\nVideo URL:%s",
-                          info_str,
-                          wifi_info[0],
-                          wifi_info[1],
-                          wifi_info[2]);
+                            "   Device name :  %s\n"
+                            "   Password :         %s\n"
+                            "   Video URL :        %s\n"
+                            "   Version :              %s",
+                            wifi_info[0],
+                            wifi_info[1],
+                            wifi_info[2],
+                            info_str);
     menu_show_info_dialog();
     return ROE_SUCCESS;
 }

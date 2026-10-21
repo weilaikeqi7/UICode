@@ -1189,7 +1189,7 @@ void ui_main_page_screen_init(void)
                                LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_dialog_info = lv_obj_create(ui_main_page);
-    lv_obj_set_width(ui_dialog_info, 400);
+    lv_obj_set_width(ui_dialog_info, 430);
     lv_obj_set_height(ui_dialog_info, 210);
     lv_obj_set_x(ui_dialog_info, 390);
     lv_obj_set_y(ui_dialog_info, 130);
@@ -1225,7 +1225,7 @@ void ui_main_page_screen_init(void)
     lv_obj_set_width(ui_dialog_info_label, lv_pct(100)); /// 1
     lv_obj_set_height(ui_dialog_info_label, LV_SIZE_CONTENT); /// 1
     lv_label_set_long_mode(ui_dialog_info_label, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_align(ui_dialog_info_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_align(ui_dialog_info_label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_label_set_text(ui_dialog_info_label, "");
     ui_object_set_themeable_style_property(ui_dialog_info_label,
                                            LV_PART_MAIN | LV_STATE_DEFAULT,
