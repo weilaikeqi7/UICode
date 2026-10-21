@@ -40,9 +40,6 @@ ROE_S32 UiIpcHandleResponseGetWifiInfo(ROE_U8 * msgData)
 
     char info_str[512];
     lv_snprintf(info_str, sizeof(info_str), "%s", lv_label_get_text(ui_dialog_info_label));
-    LV_LOG_USER("Hotspot Name: %s", wifi_info[0]);
-    LV_LOG_USER("Password: %s", wifi_info[1]);
-    LV_LOG_USER("Video URL: %s", wifi_info[2]);
     lv_label_set_text_fmt(ui_dialog_info_label,
                           "Version:%s\nHotspot Name:%s\nPassword:%s\nVideo URL:%s",
                           info_str,

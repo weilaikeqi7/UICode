@@ -95,7 +95,7 @@ static void sync_dist_list(reticle_gun_cfg_t * gun_cfg, ROE_U8 count, const ROE_
     }
 }
 
-/* 3.66 的 opDistValue 在当前主控实现里并不总是可靠，
+/* opDistValue 在当前主控实现里并不总是可靠，
  * 尤其是 Modify/Query 后，整表 shootDistances[] 已经更新，
  * 但 opDistValue 可能还是旧值。
  *
@@ -125,11 +125,6 @@ ROE_S32 UiIpcHandleResponseSetReticleCommonConfig(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
     UiResponseSetReticleCommonConfig * result = (UiResponseSetReticleCommonConfig *)msgData;
-    LV_LOG_USER("[RETICLE][RSP][3.61 common] result=%u show=%u rotate=%u ballistic=%u",
-                (unsigned)result->result,
-                (unsigned)result->currentShowReticle,
-                (unsigned)result->currentRotateReticle,
-                (unsigned)result->currentBallisticSolve);
     if(result->result != 0) return ROE_FAILURE;
     reticle_cfg_t * cfg = reticle_model_cfg();
     if(cfg == NULL) return ROE_FAILURE;
@@ -150,16 +145,6 @@ ROE_S32 UiIpcHandleResponseWeaponMarkConfigOperate(ROE_U8 * msgData)
     UiResponseWeaponMarkConfigOperate * result = (UiResponseWeaponMarkConfigOperate *)msgData;
     char dist_buf[160];
     format_dist_array_u16(dist_buf, sizeof(dist_buf), result->shootDistanceCount, result->shootDistances);
-    LV_LOG_USER(
-        "[RETICLE][RSP][3.62 weaponCfg] result=%u video=%u weapon=%u defaultWeapon=%u style=%u color=%u defaultDistanceIndex=%u %s",
-        (unsigned)result->result,
-        (unsigned)result->videoChannel,
-        (unsigned)result->weaponIndex,
-        (unsigned)result->defaultWeaponIndex,
-        (unsigned)result->reticleTypeIndex,
-        (unsigned)result->reticleColorIndex,
-        (unsigned)result->defaultDistanceIndex,
-        dist_buf);
     if(result->result != 0) return ROE_FAILURE;
     if(result->videoChannel != 0) return ROE_SUCCESS;
 
@@ -203,11 +188,6 @@ ROE_S32 UiIpcHandleResponseWeaponSetReticleStyle(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
     UiResponseWeaponSetReticleStyle * result = (UiResponseWeaponSetReticleStyle *)msgData;
-    LV_LOG_USER("[RETICLE][RSP][3.63 style] result=%u video=%u weapon=%u style=%u",
-                (unsigned)result->result,
-                (unsigned)result->videoChannel,
-                (unsigned)result->weaponIndex,
-                (unsigned)result->reticleTypeIndex);
     if(result->result != 0 || result->videoChannel != 0) return ROE_FAILURE;
 
     reticle_cfg_t * cfg = reticle_model_cfg();
@@ -225,11 +205,6 @@ ROE_S32 UiIpcHandleResponseWeaponSetReticleColor(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
     UiResponseWeaponSetReticleColor * result = (UiResponseWeaponSetReticleColor *)msgData;
-    LV_LOG_USER("[RETICLE][RSP][3.64 color] result=%u video=%u weapon=%u color=%u",
-                (unsigned)result->result,
-                (unsigned)result->videoChannel,
-                (unsigned)result->weaponIndex,
-                (unsigned)result->reticleColorIndex);
     if(result->result != 0 || result->videoChannel != 0) return ROE_FAILURE;
 
     reticle_cfg_t * cfg = reticle_model_cfg();
@@ -254,17 +229,6 @@ ROE_S32 UiIpcHandleResponseWeaponSetDefaultShootDistance(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
     UiResponseWeaponSetDefaultShootDistance * result = (UiResponseWeaponSetDefaultShootDistance *)msgData;
-    LV_LOG_USER(
-        "[RETICLE][RSP][3.65 defaultDistance] result=%u video=%u weapon=%u distanceIndex=%u distanceValue=%u abs=(%d,%d) rel=(%d,%d)",
-        (unsigned)result->result,
-        (unsigned)result->videoChannel,
-        (unsigned)result->weaponIndex,
-        (unsigned)result->defaultDistanceIndex,
-        (unsigned)result->defaultDistance,
-        (int)result->defaultAbsX,
-        (int)result->defaultAbsY,
-        (int)result->defaultRelX,
-        (int)result->defaultRelY);
     if(result->result != 0 || result->videoChannel != 0) return ROE_FAILURE;
 
     reticle_cfg_t * cfg = reticle_model_cfg();
@@ -303,19 +267,6 @@ ROE_S32 UiIpcHandleResponseWeaponOperateShootDistance(ROE_U8 * msgData)
     UiResponseWeaponOperateShootDistance * result = (UiResponseWeaponOperateShootDistance *)msgData;
     char dist_buf[160];
     format_dist_array_u16(dist_buf, sizeof(dist_buf), result->shootDistanceCount, result->shootDistances);
-    LV_LOG_USER(
-        "[RETICLE][RSP][3.66 distOp] result=%u video=%u weapon=%u opDistIndex=%u opDistValue=%u defaultDistanceIndex=%u abs=(%d,%d) rel=(%d,%d) %s",
-        (unsigned)result->result,
-        (unsigned)result->videoChannel,
-        (unsigned)result->weaponIndex,
-        (unsigned)result->distanceIndex,
-        (unsigned)result->distanceValue,
-        (unsigned)result->defaultDistanceIndex,
-        (int)result->absX,
-        (int)result->absY,
-        (int)result->relX,
-        (int)result->relY,
-        dist_buf);
     if(result->result != 0 || result->videoChannel != 0) return ROE_FAILURE;
 
     reticle_cfg_t * cfg = reticle_model_cfg();
@@ -406,17 +357,7 @@ ROE_S32 UiIpcHandleResponseWeaponSetShootPosition(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
     UiResponseWeaponSetShootPosition * result = (UiResponseWeaponSetShootPosition *)msgData;
-    LV_LOG_USER(
-        "[RETICLE][RSP][3.67 shootPos] result=%u video=%u weapon=%u distanceIndex=%u distanceValue=%u abs=(%d,%d) rel=(%d,%d)",
-        (unsigned)result->result,
-        (unsigned)result->videoChannel,
-        (unsigned)result->weaponIndex,
-        (unsigned)result->distanceIndex,
-        (unsigned)result->distanceValue,
-        (int)result->absX,
-        (int)result->absY,
-        (int)result->relX,
-        (int)result->relY);
+
     if(result->result != 0 || result->videoChannel != 0) return ROE_FAILURE;
 
     reticle_cfg_t * cfg = reticle_model_cfg();
@@ -442,17 +383,7 @@ ROE_S32 UiIpcHandleResponseWeaponSetShootZero(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
     UiResponseWeaponSetShootZero * result = (UiResponseWeaponSetShootZero *)msgData;
-    LV_LOG_USER(
-        "[RETICLE][RSP][3.68 zero] result=%u video=%u weapon=%u distanceIndex=%u distanceValue=%u abs=(%d,%d) rel=(%d,%d)",
-        (unsigned)result->result,
-        (unsigned)result->videoChannel,
-        (unsigned)result->weaponIndex,
-        (unsigned)result->distanceIndex,
-        (unsigned)result->distanceValue,
-        (int)result->absX,
-        (int)result->absY,
-        (int)result->relX,
-        (int)result->relY);
+
     if(result->result != 0 || result->videoChannel != 0) return ROE_FAILURE;
 
     reticle_cfg_t * cfg = reticle_model_cfg();
@@ -478,7 +409,6 @@ ROE_S32 UiIpcHandleResponseWeaponSaveConfig(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
     UiResponseWeaponSaveConfig * result = (UiResponseWeaponSaveConfig *)msgData;
-    LV_LOG_USER("[RETICLE][RSP][3.69 save] result=%u", (unsigned)result->result);
     if(result->result != 0) {
         reticle_feature_on_save_result(false);
         return ROE_FAILURE;

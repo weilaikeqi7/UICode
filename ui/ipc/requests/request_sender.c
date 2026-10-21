@@ -146,12 +146,6 @@ static ROE_S32 UiIpcSendRawMessage(ROE_S32 msg_queue_id, ROE_SL msgType, ROE_VOI
         return ROE_FAILURE;
     }
 
-    LV_LOG_USER("[IPC][SEND] type:%ld concrete:%u payload:%d bytes:%zu",
-                msgType,
-                (unsigned)ui_param->concrete_type,
-                raw->dataLength,
-                message_bytes);
-
     return ROE_SUCCESS;
 }
 

@@ -41,11 +41,7 @@ ROE_S32 UiIpcHandleResponseGetUserCommonConfig(ROE_U8 * msgData)
         LV_LOG_WARN("[IPC][RESPONSE] get user common config failed result:%u", (unsigned)result->result);
         return ROE_FAILURE;
     }
-    LV_LOG_USER("Get showDateTime:%d, standbyTimeout:%d, shutdownTimeout:%d, distanceUnit:%d",
-                result->showDateTime,
-                result->standbyTimeout,
-                result->shutdownTimeout,
-                result->distanceUnit);
+
     update_user_common_from_rsp(result->showDateTime,
                                 result->standbyTimeout,
                                 result->shutdownTimeout,
@@ -61,11 +57,7 @@ ROE_S32 UiIpcHandleResponseSetUserCommonConfig(ROE_U8 * msgData)
         LV_LOG_WARN("[IPC][RESPONSE] set user common config failed result:%u", (unsigned)result->result);
         return ROE_FAILURE;
     }
-    LV_LOG_USER("Set showDateTime:%d, standbyTimeout:%d, shutdownTimeout:%d, distanceUnit:%d",
-                result->showDateTime,
-                result->standbyTimeout,
-                result->shutdownTimeout,
-                result->distanceUnit);
+
     update_user_common_from_rsp(result->showDateTime,
                                 result->standbyTimeout,
                                 result->shutdownTimeout,
@@ -81,13 +73,7 @@ ROE_S32 UiIpcHandleResponseGetUserMediaConfig(ROE_U8 * msgData)
         LV_LOG_WARN("[IPC][RESPONSE] get user media config failed result:%u", (unsigned)result->result);
         return ROE_FAILURE;
     }
-    LV_LOG_USER(
-        "Get burstCount:%d, maxRecordDuration:%d, recoilPreRecordSwitch:%d, recoilPreRecordDuration:%d, micSwitch:%d",
-        result->burstCount,
-        result->maxRecordDuration,
-        result->recoilPreRecordSwitch,
-        result->recoilPreRecordDuration,
-        result->micSwitch);
+
     update_user_media_from_rsp(result->burstCount,
                                result->maxRecordDuration,
                                result->recoilPreRecordSwitch,
@@ -104,13 +90,7 @@ ROE_S32 UiIpcHandleResponseSetUserMediaConfig(ROE_U8 * msgData)
         LV_LOG_WARN("[IPC][RESPONSE] set user media config failed result:%u", (unsigned)result->result);
         return ROE_FAILURE;
     }
-    LV_LOG_USER(
-        "Set burstCount:%d, maxRecordDuration:%d, recoilPreRecordSwitch:%d, recoilPreRecordDuration:%d, micSwitch:%d",
-        result->burstCount,
-        result->maxRecordDuration,
-        result->recoilPreRecordSwitch,
-        result->recoilPreRecordDuration,
-        result->micSwitch);
+
     update_user_media_from_rsp(result->burstCount,
                                result->maxRecordDuration,
                                result->recoilPreRecordSwitch,
