@@ -19,6 +19,7 @@ extern void ui_file_mgr_page_screen_init(void);
 extern void ui_file_mgr_page_screen_destroy(void);
 
 extern lv_obj_t * ui_file_mgr_page;
+extern lv_obj_t * ui_playback_storage_label;
 extern lv_obj_t * ui_playback_filter_bar;
 extern lv_obj_t * ui_playback_filter_clear;
 extern lv_obj_t * ui_playback_filter_spacer1;

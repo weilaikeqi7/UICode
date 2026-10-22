@@ -6,8 +6,8 @@
 
 #include <stdint.h>
 
-#define SIMULATOR_WIDTH  1280
-#define SIMULATOR_HEIGHT 1024
+#define SIMULATOR_WIDTH  1024
+#define SIMULATOR_HEIGHT 768
 
 GlobalParameters global_parameters = {
     .send_msg_queue_id = -1,

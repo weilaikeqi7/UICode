@@ -146,12 +146,6 @@ void show_play_page(void)
     lv_label_set_text_fmt(ui_playback_focus_list[4], "%02d", find_date_time.hour);
     lv_label_set_text_fmt(ui_playback_focus_list[5], "%02d", find_date_time.minute);
 
-    lv_obj_set_style_border_color(ui_playback_focus_list[7], lv_color_hex(0x37F6FA), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_opa(ui_playback_focus_list[7], 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    lv_obj_set_style_border_color(ui_playback_focus_list[8], lv_color_hex(0x708383), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_opa(ui_playback_focus_list[8], 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-
     ui_playback_focus_list[PLAYLIST_MEDIA_FIRST_INDEX + playlist_state.current_play_list] = ui_playback_btn_back;
     ui_playback_focus_list[PLAYLIST_MEDIA_FIRST_INDEX + playlist_state.current_play_list + 1] = ui_playback_btn_prev_page;
     ui_playback_focus_list[PLAYLIST_MEDIA_FIRST_INDEX + playlist_state.current_play_list + 2] = ui_playback_btn_next_page;
@@ -163,6 +157,7 @@ void show_play_page(void)
     cur_focus_index = FOCUS_ALL;
     playlist_state.current_index = 0;
     playlist_state.current_item_mode = PLAY_MODE;
+    playback_refresh_mode_buttons();
     g_app.play_page_flag = 1;
     for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
         if(g_app.reticle_state[i] == 1) {
@@ -290,6 +285,10 @@ void play_list_display(UiResponseGetMediaFileList * file_list, UiMediaFileInfo *
         }
         lv_label_set_text_fmt(date_label, "%s", buf);
     }
+    if(ui_playback_storage_label != NULL) {
+        lv_label_set_text_fmt(ui_playback_storage_label, "%u Storage Files.", (unsigned)file_list->totalCount);
+    }
+
     playlist_state.total_page_index = file_list->totalCount;
     if(playlist_state.total_page_index % UI_MAX_MEDIA_FILE_NUM_ONE_PAGE == 0) {
         playlist_state.total_page_index /= UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;

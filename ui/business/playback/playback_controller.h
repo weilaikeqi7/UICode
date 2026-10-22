@@ -31,6 +31,7 @@ typedef struct {
 
 typedef enum { FOCUS_ALL, FOCUS_FIND, FOCUS_PREV, FOCUS_NEXT, FOCUS_DEL } focus_item;
 
+void playback_refresh_mode_buttons(void);
 void ui_event_playback_filter_clear(lv_event_t * e);
 void ui_event_playback_filter_field(lv_event_t * e);
 void ui_event_playback_search(lv_event_t * e);

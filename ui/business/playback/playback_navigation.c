@@ -7,6 +7,36 @@
 
 #include <stdio.h>
 
+#define PLAYBACK_COLOR_ACTIVE   0x2EEEFC
+#define PLAYBACK_COLOR_INACTIVE 0x316671
+
+/*
+ * 模式按钮：
+ *   激活态 -> 只影响「失焦时」的边框颜色（青=激活，灰=未激活）
+ *   焦点态 -> 无论激活与否，外框一律高亮青色
+ *   文字   -> 聚焦青字 / 失焦白字
+ */
+static void playback_set_mode_button_active(lv_obj_t * btn, bool active)
+{
+    if(btn == NULL) return;
+
+    uint32_t color = active ? PLAYBACK_COLOR_ACTIVE : PLAYBACK_COLOR_INACTIVE;
+
+    /* 失焦：跟随激活态 */
+    lv_obj_set_style_border_color(btn, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_opa(btn, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    /* 聚焦：一律高亮青色，与激活态无关 */
+    lv_obj_set_style_border_color(btn, lv_color_hex(PLAYBACK_COLOR_ACTIVE), LV_PART_MAIN | LV_STATE_FOCUSED);
+    lv_obj_set_style_border_opa(btn, 255, LV_PART_MAIN | LV_STATE_FOCUSED);
+}
+
+void playback_refresh_mode_buttons(void)
+{
+    playback_set_mode_button_active(ui_playback_btn_play_mode, playlist_state.current_item_mode == PLAY_MODE);
+    playback_set_mode_button_active(ui_playback_btn_delete_mode, playlist_state.current_item_mode == DEL_MODE);
+}
+
 void ui_event_playback_mode_play(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
@@ -21,12 +51,8 @@ void ui_event_playback_mode_play(lv_event_t * e)
             play_list_focus_relative(-1);
             break;
         case LV_KEY_ENTER:
-            lv_obj_set_style_border_color(ui_playback_focus_list[7], lv_color_hex(0x37F6FA), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_border_opa(ui_playback_focus_list[7], 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-            lv_obj_set_style_border_color(ui_playback_focus_list[8], lv_color_hex(0x708383), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_border_opa(ui_playback_focus_list[8], 255, LV_PART_MAIN | LV_STATE_DEFAULT);
             playlist_state.current_item_mode = PLAY_MODE;
+            playback_refresh_mode_buttons();
             break;
         case LV_KEY_ESC:
             break;
@@ -50,12 +76,8 @@ void ui_event_playback_mode_delete(lv_event_t * e)
             play_list_focus_relative(-1);
             break;
         case LV_KEY_ENTER:
-            lv_obj_set_style_border_color(ui_playback_focus_list[8], lv_color_hex(0x37F6FA), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_border_opa(ui_playback_focus_list[8], 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-            lv_obj_set_style_border_color(ui_playback_focus_list[7], lv_color_hex(0x708383), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_border_opa(ui_playback_focus_list[7], 255, LV_PART_MAIN | LV_STATE_DEFAULT);
             playlist_state.current_item_mode = DEL_MODE;
+            playback_refresh_mode_buttons();
             break;
         case LV_KEY_ESC:
             break;
