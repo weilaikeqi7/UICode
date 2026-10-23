@@ -26,6 +26,7 @@ static void app_args_init(AppArgs * args)
     args->set_w_res = 1024;
     args->set_h_res = 768;
     args->fonts_path = "./assets/fonts/";
+    args->playback_view = PLAYBACK_VIEW_TABLE;
 }
 
 static void usage(void)
@@ -39,9 +40,11 @@ static void usage(void)
                 "   -W,--width      NUM      set screen width resolution\n"
                 "   -H,--height     NUM      set screen height resolution\n"
                 "   -f,--fontpath   NUM      font assets directory path\n"
+                "   -v,--playview   NUM      playback list style: 0=table (default), 1=thumbnail\n"
                 "   -h,--help       NUM      show this help\n\n"
                 "Examples:\n"
-                "./lv_demo --lang 0 --selfpass 1 -s 2027 -r 2026 -W 1024 -H 768 -f /mnt/data/app/assets/fonts/\n");
+                "./lv_demo --lang 0 --selfpass 1 -s 2027 -r 2026 -W 1024 -H 768 -f /mnt/data/app/assets/fonts/\n"
+                "./lv_demo ... --playview 1\n");
 }
 
 static int parse_init(const char * optstr, int * out_val)
@@ -106,9 +109,10 @@ int main(int argc, char * argv[])
         {"width", required_argument, NULL, 'W'},
         {"height", required_argument, NULL, 'H'},
         {"fontpath", required_argument, NULL, 'f'},
+        {"playview", required_argument, NULL, 'v'},
         {"help", no_argument, NULL, 'h'},
     };
-    while((opt = getopt_long(argc, argv, "l:p:s:r:W:H:f:h", long_opts, NULL)) != -1) {
+    while((opt = getopt_long(argc, argv, "l:p:s:r:W:H:f:v:h", long_opts, NULL)) != -1) {
         switch(opt) {
         case 'l':
             if(parse_init(optarg, &app_args.language_index)) {
@@ -149,6 +153,16 @@ int main(int argc, char * argv[])
         case 'f':
             app_args.fonts_path = optarg;
             break;
+        case 'v': {
+            int view = 0;
+            if(parse_init(optarg, &view) || (view != 0 && view != 1)) {
+                LV_LOG_ERROR("[APP][ARGS] --playview expects 0 (table) or 1 (thumbnail)");
+                usage();
+                return 1;
+            }
+            app_args.playback_view = (view == 1) ? PLAYBACK_VIEW_THUMBNAIL : PLAYBACK_VIEW_TABLE;
+            break;
+        }
         case 'h':
             usage();
             return 0;

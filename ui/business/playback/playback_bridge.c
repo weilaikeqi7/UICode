@@ -166,18 +166,27 @@ ROE_S32 playback_bridge_on_file_list(UiResponseGetMediaFileList * result, UiMedi
     /* 更新分页状态并消费 pending_request。 */
     pb_state_apply_page(st, result->totalCount, count);
 
-    /* 渲染行 */
+    /* 渲染条目；缩略图视图额外拼出「相册路径 + 缩略图相对路径 + 文件名」。 */
     const char * files[PB_MAX_ROWS];
     const char * sizes[PB_MAX_ROWS];
     const char * durations[PB_MAX_ROWS];
     const char * times[PB_MAX_ROWS];
+    const char * thumbs[PB_MAX_ROWS];
+    static char thumb_path[PB_MAX_ROWS][PB_PATH_MAX];
+
+    bool thumb_view = (playback_page_view_mode() == PLAYBACK_VIEW_THUMBNAIL);
     for(uint16_t i = 0; i < count; i++) {
         files[i] = s_row_text[i].name;
         sizes[i] = s_row_text[i].size;
         durations[i] = s_row_text[i].duration;
         times[i] = s_row_text[i].time;
+        thumbs[i] = NULL;
+
+        if(thumb_view && pb_state_thumbnail_path(st, s_row_text[i].name, thumb_path[i], PB_PATH_MAX)) {
+            thumbs[i] = thumb_path[i];
+        }
     }
-    playback_page_set_rows(files, sizes, durations, times, count);
+    playback_page_set_rows(files, sizes, durations, times, thumbs, count);
     playback_page_update_storage(result->totalCount);
     playback_page_update_pager();
 
@@ -191,10 +200,7 @@ ROE_S32 playback_bridge_on_file_list(UiResponseGetMediaFileList * result, UiMedi
     lv_obj_t * target = NULL;
     switch(st->pending_focus) {
     case PB_FOCUS_FIRST_ROW:
-        if(count > 0) {
-            pb_list_row_t * row = playback_page_row(0);
-            if(row != NULL) target = row->root;
-        }
+        if(count > 0) target = playback_page_item_obj(0);
         break;
     case PB_FOCUS_SEARCH:
         target = playback_page_focus_to_slot(PB_SLOT_SEARCH);
@@ -292,16 +298,14 @@ ROE_S32 playback_bridge_on_stop(UiResponseStopMediaFilePlay * result)
     lv_screen_load(playback_page_root());
     playback_page_rebuild_focus_list();
 
-    /* 聚焦回「之前播放的那一行」，行号在进入播放前记录。 */
+    /* 聚焦回「之前播放的那一条」，序号在进入播放前记录。 */
     lv_obj_t * target = NULL;
     pb_state_t * st = pb_state();
     if(st->restore_row < st->paging.item_count) {
-        pb_list_row_t * row = playback_page_row(st->restore_row);
-        if(row != NULL) target = row->root;
+        target = playback_page_item_obj(st->restore_row);
     }
     if(target == NULL && st->paging.item_count > 0) {
-        pb_list_row_t * row = playback_page_row(0);
-        if(row != NULL) target = row->root;
+        target = playback_page_item_obj(0);
     }
     if(target == NULL) target = playback_page_focus_to_slot(PB_SLOT_ALL);
     if(target != NULL) ui_focus_group_focus(target);

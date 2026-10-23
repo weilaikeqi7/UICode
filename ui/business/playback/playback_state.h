@@ -70,6 +70,16 @@ typedef struct {
     uint32_t item_count;  /* 当前页实际条数 */
 } pb_paging_t;
 
+/* 3.1.2 资源路径信息：缩略图路径相对于相册路径。 */
+#define PB_PATH_MAX 256
+
+typedef struct {
+    char album[PB_PATH_MAX];
+    char thumbnail[PB_PATH_MAX]; /* 相对于 album */
+    char reticle[PB_PATH_MAX];
+    char translate[PB_PATH_MAX];
+} pb_resource_paths_t;
+
 typedef struct {
     pb_filter_t filter;
     pb_paging_t paging;
@@ -78,6 +88,7 @@ typedef struct {
     pb_focus_target_t pending_focus;
     bool filter_enabled;  /* ALL 用 false（忽略条件），Search 用 true */
     uint16_t restore_row; /* 从播放条返回时要恢复焦点的行号 */
+    pb_resource_paths_t resources;
 } pb_state_t;
 
 /* 全局实例 */
@@ -104,6 +115,10 @@ void pb_state_adjust_field(pb_state_t * st, uint8_t field, int step);
 
 /* 某年某月的天数（考虑闰年）。 */
 int8_t pb_state_days_in_month(int16_t year, int8_t month);
+
+/* 拼接缩略图绝对路径：album + thumbnail + file。
+ * 结果写入 out（PB_PATH_MAX）；返回 false 表示相册路径尚未收到。 */
+bool pb_state_thumbnail_path(const pb_state_t * st, const char * file, char * out, uint32_t out_size);
 
 #ifdef __cplusplus
 } /*extern "C"*/

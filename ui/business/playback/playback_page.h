@@ -15,10 +15,14 @@
 #include "ui/business/playback/model/playback_model.h"
 #include "ui/business/playback/playback_state.h"
 #include "ui/business/playback/widgets/playback_widgets.h"
+#include "ui/core/types.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* 当前生效的列表呈现方式（来自 --playview 参数）。 */
+PlaybackViewMode playback_page_view_mode(void);
 
 /* 焦点槽：过滤栏 + 模式按钮用固定槽，列表行与分页按钮动态追加。 */
 typedef struct {
@@ -50,15 +54,29 @@ void playback_page_rebuild_focus_list(void);
 lv_obj_t * playback_page_focus_to_slot(uint8_t slot);
 
 /* ---- 数据刷新 ---- */
-/* 用新的文件列表替换当前页（会自动删除旧行）。超出一页的条目被忽略。 */
+/* 用新的文件列表替换当前页（会自动删除旧行）。超出一页的条目被忽略。
+ * thumb_paths 仅在缩略图视图使用，可为 NULL。 */
 void playback_page_set_rows(const char * const * files,
                             const char * const * sizes,
                             const char * const * durations,
                             const char * const * times,
+                            const char * const * thumb_paths,
                             uint16_t count);
 
 /* 当前页某一行（供事件层取完整文件名）。越界返回 NULL。 */
 pb_list_row_t * playback_page_row(uint16_t index);
+
+/* 当前页某个缩略图卡片；表格视图下返回 NULL。 */
+pb_thumb_t * playback_page_thumb(uint16_t index);
+
+/* 某个控件是本页第几个条目；不是条目则返回 -1。两种视图通用。 */
+int16_t playback_page_item_index_of(lv_obj_t * obj);
+
+/* 第 index 个条目的完整文件名（两种视图通用）。 */
+const char * playback_page_item_file(uint16_t index);
+
+/* 第 index 个条目的可聚焦控件（两种视图通用）。 */
+lv_obj_t * playback_page_item_obj(uint16_t index);
 
 /* 当前页行数 */
 uint16_t playback_page_row_count(void);

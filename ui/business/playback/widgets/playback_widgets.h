@@ -69,6 +69,25 @@ void pb_list_row_set(pb_list_row_t * row, const char * file, const char * size, 
 /* ---------------- 列表表头 ---------------- */
 lv_obj_t * pb_list_header_create(lv_obj_t * parent);
 
+/* ---------------- 缩略图卡片（--playview 1 使用） ---------------- */
+typedef struct {
+    lv_obj_t * root;     /* 184 x 129：上卡片 + 下日期 */
+    lv_obj_t * card;     /* 184 x 105，带边框 */
+    lv_obj_t * thumb;    /* 35 x 35，缩略图 */
+    lv_obj_t * duration; /* 卡片内右下角 */
+    lv_obj_t * date;     /* 卡片下方 */
+    char file[PB_FILE_NAME_MAX];
+} pb_thumb_t;
+
+pb_thumb_t * pb_thumb_create(lv_obj_t * parent);
+
+/* 设置缩略图路径（可为 NULL，表示只有图标占位）与文字。 */
+void pb_thumb_set(pb_thumb_t * thumb,
+                  const char * image_path,
+                  const char * duration,
+                  const char * date,
+                  const char * file);
+
 /* ---------------- 通用 ---------------- */
 /* 让控件不可聚焦但仍可显示 */
 void pb_obj_set_focusable(lv_obj_t * obj, bool focusable);

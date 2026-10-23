@@ -1007,8 +1007,9 @@
 #define LV_USE_BMP 1
 
 /** JPG + split JPG decoder library.
- *  Split JPG is a custom format optimized for embedded systems. */
-#define LV_USE_TJPGD 0
+ *  Split JPG is a custom format optimized for embedded systems.
+ *  Enabled for the playback thumbnail view (/mnt/camera/*.jpg). */
+#define LV_USE_TJPGD 1
 
 /** libjpeg-turbo decoder library.
  *  - Supports complete JPEG specifications and high-performance JPEG decoding. */

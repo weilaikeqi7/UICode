@@ -50,8 +50,9 @@ set(LVGL_SOURCE_SKIP_PATTERNS
         "^draw/convert/(helium|neon)/"
         "^draw/lv_draw_(3d|vector)\\.c$"
         "^draw/sw/lv_draw_sw_vector\\.c$"
-        # Optional third-party libraries (all disabled in lv_conf.h).
-        "^libs/(FT800-FT813|barcode|ffmpeg|frogfs|gif|gltf|gstreamer|libjpeg_turbo|libpng|libwebp|lz4|nanovg|qrcode|rle|rlottie|thorvg|tiny_ttf|tjpgd|vg_lite_driver)/"
+        # Optional third-party libraries (disabled in lv_conf.h).
+        # tjpgd stays enabled: JPEG thumbnails are decoded from /mnt/camera.
+        "^libs/(FT800-FT813|barcode|ffmpeg|frogfs|gif|gltf|gstreamer|libjpeg_turbo|libpng|libwebp|lz4|nanovg|qrcode|rle|rlottie|thorvg|tiny_ttf|vg_lite_driver)/"
         # Filesystem drivers other than STDIO (LV_USE_FS_STDIO is the only one enabled).
         "^fs/lv_fs_(arduino_esp_littlefs|arduino_sd|fatfs|frogfs|littlefs|memfs|posix|uefi|win32)\\.(c|cpp)$"
         # Optional font backends and fonts the UI does not use.
@@ -60,9 +61,9 @@ set(LVGL_SOURCE_SKIP_PATTERNS
         # FreeType is linked against the in-tree "freetype" target, so LVGL's own
         # LVGL-port system layer must not be built (LV_FREETYPE_USE_LVGL_PORT is 0).
         "^font/freetype/lv_ftsystem\\.c$"
-        # Optional image decoders / SVG (LV_USE_LIBPNG/LIBJPEG_TURBO/LIBWEBP/TJPGD/SVG are 0).
-        # LODEPNG and BMP stay enabled, so their wrappers are kept.
-        "^image/(lv_libjpeg_turbo|lv_libpng|lv_libwebp|lv_tjpgd)\\.c$"
+        # Optional image decoders / SVG (LV_USE_LIBPNG/LIBJPEG_TURBO/LIBWEBP/SVG are 0).
+        # LODEPNG, BMP and TJPGD stay enabled, so their wrappers are kept.
+        "^image/(lv_libjpeg_turbo|lv_libpng|lv_libwebp)\\.c$"
         "^image/svg/"
         # Misc features disabled in lv_conf.h.
         "^core/lv_obj_property\\.c$"

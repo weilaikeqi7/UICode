@@ -223,8 +223,9 @@ void pb_event_list_row(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
 
-    pb_list_row_t * row = lv_event_get_user_data(e);
-    if(row == NULL) return;
+    /* 两种视图（表格行 / 缩略图卡片）共用：user_data 是完整文件名。 */
+    const char * file = (const char *)lv_event_get_user_data(e);
+    if(file == NULL || file[0] == '\0') return;
 
     uint32_t key = event_key(e);
     switch(key) {
@@ -232,22 +233,19 @@ void pb_event_list_row(lv_event_t * e)
     case LV_KEY_DOWN:
         handle_nav_key(key);
         break;
-    case LV_KEY_ENTER:
-        if(row->file[0] == '\0') break;
-
-        /* 记录行号：从播放条返回时恢复焦点用。 */
-        {
-            int16_t row_index = playback_page_row_index_of(row->root);
-            if(row_index >= 0) pb_state()->restore_row = (uint16_t)row_index;
-        }
+    case LV_KEY_ENTER: {
+        /* 记录条目序号：从播放条返回时恢复焦点用。 */
+        int16_t item_index = playback_page_item_index_of(lv_event_get_current_target(e));
+        if(item_index >= 0) pb_state()->restore_row = (uint16_t)item_index;
 
         if(pb_state()->mode == PB_MODE_PLAY) {
-            UiIpcSendPlayMediaFileRequest(global_parameters.send_msg_queue_id, (const ROE_S8 *)row->file);
+            UiIpcSendPlayMediaFileRequest(global_parameters.send_msg_queue_id, (const ROE_S8 *)file);
         } else {
-            UiIpcSendDeleteMediaFileRequest(global_parameters.send_msg_queue_id, (const ROE_S8 *)row->file);
+            UiIpcSendDeleteMediaFileRequest(global_parameters.send_msg_queue_id, (const ROE_S8 *)file);
             pb_state()->pending_focus = PB_FOCUS_FIRST_ROW;
         }
         break;
+    }
     default:
         break;
     }

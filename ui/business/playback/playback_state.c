@@ -17,6 +17,48 @@ pb_state_t * pb_state(void)
     return &s_state;
 }
 
+/*
+ * 缩略图路径 = 相册绝对路径 + 缩略图相对路径 + 文件名（协议 3.1.2）。
+ *
+ * 例：album="/mnt/camera" thumbnail=".thumbs" file="snap_xxx.jpg"
+ *     -> "/mnt/camera/.thumbs/snap_xxx.jpg"
+ *
+ * 前缀 "A:" 是 LVGL 文件系统驱动的盘符（lv_conf.h 中 LV_FS_STDIO_LETTER），
+ * lv_image_set_src() 读文件时必须带；缺少盘符会打开失败。
+ */
+#define PB_FS_LETTER "A:"
+
+bool pb_state_thumbnail_path(const pb_state_t * st, const char * file, char * out, uint32_t out_size)
+{
+    if(st == NULL || out == NULL || out_size == 0 || file == NULL || file[0] == '\0') {
+        return false;
+    }
+    if(st->resources.album[0] == '\0') return false;
+
+    /* 写入盘符 + 相册路径 */
+    int written = snprintf(out, out_size, "%s%s", PB_FS_LETTER, st->resources.album);
+    if(written < 0 || (uint32_t)written >= out_size) return false;
+
+    /* 逐段追加，段之间只留一个 '/'，并跳过各段自带的前导斜杠。 */
+    const char * parts[2] = {st->resources.thumbnail, file};
+    for(uint32_t i = 0; i < 2; i++) {
+        const char * part = parts[i];
+        if(part == NULL) continue;
+        while(*part == '/') part++;
+        if(*part == '\0') continue;
+
+        size_t len = strlen(out);
+        if(len > 0 && out[len - 1] != '/') {
+            if(len + 1 >= out_size) return false;
+            out[len++] = '/';
+            out[len] = '\0';
+        }
+        if(len + strlen(part) >= out_size) return false;
+        strcat(out, part);
+    }
+    return true;
+}
+
 int8_t pb_state_days_in_month(int16_t year, int8_t month)
 {
     switch(month) {

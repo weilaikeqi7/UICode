@@ -31,10 +31,21 @@ static pb_button_t * s_btn_next;
 static pb_button_t * s_indicator;
 
 static pb_list_row_t * s_rows[PB_MAX_ROWS];
+static pb_thumb_t * s_thumbs[PB_MAX_ROWS];
 static uint16_t s_row_count;
 
 static pb_focus_list_t s_focus;
 static bool s_ready;
+
+PlaybackViewMode playback_page_view_mode(void)
+{
+    return app_args.playback_view;
+}
+
+static bool is_thumb_view(void)
+{
+    return app_args.playback_view == PLAYBACK_VIEW_THUMBNAIL;
+}
 
 /* ------------------------------------------------------------------ */
 /* 事件绑定                                                            */
@@ -44,8 +55,11 @@ static bool s_ready;
 static void bind_row_events(void)
 {
     for(uint16_t i = 0; i < s_row_count; i++) {
-        if(s_rows[i] != NULL && s_rows[i]->root != NULL) {
-            lv_obj_add_event_cb(s_rows[i]->root, pb_event_list_row, LV_EVENT_KEY, s_rows[i]);
+        lv_obj_t * obj = playback_page_item_obj(i);
+        const char * file = playback_page_item_file(i);
+        if(obj != NULL) {
+            /* user_data 传完整文件名指针，控件从事件里取，两种视图通用。 */
+            lv_obj_add_event_cb(obj, pb_event_list_row, LV_EVENT_KEY, (void *)file);
         }
     }
 }
@@ -179,17 +193,28 @@ static void build_pager_bar(lv_obj_t * parent)
 static void build_list(lv_obj_t * parent)
 {
     s_list_container = lv_obj_create(parent);
-    lv_obj_set_size(s_list_container, PB_LIST_W, LV_SIZE_CONTENT);
-    lv_obj_set_pos(s_list_container, PB_LIST_X, PB_LIST_Y);
-    lv_obj_set_flex_flow(s_list_container, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(s_list_container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+
+    if(is_thumb_view()) {
+        /* 缩略图网格：Figma 中 5 列，卡片 184x129，横向间距 16，起点 (20,135)。 */
+        lv_obj_set_size(s_list_container, 1000, 500);
+        lv_obj_set_pos(s_list_container, 20, 135);
+        lv_obj_set_flex_flow(s_list_container, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_flex_align(s_list_container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_column(s_list_container, 16, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_pad_row(s_list_container, 16, LV_PART_MAIN | LV_STATE_DEFAULT);
+    } else {
+        lv_obj_set_size(s_list_container, PB_LIST_W, LV_SIZE_CONTENT);
+        lv_obj_set_pos(s_list_container, PB_LIST_X, PB_LIST_Y);
+        lv_obj_set_flex_flow(s_list_container, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(s_list_container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_row(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+        pb_list_header_create(s_list_container);
+    }
+
     lv_obj_set_scrollable(s_list_container, false);
     lv_obj_set_style_bg_opa(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_all(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_row(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    pb_list_header_create(s_list_container);
 }
 
 /* ------------------------------------------------------------------ */
@@ -237,6 +262,10 @@ void playback_page_destroy(void)
         if(s_rows[i] != NULL) {
             lv_free(s_rows[i]);
             s_rows[i] = NULL;
+        }
+        if(s_thumbs[i] != NULL) {
+            lv_free(s_thumbs[i]);
+            s_thumbs[i] = NULL;
         }
     }
     s_row_count = 0;
@@ -344,9 +373,9 @@ void playback_page_rebuild_focus_list(void)
     if(s_buttons[PB_SLOT_MODE_PLAY] != NULL) focus_list_append(s_buttons[PB_SLOT_MODE_PLAY]->root);
     if(s_buttons[PB_SLOT_MODE_DELETE] != NULL) focus_list_append(s_buttons[PB_SLOT_MODE_DELETE]->root);
 
-    /* 数据行 */
+    /* 数据条目（表格行或缩略图卡片） */
     for(uint16_t i = 0; i < s_row_count; i++) {
-        if(s_rows[i] != NULL) focus_list_append(s_rows[i]->root);
+        focus_list_append(playback_page_item_obj(i));
     }
 
     /* 分页栏 */
@@ -381,34 +410,51 @@ void playback_page_set_rows(const char * const * files,
                             const char * const * sizes,
                             const char * const * durations,
                             const char * const * times,
+                            const char * const * thumb_paths,
                             uint16_t count)
 {
     if(!s_ready || s_list_container == NULL) return;
     if(count > PB_MAX_ROWS) count = PB_MAX_ROWS;
 
-    /* 清掉旧行 */
+    /* 清掉旧条目（两种视图都清） */
     for(uint16_t i = 0; i < s_row_count; i++) {
         if(s_rows[i] != NULL) {
             if(s_rows[i]->root != NULL) lv_obj_del(s_rows[i]->root);
             lv_free(s_rows[i]);
             s_rows[i] = NULL;
         }
+        if(s_thumbs[i] != NULL) {
+            if(s_thumbs[i]->root != NULL) lv_obj_del(s_thumbs[i]->root);
+            lv_free(s_thumbs[i]);
+            s_thumbs[i] = NULL;
+        }
     }
     s_row_count = 0;
 
-    /* 建新行 */
+    /* 建新条目 */
     for(uint16_t i = 0; i < count; i++) {
-        pb_list_row_t * row = pb_list_row_create(s_list_container);
-        if(row == NULL) break;
-        pb_list_row_set(row,
-                        files != NULL ? files[i] : NULL,
-                        sizes != NULL ? sizes[i] : NULL,
-                        durations != NULL ? durations[i] : NULL,
-                        times != NULL ? times[i] : NULL);
-        s_rows[s_row_count++] = row;
+        if(is_thumb_view()) {
+            pb_thumb_t * thumb = pb_thumb_create(s_list_container);
+            if(thumb == NULL) break;
+            pb_thumb_set(thumb,
+                         thumb_paths != NULL ? thumb_paths[i] : NULL,
+                         durations != NULL ? durations[i] : NULL,
+                         times != NULL ? times[i] : NULL,
+                         files != NULL ? files[i] : NULL);
+            s_thumbs[s_row_count++] = thumb;
+        } else {
+            pb_list_row_t * row = pb_list_row_create(s_list_container);
+            if(row == NULL) break;
+            pb_list_row_set(row,
+                            files != NULL ? files[i] : NULL,
+                            sizes != NULL ? sizes[i] : NULL,
+                            durations != NULL ? durations[i] : NULL,
+                            times != NULL ? times[i] : NULL);
+            s_rows[s_row_count++] = row;
+        }
     }
 
-    /* 新行需要重新绑定按键（旧行的回调随控件一起删除）。 */
+    /* 新条目需要重新绑定按键（旧条目的回调随控件一起删除）。 */
     bind_row_events();
     playback_page_rebuild_focus_list();
 }
@@ -418,18 +464,46 @@ pb_list_row_t * playback_page_row(uint16_t index)
     return index < s_row_count ? s_rows[index] : NULL;
 }
 
+pb_thumb_t * playback_page_thumb(uint16_t index)
+{
+    return index < s_row_count ? s_thumbs[index] : NULL;
+}
+
 uint16_t playback_page_row_count(void)
 {
     return s_row_count;
 }
 
-int16_t playback_page_row_index_of(lv_obj_t * obj)
+int16_t playback_page_item_index_of(lv_obj_t * obj)
 {
     if(obj == NULL) return -1;
     for(uint16_t i = 0; i < s_row_count; i++) {
         if(s_rows[i] != NULL && s_rows[i]->root == obj) return (int16_t)i;
+        if(s_thumbs[i] != NULL && s_thumbs[i]->root == obj) return (int16_t)i;
     }
     return -1;
+}
+
+int16_t playback_page_row_index_of(lv_obj_t * obj)
+{
+    return playback_page_item_index_of(obj);
+}
+
+const char * playback_page_item_file(uint16_t index)
+{
+    if(index >= s_row_count) return NULL;
+    if(s_rows[index] != NULL) return s_rows[index]->file;
+    if(s_thumbs[index] != NULL) return s_thumbs[index]->file;
+    return NULL;
+}
+
+/* 条目可聚焦控件（两种视图统一）。 */
+lv_obj_t * playback_page_item_obj(uint16_t index)
+{
+    if(index >= s_row_count) return NULL;
+    if(s_rows[index] != NULL) return s_rows[index]->root;
+    if(s_thumbs[index] != NULL) return s_thumbs[index]->root;
+    return NULL;
 }
 
 void playback_page_update_storage(uint32_t total_files)

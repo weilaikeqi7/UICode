@@ -14,6 +14,12 @@ typedef struct {
     atomic_int g_quit;
 } GlobalParameters;
 
+/* 播放列表的呈现方式：0 = 表格（现有），1 = 缩略图网格。 */
+typedef enum {
+    PLAYBACK_VIEW_TABLE = 0,
+    PLAYBACK_VIEW_THUMBNAIL = 1,
+} PlaybackViewMode;
+
 typedef struct {
     int language_index;
     int self_pass_index;
@@ -22,6 +28,7 @@ typedef struct {
     int set_w_res;
     int set_h_res;
     const char * fonts_path;
+    PlaybackViewMode playback_view; /* --playview 0|1 */
 } AppArgs;
 
 extern GlobalParameters global_parameters;

@@ -350,3 +350,130 @@ lv_obj_t * pb_list_header_create(lv_obj_t * parent)
 
     return header;
 }
+
+/* ------------------------------------------------------------------ */
+/* 缩略图卡片                                                          */
+/* ------------------------------------------------------------------ */
+
+#define PB_THUMB_W 184
+#define PB_THUMB_H 129
+#define PB_THUMB_CARD_H 105
+
+static void thumb_apply_state(pb_thumb_t * thumb, bool focused)
+{
+    if(thumb == NULL || thumb->card == NULL) return;
+
+    uint32_t border = focused ? PB_COLOR_ACCENT : PB_COLOR_LINE;
+    lv_obj_set_style_border_color(thumb->card, lv_color_hex(border), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_opa(thumb->card, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    if(thumb->date != NULL) {
+        uint32_t date_color = focused ? PB_COLOR_ACCENT : PB_COLOR_TEXT;
+        lv_obj_set_style_text_color(thumb->date, lv_color_hex(date_color), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_color(thumb->date, lv_color_hex(date_color), LV_PART_MAIN | LV_STATE_FOCUSED);
+    }
+}
+
+static void thumb_event_cb(lv_event_t * e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    pb_thumb_t * thumb = lv_event_get_user_data(e);
+    if(thumb == NULL) return;
+
+    if(code == LV_EVENT_FOCUSED) {
+        thumb_apply_state(thumb, true);
+    } else if(code == LV_EVENT_DEFOCUSED) {
+        thumb_apply_state(thumb, false);
+    }
+}
+
+pb_thumb_t * pb_thumb_create(lv_obj_t * parent)
+{
+    if(parent == NULL) return NULL;
+
+    pb_thumb_t * thumb = lv_malloc(sizeof(*thumb));
+    if(thumb == NULL) return NULL;
+    memset(thumb, 0, sizeof(*thumb));
+
+    thumb->root = lv_obj_create(parent);
+    lv_obj_set_size(thumb->root, PB_THUMB_W, PB_THUMB_H);
+    lv_obj_set_scrollable(thumb->root, false);
+    lv_obj_set_style_bg_opa(thumb->root, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(thumb->root, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_all(thumb->root, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    thumb->card = lv_obj_create(thumb->root);
+    lv_obj_set_size(thumb->card, PB_THUMB_W, PB_THUMB_CARD_H);
+    lv_obj_set_pos(thumb->card, 0, 0);
+    lv_obj_set_scrollable(thumb->card, false);
+    lv_obj_set_style_radius(thumb->card, 8, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(thumb->card, lv_color_hex(PB_COLOR_PANEL), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(thumb->card, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(thumb->card, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_all(thumb->card, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    /* 裁掉超出圆角的图片像素，保证缩略图不溢出卡片。 */
+    lv_obj_set_style_clip_corner(thumb->card, true, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    /*
+     * 缩略图铺满整张卡片（184x105）。
+     * LV_IMAGE_ALIGN_STRETCH 会把图像 X/Y 独立缩放到控件区域，
+     * 因此任意比例的源图都能精确填满 184x105。
+     * 没有图片时保持隐藏，露出卡片的 0x122128 背景，不使用占位图。
+     */
+    thumb->thumb = lv_image_create(thumb->card);
+    lv_obj_set_size(thumb->thumb, PB_THUMB_W, PB_THUMB_CARD_H);
+    lv_obj_set_pos(thumb->thumb, 0, 0);
+    lv_image_set_inner_align(thumb->thumb, LV_IMAGE_ALIGN_STRETCH);
+    lv_obj_set_clickable(thumb->thumb, false);
+    lv_obj_set_hidden(thumb->thumb, true);
+
+    /* 时长叠加在图片右下角（位于卡片内，避免被图片覆盖）。 */
+    thumb->duration = lv_label_create(thumb->card);
+    lv_obj_set_pos(thumb->duration, 119, 81);
+    lv_obj_set_style_text_font(thumb->duration, ui_font_WebnarRegular15, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(thumb->duration, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(thumb->duration, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_align(thumb->duration, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_move_foreground(thumb->duration);
+
+    /* 卡片下方日期 */
+    thumb->date = lv_label_create(thumb->root);
+    lv_obj_set_pos(thumb->date, 0, 107);
+    lv_obj_set_style_text_font(thumb->date, ui_font_WebnarRegular18, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(thumb->date, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(thumb->date, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    thumb_apply_state(thumb, false);
+    lv_obj_add_event_cb(thumb->root, thumb_event_cb, LV_EVENT_ALL, thumb);
+    return thumb;
+}
+
+void pb_thumb_set(pb_thumb_t * thumb,
+                  const char * image_path,
+                  const char * duration,
+                  const char * date,
+                  const char * file)
+{
+    if(thumb == NULL) return;
+
+    if(file != NULL) {
+        lv_snprintf(thumb->file, sizeof(thumb->file), "%s", file);
+    } else {
+        thumb->file[0] = '\0';
+    }
+
+    if(thumb->thumb != NULL) {
+        if(image_path != NULL && image_path[0] != '\0') {
+            lv_image_set_src(thumb->thumb, image_path);
+            lv_obj_set_hidden(thumb->thumb, false);
+            /* 图片在时长标签之下，重新置顶时长保证可读。 */
+            if(thumb->duration != NULL) lv_obj_move_foreground(thumb->duration);
+        } else {
+            /* 无缩略图：不显示占位图，直接露出卡片背景色。 */
+            lv_obj_set_hidden(thumb->thumb, true);
+        }
+    }
+
+    if(thumb->duration != NULL) lv_label_set_text(thumb->duration, duration != NULL ? duration : "");
+    if(thumb->date != NULL) lv_label_set_text(thumb->date, date != NULL ? date : "");
+}
