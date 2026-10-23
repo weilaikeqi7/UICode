@@ -4,6 +4,7 @@
 
 #include "request_sender.h"
 #include "request_internal.h"
+#include "lvgl/lvgl.h"
 
 ROE_S32 UiIpcSendGetMediaFileListRequest(ROE_S32 msg_queue_id, UiRequestGetMediaFileList * get_media_file_list)
 {
@@ -11,12 +12,25 @@ ROE_S32 UiIpcSendGetMediaFileListRequest(ROE_S32 msg_queue_id, UiRequestGetMedia
         return ROE_FAILURE;
     }
 
-    return UiIpcSendRequest(
+    LV_LOG_USER("[MEDIA][REQ] list year:%d month:%d day:%d hour:%d minute:%d second:%d start:%u count:%u type:%d",
+                (int)get_media_file_list->year,
+                (int)get_media_file_list->month,
+                (int)get_media_file_list->day,
+                (int)get_media_file_list->hour,
+                (int)get_media_file_list->minute,
+                (int)get_media_file_list->second,
+                (unsigned)get_media_file_list->startIndex,
+                (unsigned)get_media_file_list->requestCount,
+                (int)get_media_file_list->requestedFileType);
+
+    ROE_S32 result = UiIpcSendRequest(
         msg_queue_id,
         MSG_4_REQ_RES_GET_MEDIA_FILE_LIST,
         get_media_file_list,
         sizeof(UiRequestGetMediaFileList),
         ROE_NULL);
+    LV_LOG_USER("[MEDIA][REQ] list send result:%d", (int)result);
+    return result;
 }
 
 static ROE_S32 UiIpcSendDelOrPlayMediaFileRequest(ROE_S32 msg_queue_id,

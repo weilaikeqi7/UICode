@@ -24,6 +24,10 @@ ROE_S32 UiIpcHandleResponseGetMediaFileList(ROE_U8 * msgData)
     if(msgData == NULL) return ROE_FAILURE;
 
     UiResponseGetMediaFileList * result = (UiResponseGetMediaFileList *)msgData;
+    LV_LOG_USER("[MEDIA][RSP] list result:%u total:%u count:%u",
+                (unsigned)result->result,
+                (unsigned)result->totalCount,
+                (unsigned)result->fileCount);
     if(result->result != 0U) {
         LV_LOG_WARN("[MEDIA][RSP] get file list failed result:%u", (unsigned)result->result);
         return ROE_FAILURE;
@@ -39,6 +43,15 @@ ROE_S32 UiIpcHandleResponseGetMediaFileList(ROE_U8 * msgData)
     ROE_U8 * file_data_ptr = result->fileData;
     for(ROE_U8 i = 0; i < fileCount; i++) {
         file_info[i] = (UiMediaFileInfo *)file_data_ptr;
+        LV_LOG_USER("[MEDIA][RSP] item[%u] type:%u size:%lld duration:%d createTime:%u nameLength:%u name:%.*s",
+                    (unsigned)i,
+                    (unsigned)file_info[i]->type,
+                    (long long)file_info[i]->size,
+                    (int)file_info[i]->duration,
+                    (unsigned)file_info[i]->createTime,
+                    (unsigned)file_info[i]->nameLength,
+                    (int)file_info[i]->nameLength,
+                    (const char *)file_info[i]->name);
         file_data_ptr += sizeof(UiMediaFileInfo) + file_info[i]->nameLength;
     }
 

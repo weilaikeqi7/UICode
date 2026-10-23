@@ -13,6 +13,7 @@
 #include "ui/business/menu/navigation/event_registry.h"
 #include "ui/business/menu/builder/builder.h"
 #include "ui/business/menu/model/subpages.h"
+#include "ui/business/playback/playback_handlers.h"
 
 /* SquareLine 惯用的空动作对象（保留以兼容既有引用）。 */
 lv_obj_t * ui_initial_actions;
@@ -81,6 +82,7 @@ void ui_init(void)
     ui_attitude_scale_init();
     playback_page_init();
     ui_play_bar_page_screen_init();
+    pb_playbar_bind_events();
     ui_temp_page_screen_init();
     timer_init();
     add_event_of_menu();

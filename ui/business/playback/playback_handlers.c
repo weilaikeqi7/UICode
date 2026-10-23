@@ -334,3 +334,33 @@ void pb_event_next_page(lv_event_t * e)
         break;
     }
 }
+
+/* 播放条页面的单一焦点对象承接上/下/停止按键。 */
+static bool s_playbar_events_bound;
+
+void pb_playbar_bind_events(void)
+{
+    if(s_playbar_events_bound || ui_play_bar_page == NULL) return;
+    lv_obj_add_event_cb(ui_play_bar_page, pb_event_playbar_key, LV_EVENT_KEY, NULL);
+    s_playbar_events_bound = true;
+}
+
+void pb_event_playbar_key(lv_event_t * e)
+{
+    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
+
+    uint32_t key = event_key(e);
+    switch(key) {
+    case LV_KEY_UP:
+        UiIpcSendPlayAdjacentMediaFileRequest(global_parameters.send_msg_queue_id, 1);
+        break;
+    case LV_KEY_DOWN:
+        UiIpcSendPlayAdjacentMediaFileRequest(global_parameters.send_msg_queue_id, 0);
+        break;
+    case LV_KEY_ENTER:
+        UiIpcSendStopMediaFilePlayRequest(global_parameters.send_msg_queue_id);
+        break;
+    default:
+        break;
+    }
+}

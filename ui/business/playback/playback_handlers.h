@@ -31,6 +31,10 @@ void pb_event_back(lv_event_t * e);
 void pb_event_prev_page(lv_event_t * e);
 void pb_event_next_page(lv_event_t * e);
 
+/* 播放条页面 */
+void pb_playbar_bind_events(void);
+void pb_event_playbar_key(lv_event_t * e);
+
 #ifdef __cplusplus
 } /*extern "C"*/
 #endif
