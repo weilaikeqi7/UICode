@@ -9,24 +9,19 @@ set(UI_GENERATED_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_themes.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_MainPage.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_PlayBar.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_ScrFileMgr.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_Temp.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_Self.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_btn.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpdatetimebar.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpfocuscell.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpmodetoggle.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmptableheader.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmptablerow4col.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_dateitem.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_dialogeg.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_distance.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_distancelabel.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_div_.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_hook.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_listitem.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_listlabel.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_num.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_paneleg.c
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowenter.c
@@ -179,18 +174,25 @@ set(UI_MENU_SOURCES
         ${UI_MENU_DIALOG_SOURCES}
 )
 
-set(UI_PLAYBACK_CORE_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_controller.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_navigation.c
+set(UI_PLAYBACK_MODEL_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/model/playback_model.c
 )
 
-set(UI_PLAYBACK_EVENT_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_events.c
+set(UI_PLAYBACK_WIDGET_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/widgets/playback_widgets.c
+)
+
+set(UI_PLAYBACK_CORE_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_state.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_page.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_handlers.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_bridge.c
 )
 
 set(UI_PLAYBACK_SOURCES
+        ${UI_PLAYBACK_MODEL_SOURCES}
+        ${UI_PLAYBACK_WIDGET_SOURCES}
         ${UI_PLAYBACK_CORE_SOURCES}
-        ${UI_PLAYBACK_EVENT_SOURCES}
 )
 
 set(UI_RETICLE_MODEL_SOURCES
@@ -237,20 +239,16 @@ set(UI_GENERATED_HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_theme_manager.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_themes.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_btn.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpdatetimebar.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpfocuscell.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpmodetoggle.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmptableheader.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmptablerow4col.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_dateitem.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_dialogeg.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_distance.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_distancelabel.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_div_.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_hook.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_listitem.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_listlabel.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_mcitem.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_num.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_paneleg.h
@@ -261,7 +259,6 @@ set(UI_GENERATED_HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowswitch.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_MainPage.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_PlayBar.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_ScrFileMgr.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_Self.h
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_Temp.h
 )
@@ -329,8 +326,12 @@ set(UI_MENU_HEADERS
 )
 
 set(UI_PLAYBACK_HEADERS
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_controller.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_internal.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/model/playback_model.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/widgets/playback_widgets.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_state.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_page.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_handlers.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_bridge.h
 )
 
 set(UI_RETICLE_HEADERS
@@ -402,6 +403,8 @@ target_include_directories(ui_app
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/layout
         ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/events
         ${CMAKE_CURRENT_SOURCE_DIR}/business/playback
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/model
+        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/widgets
         ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle
         ${PROJECT_SOURCE_DIR}
         ${PROJECT_SOURCE_DIR}/lvgl

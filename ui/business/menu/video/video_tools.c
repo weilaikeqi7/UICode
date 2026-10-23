@@ -6,7 +6,7 @@
 #include "event_internal.h"
 #include <stdlib.h>
 #include <string.h>
-#include "playback_controller.h"
+#include "playback_bridge.h"
 #include "reticle_model.h"
 
 void ui_event_top_row_compass_calib(lv_event_t * e)
@@ -126,7 +126,7 @@ void ui_event_top_row_playback(lv_event_t * e)
         uint32_t key = lv_indev_get_key(lv_indev_active());
         switch(key) {
         case LV_KEY_ENTER:
-            show_play_page();
+            playback_bridge_enter();
             break;
         case LV_KEY_ESC:
             lv_obj_set_state(obj, LV_STATE_USER_1, false);

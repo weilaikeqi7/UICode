@@ -38,10 +38,6 @@ extern uint32_t LV_EVENT_GET_COMP_CHILD;
 #include "ui_comp_rowitem1.h"
 #include "ui_comp_rowlabel.h"
 #include "ui_comp_rowswitch.h"
-#include "ui_comp_btn.h"
-#include "ui_comp_listlabel.h"
-#include "ui_comp_dateitem.h"
-#include "ui_comp_listitem.h"
 #include "ui_comp_mcitem.h"
 #ifdef __cplusplus
 } /*extern "C"*/

@@ -17,7 +17,8 @@
  *   bad_pixel_bind_events()     坏点修复面板
  *   self_check_bind_events()    自检页
  *   reticle_feature_init()/bind_events()  分划板
- *   play_event_init()           播放页
+ *
+ * 播放页的按键事件由 playback_page_init() 在创建控件时绑定，此处不注册。
  *
  * 顶层菜单行与子菜单行的事件已由 menu_top_build() / menu_sub_build_all()
  * 在数据表构建时自动绑定，此处不再重复注册。
@@ -32,5 +33,4 @@ void add_event_of_menu(void)
 
     reticle_feature_init();
     reticle_feature_bind_events();
-    play_event_init();
 }

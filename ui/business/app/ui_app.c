@@ -79,7 +79,7 @@ void ui_init(void)
     /* 依赖业务数据的控件初值（原先写在生成代码里）。 */
     ui_app_apply_initial_state();
     ui_attitude_scale_init();
-    ui_file_mgr_page_screen_init();
+    playback_page_init();
     ui_play_bar_page_screen_init();
     ui_temp_page_screen_init();
     timer_init();
@@ -118,7 +118,7 @@ void ui_destroy(void)
 
     ui_self_check_page_screen_destroy();
     ui_main_page_screen_destroy();
-    ui_file_mgr_page_screen_destroy();
+    playback_page_destroy();
     ui_play_bar_page_screen_destroy();
     ui_temp_page_screen_destroy();
     ui_font_deinit();

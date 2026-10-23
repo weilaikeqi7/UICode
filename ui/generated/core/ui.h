@@ -25,7 +25,8 @@ extern "C" {
 #include "ui/business/menu/navigation/event_registry.h"
 #include "ui/business/menu/navigation/visibility.h"
 #include "ui/platform/font.h"
-#include "ui/business/playback/playback_controller.h"
+#include "ui/business/playback/playback_page.h"
+#include "ui/business/playback/playback_bridge.h"
 #include "ui/platform/timer_handle.h"
 #include "ui/core/types.h"
 #include <time.h>
@@ -37,7 +38,6 @@ extern "C" {
 ///////////////////// SCREENS ////////////////////
 
 #include "ui/generated/screens/ui_MainPage.h"
-#include "ui/generated/screens/ui_ScrFileMgr.h"
 #include "ui/generated/screens/ui_PlayBar.h"
 #include "ui/generated/screens/ui_Temp.h"
 #include "ui/generated/screens/ui_Self.h"
