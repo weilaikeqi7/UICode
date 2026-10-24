@@ -5,6 +5,8 @@
 #include "ui/core/app_state.h"
 
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define SIMULATOR_WIDTH  1024
 #define SIMULATOR_HEIGHT 768
@@ -24,7 +26,40 @@ AppArgs app_args = {
     .set_w_res = SIMULATOR_WIDTH,
     .set_h_res = SIMULATOR_HEIGHT,
     .fonts_path = UI_SIMULATOR_FONT_PATH,
+    .playback_view = PLAYBACK_VIEW_TABLE,
 };
+
+/*
+ * 模拟器参数解析。
+ * 目前只支持 --playview/-v，便于在 Windows 上验证缩略图视图：
+ *   ZK1756.exe --playview 1
+ *   ZK1756.exe -v 1
+ */
+static void simulator_parse_args(int argc, char ** argv)
+{
+    for(int i = 1; i < argc; i++) {
+        const char * arg = argv[i];
+        if(strcmp(arg, "-v") != 0 && strcmp(arg, "--playview") != 0) {
+            LV_LOG_WARN("[SIM][ARGS] ignore unknown option:%s", arg);
+            continue;
+        }
+
+        if(i + 1 >= argc) {
+            LV_LOG_ERROR("[SIM][ARGS] %s requires a value (0=table, 1=thumbnail)", arg);
+            continue;
+        }
+
+        const char * value = argv[++i];
+        if(strcmp(value, "0") == 0) {
+            app_args.playback_view = PLAYBACK_VIEW_TABLE;
+        } else if(strcmp(value, "1") == 0) {
+            app_args.playback_view = PLAYBACK_VIEW_THUMBNAIL;
+        } else {
+            LV_LOG_ERROR("[SIM][ARGS] invalid playview:%s (expect 0 or 1)", value);
+        }
+        LV_LOG_USER("[SIM][ARGS] playback view:%d", (int)app_args.playback_view);
+    }
+}
 
 typedef struct {
     const char * label;
@@ -78,10 +113,12 @@ static void create_simulator_key_buttons(void)
     }
 }
 
-int main(void)
+int main(int argc, char ** argv)
 {
     app_state_init_defaults();
     lv_init();
+    /* lv_init() 之后才可用 LV_LOG_*，参数解析放在这里。 */
+    simulator_parse_args(argc, argv);
 
     lv_display_t * display = lv_sdl_window_create(app_args.set_w_res, app_args.set_h_res);
     if(display == NULL) return 1;
