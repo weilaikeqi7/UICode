@@ -116,9 +116,15 @@ void pb_state_adjust_field(pb_state_t * st, uint8_t field, int step);
 /* 某年某月的天数（考虑闰年）。 */
 int8_t pb_state_days_in_month(int16_t year, int8_t month);
 
-/* 拼接缩略图绝对路径：album + thumbnail + file。
- * 结果写入 out（PB_PATH_MAX）；返回 false 表示相册路径尚未收到。 */
+/*
+ * 在缩略图目录下查找与媒体文件【主文件名】相同的真实文件。
+ * 后缀不固定（可能是 .jpg/.jpeg/.png 等），因此必须按目录内容匹配。
+ * 结果写入 out（PB_PATH_MAX）；未命中或路径未就绪返回 false。
+ */
 bool pb_state_thumbnail_path(const pb_state_t * st, const char * file, char * out, uint32_t out_size);
+
+/* 缩略图目录的绝对路径（含 LVGL 盘符），供目录枚举使用。 */
+bool pb_state_thumbnail_dir(const pb_state_t * st, char * out, uint32_t out_size);
 
 #ifdef __cplusplus
 } /*extern "C"*/

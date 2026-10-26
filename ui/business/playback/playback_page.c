@@ -264,7 +264,9 @@ void playback_page_destroy(void)
             s_rows[i] = NULL;
         }
         if(s_thumbs[i] != NULL) {
-            lv_free(s_thumbs[i]);
+            /* 控件树随后由 lv_obj_del(s_page) 统一删除；
+             * pb_thumb_free 只释放包装结构与整图解码缓冲。 */
+            pb_thumb_free(s_thumbs[i]);
             s_thumbs[i] = NULL;
         }
     }
@@ -424,8 +426,8 @@ void playback_page_set_rows(const char * const * files,
             s_rows[i] = NULL;
         }
         if(s_thumbs[i] != NULL) {
-            if(s_thumbs[i]->root != NULL) lv_obj_del(s_thumbs[i]->root);
-            lv_free(s_thumbs[i]);
+            /* 用专用销毁函数：还要释放整图解码缓冲。 */
+            pb_thumb_destroy(s_thumbs[i]);
             s_thumbs[i] = NULL;
         }
     }

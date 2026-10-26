@@ -12,6 +12,11 @@
 
 #include <string.h>
 
+/* TJPGD 用于把缩略图整图解码到内存，再做精确缩放。 */
+#include "tjpgd.h"
+
+#define PB_DECODE_WORKBUF 4096
+
 /* ------------------------------------------------------------------ */
 /* 通用                                                                */
 /* ------------------------------------------------------------------ */
@@ -387,6 +392,155 @@ static void thumb_event_cb(lv_event_t * e)
     }
 }
 
+/* ------------------------------------------------------------------ */
+/* 缩略图整图解码                                                      */
+/* ------------------------------------------------------------------ */
+
+typedef struct {
+    lv_fs_file_t file;
+    uint8_t * buffer;      /* RGB888 整图缓冲 */
+    uint32_t width;
+    uint32_t height;
+} pb_jpeg_t;
+
+static size_t jpeg_input(JDEC * jd, uint8_t * buff, size_t nbyte)
+{
+    pb_jpeg_t * ctx = (pb_jpeg_t *)jd->device;
+    if(ctx == NULL) return 0;
+
+    if(buff != NULL) {
+        uint32_t read = 0;
+        if(lv_fs_read(&ctx->file, buff, (uint32_t)nbyte, &read) != LV_FS_RES_OK) {
+            return 0;
+        }
+        return read;
+    }
+
+    /* buff == NULL 表示跳过 nbyte 字节 */
+    return lv_fs_seek(&ctx->file, (uint32_t)nbyte, LV_FS_SEEK_CUR) == LV_FS_RES_OK ? nbyte : 0;
+}
+
+static int jpeg_output(JDEC * jd, void * bitmap, JRECT * rect)
+{
+    pb_jpeg_t * ctx = (pb_jpeg_t *)jd->device;
+    if(ctx == NULL || ctx->buffer == NULL || bitmap == NULL) return 0;
+
+    const uint32_t bpp = 3; /* JD_FORMAT 0 = RGB888 */
+    const uint8_t * src = (const uint8_t *)bitmap;
+    uint32_t rect_w = (uint32_t)(rect->right - rect->left + 1);
+
+    for(uint32_t y = rect->top; y <= rect->bottom; y++) {
+        if(y >= ctx->height) break;
+
+        uint32_t row_offset = y * ctx->width;
+        for(uint32_t i = 0; i < rect_w; i++) {
+            uint32_t x = rect->left + i;
+            if(x >= ctx->width) break;
+
+            uint8_t * dst = ctx->buffer + (row_offset + x) * bpp;
+            dst[0] = src[i * bpp + 0];
+            dst[1] = src[i * bpp + 1];
+            dst[2] = src[i * bpp + 2];
+        }
+        src += rect_w * bpp;
+    }
+    return 1;
+}
+
+/*
+ * 把 JPEG 整图解码到 RGB888 缓冲。
+ * 与 LVGL 内置 TJPGD 解码器不同，这里走 jd_decomp() 一次性解出完整图像，
+ * 因此之后可以自由缩放/裁切，不会出现 "Partially decoded" 警告。
+ */
+static bool jpeg_decode_full(const char * path, pb_jpeg_t * ctx)
+{
+    if(path == NULL || ctx == NULL) return false;
+
+    memset(ctx, 0, sizeof(*ctx));
+
+    if(lv_fs_open(&ctx->file, path, LV_FS_MODE_RD) != LV_FS_RES_OK) {
+        return false;
+    }
+
+    uint8_t * workbuf = lv_malloc(PB_DECODE_WORKBUF);
+    JDEC * jd = lv_malloc(sizeof(JDEC));
+    if(workbuf == NULL || jd == NULL) {
+        lv_free(workbuf);
+        lv_free(jd);
+        lv_fs_close(&ctx->file);
+        return false;
+    }
+
+    bool ok = false;
+    JRESULT rc = jd_prepare(jd, jpeg_input, workbuf, PB_DECODE_WORKBUF, ctx);
+    if(rc == JDR_OK) {
+        ctx->width = jd->width;
+        ctx->height = jd->height;
+
+        uint32_t size = ctx->width * ctx->height * 3;
+        ctx->buffer = lv_malloc(size);
+        if(ctx->buffer != NULL) {
+            rc = jd_decomp(jd, jpeg_output, 0);
+            if(rc == JDR_OK) {
+                ok = true;
+            } else {
+                LV_LOG_WARN("[PLAYBACK] jd_decomp failed rc:%d", (int)rc);
+            }
+        }
+    } else {
+        LV_LOG_WARN("[PLAYBACK] jd_prepare failed rc:%d", (int)rc);
+    }
+
+    lv_free(workbuf);
+    lv_free(jd);
+    lv_fs_close(&ctx->file);
+
+    if(!ok) {
+        lv_free(ctx->buffer);
+        ctx->buffer = NULL;
+    }
+    return ok;
+}
+
+static void jpeg_release(pb_thumb_t * thumb)
+{
+    if(thumb == NULL) return;
+    if(thumb->image_data != NULL) {
+        lv_free(thumb->image_data);
+        thumb->image_data = NULL;
+    }
+    memset(&thumb->image, 0, sizeof(thumb->image));
+    if(thumb->thumb != NULL) lv_obj_set_hidden(thumb->thumb, true);
+}
+
+/*
+ * 加载缩略图：解码到内存后交给 LVGL 作为内存图像源。
+ * LVGL 对内存图像可以正常做 STRETCH 缩放，因此能做到精确 184x105。
+ */
+static bool thumb_load_image(pb_thumb_t * thumb, const char * path)
+{
+    if(thumb == NULL || thumb->thumb == NULL) return false;
+    if(path == NULL || path[0] == '\0') return false;
+
+    jpeg_release(thumb);
+
+    pb_jpeg_t ctx;
+    if(!jpeg_decode_full(path, &ctx)) return false;
+
+    thumb->image_data = ctx.buffer;
+    thumb->image.header.magic = LV_IMAGE_HEADER_MAGIC;
+    thumb->image.header.cf = LV_COLOR_FORMAT_RGB888;
+    thumb->image.header.w = ctx.width;
+    thumb->image.header.h = ctx.height;
+    thumb->image.header.stride = ctx.width * 3;
+    thumb->image.data_size = ctx.width * ctx.height * 3;
+    thumb->image.data = ctx.buffer;
+
+    lv_image_set_src(thumb->thumb, &thumb->image);
+    lv_obj_set_hidden(thumb->thumb, false);
+    return true;
+}
+
 pb_thumb_t * pb_thumb_create(lv_obj_t * parent)
 {
     if(parent == NULL) return NULL;
@@ -464,16 +618,50 @@ void pb_thumb_set(pb_thumb_t * thumb,
 
     if(thumb->thumb != NULL) {
         if(image_path != NULL && image_path[0] != '\0') {
-            lv_image_set_src(thumb->thumb, image_path);
-            lv_obj_set_hidden(thumb->thumb, false);
+            /* 走整图解码路径，保证 STRETCH 缩放生效。 */
+            if(!thumb_load_image(thumb, image_path)) {
+                /* 解码失败：退回文件源，至少能显示（可能不缩放）。 */
+                lv_image_set_src(thumb->thumb, image_path);
+                lv_obj_set_hidden(thumb->thumb, false);
+            }
             /* 图片在时长标签之下，重新置顶时长保证可读。 */
             if(thumb->duration != NULL) lv_obj_move_foreground(thumb->duration);
         } else {
             /* 无缩略图：不显示占位图，直接露出卡片背景色。 */
-            lv_obj_set_hidden(thumb->thumb, true);
+            jpeg_release(thumb);
         }
     }
 
     if(thumb->duration != NULL) lv_label_set_text(thumb->duration, duration != NULL ? duration : "");
     if(thumb->date != NULL) lv_label_set_text(thumb->date, date != NULL ? date : "");
+}
+
+void pb_thumb_free(pb_thumb_t * thumb)
+{
+    if(thumb == NULL) return;
+
+    /* 先解除图像源引用，再释放解码缓冲，避免 LVGL 访问已释放内存。 */
+    if(thumb->thumb != NULL && lv_obj_is_valid(thumb->thumb)) {
+        lv_image_set_src(thumb->thumb, NULL);
+    }
+    jpeg_release(thumb);
+    lv_free(thumb);
+}
+
+void pb_thumb_destroy(pb_thumb_t * thumb)
+{
+    if(thumb == NULL) return;
+
+    lv_obj_t * root = thumb->root;
+    thumb->root = NULL;
+    thumb->thumb = NULL;
+    thumb->card = NULL;
+    thumb->duration = NULL;
+    thumb->date = NULL;
+
+    pb_thumb_free(thumb);
+
+    if(root != NULL) {
+        lv_obj_del(root);
+    }
 }

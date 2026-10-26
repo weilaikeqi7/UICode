@@ -405,6 +405,8 @@ target_include_directories(ui_app
         ${CMAKE_CURRENT_SOURCE_DIR}/business/playback
         ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/model
         ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/widgets
+        # TJPGD 头文件：播放页用它整图解码缩略图以便精确缩放。
+        ${PROJECT_SOURCE_DIR}/lvgl/src/libs/tjpgd
         ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle
         ${PROJECT_SOURCE_DIR}
         ${PROJECT_SOURCE_DIR}/lvgl

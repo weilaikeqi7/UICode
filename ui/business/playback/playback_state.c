@@ -1,14 +1,19 @@
 //
 // 播放列表页 —— 领域状态实现
 //
-// 纯逻辑，不引用 LVGL。请求体构造与页码计算集中在这里，
+// 请求体构造、页码计算与缩略图路径解析集中在这里，
 // IPC 响应层与事件层都只调用这些函数，不再各自重算。
+//
+// 注：缩略图路径需要枚举目录来匹配真实文件名，因此依赖 LVGL 的
+// lv_fs_* 接口；其余函数仍是纯逻辑。
 //
 
 #include "playback_state.h"
 
 #include <stdio.h>
 #include <string.h>
+
+#include "lvgl.h"
 
 static pb_state_t s_state;
 
@@ -18,45 +23,99 @@ pb_state_t * pb_state(void)
 }
 
 /*
- * 缩略图路径 = 相册绝对路径 + 缩略图相对路径 + 文件名（协议 3.1.2）。
+ * 缩略图目录 = 相册绝对路径 + 缩略图相对路径。
  *
- * 例：album="/mnt/camera" thumbnail=".thumbs" file="snap_xxx.jpg"
- *     -> "/mnt/camera/.thumbs/snap_xxx.jpg"
+ * 例：album="/mnt/camera" thumbnail=".thumbs" -> "/mnt/camera/.thumbs"
  *
  * 前缀 "A:" 是 LVGL 文件系统驱动的盘符（lv_conf.h 中 LV_FS_STDIO_LETTER），
- * lv_image_set_src() 读文件时必须带；缺少盘符会打开失败。
+ * lv_fs_dir_open()/lv_image_set_src() 读文件时必须带；缺少盘符会失败。
  */
 #define PB_FS_LETTER "A:"
+
+bool pb_state_thumbnail_dir(const pb_state_t * st, char * out, uint32_t out_size)
+{
+    if(st == NULL || out == NULL || out_size == 0) return false;
+    if(st->resources.album[0] == '\0') return false;
+
+    int written = snprintf(out, out_size, "%s%s", PB_FS_LETTER, st->resources.album);
+    if(written < 0 || (uint32_t)written >= out_size) return false;
+
+    const char * dir = st->resources.thumbnail;
+    if(dir == NULL) return true;
+
+    while(*dir == '/') dir++;
+    if(*dir == '\0') return true;
+
+    size_t len = strlen(out);
+    if(len > 0 && out[len - 1] != '/') {
+        if(len + 1 >= out_size) return false;
+        out[len++] = '/';
+        out[len] = '\0';
+    }
+    if(len + strlen(dir) >= out_size) return false;
+    strcat(out, dir);
+    return true;
+}
+
+/* 取文件名的最后一段（去掉目录部分）。 */
+static const char * path_basename(const char * path)
+{
+    const char * base = path;
+    for(const char * p = path; *p != '\0'; p++) {
+        if(*p == '/') base = p + 1;
+    }
+    return base;
+}
+
+/* 比较两个文件名的主干（忽略最后一个 '.' 之后的部分）。 */
+static bool same_stem(const char * a, const char * b)
+{
+    const char * a_end = strrchr(a, '.');
+    const char * b_end = strrchr(b, '.');
+    size_t a_len = (a_end != NULL) ? (size_t)(a_end - a) : strlen(a);
+    size_t b_len = (b_end != NULL) ? (size_t)(b_end - b) : strlen(b);
+
+    return a_len == b_len && strncmp(a, b, a_len) == 0;
+}
 
 bool pb_state_thumbnail_path(const pb_state_t * st, const char * file, char * out, uint32_t out_size)
 {
     if(st == NULL || out == NULL || out_size == 0 || file == NULL || file[0] == '\0') {
         return false;
     }
-    if(st->resources.album[0] == '\0') return false;
 
-    /* 写入盘符 + 相册路径 */
-    int written = snprintf(out, out_size, "%s%s", PB_FS_LETTER, st->resources.album);
-    if(written < 0 || (uint32_t)written >= out_size) return false;
+    char dir[PB_PATH_MAX];
+    if(!pb_state_thumbnail_dir(st, dir, sizeof(dir))) return false;
 
-    /* 逐段追加，段之间只留一个 '/'，并跳过各段自带的前导斜杠。 */
-    const char * parts[2] = {st->resources.thumbnail, file};
-    for(uint32_t i = 0; i < 2; i++) {
-        const char * part = parts[i];
-        if(part == NULL) continue;
-        while(*part == '/') part++;
-        if(*part == '\0') continue;
+    const char * target = path_basename(file);
 
-        size_t len = strlen(out);
-        if(len > 0 && out[len - 1] != '/') {
-            if(len + 1 >= out_size) return false;
-            out[len++] = '/';
-            out[len] = '\0';
+    /*
+     * 缩略图后缀不固定，按目录内容查找主文件名相同的真实文件。
+     * 目录为空或未命中时，回退到 .jpg —— 主控行为稳定时二者等价，
+     * 但回退能保证文件系统暂不可用时界面仍有尝试路径。
+     */
+    lv_fs_dir_t rddir;
+    if(lv_fs_dir_open(&rddir, dir) == LV_FS_RES_OK) {
+        char name[PB_PATH_MAX];
+        while(lv_fs_dir_read(&rddir, name, sizeof(name)) == LV_FS_RES_OK) {
+            if(name[0] == '\0') break;
+            /* 跳过 . / .. 等目录项 */
+            if(name[0] == '.') continue;
+
+            if(same_stem(name, target)) {
+                int written = snprintf(out, out_size, "%s/%s", dir, name);
+                lv_fs_dir_close(&rddir);
+                return written > 0 && (uint32_t)written < out_size;
+            }
         }
-        if(len + strlen(part) >= out_size) return false;
-        strcat(out, part);
+        lv_fs_dir_close(&rddir);
     }
-    return true;
+
+    /* 回退：主文件名 + .jpg */
+    const char * dot = strrchr(target, '.');
+    size_t stem_len = (dot != NULL) ? (size_t)(dot - target) : strlen(target);
+    int written = snprintf(out, out_size, "%s/%.*s.jpg", dir, (int)stem_len, target);
+    return written > 0 && (uint32_t)written < out_size;
 }
 
 int8_t pb_state_days_in_month(int16_t year, int8_t month)

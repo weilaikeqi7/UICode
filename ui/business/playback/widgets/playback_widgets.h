@@ -73,15 +73,26 @@ lv_obj_t * pb_list_header_create(lv_obj_t * parent);
 typedef struct {
     lv_obj_t * root;     /* 184 x 129：上卡片 + 下日期 */
     lv_obj_t * card;     /* 184 x 105，带边框 */
-    lv_obj_t * thumb;    /* 35 x 35，缩略图 */
+    lv_obj_t * thumb;    /* 184 x 105，缩略图 */
     lv_obj_t * duration; /* 卡片内右下角 */
     lv_obj_t * date;     /* 卡片下方 */
     char file[PB_FILE_NAME_MAX];
+
+    /* 整图解码缓冲：TJPGD 解码到内存后再缩放，避免分块解码无法变换。 */
+    lv_image_dsc_t image;
+    uint8_t * image_data;
 } pb_thumb_t;
 
 pb_thumb_t * pb_thumb_create(lv_obj_t * parent);
 
-/* 设置缩略图路径（可为 NULL，表示只有图标占位）与文字。 */
+/* 释放整图解码缓冲与包装结构，并删除控件树。 */
+void pb_thumb_destroy(pb_thumb_t * thumb);
+
+/* 仅释放解码缓冲与包装结构，不删控件树
+ * （用于父容器即将被 lv_obj_del 递归删除的场景）。 */
+void pb_thumb_free(pb_thumb_t * thumb);
+
+/* 设置缩略图路径（可为 NULL，表示无图）与文字。 */
 void pb_thumb_set(pb_thumb_t * thumb,
                   const char * image_path,
                   const char * duration,
