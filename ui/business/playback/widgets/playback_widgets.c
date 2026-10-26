@@ -565,19 +565,24 @@ pb_thumb_t * pb_thumb_create(lv_obj_t * parent)
     lv_obj_set_style_bg_opa(thumb->card, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(thumb->card, 1, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_all(thumb->card, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    /* 裁掉超出圆角的图片像素，保证缩略图不溢出卡片。 */
+    /* COVER 模式下图片会溢出卡片，必须裁切：
+     * clip_corner 让裁切边界跟随 8px 圆角。 */
+    lv_obj_set_overflow_visible(thumb->card, false);
     lv_obj_set_style_clip_corner(thumb->card, true, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     /*
-     * 缩略图铺满整张卡片（184x105）。
-     * LV_IMAGE_ALIGN_STRETCH 会把图像 X/Y 独立缩放到控件区域，
-     * 因此任意比例的源图都能精确填满 184x105。
+     * 缩略图铺满整张卡片（184x105），保持原始宽高比。
+     *
+     * LV_IMAGE_ALIGN_COVER：等比放大到覆盖整个控件区域，多余部分溢出；
+     * 溢出像素由卡片上的 clip_corner 裁掉，因此不会变形也不会露白边。
+     * （STRETCH 会把 X/Y 独立拉伸，非 16:9 的图会明显形变。）
+     *
      * 没有图片时保持隐藏，露出卡片的 0x122128 背景，不使用占位图。
      */
     thumb->thumb = lv_image_create(thumb->card);
     lv_obj_set_size(thumb->thumb, PB_THUMB_W, PB_THUMB_CARD_H);
     lv_obj_set_pos(thumb->thumb, 0, 0);
-    lv_image_set_inner_align(thumb->thumb, LV_IMAGE_ALIGN_STRETCH);
+    lv_image_set_inner_align(thumb->thumb, LV_IMAGE_ALIGN_COVER);
     lv_obj_set_clickable(thumb->thumb, false);
     lv_obj_set_hidden(thumb->thumb, true);
 
