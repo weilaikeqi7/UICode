@@ -19,8 +19,36 @@ extern "C" {
 
 /* ---- 容量 ---- */
 
-/* 一页最多显示的文件数，与协议 UI_MAX_MEDIA_FILE_NUM_ONE_PAGE 一致。 */
-#define PB_MAX_ROWS 10
+/*
+ * 一页最多显示的文件数，两种视图不同：
+ *   表格视图    每行一条，沿用协议上限 10 条/页
+ *   缩略图视图  3 列 x 3 行 = 9 条/页（9 宫格刚好铺满可用区域）
+ *
+ * PB_MAX_ROWS 是两者上限，用于静态数组容量；
+ * 实际每页条数与请求参数按当前视图取 PB_TABLE_PAGE_ROWS / PB_THUMB_PAGE_ROWS。
+ */
+#define PB_TABLE_PAGE_ROWS 10
+#define PB_THUMB_COLUMNS 3
+#define PB_THUMB_ROWS 3
+#define PB_THUMB_PAGE_ROWS (PB_THUMB_COLUMNS * PB_THUMB_ROWS)
+#define PB_MAX_ROWS PB_TABLE_PAGE_ROWS
+
+/* 缩略图网格可用高度：筛选栏底部到分页栏顶部（Y129 ~ Y660）。 */
+#define PB_THUMB_GRID_H 531
+
+/*
+ * 缩略图卡片尺寸。
+ * 源自 Figma 组件 "Group 427319427"（340x228，卡片 340x192），
+ * 9 宫格放不进 984x531 的可用区域，整体等比缩小 0.728 倍。
+ * 布局层（playback_page.c）也需要卡片宽度来算网格内边距，因此放在这里。
+ */
+#define PB_THUMB_CARD_W 248
+#define PB_THUMB_CARD_TOTAL_H 166
+#define PB_THUMB_CARD_IMG_H 140
+#define PB_THUMB_CARD_GAP 16
+
+/* 当前视图每页条数。由 playback_page.c 依据 --playview 决定。 */
+uint16_t pb_model_page_rows(void);
 
 /* 文件完整路径/名称缓冲。列表展示会截断，但删除/播放必须用完整名。 */
 #define PB_FILE_NAME_MAX 256

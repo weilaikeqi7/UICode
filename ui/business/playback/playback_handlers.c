@@ -295,7 +295,7 @@ void pb_event_prev_page(lv_event_t * e)
 
         uint32_t target = st->paging.page - 1;
         UiRequestGetMediaFileList request;
-        pb_state_build_request(st, (target - 1) * PB_MAX_ROWS, &request);
+        pb_state_build_request(st, (target - 1) * pb_model_page_rows(), &request);
         UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &request);
         break;
     }
@@ -324,7 +324,7 @@ void pb_event_next_page(lv_event_t * e)
         uint32_t target = st->paging.page + 1;
 
         UiRequestGetMediaFileList request;
-        pb_state_build_request(st, (target - 1) * PB_MAX_ROWS, &request);
+        pb_state_build_request(st, (target - 1) * pb_model_page_rows(), &request);
         UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &request);
         break;
     }

@@ -56,12 +56,17 @@ lv_obj_t * playback_page_focus_to_slot(uint8_t slot);
 /* ---- 数据刷新 ---- */
 /* 用新的文件列表替换当前页（会自动删除旧行）。超出一页的条目被忽略。
  * thumb_paths 仅在缩略图视图使用，可为 NULL。 */
-void playback_page_set_rows(const char * const * files,
-                            const char * const * sizes,
-                            const char * const * durations,
-                            const char * const * times,
-                            const char * const * thumb_paths,
-                            uint16_t count);
+/* 一条媒体文件在界面上需要的全部信息（两种视图共用）。 */
+typedef struct {
+    const char * file;        /* 完整文件名 */
+    const char * size;        /* "1.60MB" */
+    const char * duration;    /* "00:01:08" */
+    const char * time;        /* "2026-10-26 18:05:28" */
+    const char * thumb_path;  /* 缩略图绝对路径，可为 NULL */
+    uint8_t media_type;       /* PB_MEDIA_* */
+} pb_item_t;
+
+void playback_page_set_rows(const pb_item_t * items, uint16_t count);
 
 /* 当前页某一行（供事件层取完整文件名）。越界返回 NULL。 */
 pb_list_row_t * playback_page_row(uint16_t index);

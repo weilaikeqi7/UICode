@@ -360,9 +360,20 @@ lv_obj_t * pb_list_header_create(lv_obj_t * parent)
 /* 缩略图卡片                                                          */
 /* ------------------------------------------------------------------ */
 
-#define PB_THUMB_W 184
-#define PB_THUMB_H 129
-#define PB_THUMB_CARD_H 105
+/* 卡片尺寸定义在 playback_model.h（布局层也要用），这里只做别名。 */
+#define PB_THUMB_W PB_THUMB_CARD_W
+#define PB_THUMB_H PB_THUMB_CARD_TOTAL_H
+#define PB_THUMB_CARD_H PB_THUMB_CARD_IMG_H
+
+/* Figma 原尺寸，用于把子元素坐标按比例映射到缩放后的卡片上。 */
+#define PB_THUMB_SRC_W 340
+#define PB_THUMB_SRC_H 228
+#define PB_THUMB_SRC_CARD_H 192
+#define PB_THUMB_SRC_ICON 64
+
+/* 等比缩放系数（整数运算：坐标 * PB_THUMB_W / PB_THUMB_SRC_W）。 */
+#define PB_THUMB_SCALE_X(v) ((v) * PB_THUMB_W / PB_THUMB_SRC_W)
+#define PB_THUMB_SCALE_Y(v) ((v) * PB_THUMB_H / PB_THUMB_SRC_H)
 
 static void thumb_apply_state(pb_thumb_t * thumb, bool focused)
 {
@@ -372,10 +383,17 @@ static void thumb_apply_state(pb_thumb_t * thumb, bool focused)
     lv_obj_set_style_border_color(thumb->card, lv_color_hex(border), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(thumb->card, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
 
+    /* 卡片下方两个标签（日期、时长）跟随卡片焦点一起变色。 */
+    uint32_t text_color = focused ? PB_COLOR_ACCENT : PB_COLOR_TEXT;
+
     if(thumb->date != NULL) {
-        uint32_t date_color = focused ? PB_COLOR_ACCENT : PB_COLOR_TEXT;
-        lv_obj_set_style_text_color(thumb->date, lv_color_hex(date_color), LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_text_color(thumb->date, lv_color_hex(date_color), LV_PART_MAIN | LV_STATE_FOCUSED);
+        lv_obj_set_style_text_color(thumb->date, lv_color_hex(text_color), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_color(thumb->date, lv_color_hex(text_color), LV_PART_MAIN | LV_STATE_FOCUSED);
+    }
+
+    if(thumb->duration != NULL) {
+        lv_obj_set_style_text_color(thumb->duration, lv_color_hex(text_color), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_color(thumb->duration, lv_color_hex(text_color), LV_PART_MAIN | LV_STATE_FOCUSED);
     }
 }
 
@@ -586,21 +604,25 @@ pb_thumb_t * pb_thumb_create(lv_obj_t * parent)
     lv_obj_set_clickable(thumb->thumb, false);
     lv_obj_set_hidden(thumb->thumb, true);
 
-    /* 时长叠加在图片右下角（位于卡片内，避免被图片覆盖）。 */
-    thumb->duration = lv_label_create(thumb->card);
-    lv_obj_set_pos(thumb->duration, 119, 81);
-    lv_obj_set_style_text_font(thumb->duration, ui_font_WebnarRegular15, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_color(thumb->duration, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(thumb->duration, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_align(thumb->duration, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_move_foreground(thumb->duration);
-
-    /* 卡片下方日期 */
+    /*
+     * 卡片下方一行：左侧日期（Figma x=0），右侧时长（Figma x=214，右对齐）。
+     * 两者都在卡片外的文字区（Figma y=206），按比例映射到缩放后的坐标。
+     */
     thumb->date = lv_label_create(thumb->root);
-    lv_obj_set_pos(thumb->date, 0, 107);
+    lv_obj_set_pos(thumb->date, 0, PB_THUMB_SCALE_Y(196));
+    lv_label_set_long_mode(thumb->date, LV_LABEL_LONG_MODE_CLIP);
     lv_obj_set_style_text_font(thumb->date, ui_font_WebnarRegular18, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_color(thumb->date, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(thumb->date, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    thumb->duration = lv_label_create(thumb->root);
+    lv_obj_set_pos(thumb->duration, PB_THUMB_SCALE_X(214), PB_THUMB_SCALE_Y(196));
+    lv_obj_set_width(thumb->duration, PB_THUMB_W - PB_THUMB_SCALE_X(214));
+    lv_label_set_long_mode(thumb->duration, LV_LABEL_LONG_MODE_CLIP);
+    lv_obj_set_style_text_font(thumb->duration, ui_font_WebnarRegular18, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(thumb->duration, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(thumb->duration, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_align(thumb->duration, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     thumb_apply_state(thumb, false);
     lv_obj_add_event_cb(thumb->root, thumb_event_cb, LV_EVENT_ALL, thumb);
@@ -611,7 +633,8 @@ void pb_thumb_set(pb_thumb_t * thumb,
                   const char * image_path,
                   const char * duration,
                   const char * date,
-                  const char * file)
+                  const char * file,
+                  uint8_t media_type)
 {
     if(thumb == NULL) return;
 
@@ -623,21 +646,32 @@ void pb_thumb_set(pb_thumb_t * thumb,
 
     if(thumb->thumb != NULL) {
         if(image_path != NULL && image_path[0] != '\0') {
-            /* 走整图解码路径，保证 STRETCH 缩放生效。 */
+            /* 走整图解码路径，保证 COVER 等比缩放生效。 */
             if(!thumb_load_image(thumb, image_path)) {
                 /* 解码失败：退回文件源，至少能显示（可能不缩放）。 */
                 lv_image_set_src(thumb->thumb, image_path);
                 lv_obj_set_hidden(thumb->thumb, false);
             }
-            /* 图片在时长标签之下，重新置顶时长保证可读。 */
-            if(thumb->duration != NULL) lv_obj_move_foreground(thumb->duration);
         } else {
             /* 无缩略图：不显示占位图，直接露出卡片背景色。 */
             jpeg_release(thumb);
         }
     }
 
-    if(thumb->duration != NULL) lv_label_set_text(thumb->duration, duration != NULL ? duration : "");
+    /*
+     * 照片没有时长，直接隐藏该标签（而不是显示 00:00:00）。
+     * 视频/音频保留，音频同样有时长。
+     */
+    if(thumb->duration != NULL) {
+        if(media_type == PB_MEDIA_PHOTO) {
+            lv_label_set_text(thumb->duration, "");
+            lv_obj_set_hidden(thumb->duration, true);
+        } else {
+            lv_label_set_text(thumb->duration, duration != NULL ? duration : "");
+            lv_obj_set_hidden(thumb->duration, false);
+        }
+    }
+
     if(thumb->date != NULL) lv_label_set_text(thumb->date, date != NULL ? date : "");
 }
 

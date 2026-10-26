@@ -149,7 +149,8 @@ void pb_state_build_request(const pb_state_t * st, uint32_t start_index, UiReque
     request->second = -1;
     request->requestedFileType = -1;
     request->startIndex = start_index;
-    request->requestCount = PB_MAX_ROWS;
+    /* 每页条数随视图变化：表格 10 条，缩略图 9 条（3x3）。 */
+    request->requestCount = (ROE_U8)pb_model_page_rows();
 
     if(!st->filter_enabled) return;
 
@@ -174,7 +175,7 @@ void pb_state_build_request(const pb_state_t * st, uint32_t start_index, UiReque
 uint32_t pb_state_page_start_index(const pb_state_t * st)
 {
     if(st == NULL || st->paging.page == 0) return 0;
-    return (st->paging.page - 1) * PB_MAX_ROWS;
+    return (st->paging.page - 1) * pb_model_page_rows();
 }
 
 void pb_state_apply_page(pb_state_t * st, uint32_t total_files, uint32_t item_count)
@@ -185,10 +186,11 @@ void pb_state_apply_page(pb_state_t * st, uint32_t total_files, uint32_t item_co
     st->paging.item_count = item_count;
 
     /* 总页数 = ceil(total / 每页条数) */
+    const uint32_t page_rows = pb_model_page_rows();
     if(total_files == 0) {
         st->paging.page_count = 0;
     } else {
-        st->paging.page_count = (total_files + PB_MAX_ROWS - 1) / PB_MAX_ROWS;
+        st->paging.page_count = (total_files + page_rows - 1) / page_rows;
     }
 
     /* 按待处理请求调整页码。 */

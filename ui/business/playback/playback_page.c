@@ -194,14 +194,46 @@ static void build_list(lv_obj_t * parent)
 {
     s_list_container = lv_obj_create(parent);
 
+    /* 通用样式先设：pad_all(0) 会覆盖单独设置的 pad_left/right，
+     * 因此必须在视图分支之前完成。 */
+    lv_obj_set_scrollable(s_list_container, false);
+    lv_obj_set_style_bg_opa(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_all(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+
     if(is_thumb_view()) {
-        /* 缩略图网格：Figma 中 5 列，卡片 184x129，横向间距 16，起点 (20,135)。 */
-        lv_obj_set_size(s_list_container, 1000, 500);
-        lv_obj_set_pos(s_list_container, 20, 135);
+        /*
+         * 缩略图网格：3 列 x 3 行 = 9 条/页，卡片 248x166。
+         *
+         * 可用区域：筛选栏底部(Y67+42=109)到分页栏顶部(Y660)，取 129..660。
+         * 横向与纵向的间距分别独立计算，互不影响：
+         *
+         * 横向：设计稿是「左右边距 = 卡片间距」的均匀分布。
+         *   984 - 248*3 = 240，均分给 4 个间隙 → 每个 60px。
+         *   用 START 而非 SPACE_EVENLY，保证不满行时仍从第 1 列开始。
+         *
+         * 纵向：531 高度里放 3 行，剩余空间均分给 4 个间隙（上下边距 + 2 个行距）。
+         *   531 - 166*3 = 33，33 / 4 = 8px。
+         *   若直接沿用横向的 60，3 行需要 166*3 + 60*2 = 618 > 531 会溢出。
+         */
+        const lv_coord_t h_gap = (PB_LIST_W - PB_THUMB_CARD_W * PB_THUMB_COLUMNS) /
+                                 (PB_THUMB_COLUMNS + 1);
+
+        const lv_coord_t avail_h = PB_THUMB_GRID_H;
+        const lv_coord_t rows_h = PB_THUMB_CARD_TOTAL_H * PB_THUMB_ROWS;
+        const lv_coord_t v_gap = (avail_h > rows_h)
+                                 ? (avail_h - rows_h) / (PB_THUMB_ROWS + 1)
+                                 : 0;
+
+        lv_obj_set_size(s_list_container, PB_LIST_W, avail_h);
+        lv_obj_set_pos(s_list_container, PB_LIST_X, 129);
         lv_obj_set_flex_flow(s_list_container, LV_FLEX_FLOW_ROW_WRAP);
-        lv_obj_set_flex_align(s_list_container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-        lv_obj_set_style_pad_column(s_list_container, 16, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_pad_row(s_list_container, 16, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_flex_align(s_list_container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,
+                              LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_column(s_list_container, h_gap, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_pad_row(s_list_container, v_gap, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_pad_left(s_list_container, h_gap, LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_pad_top(s_list_container, v_gap, LV_PART_MAIN | LV_STATE_DEFAULT);
     } else {
         lv_obj_set_size(s_list_container, PB_LIST_W, LV_SIZE_CONTENT);
         lv_obj_set_pos(s_list_container, PB_LIST_X, PB_LIST_Y);
@@ -210,11 +242,6 @@ static void build_list(lv_obj_t * parent)
         lv_obj_set_style_pad_row(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
         pb_list_header_create(s_list_container);
     }
-
-    lv_obj_set_scrollable(s_list_container, false);
-    lv_obj_set_style_bg_opa(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_width(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_all(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 }
 
 /* ------------------------------------------------------------------ */
@@ -408,14 +435,11 @@ lv_obj_t * playback_page_focus_to_slot(uint8_t slot)
 /* 数据刷新                                                            */
 /* ------------------------------------------------------------------ */
 
-void playback_page_set_rows(const char * const * files,
-                            const char * const * sizes,
-                            const char * const * durations,
-                            const char * const * times,
-                            const char * const * thumb_paths,
-                            uint16_t count)
+void playback_page_set_rows(const pb_item_t * items, uint16_t count)
 {
-    if(!s_ready || s_list_container == NULL) return;
+    if(!s_ready || s_list_container == NULL || items == NULL) return;
+
+    /* 第二道防线：调用方已按视图截断，这里再兜底一次数组容量。 */
     if(count > PB_MAX_ROWS) count = PB_MAX_ROWS;
 
     /* 清掉旧条目（两种视图都清） */
@@ -435,23 +459,22 @@ void playback_page_set_rows(const char * const * files,
 
     /* 建新条目 */
     for(uint16_t i = 0; i < count; i++) {
+        const pb_item_t * item = &items[i];
+
         if(is_thumb_view()) {
             pb_thumb_t * thumb = pb_thumb_create(s_list_container);
             if(thumb == NULL) break;
             pb_thumb_set(thumb,
-                         thumb_paths != NULL ? thumb_paths[i] : NULL,
-                         durations != NULL ? durations[i] : NULL,
-                         times != NULL ? times[i] : NULL,
-                         files != NULL ? files[i] : NULL);
+                         item->thumb_path,
+                         item->duration,
+                         item->time,
+                         item->file,
+                         item->media_type);
             s_thumbs[s_row_count++] = thumb;
         } else {
             pb_list_row_t * row = pb_list_row_create(s_list_container);
             if(row == NULL) break;
-            pb_list_row_set(row,
-                            files != NULL ? files[i] : NULL,
-                            sizes != NULL ? sizes[i] : NULL,
-                            durations != NULL ? durations[i] : NULL,
-                            times != NULL ? times[i] : NULL);
+            pb_list_row_set(row, item->file, item->size, item->duration, item->time);
             s_rows[s_row_count++] = row;
         }
     }

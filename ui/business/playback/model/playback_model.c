@@ -15,6 +15,8 @@
 
 #include <stddef.h>
 
+#include "ui/core/types.h"
+
 /* ---------------- 过滤栏 ---------------- */
 /* ALL 66 | 4 | 年 55 | - | 月 43 | - | 日 43 | 4 | 时 43 | : | 分 43 | 4 | Search 91 */
 static const pb_row_desc_t kFilterRows[] = {
@@ -133,4 +135,9 @@ const pb_row_desc_t * pb_model_find_by_slot(const pb_group_desc_t * group, uint8
         if(group->rows[i].slot == slot) return &group->rows[i];
     }
     return NULL;
+}
+
+uint16_t pb_model_page_rows(void)
+{
+    return (app_args.playback_view == PLAYBACK_VIEW_THUMBNAIL) ? PB_THUMB_PAGE_ROWS : PB_TABLE_PAGE_ROWS;
 }

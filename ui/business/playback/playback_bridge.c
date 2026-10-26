@@ -24,6 +24,7 @@ typedef struct {
     char size[32];
     char duration[16];
     char time[32];
+    uint8_t type; /* UiMediaFileInfo.type：0 照片 / 1 视频 / 2 音频 */
 } pb_row_text_t;
 
 static pb_row_text_t s_row_text[PB_MAX_ROWS];
@@ -141,7 +142,23 @@ ROE_S32 playback_bridge_on_file_list(UiResponseGetMediaFileList * result, UiMedi
 
     pb_state_t * st = pb_state();
     uint16_t count = result->fileCount;
-    if(count > PB_MAX_ROWS) count = PB_MAX_ROWS;
+
+    /*
+     * 双重上限：
+     *   PB_MAX_ROWS   静态数组容量（10），绝对不可越界
+     *   每页条数      当前视图的分页大小（表格 10 / 缩略图 9）
+     *
+     * 主控若不遵守 requestCount 多返回条目，这里按视图截断，
+     * 避免缩略图视图渲染出第 10 张卡片破坏 3x3 布局。
+     * 分页状态也按截断后的条数计算，保证页码与显示内容一致。
+     */
+    const uint16_t page_rows = pb_model_page_rows();
+    uint16_t limit = (page_rows < PB_MAX_ROWS) ? page_rows : PB_MAX_ROWS;
+    if(count > limit) {
+        LV_LOG_WARN("[PLAYBACK] file count:%u exceeds page capacity:%u, truncating",
+                    (unsigned)count, (unsigned)limit);
+        count = limit;
+    }
 
     /* 先解析到本地缓冲，避免长期持有报文裸指针。 */
     for(uint16_t i = 0; i < count; i++) {
@@ -158,6 +175,7 @@ ROE_S32 playback_bridge_on_file_list(UiResponseGetMediaFileList * result, UiMedi
         memcpy(s_row_text[i].name, info->name, name_len);
         s_row_text[i].name[name_len] = '\0';
 
+        s_row_text[i].type = info->type;
         format_size(info->size, s_row_text[i].size, sizeof(s_row_text[i].size));
         format_duration(info->duration, s_row_text[i].duration, sizeof(s_row_text[i].duration));
         format_time(info->createTime, s_row_text[i].time, sizeof(s_row_text[i].time));
@@ -167,26 +185,23 @@ ROE_S32 playback_bridge_on_file_list(UiResponseGetMediaFileList * result, UiMedi
     pb_state_apply_page(st, result->totalCount, count);
 
     /* 渲染条目；缩略图视图额外拼出「相册路径 + 缩略图相对路径 + 文件名」。 */
-    const char * files[PB_MAX_ROWS];
-    const char * sizes[PB_MAX_ROWS];
-    const char * durations[PB_MAX_ROWS];
-    const char * times[PB_MAX_ROWS];
-    const char * thumbs[PB_MAX_ROWS];
+    pb_item_t items[PB_MAX_ROWS];
     static char thumb_path[PB_MAX_ROWS][PB_PATH_MAX];
 
     bool thumb_view = (playback_page_view_mode() == PLAYBACK_VIEW_THUMBNAIL);
     for(uint16_t i = 0; i < count; i++) {
-        files[i] = s_row_text[i].name;
-        sizes[i] = s_row_text[i].size;
-        durations[i] = s_row_text[i].duration;
-        times[i] = s_row_text[i].time;
-        thumbs[i] = NULL;
+        items[i].file = s_row_text[i].name;
+        items[i].size = s_row_text[i].size;
+        items[i].duration = s_row_text[i].duration;
+        items[i].time = s_row_text[i].time;
+        items[i].media_type = s_row_text[i].type;
+        items[i].thumb_path = NULL;
 
         if(thumb_view && pb_state_thumbnail_path(st, s_row_text[i].name, thumb_path[i], PB_PATH_MAX)) {
-            thumbs[i] = thumb_path[i];
+            items[i].thumb_path = thumb_path[i];
         }
     }
-    playback_page_set_rows(files, sizes, durations, times, thumbs, count);
+    playback_page_set_rows(items, count);
     playback_page_update_storage(result->totalCount);
     playback_page_update_pager();
 

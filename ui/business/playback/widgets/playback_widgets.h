@@ -71,11 +71,11 @@ lv_obj_t * pb_list_header_create(lv_obj_t * parent);
 
 /* ---------------- 缩略图卡片（--playview 1 使用） ---------------- */
 typedef struct {
-    lv_obj_t * root;     /* 184 x 129：上卡片 + 下日期 */
-    lv_obj_t * card;     /* 184 x 105，带边框 */
-    lv_obj_t * thumb;    /* 184 x 105，缩略图 */
-    lv_obj_t * duration; /* 卡片内右下角 */
-    lv_obj_t * date;     /* 卡片下方 */
+    lv_obj_t * root;     /* 248 x 166：上卡片 + 下文字行 */
+    lv_obj_t * card;     /* 248 x 140，带边框 */
+    lv_obj_t * thumb;    /* 248 x 140，缩略图铺满卡片 */
+    lv_obj_t * duration; /* 卡片下方右侧；照片类不显示 */
+    lv_obj_t * date;     /* 卡片下方左侧 */
     char file[PB_FILE_NAME_MAX];
 
     /* 整图解码缓冲：TJPGD 解码到内存后再缩放，避免分块解码无法变换。 */
@@ -92,12 +92,19 @@ void pb_thumb_destroy(pb_thumb_t * thumb);
  * （用于父容器即将被 lv_obj_del 递归删除的场景）。 */
 void pb_thumb_free(pb_thumb_t * thumb);
 
-/* 设置缩略图路径（可为 NULL，表示无图）与文字。 */
+/* 媒体类型：与 UiMediaFileInfo.type 一致。 */
+#define PB_MEDIA_PHOTO 0
+#define PB_MEDIA_VIDEO 1
+#define PB_MEDIA_AUDIO 2
+
+/* 设置缩略图路径（可为 NULL，表示无图）与文字。
+ * media_type 为 PB_MEDIA_*；照片没有时长，此时隐藏 duration 标签。 */
 void pb_thumb_set(pb_thumb_t * thumb,
                   const char * image_path,
                   const char * duration,
                   const char * date,
-                  const char * file);
+                  const char * file,
+                  uint8_t media_type);
 
 /* ---------------- 通用 ---------------- */
 /* 让控件不可聚焦但仍可显示 */
