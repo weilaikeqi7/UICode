@@ -42,6 +42,9 @@ void menu_show_lrf_submenu(void)
 
     lv_obj_t * objects[] = {ui_lrf_row_switch, ui_lrf_row_single_measure, ui_lrf_row_continuous_measure, ui_lrf_row_unit, ui_lrf_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    /* 显式聚焦第一项：ui_focus_group_set 清空后由 LVGL 自动聚焦的行为
+     * 依赖 refocus_policy 与对象可见性，不可靠。 */
+    ui_focus_group_focus(objects[0]);
     menu_layout_apply();
 }
 
@@ -67,6 +70,7 @@ void menu_show_image_mode_submenu(void)
         ui_image_mode_row_red_hot, ui_image_mode_row_highlight, ui_image_mode_row_outline, ui_image_mode_row_return,
     };
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    ui_focus_group_focus(objects[0]);
     menu_layout_apply();
 }
 
@@ -94,6 +98,7 @@ void menu_show_standby_submenu(void)
 
     lv_obj_t * objects[] = {ui_standby_row_switch, ui_standby_row_time, ui_standby_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    ui_focus_group_focus(objects[0]);
     menu_layout_apply();
 }
 
@@ -116,6 +121,7 @@ void menu_show_compass_submenu(void)
 
     lv_obj_t * objects[] = {ui_compass_calib_row_calibration, ui_compass_calib_row_declination, ui_compass_calib_row_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    ui_focus_group_focus(objects[0]);
     menu_layout_apply();
 }
 
@@ -139,6 +145,7 @@ void menu_show_bad_pixel_submenu(void)
 
     lv_obj_t * objects[] = {ui_bad_pixel_repair_row, ui_hot_pixel_repair_row, ui_bad_pixel_menu_return};
     ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
+    ui_focus_group_focus(objects[0]);
     menu_layout_apply();
 }
 

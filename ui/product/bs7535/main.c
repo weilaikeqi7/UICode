@@ -26,7 +26,7 @@ static void app_args_init(AppArgs * args)
     args->set_w_res = 1280;
     args->set_h_res = 1024;
     args->fonts_path = "./assets/fonts/";
-    args->playback_view = PLAYBACK_VIEW_TABLE;
+    args->playback_view = PLAYBACK_VIEW_THUMBNAIL;
 }
 
 static void usage(void)
