@@ -69,8 +69,17 @@ void menu_show_image_mode_submenu(void)
         ui_image_mode_row_white_hot, ui_image_mode_row_black_hot, ui_image_mode_row_iron_red, ui_image_mode_row_desert_yellow, ui_image_mode_row_green_hot,
         ui_image_mode_row_red_hot, ui_image_mode_row_highlight, ui_image_mode_row_outline, ui_image_mode_row_return,
     };
-    ui_focus_group_set(objects, sizeof(objects) / sizeof(objects[0]));
-    ui_focus_group_focus(objects[0]);
+    const uint16_t count = (uint16_t)(sizeof(objects) / sizeof(objects[0]));
+    ui_focus_group_set(objects, count);
+
+    /* 焦点落在当前生效的伪彩模式上，而不是固定第一项。
+     * g_app.video.mode 为 0..7，与 objects[] 前 8 项一一对应；
+     * 越界（协议异常）时退回第一项。Return 项不参与此映射。 */
+    uint16_t target = 0;
+    if(g_app.video.mode < (count - 1)) {
+        target = g_app.video.mode;
+    }
+    ui_focus_group_focus(objects[target]);
     menu_layout_apply();
 }
 
