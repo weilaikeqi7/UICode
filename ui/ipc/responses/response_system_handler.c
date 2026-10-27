@@ -3,10 +3,9 @@
 //
 
 #include "response_types.h"
-#include "lvgl/lvgl.h"
 #include "response_handler.h"
 #include "response_helpers.h"
-#include "ui.h"
+#include "ui/ipc/product_port.h"
 #include <string.h>
 
 ROE_S32 UiIpcHandleResponseRegister(ROE_U8 * msgData)
@@ -51,7 +50,6 @@ ROE_S32 UiIpcHandleResponseGetAppVersion(ROE_U8 * msgData)
     }
     memcpy(version_str, result->version, copy_len);
     version_str[copy_len] = '\0';
-    if(ui_dialog_info_label == NULL) return ROE_FAILURE;
-    lv_label_set_text(ui_dialog_info_label, version_str);
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_APP_VERSION, version_str);
     return ROE_SUCCESS;
 }

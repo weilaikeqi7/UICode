@@ -8,14 +8,14 @@
 
 #include "response_types.h"
 #include "ui.h"
+#include "ui/ipc/product_port.h"
 #include "lvgl/lvgl.h"
 #include "response_handler.h"
 #include "response_helpers.h"
-#include "reticle_model.h"
-#include "reticle_distance_mgr.h"
-#include "reticle_feature.h"
-#include "ui_focus_manager.h"
-#include "lvgl.h"
+#include "business/reticle/reticle_model.h"
+#include "business/reticle/reticle_distance_mgr.h"
+#include "business/reticle/reticle_feature.h"
+#include "ui/core/ui_focus_manager.h"
 
 static void format_dist_array_u16(char * buf, size_t buf_size, ROE_U8 count, const ROE_U16 * dists)
 {

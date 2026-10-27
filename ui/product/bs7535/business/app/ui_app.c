@@ -14,6 +14,7 @@
 #include "business/menu/builder/builder.h"
 #include "business/menu/model/subpages.h"
 #include "business/playback/playback_handlers.h"
+#include "business/menu/navigation/visibility.h"
 
 /* SquareLine 惯用的空动作对象（保留以兼容既有引用）。 */
 lv_obj_t * ui_initial_actions;
@@ -22,6 +23,27 @@ lv_obj_t * ui_initial_actions;
 popup_stack_t g_popup_stack;
 popup_desc_t g_popup_poweroff;
 popup_desc_t g_popup_self;
+
+void ui_show_wifi_info_dialog(const char * ssid, const char * password, const char * video_url)
+{
+    if(ui_dialog_info_label == NULL) return;
+
+    char version[512] = {0};
+    lv_snprintf(version, sizeof(version), "%s", lv_label_get_text(ui_dialog_info_label));
+    lv_label_set_text_fmt(ui_dialog_info_label,
+                          "   Device name :  %s\n"
+                          "   Password :         %s\n"
+                          "   Video URL :        %s\n"
+                          "   Version :              %s",
+                          ssid, password, video_url, version);
+    menu_show_info_dialog();
+}
+
+void ui_show_app_version(const char * version)
+{
+    if(ui_dialog_info_label == NULL || version == NULL) return;
+    lv_label_set_text(ui_dialog_info_label, version);
+}
 
 void ui_app_link_popups(void)
 {    if(ui_dialog_power_off != NULL) {
@@ -55,6 +77,8 @@ static void ui_app_apply_initial_state(void)
 void ui_init(void)
 {
     LV_EVENT_GET_COMP_CHILD = lv_event_register_id();
+    /* IPC 事件 → 产品界面。必须在任何共享 IPC 处理之前注册。 */
+    ui_ipc_adapter_init();
 
     lv_disp_t * dispp = lv_display_get_default();
     lv_theme_t * theme = lv_theme_default_init(

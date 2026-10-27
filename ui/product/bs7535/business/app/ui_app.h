@@ -36,6 +36,13 @@ void ui_destroy(void);
  */
 void ui_app_link_popups(void);
 
+/* IPC 事件的产品入口：由 ui_init() 注册到共享 ipc/product_port。 */
+void ui_ipc_adapter_init(void);
+
+/* 把协议内容渲染到产品界面（具体控件由产品决定）。 */
+void ui_show_wifi_info_dialog(const char * ssid, const char * password, const char * video_url);
+void ui_show_app_version(const char * version);
+
 #ifdef __cplusplus
 } /*extern "C"*/
 #endif

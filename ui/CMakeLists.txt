@@ -39,12 +39,14 @@ set(UI_GENERATED_SOURCES
 
 set(UI_APP_SOURCES
         ${PRODUCT_DIR}/business/app/ui_app.c
+        ${PRODUCT_DIR}/business/app/ui_ipc_adapter.c
 )
 
 set(UI_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/app_state.c
         ${CMAKE_CURRENT_SOURCE_DIR}/core/popup_stack.c
         ${CMAKE_CURRENT_SOURCE_DIR}/core/ui_focus_manager.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/ipc/product_port.c
 )
 
 set(UI_PLATFORM_SOURCES
@@ -114,7 +116,7 @@ set(UI_IPC_RESPONSE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/responses/response_media_handler.c
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/responses/response_query_operation_handler.c
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/responses/response_user_config_handler.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/ipc/responses/response_reticle_handler.c
+        ${PRODUCT_DIR}/business/ipc/reticle_response_adapter.c
 )
 
 set(UI_IPC_LINUX_SOURCES
