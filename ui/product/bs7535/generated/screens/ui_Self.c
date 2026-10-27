@@ -31,7 +31,7 @@ void ui_self_check_page_screen_init(void)
 
     ui_self_check_panel = ui_panel_create(ui_self_check_page);
     lv_obj_set_align(ui_self_check_panel, LV_ALIGN_CENTER);
-    lv_obj_set_width(ui_self_check_panel, 812);
+    lv_obj_set_width(ui_self_check_panel, 813);
     lv_obj_set_height(ui_self_check_panel, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(ui_self_check_panel, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(ui_self_check_panel, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
@@ -58,7 +58,7 @@ void ui_self_check_page_screen_init(void)
     lv_obj_set_width(ui_self_check_items, lv_pct(100));
     lv_obj_set_flex_flow(ui_self_check_items, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(ui_self_check_items, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_pad_all(ui_self_check_items, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_all(ui_self_check_items, 15, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_row(ui_self_check_items, 30, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     for(int i = 0; i < SELF_ITEM_NUM; i++) {

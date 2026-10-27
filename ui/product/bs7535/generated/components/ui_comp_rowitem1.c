@@ -43,7 +43,7 @@ lv_obj_t * ui_rowitem1_create(lv_obj_t * comp_parent)
 
     lv_obj_t * cui_Label;
     cui_Label = lv_label_create(cui_rowitem1);
-    lv_obj_set_width(cui_Label, 82);
+    lv_obj_set_width(cui_Label, 83);
     lv_obj_set_height(cui_Label, 26);
     lv_obj_set_x(cui_Label, 38);
     lv_obj_set_y(cui_Label, 0);

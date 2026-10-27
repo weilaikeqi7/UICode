@@ -55,7 +55,7 @@ lv_obj_t * ui_cmpdatetimebar_create(lv_obj_t * comp_parent)
     cui_cellmonth = ui_cmpfocuscell_create(cui_cmpdatetimebar);
     lv_obj_set_width(cui_cellmonth, 60);
     lv_obj_set_height(cui_cellmonth, 55);
-    lv_obj_set_x(cui_cellmonth, 122);
+    lv_obj_set_x(cui_cellmonth, 123);
     lv_obj_set_y(cui_cellmonth, 0);
 
     lv_label_set_text(ui_comp_get_child(cui_cellmonth, UI_COMP_CMPFOCUSCELL_LABEL), "12");
@@ -64,7 +64,7 @@ lv_obj_t * ui_cmpdatetimebar_create(lv_obj_t * comp_parent)
     cui_labdash2 = lv_label_create(cui_cmpdatetimebar);
     lv_obj_set_width(cui_labdash2, 15);
     lv_obj_set_height(cui_labdash2, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(cui_labdash2, 192);
+    lv_obj_set_x(cui_labdash2, 193);
     lv_obj_set_y(cui_labdash2, 0);
     lv_obj_set_align(cui_labdash2, LV_ALIGN_LEFT_MID);
     lv_label_set_text(cui_labdash2, "-");
@@ -87,7 +87,7 @@ lv_obj_t * ui_cmpdatetimebar_create(lv_obj_t * comp_parent)
     cui_cellhour = ui_cmpfocuscell_create(cui_cmpdatetimebar);
     lv_obj_set_width(cui_cellhour, 60);
     lv_obj_set_height(cui_cellhour, 55);
-    lv_obj_set_x(cui_cellhour, 302);
+    lv_obj_set_x(cui_cellhour, 303);
     lv_obj_set_y(cui_cellhour, 0);
 
     lv_label_set_text(ui_comp_get_child(cui_cellhour, UI_COMP_CMPFOCUSCELL_LABEL), "12");
@@ -96,7 +96,7 @@ lv_obj_t * ui_cmpdatetimebar_create(lv_obj_t * comp_parent)
     cui_labcolon = lv_label_create(cui_cmpdatetimebar);
     lv_obj_set_width(cui_labcolon, 15);
     lv_obj_set_height(cui_labcolon, LV_SIZE_CONTENT);    /// 1
-    lv_obj_set_x(cui_labcolon, 372);
+    lv_obj_set_x(cui_labcolon, 373);
     lv_obj_set_y(cui_labcolon, 0);
     lv_obj_set_align(cui_labcolon, LV_ALIGN_LEFT_MID);
     lv_label_set_text(cui_labcolon, ":");

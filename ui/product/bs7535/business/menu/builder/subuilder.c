@@ -30,12 +30,12 @@ static void set_icon(lv_obj_t * icon, const sm_row_t * row_desc)
     }
 }
 
-/* 间隔图：rowlabel 的 spacer 宽度需与原生成代码一致（20px，Dots.png 实际宽 20）。 */
+/* 间隔图：rowlabel 的 spacer 宽度需与原生成代码一致（25px，Dots.png 实际宽 25）。 */
 static void set_spacer(lv_obj_t * spacer)
 {
     if(spacer == NULL) return;
     lv_image_set_src(spacer, IMAGES_PATH "Dots.png");
-    lv_obj_set_width(spacer, 20);
+    lv_obj_set_width(spacer, 25);
     lv_obj_set_height(spacer, LV_SIZE_CONTENT);
 }
 

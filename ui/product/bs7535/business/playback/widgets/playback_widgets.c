@@ -160,7 +160,7 @@ pb_spin_t * pb_spin_create(lv_obj_t * parent, const char * value, uint16_t width
 
     spin->value = lv_label_create(spin->root);
     lv_obj_set_width(spin->value, width);
-    lv_obj_set_height(spin->value, 28);
+    lv_obj_set_height(spin->value, 35);
     lv_label_set_text(spin->value, value != NULL ? value : "");
     lv_obj_set_style_text_align(spin->value, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(spin->value, ui_font_WebnarRegular15, LV_PART_MAIN | LV_STATE_DEFAULT);

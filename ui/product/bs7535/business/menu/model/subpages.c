@@ -46,7 +46,7 @@ static const sm_row_t kModeRows[] = {
 static const sm_row_t kStandbyRows[] = {
     { .kind = SM_SWITCH, .icon = IMAGES_PATH "StandbyTimer.png",
       .handler = ui_event_standby_switch, .pglobal = &ui_standby_row_switch },
-    { .kind = SM_ITEM1, .label_w = 80, .label_h = 27, .img_right_x = 110,
+    { .kind = SM_ITEM1, .label_w = 100, .label_h = 34, .img_right_x = 138,
       .handler = ui_event_standby_time, .pglobal = &ui_standby_row_time },
     { .kind = SM_ITEM, .item = "Return",
       .handler = ui_event_standby_return, .pglobal = &ui_standby_row_return },

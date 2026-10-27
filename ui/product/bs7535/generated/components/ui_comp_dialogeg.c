@@ -12,10 +12,10 @@ lv_obj_t * ui_dialog_create(lv_obj_t * comp_parent)
 
     lv_obj_t * cui_dialogeg;
     cui_dialogeg = lv_obj_create(comp_parent);
-    lv_obj_set_width(cui_dialogeg, 382);
+    lv_obj_set_width(cui_dialogeg, 383);
     lv_obj_set_height(cui_dialogeg, 166);
     lv_obj_set_x(cui_dialogeg, 500);
-    lv_obj_set_y(cui_dialogeg, 162);
+    lv_obj_set_y(cui_dialogeg, 163);
     lv_obj_set_flex_flow(cui_dialogeg, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(cui_dialogeg, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_scrollable(cui_dialogeg, false);      /// Flags

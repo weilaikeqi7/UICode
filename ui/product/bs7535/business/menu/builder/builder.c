@@ -80,7 +80,7 @@ static lv_obj_t * build_row(lv_obj_t * parent, const menu_row_desc_t * row_desc)
         lv_obj_t * spacer = ui_comp_get_child(row, UI_COMP_ROWLABEL_SPACER1);
         if(row_desc->kind == MENU_ROW_LABEL_ENTER) {
             lv_image_set_src(spacer, IMAGES_PATH "Enter2.png");
-            lv_obj_set_width(spacer, 20);
+            lv_obj_set_width(spacer, 25);
         }
         else {
             lv_image_set_src(spacer, IMAGES_PATH "Dots.png");

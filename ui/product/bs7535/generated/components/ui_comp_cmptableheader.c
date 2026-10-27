@@ -14,7 +14,7 @@ lv_obj_t * ui_cmptableheader_create(lv_obj_t * comp_parent)
     cui_cmptableheader = lv_obj_create(comp_parent);
     lv_obj_set_width(cui_cmptableheader, 1220);
     lv_obj_set_height(cui_cmptableheader, 55);
-    lv_obj_set_x(cui_cmptableheader, 22);
+    lv_obj_set_x(cui_cmptableheader, 23);
     lv_obj_set_y(cui_cmptableheader, 0);
     lv_obj_set_scrollable(cui_cmptableheader, false);      /// Flags
     lv_obj_set_style_radius(cui_cmptableheader, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -81,7 +81,7 @@ lv_obj_t * ui_cmptableheader_create(lv_obj_t * comp_parent)
     cui_labhdrdate = ui_cmpfocuscell_create(cui_cmptableheader);
     lv_obj_set_width(cui_labhdrdate, 408);
     lv_obj_set_height(cui_labhdrdate, 55);
-    lv_obj_set_x(cui_labhdrdate, 812);
+    lv_obj_set_x(cui_labhdrdate, 813);
     lv_obj_set_y(cui_labhdrdate, 0);
     lv_obj_set_style_radius(cui_labhdrdate, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     ui_object_set_themeable_style_property(cui_labhdrdate, LV_PART_MAIN | LV_STATE_DEFAULT, LV_STYLE_BG_COLOR,

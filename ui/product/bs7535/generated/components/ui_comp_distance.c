@@ -12,10 +12,10 @@ lv_obj_t * ui_distance_create(lv_obj_t * comp_parent)
 
     lv_obj_t * cui_distance;
     cui_distance = lv_obj_create(comp_parent);
-    lv_obj_set_width(cui_distance, 382);
+    lv_obj_set_width(cui_distance, 383);
     lv_obj_set_height(cui_distance, 166);
     lv_obj_set_x(cui_distance, 500);
-    lv_obj_set_y(cui_distance, 162);
+    lv_obj_set_y(cui_distance, 163);
     lv_obj_set_flex_flow(cui_distance, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(cui_distance, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_scrollable(cui_distance, false);      /// Flags

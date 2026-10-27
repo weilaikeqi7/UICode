@@ -4,7 +4,7 @@
 // 四张表：
 //   kFilterRows  过滤栏（flex row，间距 6）
 //   kModeRows    模式按钮（绝对定位，x 由 builder 从右往左排）
-//   kPagerRows   分页栏（flex row，间距 16，右下对齐）
+//   kPagerRows   分页栏（flex row，间距 20，右下对齐）
 //   kColumns     列表表头/数据列宽
 //
 // 说明：过滤栏各控件的宽度按 Figma 设计稿取值；spacer/separator 的
@@ -18,45 +18,45 @@
 #include "ui/core/types.h"
 
 /* ---------------- 过滤栏 ---------------- */
-/* ALL 66 | 4 | 年 55 | - | 月 43 | - | 日 43 | 4 | 时 43 | : | 分 43 | 4 | Search 91 */
+/* ALL 83 | 5 | 年 69 | - | 月 54 | - | 日 54 | 5 | 时 54 | : | 分 54 | 5 | Search 114 */
 static const pb_row_desc_t kFilterRows[] = {
-    { .kind = PB_W_BUTTON, .text = "ALL", .width = 66, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_BUTTON, .text = "ALL", .width = 83, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_ALL, .field = PB_FIELD_NONE },
 
-    { .kind = PB_W_SPACER, .width = 4, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_SPACER, .width = 5, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_NONE, .flexible = 1 },
 
-    { .kind = PB_W_SPIN, .text = NULL, .value = "2025", .width = 55, .height = 28,
+    { .kind = PB_W_SPIN, .text = NULL, .value = "2025", .width = 69, .height = 35,
       .slot = PB_SLOT_YEAR, .field = PB_FIELD_YEAR },
 
-    { .kind = PB_W_SEPARATOR, .text = "-", .width = 5, .height = 20,
+    { .kind = PB_W_SEPARATOR, .text = "-", .width = 6, .height = 25,
       .slot = PB_SLOT_NONE },
 
-    { .kind = PB_W_SPIN, .value = "12", .width = 43, .height = 28,
+    { .kind = PB_W_SPIN, .value = "12", .width = 54, .height = 35,
       .slot = PB_SLOT_MONTH, .field = PB_FIELD_MONTH },
 
-    { .kind = PB_W_SEPARATOR, .text = "-", .width = 5, .height = 20,
+    { .kind = PB_W_SEPARATOR, .text = "-", .width = 6, .height = 25,
       .slot = PB_SLOT_NONE },
 
-    { .kind = PB_W_SPIN, .value = "30", .width = 43, .height = 28,
+    { .kind = PB_W_SPIN, .value = "30", .width = 54, .height = 35,
       .slot = PB_SLOT_DAY, .field = PB_FIELD_DAY },
 
-    { .kind = PB_W_SPACER, .width = 4, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_SPACER, .width = 5, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_NONE, .flexible = 1 },
 
-    { .kind = PB_W_SPIN, .value = "12", .width = 43, .height = 28,
+    { .kind = PB_W_SPIN, .value = "12", .width = 54, .height = 35,
       .slot = PB_SLOT_HOUR, .field = PB_FIELD_HOUR },
 
-    { .kind = PB_W_SEPARATOR, .text = ":", .width = 3, .height = 20,
+    { .kind = PB_W_SEPARATOR, .text = ":", .width = 4, .height = 25,
       .slot = PB_SLOT_NONE },
 
-    { .kind = PB_W_SPIN, .value = "00", .width = 43, .height = 28,
+    { .kind = PB_W_SPIN, .value = "00", .width = 54, .height = 35,
       .slot = PB_SLOT_MINUTE, .field = PB_FIELD_MINUTE },
 
-    { .kind = PB_W_SPACER, .width = 4, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_SPACER, .width = 5, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_NONE, .flexible = 1 },
 
-    { .kind = PB_W_BUTTON, .text = "Search", .width = 91, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_BUTTON, .text = "Search", .width = 114, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_SEARCH, .field = PB_FIELD_NONE },
 };
 
@@ -66,11 +66,11 @@ static const pb_group_desc_t kFilterGroup = {
 };
 
 /* ---------------- 模式按钮 ---------------- */
-/* Preview Mode 154、Delete Mode 141；间距由 builder 统一给（35） */
+/* Preview Mode 193、Delete Mode 176；间距由 builder 统一给（44） */
 static const pb_row_desc_t kModeRows[] = {
-    { .kind = PB_W_BUTTON, .text = "Preview Mode", .width = 154, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_BUTTON, .text = "Preview Mode", .width = 193, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_MODE_PLAY },
-    { .kind = PB_W_BUTTON, .text = "Delete Mode", .width = 141, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_BUTTON, .text = "Delete Mode", .width = 176, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_MODE_DELETE },
 };
 
@@ -80,15 +80,15 @@ static const pb_group_desc_t kModeGroup = {
 };
 
 /* ---------------- 分页栏 ---------------- */
-/* Back 100 | Previous 99 | 指示器 42 | Next 69，间距 16 */
+/* Back 125 | Previous 124 | 指示器 53 | Next 86，间距 20 */
 static const pb_row_desc_t kPagerRows[] = {
-    { .kind = PB_W_BUTTON, .text = "Back", .width = 100, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_BUTTON, .text = "Back", .width = 125, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_NONE },
-    { .kind = PB_W_BUTTON, .text = "Previous", .width = 99, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_BUTTON, .text = "Previous", .width = 124, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_NONE },
-    { .kind = PB_W_BUTTON, .text = "1/1", .width = 42, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_BUTTON, .text = "1/1", .width = 53, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_NONE },
-    { .kind = PB_W_BUTTON, .text = "Next", .width = 69, .height = PB_ROW_BTN_H,
+    { .kind = PB_W_BUTTON, .text = "Next", .width = 86, .height = PB_ROW_BTN_H,
       .slot = PB_SLOT_NONE },
 };
 
@@ -99,10 +99,10 @@ static const pb_group_desc_t kPagerGroup = {
 
 /* ---------------- 列表列 ---------------- */
 static const pb_column_desc_t kColumns[] = {
-    { .title = "Name", .width = 316, .is_medium = 1 },
-    { .title = "Size", .width = 203, .is_medium = 1 },
-    { .title = "Duration", .width = 240, .is_medium = 1 },
-    { .title = "Time", .width = 225, .is_medium = 1 },
+    { .title = "Name", .width = 395, .is_medium = 1 },
+    { .title = "Size", .width = 254, .is_medium = 1 },
+    { .title = "Duration", .width = 300, .is_medium = 1 },
+    { .title = "Time", .width = 281, .is_medium = 1 },
 };
 
 const pb_group_desc_t * pb_model_filter_bar(void)

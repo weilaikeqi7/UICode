@@ -81,7 +81,7 @@ lv_obj_t * ui_cmptablerow4col_create(lv_obj_t * comp_parent)
     cui_labdate = ui_cmpfocuscell_create(cui_cmptablerow4col);
     lv_obj_set_width(cui_labdate, 408);
     lv_obj_set_height(cui_labdate, 65);
-    lv_obj_set_x(cui_labdate, 812);
+    lv_obj_set_x(cui_labdate, 813);
     lv_obj_set_y(cui_labdate, 0);
     lv_obj_set_style_radius(cui_labdate, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     ui_object_set_themeable_style_property(cui_labdate, LV_PART_MAIN | LV_STATE_DEFAULT, LV_STYLE_BG_COLOR,

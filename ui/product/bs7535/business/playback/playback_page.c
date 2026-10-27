@@ -2,11 +2,11 @@
 // 播放列表页 —— 页面实现
 //
 // 结构（ZK1756 的 1024x768 绝对坐标 ×1.25）：
-//   存储标签      (20,20)
-//   过滤栏        (20,67)，flex row，间距 6
-//   模式按钮      y=67，x=688 / 877
-//   列表          容器 (20,129)，宽 984；表头 48 高，数据行 46 高
-//   分页栏        右下角，偏移 (-20,-66)，间距 16
+//   存储标签      (25,25)
+//   过滤栏        (25,84)，flex row，间距 8
+//   模式按钮      y=84，x=860 / 1097
+//   列表          容器 (25,161)，宽 1230；表头 60 高，数据行 58 高
+//   分页栏        右下角，偏移 (-25,-82)，间距 20
 //
 
 #include "playback_page.h"
@@ -139,18 +139,16 @@ static void build_mode_bar(lv_obj_t * parent)
 {
     const pb_group_desc_t * group = pb_model_mode_bar();
 
-    /* 从设计稿右边界往左排：Delete Mode 右边缘 1004，Preview 在其左侧留 35 间隙。
-     * 1004 - 141 = 863（Delete），863 - 35 - 154 = 674（Preview）
-     * 但设计稿实际是 Preview@710/Delete@863 且之间有 35 空隙的原意是
-     * 「两个按钮分开放」，最终取 688 / 877（与当前视觉一致）。 */
-    uint16_t x = 688;
+    /* ZK1756 设计稿：Preview@688 / Delete@877，按钮间距 35。
+     * BS7535 按 1.25 倍换算：起点 860，间距 44。 */
+    uint16_t x = 860;
 
     for(uint16_t i = 0; i < group->count; i++) {
         const pb_row_desc_t * desc = &group->rows[i];
         pb_button_t * btn = create_button_row(parent, desc, desc->slot);
         if(btn == NULL) continue;
         lv_obj_set_pos(btn->root, x, PB_FILTER_Y);
-        x += desc->width + 35;
+        x += desc->width + 44;
     }
 }
 

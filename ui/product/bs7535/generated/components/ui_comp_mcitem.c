@@ -29,8 +29,8 @@ lv_obj_t * ui_multi_choice_item_create(lv_obj_t * comp_parent)
     lv_obj_set_style_border_width(cui_MCITEM, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_left(cui_MCITEM, 15, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_right(cui_MCITEM, 15, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_top(cui_MCITEM, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_bottom(cui_MCITEM, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_top(cui_MCITEM, 13, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_bottom(cui_MCITEM, 13, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(cui_MCITEM, lv_color_hex(0xC9C9C9), LV_PART_MAIN | LV_STATE_FOCUSED);
     lv_obj_set_style_bg_opa(cui_MCITEM, 76, LV_PART_MAIN | LV_STATE_FOCUSED);
     lv_obj_set_style_bg_color(cui_MCITEM, lv_color_hex(0x2EEEFC), LV_PART_MAIN | LV_STATE_USER_1);
@@ -46,7 +46,7 @@ lv_obj_t * ui_multi_choice_item_create(lv_obj_t * comp_parent)
 
     lv_obj_t * cui_MCP2P1L1;
     cui_MCP2P1L1 = lv_label_create(cui_MCITEM);
-    lv_obj_set_width(cui_MCP2P1L1, 182);
+    lv_obj_set_width(cui_MCP2P1L1, 183);
     lv_obj_set_height(cui_MCP2P1L1, LV_SIZE_CONTENT); /// 1
     lv_obj_set_align(cui_MCP2P1L1, LV_ALIGN_CENTER);
     ui_object_set_themeable_style_property(cui_MCP2P1L1,

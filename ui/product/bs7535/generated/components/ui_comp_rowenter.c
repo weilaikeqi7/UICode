@@ -26,10 +26,10 @@ lv_obj_t * ui_rowenter_create(lv_obj_t * comp_parent)
     lv_obj_set_style_border_width(cui_rowenter, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_left(cui_rowenter, 20, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_right(cui_rowenter, 45, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_top(cui_rowenter, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_bottom(cui_rowenter, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_top(cui_rowenter, 13, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_bottom(cui_rowenter, 13, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_row(cui_rowenter, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_column(cui_rowenter, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_column(cui_rowenter, 13, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_color(cui_rowenter, lv_color_hex(0xC9C9C9), LV_PART_MAIN | LV_STATE_FOCUSED);
     lv_obj_set_style_bg_opa(cui_rowenter, 76, LV_PART_MAIN | LV_STATE_FOCUSED);
     lv_obj_set_style_bg_color(cui_rowenter, lv_color_hex(0x2EEEFC), LV_PART_MAIN | LV_STATE_USER_1);

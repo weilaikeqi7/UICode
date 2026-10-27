@@ -41,7 +41,7 @@ void ui_play_bar_page_screen_init(void)
     lv_image_set_src(ui_play_bar_prev, IMAGES_PATH "img_prev.png");
     lv_obj_set_width(ui_play_bar_prev, LV_SIZE_CONTENT); /// 1
     lv_obj_set_height(ui_play_bar_prev, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_x(ui_play_bar_prev, -62);
+    lv_obj_set_x(ui_play_bar_prev, -63);
     lv_obj_set_y(ui_play_bar_prev, 0);
     lv_obj_set_align(ui_play_bar_prev, LV_ALIGN_CENTER);
     lv_obj_set_clickable(ui_play_bar_prev, true); /// Flags
@@ -61,7 +61,7 @@ void ui_play_bar_page_screen_init(void)
     lv_image_set_src(ui_play_bar_next, IMAGES_PATH "img_next.png");
     lv_obj_set_width(ui_play_bar_next, LV_SIZE_CONTENT); /// 1
     lv_obj_set_height(ui_play_bar_next, LV_SIZE_CONTENT); /// 1
-    lv_obj_set_x(ui_play_bar_next, 62);
+    lv_obj_set_x(ui_play_bar_next, 63);
     lv_obj_set_y(ui_play_bar_next, 0);
     lv_obj_set_align(ui_play_bar_next, LV_ALIGN_CENTER);
     lv_obj_set_clickable(ui_play_bar_next, true); /// Flags
