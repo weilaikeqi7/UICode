@@ -1,0 +1,132 @@
+//
+// 应用级 UI 装配（实现）
+//
+// 见 ui_app.h 说明：把原先散落在生成代码（ui/generated/core/ui.c 与生成屏幕）
+// 里的「业务装配」收拢到这里。
+//
+
+#include "ui_app.h"
+#include "ui.h"
+#include "ui/core/app_state.h"
+
+#include "business/reticle/reticle_distance_mgr.h"
+#include "business/menu/navigation/event_registry.h"
+#include "business/menu/builder/builder.h"
+#include "business/menu/model/subpages.h"
+#include "business/playback/playback_handlers.h"
+
+/* SquareLine 惯用的空动作对象（保留以兼容既有引用）。 */
+lv_obj_t * ui_initial_actions;
+
+/* 弹窗栈 + 弹窗描述符（原定义在生成文件中）。 */
+popup_stack_t g_popup_stack;
+popup_desc_t g_popup_poweroff;
+popup_desc_t g_popup_self;
+
+void ui_app_link_popups(void)
+{    if(ui_dialog_power_off != NULL) {
+        lv_group_t * group = lv_group_create();
+        lv_group_add_obj(group, ui_comp_get_child(ui_dialog_power_off, UI_COMP_DIALOGEG_DIALOGOK));
+        lv_group_add_obj(group, ui_comp_get_child(ui_dialog_power_off, UI_COMP_DIALOGEG_DIALOGCANCEL));
+        g_popup_poweroff.root = ui_dialog_power_off;
+        g_popup_poweroff.group = group;
+        g_popup_poweroff.default_focus = ui_comp_get_child(ui_dialog_power_off, UI_COMP_DIALOGEG_DIALOGCANCEL);
+    }
+
+    if(ui_self_check_page != NULL) {
+        lv_group_t * group = lv_group_create();
+        lv_group_add_obj(group, ui_self_check_confirm_label);
+        g_popup_self.root = ui_self_check_page;
+        g_popup_self.group = group;
+        g_popup_self.default_focus = ui_self_check_confirm_label;
+    }
+}
+
+/* 少数控件初值依赖业务数据，由业务层在构建后填充。 */
+static void ui_app_apply_initial_state(void)
+{
+    if(ui_bad_pixel_threshold_row != NULL) {
+        lv_label_set_text_fmt(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L2),
+                              "%u",
+                              g_app.bad_point.threshold);
+    }
+}
+
+void ui_init(void)
+{
+    LV_EVENT_GET_COMP_CHILD = lv_event_register_id();
+
+    lv_disp_t * dispp = lv_display_get_default();
+    lv_theme_t * theme = lv_theme_default_init(
+        dispp, lv_palette_main(LV_PALETTE_BLUE), lv_palette_main(LV_PALETTE_RED), false, LV_FONT_DEFAULT);
+    lv_disp_set_theme(dispp, theme);
+    ui_font_init();
+    lv_port_indev_init();
+    if(keypad_group != NULL) {
+        lv_group_set_editing(keypad_group, false);
+    }
+    popup_stack_init(&g_popup_stack, indev_keypad);
+    /* The self-check page is also used as a notification-driven popup after
+     * normal startup, so it must exist regardless of the boot argument. */
+    ui_self_check_page_screen_init();
+    ui_main_page_screen_init();
+    /* 顶层菜单由数据表构建（三页=同一列表的三个窗口）。 */
+    menu_top_build();
+    /* 子菜单行统一构建（必须在 add_event_of_menu 之前：分划板距离条目要排在
+     * reticlerow8 之后，且业务初始化会引用这些行控件）。 */
+    menu_sub_build_all();
+    /* 弹窗焦点组/描述符（原先写在生成屏幕创建函数里）。 */
+    ui_app_link_popups();
+    /* 依赖业务数据的控件初值（原先写在生成代码里）。 */
+    ui_app_apply_initial_state();
+    ui_attitude_scale_init();
+    playback_page_init();
+    ui_play_bar_page_screen_init();
+    pb_playbar_bind_events();
+    ui_temp_page_screen_init();
+    timer_init();
+    add_event_of_menu();
+    ui_initial_actions = lv_obj_create(NULL);
+    if(app_args.self_pass_index == 1) {
+        lv_disp_load_scr(ui_self_check_page);
+    } else {
+        lv_disp_load_scr(ui_main_page);
+    }
+#if defined(_WIN32) || defined(_WIN64)
+    lv_obj_set_style_bg_color(lv_layer_bottom(), lv_color_hex(0x323232), LV_PART_MAIN);
+#else
+    lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, LV_PART_MAIN);
+#endif
+}
+
+void ui_destroy(void)
+{
+    timer_deinit();
+    popup_stack_deinit(&g_popup_stack);
+
+    /* Groups own no widgets, but widgets keep group links. Delete the groups
+     * before their generated screen trees disappear. */
+    if(g_popup_poweroff.group != NULL) {
+        lv_group_delete(g_popup_poweroff.group);
+        g_popup_poweroff.group = NULL;
+    }
+    if(g_popup_self.group != NULL) {
+        lv_group_delete(g_popup_self.group);
+        g_popup_self.group = NULL;
+    }
+
+    reticle_distance_mgr_clear_all();
+    lv_port_indev_deinit();
+
+    ui_self_check_page_screen_destroy();
+    ui_main_page_screen_destroy();
+    playback_page_destroy();
+    ui_play_bar_page_screen_destroy();
+    ui_temp_page_screen_destroy();
+    ui_font_deinit();
+
+    g_popup_poweroff.root = NULL;
+    g_popup_poweroff.default_focus = NULL;
+    g_popup_self.root = NULL;
+    g_popup_self.default_focus = NULL;
+}

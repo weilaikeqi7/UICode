@@ -1,7 +1,19 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-project(zk1756lcUiAarch64V01c01Glibc LANGUAGES C CXX)
+# ---- 产品选择 ----
+# 同一套共享代码（lvgl / freetype / ui/core / ui/ipc / ui/platform）
+# 编译出不同产品的固件。产品差异全在 ui/product/<name>/ 下。
+set(PRODUCT "zk1756" CACHE STRING "Target product (see ui/product/)")
+set(PRODUCT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/ui/product/${PRODUCT})
+if(NOT EXISTS ${PRODUCT_DIR}/product.cmake)
+    message(FATAL_ERROR
+            "Unknown PRODUCT '${PRODUCT}'. Expected one of the dirs under ui/product/.")
+endif()
+include(${PRODUCT_DIR}/product.cmake)
+message(STATUS "Product: ${PRODUCT} (${PRODUCT_DISPLAY_NAME}) ${PRODUCT_WIDTH}x${PRODUCT_HEIGHT}")
+
+project(${PRODUCT_TARGET} LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -143,13 +155,13 @@ target_compile_definitions(lvgl
 add_subdirectory(ui)
 
 if(WIN32)
-    add_executable(${PROJECT_NAME} simulator.c)
+    add_executable(${PROJECT_NAME} ${PRODUCT_DIR}/simulator.c)
     target_compile_definitions(${PROJECT_NAME}
             PRIVATE
-            UI_SIMULATOR_FONT_PATH="${PROJECT_SOURCE_DIR}/ui/fonts/"
+            UI_SIMULATOR_FONT_PATH="${PRODUCT_DIR}/fonts/"
     )
 else()
-    add_executable(${PROJECT_NAME} main.c)
+    add_executable(${PROJECT_NAME} ${PRODUCT_DIR}/main.c)
 endif()
 
 target_link_libraries(${PROJECT_NAME}
@@ -173,6 +185,7 @@ target_include_directories(${PROJECT_NAME}
         PRIVATE
         ${PROJECT_SOURCE_DIR}
         ${PROJECT_SOURCE_DIR}/ui
+        ${PRODUCT_DIR}
         # Classic "lvgl folder next to lv_conf.h" layout used by "lvgl/lvgl.h".
         # The v9.6 tree keeps its headers in lvgl/include, so that directory is
         # added as well.
@@ -181,5 +194,6 @@ target_include_directories(${PROJECT_NAME}
         ${PROJECT_SOURCE_DIR}/lvgl/src
 )
 
-set(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin)
+# 每个产品输出到自己的子目录，避免两个产品互相覆盖。
+set(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin/${PRODUCT})
 add_custom_target(run COMMAND $<TARGET_FILE:${PROJECT_NAME}> DEPENDS ${PROJECT_NAME})

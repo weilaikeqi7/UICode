@@ -4,6 +4,20 @@
 #include "ui/core/roe_types.h"
 #include "ui/ipc/protocol/protocol.h"
 
+/*
+ * 资源路径（3.1.2 通知下发）：
+ * 属于「设备下发的运行期信息」，不归某个页面所有，因此放在共享状态里。
+ * thumbnail 等字段是相对 album 的子路径。
+ */
+#define APP_PATH_MAX 256
+
+typedef struct {
+    char album[APP_PATH_MAX];
+    char thumbnail[APP_PATH_MAX]; /* 相对于 album */
+    char reticle[APP_PATH_MAX];
+    char translate[APP_PATH_MAX];
+} app_resource_paths_t;
+
 /* 带标签的取值项（如距离单位、语言）：labels[] 为各选项文案，index 为当前项。 */
 typedef struct {
     const char * labels[10];
@@ -104,6 +118,7 @@ typedef struct {
     app_badpoint_t bad_point;
     ROE_U8 reticle_state[UI_MAX_DIVIDING_PLATES_NUM];
     ROE_U8 play_page_flag;
+    app_resource_paths_t resources; /* 相册 / 缩略图 / 分划板 / 翻译路径 */
 } app_state_t;
 
 extern app_state_t g_app;

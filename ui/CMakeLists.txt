@@ -1,39 +1,44 @@
 cmake_minimum_required(VERSION 3.16)
 
+# 产品目录由根 CMakeLists 通过 -DPRODUCT= 选定，这里只做校验。
+if(NOT DEFINED PRODUCT_DIR)
+    message(FATAL_ERROR "PRODUCT_DIR is not set. Configure with -DPRODUCT=<name>.")
+endif()
+
 add_library(ui_app STATIC)
 
 set(UI_GENERATED_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_helpers.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_theme_manager.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_themes.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_MainPage.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_PlayBar.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_Temp.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_Self.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpdatetimebar.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpfocuscell.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpmodetoggle.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmptableheader.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmptablerow4col.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_dialogeg.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_distance.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_distancelabel.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_div_.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_hook.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_num.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_paneleg.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowenter.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowitem.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowitem1.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowlabel.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowswitch.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_mcitem.c
+        ${PRODUCT_DIR}/generated/core/ui.c
+        ${PRODUCT_DIR}/generated/core/ui_helpers.c
+        ${PRODUCT_DIR}/generated/core/ui_theme_manager.c
+        ${PRODUCT_DIR}/generated/core/ui_themes.c
+        ${PRODUCT_DIR}/generated/screens/ui_MainPage.c
+        ${PRODUCT_DIR}/generated/screens/ui_PlayBar.c
+        ${PRODUCT_DIR}/generated/screens/ui_Temp.c
+        ${PRODUCT_DIR}/generated/screens/ui_Self.c
+        ${PRODUCT_DIR}/generated/components/ui_comp.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmpdatetimebar.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmpfocuscell.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmpmodetoggle.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmptableheader.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmptablerow4col.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_dialogeg.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_distance.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_distancelabel.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_div_.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_hook.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_num.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_paneleg.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowenter.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowitem.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowitem1.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowlabel.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowswitch.c
+        ${PRODUCT_DIR}/generated/components/ui_comp_mcitem.c
 )
 
 set(UI_APP_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/app/ui_app.c
+        ${PRODUCT_DIR}/business/app/ui_app.c
 )
 
 set(UI_CORE_SOURCES
@@ -43,13 +48,13 @@ set(UI_CORE_SOURCES
 )
 
 set(UI_PLATFORM_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/platform/font.c
+        ${PRODUCT_DIR}/platform/font.c
         ${CMAKE_CURRENT_SOURCE_DIR}/platform/lv_port_indev.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/platform/timer_handle.c
+        ${PRODUCT_DIR}/platform/timer_handle.c
 )
 
 set(UI_DISPLAY_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/display/ui_attitude_scale.c
+        ${PRODUCT_DIR}/business/display/ui_attitude_scale.c
 )
 
 set(UI_IPC_REQUEST_SOURCES
@@ -131,39 +136,39 @@ else()
 endif()
 
 set(UI_MENU_MODEL_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model/pages.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/builder/builder.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model/subpages.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/builder/subuilder.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/layout/layout.c
+        ${PRODUCT_DIR}/business/menu/model/pages.c
+        ${PRODUCT_DIR}/business/menu/builder/builder.c
+        ${PRODUCT_DIR}/business/menu/model/subpages.c
+        ${PRODUCT_DIR}/business/menu/builder/subuilder.c
+        ${PRODUCT_DIR}/business/menu/layout/layout.c
 )
 
 set(UI_MENU_NAVIGATION_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/event_registry.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/main_rows.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/visibility.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/dialogs_visibility.c
+        ${PRODUCT_DIR}/business/menu/navigation/event_registry.c
+        ${PRODUCT_DIR}/business/menu/navigation/main_rows.c
+        ${PRODUCT_DIR}/business/menu/navigation/visibility.c
+        ${PRODUCT_DIR}/business/menu/navigation/dialogs_visibility.c
 )
 
 set(UI_MENU_VIDEO_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/video/video_tools.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/video/video_image.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/video/video_adjust.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/video/video_mode.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/video/video_device.c
+        ${PRODUCT_DIR}/business/menu/video/video_tools.c
+        ${PRODUCT_DIR}/business/menu/video/video_image.c
+        ${PRODUCT_DIR}/business/menu/video/video_adjust.c
+        ${PRODUCT_DIR}/business/menu/video/video_mode.c
+        ${PRODUCT_DIR}/business/menu/video/video_device.c
 )
 
 set(UI_MENU_SETTINGS_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/settings_user.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/settings_user_events.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/datetime/settings_datetime.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/declination/settings_declination.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/declination/settings_declination_digits.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/declination/settings_declination_editor.c
+        ${PRODUCT_DIR}/business/menu/settings/settings_user.c
+        ${PRODUCT_DIR}/business/menu/settings/settings_user_events.c
+        ${PRODUCT_DIR}/business/menu/settings/datetime/settings_datetime.c
+        ${PRODUCT_DIR}/business/menu/settings/declination/settings_declination.c
+        ${PRODUCT_DIR}/business/menu/settings/declination/settings_declination_digits.c
+        ${PRODUCT_DIR}/business/menu/settings/declination/settings_declination_editor.c
 )
 
 set(UI_MENU_DIALOG_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/dialogs/dialog_events.c
+        ${PRODUCT_DIR}/business/menu/dialogs/dialog_events.c
 )
 
 set(UI_MENU_SOURCES
@@ -175,18 +180,18 @@ set(UI_MENU_SOURCES
 )
 
 set(UI_PLAYBACK_MODEL_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/model/playback_model.c
+        ${PRODUCT_DIR}/business/playback/model/playback_model.c
 )
 
 set(UI_PLAYBACK_WIDGET_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/widgets/playback_widgets.c
+        ${PRODUCT_DIR}/business/playback/widgets/playback_widgets.c
 )
 
 set(UI_PLAYBACK_CORE_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_state.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_page.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_handlers.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_bridge.c
+        ${PRODUCT_DIR}/business/playback/playback_state.c
+        ${PRODUCT_DIR}/business/playback/playback_page.c
+        ${PRODUCT_DIR}/business/playback/playback_handlers.c
+        ${PRODUCT_DIR}/business/playback/playback_bridge.c
 )
 
 set(UI_PLAYBACK_SOURCES
@@ -196,17 +201,17 @@ set(UI_PLAYBACK_SOURCES
 )
 
 set(UI_RETICLE_MODEL_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_model.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_distance_mgr.c
+        ${PRODUCT_DIR}/business/reticle/reticle_model.c
+        ${PRODUCT_DIR}/business/reticle/reticle_distance_mgr.c
 )
 
 set(UI_RETICLE_UI_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/distance_editor.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_distance_mgr_ui.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_feature.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_feature_dialog.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_feature_level2.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_feature_level34.c
+        ${PRODUCT_DIR}/business/reticle/distance_editor.c
+        ${PRODUCT_DIR}/business/reticle/reticle_distance_mgr_ui.c
+        ${PRODUCT_DIR}/business/reticle/reticle_feature.c
+        ${PRODUCT_DIR}/business/reticle/reticle_feature_dialog.c
+        ${PRODUCT_DIR}/business/reticle/reticle_feature_level2.c
+        ${PRODUCT_DIR}/business/reticle/reticle_feature_level34.c
 )
 
 set(UI_RETICLE_SOURCES
@@ -223,44 +228,44 @@ set(UI_CORE_HEADERS
 )
 
 set(UI_PLATFORM_HEADERS
-        ${CMAKE_CURRENT_SOURCE_DIR}/platform/font.h
+        ${PRODUCT_DIR}/platform/font.h
         ${CMAKE_CURRENT_SOURCE_DIR}/platform/lv_port_indev.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/platform/timer_handle.h
+        ${PRODUCT_DIR}/platform/timer_handle.h
 )
 
 set(UI_DISPLAY_HEADERS
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/display/ui_attitude_scale.h
+        ${PRODUCT_DIR}/business/display/ui_attitude_scale.h
 )
 
 set(UI_GENERATED_HEADERS
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_helpers.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_events.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_theme_manager.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core/ui_themes.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpdatetimebar.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpfocuscell.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmpmodetoggle.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmptableheader.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_cmptablerow4col.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_dialogeg.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_distance.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_distancelabel.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_div_.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_hook.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_mcitem.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_num.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_paneleg.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowenter.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowitem.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowitem1.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowlabel.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components/ui_comp_rowswitch.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_MainPage.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_PlayBar.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_Self.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens/ui_Temp.h
+        ${PRODUCT_DIR}/generated/core/ui.h
+        ${PRODUCT_DIR}/generated/core/ui_helpers.h
+        ${PRODUCT_DIR}/generated/core/ui_events.h
+        ${PRODUCT_DIR}/generated/core/ui_theme_manager.h
+        ${PRODUCT_DIR}/generated/core/ui_themes.h
+        ${PRODUCT_DIR}/generated/components/ui_comp.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmpdatetimebar.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmpfocuscell.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmpmodetoggle.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmptableheader.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_cmptablerow4col.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_dialogeg.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_distance.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_distancelabel.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_div_.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_hook.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_mcitem.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_num.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_paneleg.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowenter.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowitem.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowitem1.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowlabel.h
+        ${PRODUCT_DIR}/generated/components/ui_comp_rowswitch.h
+        ${PRODUCT_DIR}/generated/screens/ui_MainPage.h
+        ${PRODUCT_DIR}/generated/screens/ui_PlayBar.h
+        ${PRODUCT_DIR}/generated/screens/ui_Self.h
+        ${PRODUCT_DIR}/generated/screens/ui_Temp.h
 )
 
 set(UI_IPC_PROTOCOL_HEADERS
@@ -314,33 +319,33 @@ set(UI_RUNTIME_HEADERS
 )
 
 set(UI_MENU_HEADERS
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/event_registry.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation/visibility.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/events/event_internal.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/events/event_bind.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal/user_settings_internal.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/layout/layout.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model/model.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model/submodel.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/builder/builder.h
+        ${PRODUCT_DIR}/business/menu/navigation/event_registry.h
+        ${PRODUCT_DIR}/business/menu/navigation/visibility.h
+        ${PRODUCT_DIR}/business/menu/events/event_internal.h
+        ${PRODUCT_DIR}/business/menu/events/event_bind.h
+        ${PRODUCT_DIR}/business/menu/internal/user_settings_internal.h
+        ${PRODUCT_DIR}/business/menu/layout/layout.h
+        ${PRODUCT_DIR}/business/menu/model/model.h
+        ${PRODUCT_DIR}/business/menu/model/submodel.h
+        ${PRODUCT_DIR}/business/menu/builder/builder.h
 )
 
 set(UI_PLAYBACK_HEADERS
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/model/playback_model.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/widgets/playback_widgets.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_state.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_page.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_handlers.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/playback_bridge.h
+        ${PRODUCT_DIR}/business/playback/model/playback_model.h
+        ${PRODUCT_DIR}/business/playback/widgets/playback_widgets.h
+        ${PRODUCT_DIR}/business/playback/playback_state.h
+        ${PRODUCT_DIR}/business/playback/playback_page.h
+        ${PRODUCT_DIR}/business/playback/playback_handlers.h
+        ${PRODUCT_DIR}/business/playback/playback_bridge.h
 )
 
 set(UI_RETICLE_HEADERS
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/distance_editor.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_distance_mgr.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_feature.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_feature_internal.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_model.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle/reticle_types.h
+        ${PRODUCT_DIR}/business/reticle/distance_editor.h
+        ${PRODUCT_DIR}/business/reticle/reticle_distance_mgr.h
+        ${PRODUCT_DIR}/business/reticle/reticle_feature.h
+        ${PRODUCT_DIR}/business/reticle/reticle_feature_internal.h
+        ${PRODUCT_DIR}/business/reticle/reticle_model.h
+        ${PRODUCT_DIR}/business/reticle/reticle_types.h
 )
 
 set(UI_MISC_SOURCES)
@@ -377,9 +382,12 @@ target_sources(ui_app
 target_include_directories(ui_app
         PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/core
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/components
-        ${CMAKE_CURRENT_SOURCE_DIR}/generated/screens
+        ${PRODUCT_DIR}/generated/core
+        ${PRODUCT_DIR}/generated/components
+        ${PRODUCT_DIR}/generated/screens
+        # 共享层用 "generated/core/ui.h" 这个约定名引用产品 UI 头，
+        # 具体目录由所选产品提供。
+        ${PRODUCT_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/core
         ${CMAKE_CURRENT_SOURCE_DIR}/platform
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/protocol
@@ -390,24 +398,24 @@ target_include_directories(ui_app
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/notifications
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/responses
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/model
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/builder
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/navigation
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/video
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/declination
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/settings/datetime
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/dialogs
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/internal
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/layout
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/menu/events
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/model
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/playback/widgets
+        ${PRODUCT_DIR}/business/menu
+        ${PRODUCT_DIR}/business/menu/model
+        ${PRODUCT_DIR}/business/menu/builder
+        ${PRODUCT_DIR}/business/menu/navigation
+        ${PRODUCT_DIR}/business/menu/video
+        ${PRODUCT_DIR}/business/menu/settings
+        ${PRODUCT_DIR}/business/menu/settings/declination
+        ${PRODUCT_DIR}/business/menu/settings/datetime
+        ${PRODUCT_DIR}/business/menu/dialogs
+        ${PRODUCT_DIR}/business/menu/internal
+        ${PRODUCT_DIR}/business/menu/layout
+        ${PRODUCT_DIR}/business/menu/events
+        ${PRODUCT_DIR}/business/playback
+        ${PRODUCT_DIR}/business/playback/model
+        ${PRODUCT_DIR}/business/playback/widgets
         # TJPGD 头文件：播放页用它整图解码缩略图以便精确缩放。
         ${PROJECT_SOURCE_DIR}/lvgl/src/libs/tjpgd
-        ${CMAKE_CURRENT_SOURCE_DIR}/business/reticle
+        ${PRODUCT_DIR}/business/reticle
         ${PROJECT_SOURCE_DIR}
         ${PROJECT_SOURCE_DIR}/lvgl
 )
@@ -423,7 +431,7 @@ if(NOT WIN32)
 else()
     target_compile_definitions(ui_app
             PUBLIC
-            UI_IMAGES_PATH="A:${PROJECT_SOURCE_DIR}/ui/images/"
+            UI_IMAGES_PATH="A:${PRODUCT_DIR}/images/"
     )
 endif()
 

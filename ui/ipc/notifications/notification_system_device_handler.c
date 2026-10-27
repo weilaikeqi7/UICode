@@ -11,7 +11,6 @@
 #include "reticle_model.h"
 #include "reticle_feature.h"
 #include "event_registry.h"
-#include "ui/business/playback/playback_state.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -260,13 +259,16 @@ ROE_S32 UiIpcHandleNotificationResourcePathInfo(ROE_U8 * msgData)
         data += path_len;
     }
 
-    /* 0:相册 1:缩略图（相对相册） 2:分划板 3:翻译 —— 供播放页拼缩略图路径。 */
-    pb_state_t * st = pb_state();
-    lv_snprintf(st->resources.album, sizeof(st->resources.album), "%s", path_text[0]);
-    lv_snprintf(st->resources.thumbnail, sizeof(st->resources.thumbnail), "%s", path_text[1]);
-    lv_snprintf(st->resources.reticle, sizeof(st->resources.reticle), "%s", path_text[2]);
-    lv_snprintf(st->resources.translate, sizeof(st->resources.translate), "%s", path_text[3]);
-    LV_LOG_USER("[MEDIA][NTF] resource paths album:%s thumbnail:%s", st->resources.album, st->resources.thumbnail);
+    /*
+     * 0:相册 1:缩略图（相对相册） 2:分划板 3:翻译
+     * 存到共享状态而非页面状态：IPC 层不应反向依赖业务页面。
+     */
+    app_resource_paths_t * res = &g_app.resources;
+    lv_snprintf(res->album, sizeof(res->album), "%s", path_text[0]);
+    lv_snprintf(res->thumbnail, sizeof(res->thumbnail), "%s", path_text[1]);
+    lv_snprintf(res->reticle, sizeof(res->reticle), "%s", path_text[2]);
+    lv_snprintf(res->translate, sizeof(res->translate), "%s", path_text[3]);
+    LV_LOG_USER("[MEDIA][NTF] resource paths album:%s thumbnail:%s", res->album, res->thumbnail);
 
     return ROE_SUCCESS;
 }
