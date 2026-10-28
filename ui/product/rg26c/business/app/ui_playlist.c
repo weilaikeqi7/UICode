@@ -53,20 +53,26 @@ media_page_rows(void) {
                                     : (uint32_t)UI_MEDIA_PAGE_ROWS_TABLE;
 }
 
-/* 播放页可用高度：带边条接法下画布底部要留 48px 给硬件按键条。 */
+/*
+ * 播放页可用高度 = 画布高度。
+ *
+ * 带边条接法下画布是 960x720，底层 fb 才是 1280x768，多出来的 320x48 用来画
+ * 硬件按键边条——也就是说「矮 48」的是画布相对底层，而 args.set_h_res 存的
+ * 已经是画布高（720）。这里再减 48 会把页面压成 672，底部空出一条，
+ * 纵向余量从 96 掉到 48，看起来就比全屏接法挤很多。
+ */
 lv_coord_t
 playlist_page_height(void) {
-    lv_coord_t h = (lv_coord_t)args.set_h_res;
-    if (args.res_is_same != 1 && h > 48) {
-        h -= 48;
-    }
-    return h;
+    return (lv_coord_t)args.set_h_res;
 }
 
-/* 分页栏底距：全屏可以用大一点的留白；带边条接法余量紧张，必须用小值。 */
+/*
+ * 分页栏底距。页面按画布全高算之后，两种接法的纵向余量分别是
+ * 768-80-40-36=612 和 720-80-40-36=564，都不再需要压到 16，统一用 40。
+ */
 lv_coord_t
 playlist_pager_bottom(void) {
-    return (args.res_is_same == 1) ? UI_PLAYLIST_PAGER_BOTTOM : UI_PLAYLIST_PAGER_BOTTOM_FRAME;
+    return UI_PLAYLIST_PAGER_BOTTOM;
 }
 
 void
