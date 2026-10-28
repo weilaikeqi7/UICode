@@ -71,11 +71,11 @@ lv_obj_t * pb_list_header_create(lv_obj_t * parent);
 
 /* ---------------- 缩略图卡片（--playview 1 使用） ---------------- */
 typedef struct {
-    lv_obj_t * root;     /* 248 x 166：上卡片 + 下文字行 */
-    lv_obj_t * card;     /* 248 x 140，带边框 */
-    lv_obj_t * thumb;    /* 248 x 140，缩略图铺满卡片 */
-    lv_obj_t * duration; /* 卡片下方右侧；照片类不显示 */
-    lv_obj_t * date;     /* 卡片下方左侧 */
+    lv_obj_t * root;     /* 卡片 + 下方文件名行 */
+    lv_obj_t * card;     /* 图片区，带边框 */
+    lv_obj_t * thumb;    /* 缩略图铺满 card */
+    lv_obj_t * duration; /* 叠在 card 右下角；照片类不显示 */
+    lv_obj_t * caption;  /* card 下方的文件名行（原样显示） */
     char file[PB_FILE_NAME_MAX];
 
     /* 整图解码缓冲：TJPGD 解码到内存后再缩放，避免分块解码无法变换。 */
@@ -98,11 +98,11 @@ void pb_thumb_free(pb_thumb_t * thumb);
 #define PB_MEDIA_AUDIO 2
 
 /* 设置缩略图路径（可为 NULL，表示无图）与文字。
- * media_type 为 PB_MEDIA_*；照片没有时长，此时隐藏 duration 标签。 */
+ * media_type 为 PB_MEDIA_*；照片没有时长，此时隐藏 duration 标签。
+ * 卡片下方一行显示 file（完整文件名原样）；时间已不再展示。 */
 void pb_thumb_set(pb_thumb_t * thumb,
                   const char * image_path,
                   const char * duration,
-                  const char * date,
                   const char * file,
                   uint8_t media_type);
 

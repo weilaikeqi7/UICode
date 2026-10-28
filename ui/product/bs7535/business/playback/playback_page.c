@@ -464,7 +464,6 @@ void playback_page_set_rows(const pb_item_t * items, uint16_t count)
             pb_thumb_set(thumb,
                          item->thumb_path,
                          item->duration,
-                         item->time,
                          item->file,
                          item->media_type);
             s_thumbs[s_row_count++] = thumb;

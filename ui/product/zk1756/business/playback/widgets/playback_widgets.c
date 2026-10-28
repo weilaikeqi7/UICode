@@ -398,12 +398,12 @@ static void thumb_apply_state(pb_thumb_t * thumb, bool focused)
     lv_obj_set_style_border_color(thumb->card, lv_color_hex(border), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(thumb->card, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    /* 卡片下方两个标签（日期、时长）跟随卡片焦点一起变色。 */
+    /* 卡片下方文件名与右下角时长跟随卡片焦点一起变色。 */
     uint32_t text_color = focused ? PB_COLOR_ACCENT : PB_COLOR_TEXT;
 
-    if(thumb->date != NULL) {
-        lv_obj_set_style_text_color(thumb->date, lv_color_hex(text_color), LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_text_color(thumb->date, lv_color_hex(text_color), LV_PART_MAIN | LV_STATE_FOCUSED);
+    if(thumb->caption != NULL) {
+        lv_obj_set_style_text_color(thumb->caption, lv_color_hex(text_color), LV_PART_MAIN | LV_STATE_DEFAULT);
+        lv_obj_set_style_text_color(thumb->caption, lv_color_hex(text_color), LV_PART_MAIN | LV_STATE_FOCUSED);
     }
 
     if(thumb->duration != NULL) {
@@ -620,34 +620,40 @@ pb_thumb_t * pb_thumb_create(lv_obj_t * parent)
     lv_obj_set_hidden(thumb->thumb, true);
 
     /*
-     * 卡片下方一行：左侧完整时间，右侧时长（右对齐）。
+     * 卡片下方一行：完整文件名原样显示（原来显示格式化后的时间）。
      *
-     * 宽度按卡片宽等比换算，而不是写死像素：不同产品的字号不同，
-     * 写死会让大屏产品（BS7535）把时长的前导 0 裁掉。
-     *   基准值来自 ZK1756：卡片 192px 时，时长区 58px、间隙 4px。
-     *
-     * 日期必须显式设宽度，否则 LV_LABEL_LONG_MODE_CLIP 不会裁剪，会压到时长上。
+     * 文件名长度不可控（协议允许到 33 字节），所以整行宽度都给它：
+     * 显式设宽度 + LV_LABEL_LONG_MODE_CLIP，超宽时按字符裁切而不是换行，
+     * 保证卡片高度不被撑开、也不会溢出到相邻卡片。
      */
-    lv_coord_t duration_w = (PB_THUMB_W * 58 + 96) / 192;
-    lv_coord_t gap = (PB_THUMB_W * 4 + 96) / 192;
-    lv_coord_t date_w = PB_THUMB_W - duration_w - gap;
+    thumb->caption = lv_label_create(thumb->root);
+    lv_obj_set_pos(thumb->caption, 0, PB_THUMB_SCALE_Y(196));
+    lv_obj_set_width(thumb->caption, PB_THUMB_W);
+    lv_label_set_long_mode(thumb->caption, LV_LABEL_LONG_MODE_CLIP);
+    lv_obj_set_style_text_font(thumb->caption, ui_font_WebnarRegular13, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(thumb->caption, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(thumb->caption, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    thumb->date = lv_label_create(thumb->root);
-    lv_obj_set_pos(thumb->date, 0, PB_THUMB_SCALE_Y(196));
-    lv_obj_set_width(thumb->date, date_w);
-    lv_label_set_long_mode(thumb->date, LV_LABEL_LONG_MODE_CLIP);
-    lv_obj_set_style_text_font(thumb->date, ui_font_WebnarRegular13, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_color(thumb->date, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(thumb->date, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    thumb->duration = lv_label_create(thumb->root);
-    lv_obj_set_pos(thumb->duration, date_w + gap, PB_THUMB_SCALE_Y(196));
-    lv_obj_set_width(thumb->duration, duration_w);
+    /*
+     * 时长叠在缩略图右下角。
+     *
+     * 图片区就是 card 的内部区域，所以 duration 挂在 card 上、贴 BOTTOM_RIGHT，
+     * 随卡片边界自动定位，不用按 Figma 坐标换算。
+     * 宽度交给 LV_SIZE_CONTENT 自适应：时长文本长度可变（00:01:08 / 12:30:00），
+     * 固定宽度在窄卡片上会裁掉前导 0。
+     *
+     * 底框透明，只显示白色文字：不加底色、不加内边距，文字直接压在图片上。
+     */
+    lv_coord_t badge_pad = (PB_THUMB_W * 6 + 96) / 192;
+    thumb->duration = lv_label_create(thumb->card);
+    lv_obj_set_size(thumb->duration, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_opa(thumb->duration, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(thumb->duration, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_all(thumb->duration, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_align(thumb->duration, LV_ALIGN_BOTTOM_RIGHT, -badge_pad, -badge_pad);
     lv_label_set_long_mode(thumb->duration, LV_LABEL_LONG_MODE_CLIP);
     lv_obj_set_style_text_font(thumb->duration, ui_font_WebnarRegular13, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_color(thumb->duration, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(thumb->duration, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_align(thumb->duration, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(thumb->duration, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
 
     thumb_apply_state(thumb, false);
     lv_obj_add_event_cb(thumb->root, thumb_event_cb, LV_EVENT_ALL, thumb);
@@ -657,7 +663,6 @@ pb_thumb_t * pb_thumb_create(lv_obj_t * parent)
 void pb_thumb_set(pb_thumb_t * thumb,
                   const char * image_path,
                   const char * duration,
-                  const char * date,
                   const char * file,
                   uint8_t media_type)
 {
@@ -697,7 +702,8 @@ void pb_thumb_set(pb_thumb_t * thumb,
         }
     }
 
-    if(thumb->date != NULL) lv_label_set_text(thumb->date, date != NULL ? date : "");
+    /* 卡片下方一行显示完整文件名原样（时间已不再展示）。 */
+    if(thumb->caption != NULL) lv_label_set_text(thumb->caption, thumb->file);
 }
 
 void pb_thumb_free(pb_thumb_t * thumb)
@@ -721,7 +727,7 @@ void pb_thumb_destroy(pb_thumb_t * thumb)
     thumb->thumb = NULL;
     thumb->card = NULL;
     thumb->duration = NULL;
-    thumb->date = NULL;
+    thumb->caption = NULL;
 
     pb_thumb_free(thumb);
 
