@@ -9,10 +9,17 @@
  * 一次请求/响应最多携带的媒体条目数，必须与主控一致：
  *   表格视图   10 条/页
  *   缩略图视图 12 条/页（4 列 x 3 行）
- * 单条 UiMediaFileInfo 定长 18 字节 + 文件名，报文本体上限 512 字节，
- * 因此 12 条只在文件名不太长时安全（约每个文件名 <= 22 字节）。
+ * 单条 UiMediaFileInfo 定长 18 字节 + 文件名，报文 data 上限 636 字节
+ * （MAX_ROE_IPC_DATA_LENGTH），12 条恰好用满：24 + 12*(18+33) = 636。
  */
 #define UI_MAX_MEDIA_FILE_NUM_ONE_PAGE 12
+/*
+ * 主控下发文件名的长度上限（含扩展名，不含结尾 '\0'）。
+ * 实测命名 snap_19700101_0924596.jpg=25、video_19700101_0929116.mp4=26，
+ * 12 条时为 540 / 552 字节，都在 636 以内留有余量。
+ * message_validator.c 用编译期断言保证「满页 + 该长度上限」不超报文上限。
+ */
+#define UI_MAX_MEDIA_FILE_NAME_LENGTH 33
 #define UI_MAX_DIVIDING_PLATES_NUM 3
 #define UI_IPC_MESSAGE_VERSION 0
 

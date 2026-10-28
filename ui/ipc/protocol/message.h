@@ -7,7 +7,16 @@
 
 #include "ui/core/roe_types.h"
 
-#define MAX_ROE_IPC_DATA_LENGTH 512U
+/*
+ * 报文数据区上限。636 是按「满页媒体列表」倒推的：
+ *   UiResponseGetMediaFileList 定长 24 + 12 条 *（18 定长 + 33 字节文件名）= 636
+ * 一帧 = 4 字节 dataLength + 636 = 640。
+ *
+ * 主控侧的同名常量必须同步改成 636，否则：主控按 12 条发送时本端 msgrcv
+ * 会按 636/512 截断，校验器发现 dataLength 与实际长度不符后整包丢弃
+ * （表现为列表一条都不显示）。message_validator.c 里有编译期校验。
+ */
+#define MAX_ROE_IPC_DATA_LENGTH 636U
 #define MAX_ROE_IPC_MSG_LENGTH  (MAX_ROE_IPC_DATA_LENGTH + sizeof(ROE_S32))
 
 /* 消息缓冲区定义 */

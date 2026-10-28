@@ -385,6 +385,18 @@ static ROE_S32 validate_length_prefixed_strings(const ROE_U8 * data,
     return offset == dataLength ? ROE_SUCCESS : ROE_FAILURE;
 }
 
+/*
+ * 满页媒体列表必须能放进单个报文，否则主控按满页返回时会被 msgrcv 静默截断，
+ * 随后在这里被判成「dataLength 与实际长度不符」而整包丢弃（列表一页都不显示）。
+ * 改分页大小、文件名上限或报文上限时，这里会直接编译报错。
+ */
+_Static_assert(sizeof(UiResponseGetMediaFileList) +
+                   (ROE_SIZE)UI_MAX_MEDIA_FILE_NUM_ONE_PAGE *
+                       (sizeof(UiMediaFileInfo) + (ROE_SIZE)UI_MAX_MEDIA_FILE_NAME_LENGTH) <=
+               (ROE_SIZE)MAX_ROE_IPC_DATA_LENGTH,
+               "media list page does not fit in one IPC message: raise MAX_ROE_IPC_DATA_LENGTH "
+               "or lower UI_MAX_MEDIA_FILE_NUM_ONE_PAGE / UI_MAX_MEDIA_FILE_NAME_LENGTH");
+
 static ROE_S32 validate_media_items(const ROE_U8 * data,
                                     ROE_SIZE dataLength,
                                     ROE_SIZE fixed_size,
