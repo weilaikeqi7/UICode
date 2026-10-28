@@ -12,7 +12,7 @@
 #include "lvgl/lvgl.h"
 #include "response_handler.h"
 #include "response_helpers.h"
-#include "playback_bridge.h"
+#include "ui/ipc/media_response_port.h"
 
 ROE_S32 UiIpcHandleResponseExitPlaybackList(ROE_U8 * msgData)
 {
@@ -55,21 +55,27 @@ ROE_S32 UiIpcHandleResponseGetMediaFileList(ROE_U8 * msgData)
         file_data_ptr += sizeof(UiMediaFileInfo) + file_info[i]->nameLength;
     }
 
-    return playback_bridge_on_file_list(result, file_info);
+    const ui_ipc_media_response_ops_t * ops = ui_ipc_media_response_ops();
+    if(ops == NULL || ops->on_file_list == NULL) return ROE_FAILURE;
+    return ops->on_file_list(result, file_info);
 }
 
 ROE_S32 UiIpcHandleResponseDeleteMediaFile(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
 
-    return playback_bridge_on_delete((UiResponseDeleteMediaFile *)msgData);
+    const ui_ipc_media_response_ops_t * ops = ui_ipc_media_response_ops();
+    if(ops == NULL || ops->on_delete == NULL) return ROE_FAILURE;
+    return ops->on_delete((UiResponseDeleteMediaFile *)msgData);
 }
 
 ROE_S32 UiIpcHandleResponsePlayMediaFile(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
 
-    return playback_bridge_on_play((UiResponsePlayMediaFile *)msgData);
+    const ui_ipc_media_response_ops_t * ops = ui_ipc_media_response_ops();
+    if(ops == NULL || ops->on_play == NULL) return ROE_FAILURE;
+    return ops->on_play((UiResponsePlayMediaFile *)msgData);
 }
 
 ROE_S32 UiIpcHandleResponsePlayAdjacentMediaFile(ROE_U8 * msgData)
@@ -84,5 +90,7 @@ ROE_S32 UiIpcHandleResponseStopMediaFilePlay(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
 
-    return playback_bridge_on_stop((UiResponseStopMediaFilePlay *)msgData);
+    const ui_ipc_media_response_ops_t * ops = ui_ipc_media_response_ops();
+    if(ops == NULL || ops->on_stop == NULL) return ROE_FAILURE;
+    return ops->on_stop((UiResponseStopMediaFilePlay *)msgData);
 }

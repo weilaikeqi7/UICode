@@ -7,7 +7,16 @@
 
 #include "ui/core/roe_types.h"
 #include "ui/ipc/protocol/protocol.h"
-#include "ui_Self.h"
+
+/*
+ * 自检项数量。
+ * 原先这里 include 产品生成的 "ui_Self.h" 来取 SELF_ITEM_NUM，等于让共享协议层
+ * 反向依赖某个产品的界面头；多产品后（例如 RG26C 的 screens/ui_self.h）
+ * 还会因为同名头文件把共享层的编译搞坏。改为共享层自带常量，值必须与协议一致。
+ */
+#ifndef SELF_ITEM_NUM
+#define SELF_ITEM_NUM 7
+#endif
 
 /* Wire-format notification payloads. Keep field order and widths aligned
  * with the IPC protocol. */

@@ -14,6 +14,10 @@
 #include "business/menu/builder/builder.h"
 #include "business/menu/model/subpages.h"
 #include "business/playback/playback_handlers.h"
+#include "business/playback/playback_bridge.h"
+#include "ui/ipc/media_response_port.h"
+#include "ui/ipc/reticle_response_port.h"
+#include "business/ipc/reticle_response_adapter.h"
 #include "business/menu/navigation/visibility.h"
 
 /* SquareLine 惯用的空动作对象（保留以兼容既有引用）。 */
@@ -105,6 +109,14 @@ void ui_init(void)
     ui_app_apply_initial_state();
     ui_attitude_scale_init();
     playback_page_init();
+    /* 媒体文件响应交给本产品的播放列表桥接层（共享层不再直接依赖它）。 */
+    ui_ipc_media_response_register(playback_bridge_media_ops());
+    /* 分划板 / 武器配置响应同样属于产品业务，注册给共享派发层。 */
+    {
+        ROE_SIZE reticle_count = 0U;
+        const ui_ipc_reticle_response_fn * reticle_ops = reticle_response_adapter_ops(&reticle_count);
+        ui_ipc_reticle_response_register(reticle_ops, reticle_count);
+    }
     ui_play_bar_page_screen_init();
     pb_playbar_bind_events();
     ui_temp_page_screen_init();

@@ -1,4 +1,5 @@
 #include "response_types.h"
+#include "lvgl/lvgl.h"
 #include "response_handler.h"
 #include "ui/ipc/product_port.h"
 #include "ui/core/app_state.h"

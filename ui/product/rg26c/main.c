@@ -1,0 +1,181 @@
+/*
+ * RG26C 真机入口（Linux / hi3519 fbdev）。
+ *
+ * 与 ZK1756 的 main.c 保持同一套结构：共享 ui_runtime 负责
+ * 「收包线程 + UI 线程 + 信号线程」，本文件只做参数解析、显示初始化和 UI 装配。
+ *
+ * 迁入说明：老工程 main.c 是「main 线程跑 lv_timer_handler + 自建 IPC 线程」，
+ * 参数是 7 个位置参数；这里统一成共享的长参数形式（--lang/--selfpass/...），
+ * 老参数含义一一对应，见 usage()。
+ */
+
+#include <stdlib.h>
+#include <errno.h>
+#include <limits.h>
+#include <signal.h>
+#include <pthread.h>
+#include <getopt.h>
+
+#include "lvgl/lvgl.h"
+
+#include "ui.h"
+#include "ui/core/types.h"
+#include "ui/runtime/ui_runtime.h"
+
+GlobalParameters global_parameters = {
+    .send_msg_queue_id = -1,
+    .recv_msg_queue_id = -1,
+    .ipc_ready = 0,
+    .g_quit = 0,
+};
+
+AppArgs app_args;
+
+static void app_args_init(AppArgs * args)
+{
+    args->language_index = 0;
+    args->self_pass_index = 0;
+    args->send_key = 2027;
+    args->recv_key = 2026;
+    /* 默认画布 1024x768。两种真机接法：
+     *   1024x768 且底层 1024x768 -> 整屏铺满，不画按键边条
+     *    960x720 且底层 1280x768 -> 多出的 320x48 用来画硬件按键边条（见 args.res_is_same） */
+    args->set_w_res = 1024;
+    args->set_h_res = 768;
+    args->fonts_path = "./assets/fonts/";
+    args->playback_view = PLAYBACK_VIEW_TABLE;
+}
+
+static void usage(void)
+{
+    LV_LOG_USER("\nUsage: rg26cUi [OPTIONS]\n"
+                "Options:\n"
+                "   -l,--lang       NUM      language index (0=zh 1=en 2=ru 3=ar)\n"
+                "   -p,--selfpass   NUM      self-check page index\n"
+                "   -s,--sendkey    NUM      send queue key\n"
+                "   -r,--recvkey    NUM      receive queue key\n"
+                "   -W,--width      NUM      screen width\n"
+                "   -H,--height     NUM      screen height\n"
+                "   -f,--fontpath   PATH     font assets directory\n"
+                "   -h,--help                show this help\n\n"
+                "Examples:\n"
+                "./rg26cUi -l 0 -p 1 -s 2027 -r 2026 -f /mnt/data/app/assets/fonts/\n"
+                "    default canvas 1024x768 (fb 1024x768, no button bars)\n"
+                "./rg26cUi -W 960 -H 720\n"
+                "    canvas 960x720 on fb 1280x768, spare 320x48 hosts the hardware key bars\n");
+}
+
+static int parse_init(const char * optstr, int * out_val)
+{
+    if(optstr == NULL || out_val == NULL) {
+        LV_LOG_ERROR("[APP][ARGS] invalid parser argument");
+        return -1;
+    }
+
+    char * endptr = NULL;
+    errno = 0;
+    long val = strtol(optstr, &endptr, 10);
+    if(endptr == optstr || *endptr != '\0' || errno == ERANGE ||
+       val < INT_MIN || val > INT_MAX) {
+        LV_LOG_ERROR("[APP][ARGS] expected integer, got %s", optstr);
+        return -1;
+    }
+    *out_val = (int)val;
+    return 0;
+}
+
+static int lv_linux_disp_init(void)
+{
+    const char * device = "/dev/fb0";
+    lv_display_t * disp = lv_linux_fbdev_create();
+    if(disp == NULL) {
+        LV_LOG_ERROR("[APP][DISPLAY] failed to create framebuffer display");
+        return -1;
+    }
+
+    /* 与 ZK1756 一致：LVGL 9.6 会无条件调 FBIOBLANK，该 framebuffer 未实现，
+     * 必须在 set_file 之前跳过，否则初始化失败。 */
+    lv_linux_fbdev_set_skip_unblank(disp, true);
+    lv_linux_fbdev_set_file(disp, device);
+
+    /* 锁定 9.5 时代的像素格式，避免 9.6 的自动 BGR 判定导致 hi3519 花屏。 */
+    lv_display_set_color_format(disp, LV_COLOR_FORMAT_ARGB8888);
+    lv_linux_fbdev_set_swap_rb(disp, false);
+
+    return 0;
+}
+
+int main(int argc, char * argv[])
+{
+    sigset_t sig_set;
+    int opt;
+
+    app_args_init(&app_args);
+    static const struct option long_opts[] = {
+        {"lang", required_argument, NULL, 'l'},
+        {"selfpass", required_argument, NULL, 'p'},
+        {"sendkey", required_argument, NULL, 's'},
+        {"recvkey", required_argument, NULL, 'r'},
+        {"width", required_argument, NULL, 'W'},
+        {"height", required_argument, NULL, 'H'},
+        {"fontpath", required_argument, NULL, 'f'},
+        {"help", no_argument, NULL, 'h'},
+    };
+    while((opt = getopt_long(argc, argv, "l:p:s:r:W:H:f:h", long_opts, NULL)) != -1) {
+        switch(opt) {
+        case 'l':
+            if(parse_init(optarg, &app_args.language_index)) { usage(); return 1; }
+            break;
+        case 'p':
+            if(parse_init(optarg, &app_args.self_pass_index)) { usage(); return 1; }
+            break;
+        case 's':
+            if(parse_init(optarg, &app_args.send_key)) { usage(); return 1; }
+            break;
+        case 'r':
+            if(parse_init(optarg, &app_args.recv_key)) { usage(); return 1; }
+            break;
+        case 'W':
+            if(parse_init(optarg, &app_args.set_w_res)) { usage(); return 1; }
+            break;
+        case 'H':
+            if(parse_init(optarg, &app_args.set_h_res)) { usage(); return 1; }
+            break;
+        case 'f':
+            app_args.fonts_path = optarg;
+            break;
+        case 'h':
+            usage();
+            return 0;
+        case '?':
+            usage();
+            return 1;
+        default:
+            break;
+        }
+    }
+
+    sigemptyset(&sig_set);
+    sigaddset(&sig_set, SIGINT);
+    sigaddset(&sig_set, SIGTSTP);
+    sigaddset(&sig_set, SIGTERM);
+    if(pthread_sigmask(SIG_BLOCK, &sig_set, NULL) != 0) {
+        LV_LOG_ERROR("[APP][INIT] failed to block process signals");
+        return 1;
+    }
+
+    lv_init();
+    if(lv_linux_disp_init() != 0) {
+        lv_deinit();
+        return 1;
+    }
+    ui_init();
+    if(ui_runtime_run_linux(&global_parameters) != ROE_SUCCESS) {
+        LV_LOG_ERROR("[APP][EXIT] application runtime stopped with an error");
+    }
+
+    ui_destroy();
+    lv_deinit();
+
+    return 0;
+}

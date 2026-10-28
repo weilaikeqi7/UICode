@@ -1,0 +1,118 @@
+en:
+  图像模式: Image Mode
+  图像参数（可见光）: Image Parameters (Visible Light)
+  图像参数（红外）: Image Parameters (Infrared)
+  卫星定位: Satellite Positioning
+  电子罗盘: Electronic Compass
+  设置: Settings
+  伪彩: Pseudocolor
+  回放: Playback
+  测距机: Range Finder
+  显示: Display
+  日夜切换: Day-Night Switch
+  目标识别: Target Recognition
+  融合模式切换: Fusion Mode Switch
+  白天: Day
+  黑夜: Night
+  开: On 
+  关: Off
+  可见光: Visible Light
+  红外: Infrared
+  融合: Fusion
+  放大倍率: Magnification
+  亮度: Brightness
+  对比度: Contrast
+  透雾开关: Fog Penetration Switch
+  透雾强度: Fog Penetration Intensity
+  开关: Switch
+  定位系统: Positioning System
+  校正: Calibration
+  磁偏角补偿: Magnetic Declination Compensation
+  保存: Save
+  确定进行电子罗盘校准？: Confirm electronic compass calibration?
+  请先将设备水平旋转360度: Please first rotate the device 360 degrees horizontally
+  再将设备抬头45°旋转360度: Then rotate the device 360 degrees with a 45° upward tilt
+  最后将设备低头45°旋转360度: Finally, rotate the device 360 degrees with a 45° downward tilt
+  校准成功 得分：: 'Calibration Successful:'
+  校准中: Calibrating
+  校准失败 得分：: 'Calibration Failed  Score:'
+  总采样点数：: 'Total Number of Sampling Points:'
+  已采样点数：: 'Number of Sampled Points:'
+  确定保存结果？: Confirm saving the result?
+  语言: Language
+  恢复出厂设置: Restore Factory Settings
+  格式化: Format
+  日期时间设置: Date and Time Settings
+  WIFI开关: WIFI Switch
+  WIFI信息显示: WIFI Information Display
+  版本: Version
+  确定恢复出厂设置？: Confirm restoring factory settings?
+  恢复出厂设置完成: Factory settings restored successfully
+  恢复出厂设置失败: Failed to restore factory settings
+  确定格式化SD卡？: Confirm formatting the SD card?
+  SD卡格式化完成: SD card formatted successfully
+  SD卡格式化失败: Failed to format SD card
+  正在格式化，请勿进行任何操作: Formatting in progress, do not perform any operations
+  类型: Type
+  铁红: Iron Red
+  沙漠黄: Desert Yellow
+  红热: Red Hot
+  绿热: Green Hot
+  凸显: Highlight
+  勾边: Edge Detection
+  白热: White Hot
+  黑热: Black Hot
+  请先打开测距机: Please turn on the range finder first
+  测距频率: Ranging Frequency
+  测距时长（分钟）: Ranging Duration (minutes)
+  画中画: Picture-in-Picture
+  扩展: Expansion
+  播放: Play
+  删除: Delete
+  确定: Confirm
+  取消: Cancel
+  正常: Normal
+  异常: Abnormal
+  正在自检: Self-check in progress
+  上一页: Previous Page
+  下一页: Next Page
+  海拔: Altitude
+  中文: Chinese
+  英文: English
+  俄文: Russian
+  阿拉伯语: Arabic
+  全部: All
+  确定关机？: Confirm shutdown?
+  正在关机，请勿进行任何操作: Shutting down, do not perform any operations
+  一直: Always
+  单次: Single Shot
+  信息: Information
+  存储卡: Memory Card
+  热点名称：: 'Hotspot Name:'
+  密码：: 'Password:'
+  视频地址：: 'Video Address / Video URL:'
+  播放模式: Playback Mode
+  删除模式: Deletion Mode
+  名称: Name
+  大小: Size
+  时长: Duration
+  时间: Time
+  返回: Return
+  首目标距离: First Target Distance
+  末目标距离: Last Target Distance
+  搜索: Search
+  模式切换: Mode Switch
+  上: Up
+  下: Down
+  左: Left
+  右: Right
+  水平速度: Horizontal Speed
+  垂直速度: Vertical Speed
+  开始: Start
+  停止: Stop
+  坏点数量: Number of Defective Pixels
+  阈值: Threshold
+  清除: Clear
+  恢复: Restore
+  云台: PTZ (Pan-Tilt-Zoom)
+  坏点清除: Bad pixel removal

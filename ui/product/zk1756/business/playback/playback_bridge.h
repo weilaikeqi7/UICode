@@ -13,6 +13,7 @@
 
 #include "ui/core/roe_types.h"
 #include "ui/ipc/protocol/response_types.h"
+#include "ui/ipc/media_response_port.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -40,6 +41,9 @@ ROE_S32 playback_bridge_on_stop(UiResponseStopMediaFilePlay * result);
 
 /* 播放页是否处于激活状态 */
 bool playback_bridge_is_active(void);
+
+/* 共享 IPC 媒体响应端口的实现表（产品在 ui_init 里注册）。 */
+const ui_ipc_media_response_ops_t * playback_bridge_media_ops(void);
 
 #ifdef __cplusplus
 } /*extern "C"*/

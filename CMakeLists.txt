@@ -156,12 +156,24 @@ add_subdirectory(ui)
 
 if(WIN32)
     add_executable(${PROJECT_NAME} ${PRODUCT_DIR}/simulator.c)
+    # 字体目录：产品可自带（ZK1756/BS7535 在 product 目录下），也可声明共享目录
+    # （RG26C 的 MiSans 约 24MB，放在仓库根 assets/fonts 避免按产品复制）。
+    if(DEFINED PRODUCT_FONTS_DIR)
+        set(UI_SIM_FONT_DIR "${PRODUCT_FONTS_DIR}")
+    else()
+        set(UI_SIM_FONT_DIR "${PRODUCT_DIR}/fonts")
+    endif()
     target_compile_definitions(${PROJECT_NAME}
             PRIVATE
-            UI_SIMULATOR_FONT_PATH="${PRODUCT_DIR}/fonts/"
-            # --mock 使用的预置假缩略图目录（随产品代码提交）。
-            UI_SIMULATOR_MOCK_DIR="${PRODUCT_DIR}/mock_thumbs"
+            UI_SIMULATOR_FONT_PATH="${UI_SIM_FONT_DIR}/"
     )
+    if(EXISTS ${PRODUCT_DIR}/mock_thumbs)
+        # --mock 使用的预置假缩略图目录（随产品代码提交）。
+        target_compile_definitions(${PROJECT_NAME}
+                PRIVATE
+                UI_SIMULATOR_MOCK_DIR="${PRODUCT_DIR}/mock_thumbs"
+        )
+    endif()
 else()
     add_executable(${PROJECT_NAME} ${PRODUCT_DIR}/main.c)
 endif()

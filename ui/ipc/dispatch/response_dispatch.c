@@ -6,6 +6,7 @@
 #include "dispatch.h"
 #include "dispatch_internal.h"
 #include "response_handler.h"
+#include "ui/ipc/reticle_response_port.h"
 #include "lvgl/lvgl.h"
 
 typedef UiIpcMessageHandler UiIpcResponseHandler;
@@ -34,19 +35,26 @@ static const UiIpcResponseHandler g_systemUiHandlers[MSG_4_REQ_RES_SYSTEM_USER_I
     UiIpcHandleResponseExitDialogBox,
 };
 
-static const UiIpcResponseHandler g_reticleHandlers[
-    MSG_4_REQ_RES_RETICLE_GENERAL_BUTT - MSG_4_REQ_RES_RETICLE_GENERAL_OFFSET] = {
-    UiIpcHandleResponseSetReticleCommonConfig,
-    UiIpcHandleResponseWeaponSetReticleStyle,
-    UiIpcHandleResponseWeaponSetReticleColor,
-    UiIpcHandleResponseWeaponSetReticleBrightness,
-    UiIpcHandleResponseWeaponSaveConfig,
-    UiIpcHandleResponseWeaponMarkConfigOperate,
-    UiIpcHandleResponseWeaponSetDefaultShootDistance,
-    UiIpcHandleResponseWeaponOperateShootDistance,
-    UiIpcHandleResponseWeaponSetShootPosition,
-    UiIpcHandleResponseWeaponSetShootZero,
-};
+/* 分划板 / 武器配置这一组（MSG_4_REQ_RES_RETICLE_GENERAL_*）的实现完全在产品侧：
+ * 分划板模型、距离编辑、特征菜单都只有具体产品才有。共享层只保留区间派发，
+ * 由产品在 ui_init() 里通过 ui_ipc_reticle_response_register() 注册自己的表；
+ * 没有分划板的产品（RG26C）不注册，这一组响应直接返回失败。 */
+static ROE_S32 dispatch_reticle_response(ROE_SL msgType, ROE_U8 * msgData)
+{
+    ROE_SIZE count = 0U;
+    const ui_ipc_reticle_response_fn * handlers = ui_ipc_reticle_response_handlers(&count);
+    if(handlers == NULL) {
+        LV_LOG_WARN("[IPC][RESPONSE] reticle handlers not registered, type:%ld", msgType);
+        return ROE_FAILURE;
+    }
+
+    ROE_SL index = msgType - MSG_4_REQ_RES_RETICLE_GENERAL_OFFSET;
+    if(index < 0 || (ROE_SIZE)index >= count || handlers[index] == NULL) {
+        LV_LOG_ERROR("[IPC][RESPONSE] no reticle handler for type:%ld", msgType);
+        return ROE_FAILURE;
+    }
+    return handlers[index](msgData);
+}
 
 static const UiIpcResponseHandler g_videoOutputHandlers[MSG_4_REQ_RES_VIDEO_OUTPUT_BUTT - MSG_4_REQ_RES_VIDEO_OUTPUT_OFFSET] = {
     UiIpcHandleResponseGetVideoOutputParameters,
@@ -189,11 +197,19 @@ ROE_S32 UiIpcDispatchResponse(ROE_SL msgType, const UiIpcRawData * raw_data)
 {
     if(!raw_data) return ROE_FAILURE;
 
+    /* 产品自带实现的响应组先分流。 */
+    if(msgType >= MSG_4_REQ_RES_RETICLE_GENERAL_OFFSET && msgType < MSG_4_REQ_RES_RETICLE_GENERAL_BUTT) {
+        ROE_S32 reticle_result = dispatch_reticle_response(msgType, (ROE_U8 *)raw_data->data);
+        if(reticle_result != ROE_SUCCESS) {
+            LV_LOG_ERROR("[IPC][RESPONSE] reticle handler failed type:%ld", msgType);
+        }
+        return reticle_result;
+    }
+
     static const UiIpcHandlerRange handler_ranges[] = {
         {MSG_4_REQ_RES_SYSTEM_GENERAL_OFFSET, MSG_4_REQ_RES_SYSTEM_GENERAL_BUTT, g_systemGeneralHandlers},
         {MSG_4_REQ_RES_SYSTEM_CONFIG_OFFSET, MSG_4_REQ_RES_SYSTEM_CONFIG_BUTT, g_systemConfigHandlers},
         {MSG_4_REQ_RES_SYSTEM_USER_INTERFACE_OFFSET, MSG_4_REQ_RES_SYSTEM_USER_INTERFACE_BUTT, g_systemUiHandlers},
-        {MSG_4_REQ_RES_RETICLE_GENERAL_OFFSET, MSG_4_REQ_RES_RETICLE_GENERAL_BUTT, g_reticleHandlers},
         {MSG_4_REQ_RES_VIDEO_OUTPUT_OFFSET, MSG_4_REQ_RES_VIDEO_OUTPUT_BUTT, g_videoOutputHandlers},
         {MSG_4_REQ_RES_VIDEO_INPUT_GENERAL_OFFSET, MSG_4_REQ_RES_VIDEO_INPUT_GENERAL_BUTT, g_videoInputHandlers},
         {MSG_4_REQ_RES_VIDEO_INPUT_CAMERA_OFFSET, MSG_4_REQ_RES_VIDEO_INPUT_CAMERA_BUTT, g_cameraInputHandlers},

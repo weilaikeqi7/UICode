@@ -12,6 +12,7 @@
 #include "lvgl/lvgl.h"
 #include "response_handler.h"
 #include "response_helpers.h"
+#include "business/ipc/reticle_response_adapter.h"
 #include "business/reticle/reticle_model.h"
 #include "business/reticle/reticle_distance_mgr.h"
 #include "business/reticle/reticle_feature.h"
@@ -418,4 +419,28 @@ ROE_S32 UiIpcHandleResponseWeaponSaveConfig(ROE_U8 * msgData)
     reticle_model_clear_dirty();
     reticle_feature_on_save_result(true);
     return ROE_SUCCESS;
+}
+
+
+/* 共享 IPC 分划板响应端口用的派发表。
+ * 顺序必须与 MSG_4_REQ_RES_RETICLE_GENERAL_* 枚举顺序严格一致。 */
+static const ui_ipc_reticle_response_fn s_reticle_response_ops[] = {
+    UiIpcHandleResponseSetReticleCommonConfig,
+    UiIpcHandleResponseWeaponSetReticleStyle,
+    UiIpcHandleResponseWeaponSetReticleColor,
+    UiIpcHandleResponseWeaponSetReticleBrightness,
+    UiIpcHandleResponseWeaponSaveConfig,
+    UiIpcHandleResponseWeaponMarkConfigOperate,
+    UiIpcHandleResponseWeaponSetDefaultShootDistance,
+    UiIpcHandleResponseWeaponOperateShootDistance,
+    UiIpcHandleResponseWeaponSetShootPosition,
+    UiIpcHandleResponseWeaponSetShootZero,
+};
+
+const ui_ipc_reticle_response_fn * reticle_response_adapter_ops(ROE_SIZE * count)
+{
+    if(count != NULL) {
+        *count = sizeof(s_reticle_response_ops) / sizeof(s_reticle_response_ops[0]);
+    }
+    return s_reticle_response_ops;
 }

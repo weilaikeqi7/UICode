@@ -5,6 +5,7 @@
 //
 
 #include "playback_bridge.h"
+#include "ui/ipc/media_response_port.h"
 
 #include "playback_page.h"
 #include "playback_state.h"
@@ -326,4 +327,17 @@ ROE_S32 playback_bridge_on_stop(UiResponseStopMediaFilePlay * result)
     if(target != NULL) ui_focus_group_focus(target);
 
     return ROE_SUCCESS;
+}
+
+/* 共享层媒体响应端口的实现表（由 ui_app.c 里 ui_ipc_media_response_register 注册）。 */
+static const ui_ipc_media_response_ops_t s_playback_media_ops = {
+    .on_file_list = playback_bridge_on_file_list,
+    .on_delete = playback_bridge_on_delete,
+    .on_play = playback_bridge_on_play,
+    .on_stop = playback_bridge_on_stop,
+};
+
+const ui_ipc_media_response_ops_t * playback_bridge_media_ops(void)
+{
+    return &s_playback_media_ops;
 }

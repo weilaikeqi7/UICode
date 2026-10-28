@@ -10,6 +10,7 @@
 #include "notification_types.h"
 #include "response_types.h"
 #include "protocol.h"
+#include "raw_dispatch.h"
 
 static ROE_S32 parse_notify_or_response(ROE_SL msgType, const UiIpcRawData * raw_data)
 {
@@ -29,6 +30,11 @@ void ui_ipc_process_pending_events(void)
             LV_LOG_WARN("[IPC][DROP] invalid queued message type:%ld receivedBytes:%zu",
                         event.msgType,
                         (size_t)event.received_bytes);
+            continue;
+        }
+
+        /* 产品接管优先（目前只有 RG26C 这类迁入产品会注册；未注册时直接走默认表）。 */
+        if(ui_ipc_raw_handler_handle(event.msgType, &event.raw_data) == ROE_SUCCESS) {
             continue;
         }
 
