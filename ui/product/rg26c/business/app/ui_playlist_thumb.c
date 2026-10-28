@@ -245,7 +245,7 @@ static void thumb_focus_event(lv_event_t* e) {
 /* 网格                                                                */
 /* ------------------------------------------------------------------ */
 
-void ui_thumb_grid_init(lv_obj_t* container, uint32_t canvas_w, uint32_t canvas_h) {
+void ui_thumb_grid_init(lv_obj_t* container, uint32_t canvas_w, lv_coord_t page_h, lv_coord_t pager_bottom) {
     s_card_w = UI_THUMB_IMG_W;
     s_image_h = UI_THUMB_IMG_H;
     s_card_h = UI_THUMB_CARD_H;
@@ -264,7 +264,7 @@ void ui_thumb_grid_init(lv_obj_t* container, uint32_t canvas_w, uint32_t canvas_
     }
 
     /* 纵向：筛选栏下方到分页栏上方。 */
-    lv_coord_t grid_h = (lv_coord_t)canvas_h - UI_PLAYLIST_GRID_Y - UI_PLAYLIST_PAGER_BOTTOM - UI_PLAYLIST_PAGER_H;
+    lv_coord_t grid_h = page_h - UI_PLAYLIST_GRID_Y - pager_bottom - UI_PLAYLIST_PAGER_H;
     if (grid_h < s_card_h) {
         grid_h = s_card_h;
     }

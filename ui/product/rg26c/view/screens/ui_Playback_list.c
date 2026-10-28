@@ -57,12 +57,8 @@ ui_Playback_list_screen_init(void) {
     ui_object_set_themeable_style_property(ui_Playback_list, LV_PART_MAIN | LV_STATE_DEFAULT, LV_STYLE_BG_OPA,
                                            _ui_theme_alpha_Trans);
     lv_obj_set_width(ui_Playback_list, (int)args.set_w_res);
-    if (args.res_is_same != 1) {
-        lv_obj_set_height(ui_Playback_list, (int)args.set_h_res - 48);
-    }
-    else {
-        lv_obj_set_height(ui_Playback_list, (int)args.set_h_res);
-    }
+    /* 页面高度与分页栏底距都由 ui_playlist.c 统一算，避免两处各扣一次 48。 */
+    lv_obj_set_height(ui_Playback_list, playlist_page_height());
     lv_obj_set_align(ui_Playback_list, LV_ALIGN_TOP_MID);
     lv_obj_set_style_border_width(ui_Playback_list, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_all(ui_Playback_list, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -93,7 +89,7 @@ ui_Playback_list_screen_init(void) {
     lv_obj_set_style_pad_top(ui_UPLIST, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_bottom(ui_UPLIST, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_row(ui_UPLIST, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_column(ui_UPLIST, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_column(ui_UPLIST, UI_PLAYLIST_FILTER_GAP, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_BTN = ui_BTN_create(ui_UPLIST);
     lv_obj_set_x(ui_BTN, 0);
@@ -309,7 +305,7 @@ ui_Playback_list_screen_init(void) {
     lv_obj_set_width(ui_DOWNLIST, LV_SIZE_CONTENT);  /// 1
     lv_obj_set_height(ui_DOWNLIST, LV_SIZE_CONTENT); /// 1
     lv_obj_set_x(ui_DOWNLIST, -16);
-    lv_obj_set_y(ui_DOWNLIST, -UI_PLAYLIST_PAGER_BOTTOM);
+    lv_obj_set_y(ui_DOWNLIST, -playlist_pager_bottom());
     lv_obj_set_align(ui_DOWNLIST, LV_ALIGN_BOTTOM_RIGHT);
     lv_obj_set_flex_flow(ui_DOWNLIST, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(ui_DOWNLIST, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);

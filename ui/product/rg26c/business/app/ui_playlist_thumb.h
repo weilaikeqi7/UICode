@@ -55,7 +55,7 @@ typedef struct {
  * 因此两种画布接法下缩略图大小完全一致。
  * 必须在创建卡片之前调用。
  */
-void ui_thumb_grid_init(lv_obj_t* container, uint32_t canvas_w, uint32_t canvas_h);
+void ui_thumb_grid_init(lv_obj_t* container, uint32_t canvas_w, lv_coord_t page_h, lv_coord_t pager_bottom);
 
 /* 卡片尺寸（供布局/调试查询）。 */
 lv_coord_t ui_thumb_card_width(void);

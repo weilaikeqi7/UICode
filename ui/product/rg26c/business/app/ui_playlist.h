@@ -59,12 +59,28 @@ extern PlayListState playlist_state;
  *   y=16 起：筛选栏 + 播放/删除模式按钮（RG26C 没有「N Storage Files.」那行，
  *            所以比其他两个产品上提了 36px，把高度让给缩略图网格）
  *   y=68 起：列表/网格容器
- *   底部   ：分页栏贴画布底，只留 16px
+ *   底部   ：分页栏离页面底的距离，见 playlist_pager_bottom()
+ *
+ * UI_PLAYLIST_FILTER_GAP 是筛选行内各控件之间的横向间距。原先这行 pad_column=0，
+ * 控件紧贴在一起；改为 6，与另两个产品的 PB_FILTER_GAP 一致（分隔符「-」「:」
+ * 正好贴着两侧数字，读起来是 2025-12-30 这样的整体）。
  */
 #define UI_PLAYLIST_FILTER_Y     16
 #define UI_PLAYLIST_GRID_Y       68
-#define UI_PLAYLIST_PAGER_BOTTOM 16
 #define UI_PLAYLIST_PAGER_H      36
+#define UI_PLAYLIST_FILTER_GAP   6
+
+/* 分页栏底距：全屏接法页面就是整块画布，留 40 更透气；
+ * 带边条接法页面高度先扣掉 48px 给硬件按键条，垂直余量只有 37px，
+ * 用 40 会把缩略图网格压到装不下 3 行（会盖住最后一行文件名），所以仍用 16。 */
+#define UI_PLAYLIST_PAGER_BOTTOM       40
+#define UI_PLAYLIST_PAGER_BOTTOM_FRAME 16
+
+/* 播放页可用高度：带边条接法（960x720 画布配 1280x768 底层）要扣掉 48px 按键条。 */
+lv_coord_t playlist_page_height(void);
+
+/* 分页栏底距，随接法不同（见上面两个宏的说明）。 */
+lv_coord_t playlist_pager_bottom(void);
 
 /* 当前视图每页条数：缩略图 12（4x3），表格 10。 */
 uint32_t media_page_rows(void);

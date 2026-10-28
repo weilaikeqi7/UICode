@@ -53,6 +53,22 @@ media_page_rows(void) {
                                     : (uint32_t)UI_MEDIA_PAGE_ROWS_TABLE;
 }
 
+/* 播放页可用高度：带边条接法下画布底部要留 48px 给硬件按键条。 */
+lv_coord_t
+playlist_page_height(void) {
+    lv_coord_t h = (lv_coord_t)args.set_h_res;
+    if (args.res_is_same != 1 && h > 48) {
+        h -= 48;
+    }
+    return h;
+}
+
+/* 分页栏底距：全屏可以用大一点的留白；带边条接法余量紧张，必须用小值。 */
+lv_coord_t
+playlist_pager_bottom(void) {
+    return (args.res_is_same == 1) ? UI_PLAYLIST_PAGER_BOTTOM : UI_PLAYLIST_PAGER_BOTTOM_FRAME;
+}
+
 void
 playlist_view_layout_init(void) {
     if (!playlist_is_thumb_view()) {
@@ -64,12 +80,7 @@ playlist_view_layout_init(void) {
         lv_obj_set_hidden(ui_List_Header, true);
     }
 
-    /* 容器可用高度按画布扣掉硬件按键条（第二种接法下画布比底层矮 48）。 */
-    uint32_t canvas_h = args.set_h_res;
-    if (args.res_is_same != 1 && canvas_h > 48) {
-        canvas_h -= 48;
-    }
-    ui_thumb_grid_init(ui_List_Container, args.set_w_res, canvas_h);
+    ui_thumb_grid_init(ui_List_Container, args.set_w_res, playlist_page_height(), playlist_pager_bottom());
 }
 
 const char*
