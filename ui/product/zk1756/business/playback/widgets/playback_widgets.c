@@ -153,9 +153,19 @@ pb_spin_t * pb_spin_create(lv_obj_t * parent, const char * value, uint16_t width
     lv_obj_set_style_pad_all(spin->root, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_row(spin->root, 2, LV_PART_MAIN | LV_STATE_DEFAULT);
 
+    /*
+     * 上下箭头用透明度控制显隐，不能用 lv_obj_set_hidden()。
+     * root 是 LV_SIZE_CONTENT 的 COLUMN flex 容器：hidden 的对象不占位，
+     * 显示箭头后 root 会变高，父级 flex 重新居中，整行看起来向下跳。
+     * 保持占位 + opa 0 可以让 row 的高度自始至终不变。
+     */
     spin->up = lv_image_create(spin->root);
     lv_image_set_src(spin->up, IMAGES_PATH "imageup.png");
-    lv_obj_set_hidden(spin->up, true);
+    lv_obj_set_style_opa(spin->up, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
+    /* 箭头显示时与聚焦态同色（青），recolor 只换 RGB，保留原 alpha 形状。 */
+    lv_obj_set_style_image_recolor(spin->up, lv_color_hex(PB_COLOR_ACCENT),
+                                   LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_image_recolor_opa(spin->up, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_clickable(spin->up, false);
 
     spin->value = lv_label_create(spin->root);
@@ -172,7 +182,10 @@ pb_spin_t * pb_spin_create(lv_obj_t * parent, const char * value, uint16_t width
 
     spin->down = lv_image_create(spin->root);
     lv_image_set_src(spin->down, IMAGES_PATH "imagedown.png");
-    lv_obj_set_hidden(spin->down, true);
+    lv_obj_set_style_opa(spin->down, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_image_recolor(spin->down, lv_color_hex(PB_COLOR_ACCENT),
+                                   LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_image_recolor_opa(spin->down, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_clickable(spin->down, false);
 
     spin_apply_style(spin);
@@ -183,8 +196,10 @@ pb_spin_t * pb_spin_create(lv_obj_t * parent, const char * value, uint16_t width
 void pb_spin_set_editing(pb_spin_t * spin, bool editing)
 {
     if(spin == NULL) return;
-    lv_obj_set_hidden(spin->up, !editing);
-    lv_obj_set_hidden(spin->down, !editing);
+    /* 用 opa 而非 hidden：两者始终占位，避免父级 flex 重新居中导致整行跳动。 */
+    lv_opa_t opa = editing ? LV_OPA_COVER : LV_OPA_TRANSP;
+    lv_obj_set_style_opa(spin->up, opa, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_opa(spin->down, opa, LV_PART_MAIN | LV_STATE_DEFAULT);
 }
 
 bool pb_spin_is_editing(const pb_spin_t * spin)
@@ -605,21 +620,31 @@ pb_thumb_t * pb_thumb_create(lv_obj_t * parent)
     lv_obj_set_hidden(thumb->thumb, true);
 
     /*
-     * 卡片下方一行：左侧日期（Figma x=0），右侧时长（Figma x=214，右对齐）。
-     * 两者都在卡片外的文字区（Figma y=206），按比例映射到缩放后的坐标。
+     * 卡片下方一行：左侧完整时间，右侧时长（右对齐）。
+     *
+     * 宽度按卡片宽等比换算，而不是写死像素：不同产品的字号不同，
+     * 写死会让大屏产品（BS7535）把时长的前导 0 裁掉。
+     *   基准值来自 ZK1756：卡片 192px 时，时长区 58px、间隙 4px。
+     *
+     * 日期必须显式设宽度，否则 LV_LABEL_LONG_MODE_CLIP 不会裁剪，会压到时长上。
      */
+    lv_coord_t duration_w = (PB_THUMB_W * 58 + 96) / 192;
+    lv_coord_t gap = (PB_THUMB_W * 4 + 96) / 192;
+    lv_coord_t date_w = PB_THUMB_W - duration_w - gap;
+
     thumb->date = lv_label_create(thumb->root);
     lv_obj_set_pos(thumb->date, 0, PB_THUMB_SCALE_Y(196));
+    lv_obj_set_width(thumb->date, date_w);
     lv_label_set_long_mode(thumb->date, LV_LABEL_LONG_MODE_CLIP);
-    lv_obj_set_style_text_font(thumb->date, ui_font_WebnarRegular18, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(thumb->date, ui_font_WebnarRegular13, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_color(thumb->date, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(thumb->date, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     thumb->duration = lv_label_create(thumb->root);
-    lv_obj_set_pos(thumb->duration, PB_THUMB_SCALE_X(214), PB_THUMB_SCALE_Y(196));
-    lv_obj_set_width(thumb->duration, PB_THUMB_W - PB_THUMB_SCALE_X(214));
+    lv_obj_set_pos(thumb->duration, date_w + gap, PB_THUMB_SCALE_Y(196));
+    lv_obj_set_width(thumb->duration, duration_w);
     lv_label_set_long_mode(thumb->duration, LV_LABEL_LONG_MODE_CLIP);
-    lv_obj_set_style_text_font(thumb->duration, ui_font_WebnarRegular18, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(thumb->duration, ui_font_WebnarRegular13, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_color(thumb->duration, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(thumb->duration, 204, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_align(thumb->duration, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN | LV_STATE_DEFAULT);

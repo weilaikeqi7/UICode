@@ -3,6 +3,7 @@
 #include "lvgl/drivers/sdl/lv_sdl_window.h"
 #include "generated/core/ui.h"
 #include "ui/core/app_state.h"
+#include "business/playback/playback_mock.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -29,16 +30,24 @@ AppArgs app_args = {
     .playback_view = PLAYBACK_VIEW_THUMBNAIL,
 };
 
+static int s_mock_playback;
+
 /*
  * 模拟器参数解析。
- * 目前只支持 --playview/-v，便于在 Windows 上验证缩略图视图：
- *   ZK1756.exe --playview 1
- *   ZK1756.exe -v 1
+ *   --playview/-v 0|1   0=表格（默认） 1=缩略图
+ *   --mock              生成假缩略图并直接打开播放页（仅模拟器）
  */
 static void simulator_parse_args(int argc, char ** argv)
 {
     for(int i = 1; i < argc; i++) {
         const char * arg = argv[i];
+
+        if(strcmp(arg, "--mock") == 0) {
+            s_mock_playback = 1;
+            LV_LOG_USER("[SIM][ARGS] mock playback enabled");
+            continue;
+        }
+
         if(strcmp(arg, "-v") != 0 && strcmp(arg, "--playview") != 0) {
             LV_LOG_WARN("[SIM][ARGS] ignore unknown option:%s", arg);
             continue;
@@ -58,6 +67,11 @@ static void simulator_parse_args(int argc, char ** argv)
             LV_LOG_ERROR("[SIM][ARGS] invalid playview:%s (expect 0 or 1)", value);
         }
         LV_LOG_USER("[SIM][ARGS] playback view:%d", (int)app_args.playback_view);
+    }
+
+    /* --mock 默认就是缩略图视图，否则看不到卡片。 */
+    if(s_mock_playback) {
+        app_args.playback_view = PLAYBACK_VIEW_THUMBNAIL;
     }
 }
 
@@ -128,6 +142,11 @@ int main(int argc, char ** argv)
 
     ui_init();
     create_simulator_key_buttons();
+
+    /* --mock：绕过 IPC，直接填入假缩略图并打开播放页。 */
+    if(s_mock_playback) {
+        playback_mock_enter();
+    }
 
     for(;;) {
         uint32_t delay_ms = lv_timer_handler();

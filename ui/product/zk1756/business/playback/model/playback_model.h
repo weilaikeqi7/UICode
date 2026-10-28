@@ -38,13 +38,19 @@ extern "C" {
 
 /*
  * 缩略图卡片尺寸。
- * 源自 Figma 组件 "Group 427319427"（340x228，卡片 340x192），
- * 9 宫格放不进 984x531 的可用区域，整体等比缩小 0.728 倍。
+ *
+ * 原始缩略图固定为 160x120（4:3），图片区必须等比才不裁切：
+ *   图片区 192x144 = 160x120 × 1.2，正好 4:3
+ *   卡片高 = 144 + 文字条 26 = 170
+ *
+ * 高度校核：3×170 + 4×5 = 530 ≤ 531（网格可用高）
+ * 宽度校核：3×192 + 4×102 = 984（精确铺满）
+ *
  * 布局层（playback_page.c）也需要卡片宽度来算网格内边距，因此放在这里。
  */
-#define PB_THUMB_CARD_W 248
-#define PB_THUMB_CARD_TOTAL_H 166
-#define PB_THUMB_CARD_IMG_H 140
+#define PB_THUMB_CARD_W 192
+#define PB_THUMB_CARD_TOTAL_H 170
+#define PB_THUMB_CARD_IMG_H 144
 #define PB_THUMB_CARD_GAP 16
 
 /* 当前视图每页条数。由 playback_page.c 依据 --playview 决定。 */

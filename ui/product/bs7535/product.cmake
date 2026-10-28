@@ -20,3 +20,7 @@ set(PRODUCT_HEIGHT  1024)
 # 界面缩放系数（相对 1024x768 设计稿）。
 # 方形点距 + 屏体尺寸相同 => 所有长度、字号、图标统一乘此系数。
 set(PRODUCT_UI_SCALE  1.25)
+
+# 真机缩略图源图尺寸（4:3）。ZK1756 为 160x120，BS7535 按 1.25 倍为 200x150。
+set(PRODUCT_THUMB_SRC_W 200)
+set(PRODUCT_THUMB_SRC_H 150)

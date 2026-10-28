@@ -41,12 +41,17 @@ extern "C" {
 
 /*
  * 缩略图卡片尺寸。
- * ZK1756 的 248x166 卡片在 1280x1024 上等比放大 1.25 倍。
- * 布局层（playback_page.c）也需要卡片宽度来算网格内边距，因此放在这里。
+ *
+ * BS7535 的缩略图源图为 200x150（4:3，即 ZK1756 的 160x120 ×1.25）。
+ *   图片区 240x180 正好 4:3，图片区/卡片与 ZK1756 保持 1.25 倍关系
+ *   卡片高 = 180 + 文字条 32 = 212
+ *
+ * 高度校核：3×212 + 4×23 = 728 ≤ 729（网格可用高）
+ * 宽度校核：3×240 + 4×127 = 1228 ≤ 1230
  */
-#define PB_THUMB_CARD_W 310
-#define PB_THUMB_CARD_TOTAL_H 208
-#define PB_THUMB_CARD_IMG_H 175
+#define PB_THUMB_CARD_W 240
+#define PB_THUMB_CARD_TOTAL_H 212
+#define PB_THUMB_CARD_IMG_H 180
 #define PB_THUMB_CARD_GAP 20
 
 /* 当前视图每页条数。由 playback_page.c 依据 --playview 决定。 */

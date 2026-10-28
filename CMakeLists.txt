@@ -159,6 +159,8 @@ if(WIN32)
     target_compile_definitions(${PROJECT_NAME}
             PRIVATE
             UI_SIMULATOR_FONT_PATH="${PRODUCT_DIR}/fonts/"
+            # --mock 使用的预置假缩略图目录（随产品代码提交）。
+            UI_SIMULATOR_MOCK_DIR="${PRODUCT_DIR}/mock_thumbs"
     )
 else()
     add_executable(${PROJECT_NAME} ${PRODUCT_DIR}/main.c)

@@ -196,6 +196,18 @@ set(UI_PLAYBACK_CORE_SOURCES
         ${PRODUCT_DIR}/business/playback/playback_bridge.c
 )
 
+# 模拟器专用的假数据。真机构建不编译。
+if(WIN32)
+    list(APPEND UI_PLAYBACK_CORE_SOURCES
+            ${PRODUCT_DIR}/business/playback/playback_mock.c
+    )
+    # mock 编译在 ui_app 目标里，宏也要给这一层。
+    target_compile_definitions(ui_app
+            PRIVATE
+            UI_SIMULATOR_MOCK_DIR="${PRODUCT_DIR}/mock_thumbs"
+    )
+endif()
+
 set(UI_PLAYBACK_SOURCES
         ${UI_PLAYBACK_MODEL_SOURCES}
         ${UI_PLAYBACK_WIDGET_SOURCES}
