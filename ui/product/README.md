@@ -572,18 +572,19 @@ python3 tools/decode_probe.py PERIPHERAL_REAL_TIME "37 01 03"
 
 `tools/test_decode.sh` 是解码器的自测脚本（5 组样例，覆盖三种报文和各自的两种形态）。
 
-### 9.17 协议副本缩到只剩两条报文
+### 9.17 协议副本的最终归宿
 
-`protocol/` 下原有 4 个副本头（133 个类型）：
+`protocol/` 下原有 4 个副本头（133 个类型），逐轮收缩的过程：
 
 | 文件 | 处理 |
 | --- | --- |
-| `ipcMsgQue4UiTypeRequest.h` | **已删除**（迁移完请求类型后已无人 include） |
-| `ipcMsgQue4UiTypeResponse.h` | **已删除**（3 个响应类型全部迁到共享层，4 处 include 清空） |
-| `ipcMsgQue4UiTypeCommon.h` | 保留（报文头 `MsgQueHeader4Ui_st` 等基础类型） |
-| `ipcMsgQue4UiTypeNotify.h` | 保留（最后 3 条待确认协议的报文类型） |
+| `ipcMsgQue4UiTypeRequest.h` | 已删除（迁移完请求类型后已无人 include） |
+| `ipcMsgQue4UiTypeResponse.h` | 已删除（3 个响应类型全部迁到共享层，4 处 include 清空） |
+| `ipcMsgQue4UiTypeCommon.h` | 曾保留（报文头等基础类型），最终随最后 3 条报文一起删除 |
+| `ipcMsgQue4UiTypeNotify.h` | 曾保留（最后 3 条待确认协议的报文类型），最终一并删除 |
 
-现在副本提供 46 个类型，业务只引用 17 处，全部来自那 3 条报文。
+协议按文档定案后（见 9.3），`protocol/` 与 `ipc/` 两个目录**整体移除**，
+产品侧协议类型引用数为 0。当前状态见 9.19。
 
 顺带修了一处「放错位置」：`UI_MEDIA_PAGE_ROWS_TABLE`、`UI_MAX_MEDIA_FILE_NUM_THUMB_PAGE`、
 `UI_MEDIA_THUMB_COLUMNS` 等 5 个**界面版面宏**原先定义在协议副本里。
@@ -631,25 +632,42 @@ python3 tools/decode_probe.py PERIPHERAL_REAL_TIME "37 01 03"
 - [ ] ZK1756、BS7535 各自功能正常（本次给共享层加了 16 个事件、改了 9 个共享文件，
       它们不处理新事件、默认分支忽略，但需要实测确认没有副作用）
 
-### 9.19 剩余步骤
+### 9.19 收尾：原「剩余步骤」已全部完成
 
-`recv.c` 现在只剩 3 条，全部卡在「需要先确认协议」上：
+本节原先列着四条待办（三条卡在协议分歧的报文、协议副本、236 处调用点折叠）。
+协议按《9341平台进程间通信协议》定案后全部做完，逐条对照如下。
 
-| 报文 | 卡点 |
+| 原待办 | 结果 |
 | --- | --- |
-| `NOTIFY_PERIPHERAL_SELF_TEST_INFO` | 载荷 8 vs 9 字节（见 9.3）；自检面板是真实功能 |
-| `NOTIFY_PERIPHERAL_REAL_TIME_INFO` | 载荷 3 vs 7 字节（见 9.3）；电量/SD 指示是真实功能 |
-| `NOTIFY_GNSS_DATA` | 字段顺序不同（见 9.6）；定位显示是真实功能 |
+| `NOTIFY_PERIPHERAL_SELF_TEST_INFO`（8 vs 9 字节） | 文档 §3.7.1.3 为 9 字节（含 `reserved`），共享层正确；已迁到 `set_self_data()`，走 `UI_IPC_PRODUCT_EVENT_SELF_TEST` |
+| `NOTIFY_PERIPHERAL_REAL_TIME_INFO`（3 vs 7 字节） | 文档 §3.7.1.4 为 7 字节（末位 SD 容量 F32），共享层正确；已迁到 `set_state_data()`，走 `PERIPHERAL_REALTIME` |
+| `NOTIFY_GNSS_DATA`（字段顺序不同） | 文档 §3.7.6.1 为高斯坐标在前，共享层正确；已迁到 `set_gnss_data()`，走新增的 `UI_IPC_PRODUCT_EVENT_GNSS` |
+| `NOTIFY_RETICLE_OVERALL_INFO` | 早已解决：`reticle[]` 只写不读，属死数据，直接让位（见 9.14） |
+| 删 `protocol/ipcMsgQue4UiType*.h` 副本 | 4 个文件全删，`protocol/` 目录移除，协议类型引用 0 处 |
+| 折叠 `SendMsg4Ui*` 调用点、删 `requests.c` | 51 个封装、236 处调用点全部折叠完，`requests.c` 已删除 |
 
-`NOTIFY_RETICLE_OVERALL_INFO` 已解决：查下来 `reticle[]` 只有 `extern` 声明，
-**从没人读**，解析完就丢，属于死数据，直接让位给共享层即可（见 9.14）。
+收尾后的产品侧只剩：
 
-确认协议后，这 4 条按前文同样的两步走（改 setter 签名 + 补共享事件）即可，
-然后 `recv.c` 与 `interop.c` 可整体删除。
+```
+business/app/ui_ipc_adapter.c   33 个产品事件的转发回调（与另两个产品同角色）
+business/app/msgNotify.c        业务 setter
+business/app/msgRes.c
+```
 
-其余待办：
+`ipc/`、`protocol/` 两个目录不再存在；产品不再持有任何协议常量、报文分发或
+队列管理代码。共享层经 `ui_ipc_product_port` 单向回调产品，与 ZK1756/BS7535
+完全同构。
 
-1. 删 `protocol/ipcMsgQue4UiType*.h` 副本（业务代码约 80 处引用）。
-2. 折叠 236 处 `SendMsg4Ui*` 调用点，最后删 `requests.c`。
-   —— 目前 `requests.c` 已不含任何协议常量，只是「产品习惯参数 → 共享结构体」的
-   一层薄适配；是否值得为此改 236 处调用点，需要权衡。
+### 9.20 唯一剩下的工作：真机实测
+
+代码侧没有已知待办。尚未做的是**上机验证**——本次全部结论来自构建与
+Windows 模拟器的合成报文注入，真机行为需要用 9.18 的清单过一遍。
+
+重点确认三条按文档改过来的报文在 RG26C 真机上确实按新格式发：
+
+- 自检面板 7 项状态与 SD 图标（`SELF_TEST`）
+- 状态栏电量/外接电源图标与 SD 容量数字（`PERIPHERAL_REALTIME`）
+- 底部定位牌：经纬度、带号、高斯 X/Y、海拔（`GNSS`）
+
+若真机表现与预期不符，用 `tools/decode_probe.py` 把原始载荷解出来对比
+（见 9.16），能立刻判断是报文格式还是产品侧解析的问题。
