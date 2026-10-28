@@ -31,6 +31,7 @@ AppArgs app_args = {
 };
 
 static int s_mock_playback;
+static int s_view_explicit;
 
 /*
  * 模拟器参数解析。
@@ -66,11 +67,12 @@ static void simulator_parse_args(int argc, char ** argv)
         } else {
             LV_LOG_ERROR("[SIM][ARGS] invalid playview:%s (expect 0 or 1)", value);
         }
+        s_view_explicit = 1;
         LV_LOG_USER("[SIM][ARGS] playback view:%d", (int)app_args.playback_view);
     }
 
-    /* --mock 默认就是缩略图视图，否则看不到卡片。 */
-    if(s_mock_playback) {
+    /* --mock 默认用缩略图（否则看不到卡片）；显式 -v 优先，便于核对表格视图。 */
+    if(s_mock_playback && !s_view_explicit) {
         app_args.playback_view = PLAYBACK_VIEW_THUMBNAIL;
     }
 }

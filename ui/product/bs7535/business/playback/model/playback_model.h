@@ -22,16 +22,16 @@ extern "C" {
 /*
  * 一页最多显示的文件数，两种视图不同：
  *   表格视图    每行一条，沿用协议上限 10 条/页
- *   缩略图视图  3 列 x 3 行 = 9 条/页（9 宫格刚好铺满可用区域）
+ *   缩略图视图  4 列 x 3 行 = 12 条/页（4x3 铺满可用区域）
  *
  * PB_MAX_ROWS 是两者上限，用于静态数组容量；
  * 实际每页条数与请求参数按当前视图取 PB_TABLE_PAGE_ROWS / PB_THUMB_PAGE_ROWS。
  */
 #define PB_TABLE_PAGE_ROWS 10
-#define PB_THUMB_COLUMNS 3
+#define PB_THUMB_COLUMNS 4
 #define PB_THUMB_ROWS 3
 #define PB_THUMB_PAGE_ROWS (PB_THUMB_COLUMNS * PB_THUMB_ROWS)
-#define PB_MAX_ROWS PB_TABLE_PAGE_ROWS
+#define PB_MAX_ROWS ((PB_TABLE_PAGE_ROWS > PB_THUMB_PAGE_ROWS) ? PB_TABLE_PAGE_ROWS : PB_THUMB_PAGE_ROWS)
 
 /*
  * 缩略图网格可用高度：筛选栏底部到分页栏顶部（Y161 ~ Y890）。
@@ -47,7 +47,8 @@ extern "C" {
  *   卡片高 = 180 + 文字条 32 = 212
  *
  * 高度校核：3×212 + 4×23 = 728 ≤ 729（网格可用高）
- * 宽度校核：3×240 + 4×127 = 1228 ≤ 1230
+ * 宽度校核：4×240 + 5×54 = 1230（精确铺满）
+ * 卡片不能再放大：3 行已经吃满 729 的高度预算。
  */
 #define PB_THUMB_CARD_W 240
 #define PB_THUMB_CARD_TOTAL_H 212

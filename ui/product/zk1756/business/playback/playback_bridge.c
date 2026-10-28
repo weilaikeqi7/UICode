@@ -145,11 +145,11 @@ ROE_S32 playback_bridge_on_file_list(UiResponseGetMediaFileList * result, UiMedi
 
     /*
      * 双重上限：
-     *   PB_MAX_ROWS   静态数组容量（10），绝对不可越界
-     *   每页条数      当前视图的分页大小（表格 10 / 缩略图 9）
+     *   PB_MAX_ROWS   静态数组容量（12），绝对不可越界
+     *   每页条数      当前视图的分页大小（表格 10 / 缩略图 12）
      *
      * 主控若不遵守 requestCount 多返回条目，这里按视图截断，
-     * 避免缩略图视图渲染出第 10 张卡片破坏 3x3 布局。
+     * 避免缩略图视图渲染出第 13 张卡片破坏 4x3 布局。
      * 分页状态也按截断后的条数计算，保证页码与显示内容一致。
      */
     const uint16_t page_rows = pb_model_page_rows();

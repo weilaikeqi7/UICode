@@ -150,7 +150,7 @@ void pb_state_build_request(const pb_state_t * st, uint32_t start_index, UiReque
     request->second = -1;
     request->requestedFileType = -1;
     request->startIndex = start_index;
-    /* 每页条数随视图变化：表格 10 条，缩略图 9 条（3x3）。 */
+    /* 每页条数随视图变化：表格 10 条，缩略图 12 条（4x3）。 */
     request->requestCount = (ROE_U8)pb_model_page_rows();
 
     if(!st->filter_enabled) return;
