@@ -15,6 +15,14 @@
 #include "ui.h"
 #include "ui/core/types.h"
 #include "business/app/msgNotify.h"
+#include "business/app/ui_playlist.h"
+/* 共享 IPC 链路自检：把合成报文塞进共享事件队列，走
+ * 校验 -> 共享 handler -> 产品端口 -> 界面 的真实路径。
+ * 真机上这条链路由 ui/runtime 的收包线程驱动，模拟器没有，故在此复刻。 */
+#include "ui/ipc/transport/event_queue.h"
+#include "ui/ipc/protocol/message.h"
+#include "ui/ipc/protocol/notification_types.h"
+#include "ui/ipc/protocol/response_types.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -36,7 +44,8 @@ AppArgs app_args = {
     .set_w_res = 1024, /* 默认画布 1024x768，与底层 fb 一致：不画边条 */
     .set_h_res = 768,
     .fonts_path = UI_SIMULATOR_FONT_PATH,
-    .playback_view = PLAYBACK_VIEW_TABLE,
+    /* 播放列表默认缩略图（4x3 网格），与 ZK1756/BS7535 一致。 */
+    .playback_view = PLAYBACK_VIEW_THUMBNAIL,
 };
 
 /* 模拟「底层实际分辨率」。
@@ -46,6 +55,15 @@ AppArgs app_args = {
  * 用 --fb 1280x768 可以复现第二种接法，用来核对边条版面。 */
 static uint32_t sim_fb_w = 0;
 static uint32_t sim_fb_h = 0;
+
+/* --mock：进播放页前塞一页假媒体列表（缩略图取 mock_thumbs/）。 */
+static int sim_mock_media = 0;
+
+/* --ipc-selftest：初始化共享事件队列并注入合成报文，验证
+ * 校验 -> 共享分发 -> 产品端口 这条链路是否通。 */
+static int sim_ipc_selftest = 0;
+/* --ipc-menu：在自检注入的基础上再发一条「打开菜单」通知。 */
+static int sim_ipc_menu = 0;
 
 typedef struct {
     const char * label;
@@ -99,6 +117,21 @@ static void simulator_parse_args(int argc, char ** argv)
                 app_args.set_h_res = parsed;
                 i++;
             }
+        } else if(strcmp(arg, "-v") == 0 || strcmp(arg, "--playview") == 0) {
+            if(simulator_parse_int(value, &parsed) == 0 && (parsed == 0 || parsed == 1)) {
+                app_args.playback_view = (parsed == 1) ? PLAYBACK_VIEW_THUMBNAIL : PLAYBACK_VIEW_TABLE;
+                i++;
+            } else {
+                LV_LOG_ERROR("[SIM][ARGS] --playview expects 0 (table) or 1 (thumbnail)");
+            }
+        } else if(strcmp(arg, "--ipc-selftest") == 0) {
+            sim_ipc_selftest = 1;
+        } else if(strcmp(arg, "--ipc-menu") == 0) {
+            /* 注入菜单打开通知，验证菜单页及菜单内的请求构造路径。 */
+            sim_ipc_selftest = 1;
+            sim_ipc_menu = 1;
+        } else if(strcmp(arg, "--mock") == 0) {
+            sim_mock_media = 1;
         } else if(strcmp(arg, "-fb") == 0 || strcmp(arg, "--fb") == 0) {
             int fw = 0;
             int fh = 0;
@@ -113,12 +146,13 @@ static void simulator_parse_args(int argc, char ** argv)
             LV_LOG_WARN("[SIM][ARGS] ignore unknown option:%s", arg);
         }
     }
-    LV_LOG_USER("[SIM][ARGS] lang:%d selfpass:%d canvas:%dx%d fb:%s",
+    LV_LOG_USER("[SIM][ARGS] lang:%d selfpass:%d canvas:%dx%d fb:%s view:%s",
                 (int)app_args.language_index,
                 (int)app_args.self_pass_index,
                 (int)app_args.set_w_res,
                 (int)app_args.set_h_res,
-                (sim_fb_w != 0U) ? "custom(--fb)" : "same-as-canvas");
+                (sim_fb_w != 0U) ? "custom(--fb)" : "same-as-canvas",
+                (app_args.playback_view == PLAYBACK_VIEW_THUMBNAIL) ? "thumbnail" : "table");
 }
 
 static const SimulatorKey simulator_keys[] = {
@@ -146,11 +180,13 @@ static void create_simulator_key_buttons(void)
 {
     /* 带边条模式下，真机底部那条 48px 是硬件按键区，模拟器的 ENTER/UP/DOWN
      * 按钮放在左侧边条里，免得盖住 ui_Bottom_Button。 */
-    const bool framed = (args.set_w_res != args.get_w_res || args.set_h_res != args.get_h_res);
-
+    /* 模拟器的按键浮层一律贴左下角：
+     *   - 带边条模式下左侧边条是空的，正好放得下；
+     *   - 不带边条时也不能放中间，否则会压住播放页右下角的分页栏
+     *     （返回 / 上一页 / 页码 / 下一页）。 */
     lv_obj_t * panel = lv_obj_create(lv_layer_top());
     lv_obj_set_size(panel, LV_SIZE_CONTENT, 58);
-    lv_obj_align(panel, framed ? LV_ALIGN_BOTTOM_LEFT : LV_ALIGN_BOTTOM_MID, framed ? 4 : 0, -8);
+    lv_obj_align(panel, LV_ALIGN_BOTTOM_LEFT, 4, -8);
     lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_all(panel, 6, LV_PART_MAIN);
@@ -182,23 +218,350 @@ static void create_simulator_key_buttons(void)
  */
 static void rg26c_simulator_seed_peripherals(void)
 {
-    NotifyPeripherals_st periph = {0};
-    periph.head.version = 1U;
-    periph.cameraViNum = 1U;
-    periph.lowLigthViNum = 1U;
-    periph.infraredViNum = 1U;
-    periph.fusionStatus = 1U;
-    periph.mainDisplayNum = 1U;
-    periph.audioInputNum = 1U;
-    periph.audioOutputNum = 1U;
-    periph.usbNum = 1U;
-    periph.wifiNum = 1U;
-    periph.compassNum = 1U;
-    periph.gns = 1U;
-    periph.rangeFinderNum = 1U;
-    periph.holder = 1U;
+    UiNotificationDeviceAbility periph = {0};
+
+    periph.header.version = UI_IPC_MESSAGE_VERSION;
+    periph.cameraVideoInputCount = 1U;
+    periph.lowLightVideoInputCount = 1U;
+    periph.infraredVideoInputCount = 1U;
+    periph.mcfVideoInputCount = 1U; /* 融合 */
+    periph.mainDisplayCount = 1U;
+    periph.audioInputCount = 1U;
+    periph.audioOutputCount = 1U;
+    periph.usbCount = 1U;
+    periph.wifiCount = 1U;
+    periph.compassCount = 1U;
+    periph.gnssCount = 1U;
+    periph.rangeFinderCount = 1U;
+    periph.panTiltCount = 1U;
 
     set_perpheral_data(&periph);
+}
+
+/*
+ * 播放列表假数据（仅模拟器）。
+ *
+ * 真机上文件列表由主控经 IPC 下发，模拟器没有对端，播放页永远是空的。
+ * 这里直接构造一份「满页」响应喂给 play_list_display()，缩略图取 mock_thumbs/
+ * 下预置的 JPEG（160x120，与 RG26C 的缩略图源规格一致），
+ * 这样走的是与真机完全相同的 TJPGD 整图解码 + COVER 缩放路径。
+ */
+#ifdef UI_SIMULATOR_MOCK_DIR
+static void rg26c_simulator_seed_media(void)
+{
+    /*
+     * 用共享层结构体拼一页媒体列表。条目是变长的（UiMediaFileInfo 末尾是
+     * name[] 柔性数组），所以所有条目放在同一块缓冲里首尾相接。
+     */
+    static uint8_t item_storage[UI_MAX_MEDIA_FILE_NUM_THUMB_PAGE * (sizeof(UiMediaFileInfo) + 32)];
+    const UiMediaFileInfo * items[UI_MAX_MEDIA_FILE_NUM_THUMB_PAGE];
+    UiResponseGetMediaFileList result;
+    char name[32];
+
+    memset(&result, 0, sizeof(result));
+    memset(item_storage, 0, sizeof(item_storage));
+
+    /* 缩略图目录：mock 目录下 mock_NN.jpg 与 mock_NN.mp4 主文件名相同。 */
+    set_thumb_path_data((ROE_CHAR *)UI_SIMULATOR_MOCK_DIR);
+
+    const uint32_t rows = media_page_rows();
+    uint8_t * cursor = item_storage;
+
+    for(uint32_t i = 0; i < rows; i++) {
+        UiMediaFileInfo * item = (UiMediaFileInfo *)cursor;
+
+        snprintf(name, sizeof(name), "mock_%02u.mp4", (unsigned)(i + 1U));
+
+        item->type = 1U; /* 视频 */
+        item->size = (ROE_S64)(1 + i) * 1024 * 1024;
+        item->duration = (ROE_S32)(68U + i * 137U);
+        item->createTime = 1761600000U + i * 3600U;
+        item->nameLength = (ROE_U8)strlen(name);
+        memcpy(item->name, name, item->nameLength);
+
+        items[i] = item;
+        cursor += sizeof(UiMediaFileInfo) + item->nameLength;
+    }
+
+    result.result = 0U;
+    result.totalCount = rows;
+    result.fileCount = (ROE_U8)rows;
+
+    /* 直接建播放页：真机上是收到菜单通知后由 msgNotify 调用同一套函数。 */
+    ui_Playback_list_screen_init();
+    lv_screen_load(ui_Playback_list_root);
+
+    playlist_state.req_type = 1;
+    playlist_state.current_page_index = 1;
+    play_list_display(&result, items);
+}
+#endif /* UI_SIMULATOR_MOCK_DIR */
+
+/* ------------------------------------------------------------------ */
+/* 共享 IPC 链路自检                                                    */
+/* ------------------------------------------------------------------ */
+
+/*
+ * 把一条「共享层结构体」形式的报文推进事件队列。
+ * 帧格式与真机一致：4 字节 dataLength + data（18 字节报文头 + 载荷）。
+ * 入队后由 ui_ipc_process_pending_events() 走
+ * 校验 -> 共享 handler -> 产品端口 -> 界面 的真实路径。
+ */
+static void sim_ipc_push(ROE_SL msg_type, const void * msg, ROE_SIZE msg_size)
+{
+    UiIpcEvent event;
+    UiIpcMessageHeader * header;
+
+    if(msg == NULL || msg_size == 0U || msg_size + sizeof(ROE_S32) > sizeof(UiIpcRawData)) {
+        LV_LOG_ERROR("[SIM][IPC] bad message size:%u", (unsigned)msg_size);
+        return;
+    }
+
+    memset(&event, 0, sizeof(event));
+    event.msgType = msg_type;
+    memcpy(event.raw_data.data, msg, msg_size);
+    event.raw_data.dataLength = (ROE_S32)msg_size;
+    event.received_bytes = sizeof(ROE_S32) + msg_size;
+
+    /* 校验器要求 header.concreteMsgType == msgType - 基址，真机由发送端填。
+     * 通知类基址是 MSG_4_NOTIFY_INIT，响应类基址是 MSG_4_REQ_RES_INIT。 */
+    header = (UiIpcMessageHeader *)event.raw_data.data;
+    header->version = UI_IPC_MESSAGE_VERSION;
+    header->concreteMsgType = (ROE_U8)(msg_type - (msg_type >= MSG_4_REQ_RES_INIT ? MSG_4_REQ_RES_INIT
+                                                                                   : MSG_4_NOTIFY_INIT));
+
+    if(ui_ipc_event_queue_push(&event) != ROE_SUCCESS) {
+        LV_LOG_WARN("[SIM][IPC] queue push failed type:%ld", (long)msg_type);
+    }
+}
+
+/* 注入一条姿态数据：主界面三行角度标签应当立刻更新。 */
+static void sim_ipc_seed_compass(void)
+{
+    UiNotificationCompassData msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.header.version = UI_IPC_MESSAGE_VERSION;
+    msg.yaw = 45.0f;
+    msg.pitch = 3.25f;
+    msg.roll = 12.5f;
+
+    sim_ipc_push(MSG_4_NOTIFY_COMPASS_DATA, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed compass yaw=45.00 pitch=3.25 roll=12.50");
+}
+
+/* 拍照状态：右上角出现拍照图标。 */
+static void sim_ipc_seed_capture(void)
+{
+    UiNotificationCaptureStatus msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.header.version = UI_IPC_MESSAGE_VERSION;
+    msg.action = 1U;
+
+    sim_ipc_push(MSG_4_NOTIFY_CAPTURE_STATUS, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed capture action=1");
+}
+
+/* 录制状态：出现录制计时（65 秒 -> 00:01:05）。 */
+static void sim_ipc_seed_record(void)
+{
+    UiNotificationRecordStatus msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.header.version = UI_IPC_MESSAGE_VERSION;
+    msg.countUpTime = 65;
+
+    sim_ipc_push(MSG_4_NOTIFY_RECORD_STATUS, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed record countUpTime=65");
+}
+
+/* 变倍信息：状态栏的 X 值应当变成 7.5。 */
+static void sim_ipc_seed_zoom(void)
+{
+    UiNotificationVideoZoomInfo msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.header.version = UI_IPC_MESSAGE_VERSION;
+    msg.zoomValue = 7.5f;
+    msg.precision = 1U;
+
+    sim_ipc_push(MSG_4_NOTIFY_VIDEO_ZOOM_INFO, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed zoom value=7.5 precision=1");
+}
+
+/* 按键事件：带边条模式下底部 ENTER 键图标应切换成按下态。 */
+static void sim_ipc_seed_key(void)
+{
+    UiNotificationKeyEventInfo msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.inMenu = 0U;
+    msg.keyCode = 4U; /* 与 set_button_data 的映射一致：4 = ENTER */
+    msg.keyEvent = 1U;
+
+    sim_ipc_push(MSG_4_NOTIFY_KEY_EVENT_INFO, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed key code=4 (ENTER) event=1");
+}
+
+/* 测距数据：主界面测距牌显示 123.4m（hasLocation=0 时不显示坐标）。 */
+static void sim_ipc_seed_range(void)
+{
+    UiNotificationRangeData msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.targetCount = 1U;
+    msg.hasLocation = 0U;
+    msg.firstDistance = 123.4f;
+
+    sim_ipc_push(MSG_4_NOTIFY_RANGE_DATA, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed range targets=1 distance=123.4");
+}
+
+/* 观察模式：主屏切到红外，状态栏的模式图标应换成 mode2。 */
+static void sim_ipc_seed_observe_mode(void)
+{
+    UiNotificationObserveMode msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.mainScreenMode = 1U;
+    msg.pipMode = 0U;
+
+    sim_ipc_push(MSG_4_NOTIFY_OBSERVE_MODE, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed observe mode=1");
+}
+
+/* 测距倒计时：出现倒计时牌 00:01:05。 */
+static void sim_ipc_seed_range_countdown(void)
+{
+    UiNotificationRangeCountdown msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.countDown = 65U;
+
+    sim_ipc_push(MSG_4_NOTIFY_RANGE_COUNT_DOWN, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed range countdown=65");
+}
+
+/* 外设电量：type=1 表示外接电池，bty=55 -> 显示 bty-6 图标并解除隐藏。 */
+static void sim_ipc_seed_battery(void)
+{
+    UiNotificationPeripheralBatteryInfo msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.deviceType = 1U;
+    msg.deviceId = 0U;
+    msg.batteryPercent = 55U;
+
+    sim_ipc_push(MSG_4_NOTIFY_PERIPHERAL_BAT_VOL_INFO, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed battery type=1 percent=55");
+}
+
+/* 主显示（OLED）状态：带边条模式下状态图标应换成 status2。 */
+static void sim_ipc_seed_main_display(void)
+{
+    UiNotificationMainDisplayStatus msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.state = 1U;
+
+    sim_ipc_push(MSG_4_NOTIFY_MAIN_DISPLAY_STATUS, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed main display state=1");
+}
+
+/* 菜单打开：action=1 表示展开菜单。 */
+static void sim_ipc_seed_menu_open(void)
+{
+    UiNotificationMainMenuOperate msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.action = 1U;
+    msg.option = 0U;
+
+    sim_ipc_push(MSG_4_NOTIFY_MAIN_MENU_OPERATE, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed menu open");
+}
+
+/* 伪彩模式切换的响应：产品应按 result 更新菜单项文字（结果见日志）。 */
+static void sim_ipc_seed_pseudocolor(void)
+{
+    UiResponseAdjustInfraredPseudoColor msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.result = 0U;
+
+    sim_ipc_push(MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed pseudocolor result=0");
+}
+
+/* GNSS 数据：顺带验证 [RG26C-PROBE] 诊断日志能打出原始字节。 */
+static void sim_ipc_seed_gnss(void)
+{
+    UiNotificationGnssData msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.valid = 1U;
+    msg.satelliteCount = 12U;
+    msg.gaussZone = 3U;
+    msg.gaussX = 123456.75;
+    msg.gaussY = 654321.25;
+    msg.longitude = 116.3975f;
+    msg.latitude = 39.9087f;
+    msg.altitude = 45.5f;
+
+    sim_ipc_push(MSG_4_NOTIFY_GNSS_DATA, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed gnss satellites=12");
+}
+
+/* 外设实时信息：状态栏 SD 容量显示 42，外接电源时电池图标换成 bty-0。 */
+static void sim_ipc_seed_peripheral_realtime(void)
+{
+    UiNotificationPeripheralRealTimeInfo msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.sdPercent = 42U;
+    msg.externalPower = 1U;
+    msg.batteryPercent = 88U;
+    msg.sdAvailableGB = 25.5f;
+
+    sim_ipc_push(MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed peripheral realtime sd=42 ac=1 bty=88");
+}
+
+/* 设备自检信息：自检未结束（state=0）时不弹面板，只验证解析不崩。 */
+static void sim_ipc_seed_self_test(void)
+{
+    UiNotificationPeripheralSelfTestInfo msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.selfCheckState = 0U;
+    for(uint8_t i = 0; i < SELF_ITEM_NUM; i++) {
+        msg.selfItem[i] = 1U; /* 全部正常 */
+    }
+
+    sim_ipc_push(MSG_4_NOTIFY_PERIPHERAL_SELF_TEST_INFO, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed self test state=0 all ok");
+}
+
+static void sim_ipc_selftest_seed(void)
+{
+    sim_ipc_seed_compass();
+    sim_ipc_seed_capture();
+    sim_ipc_seed_record();
+    sim_ipc_seed_zoom();
+    sim_ipc_seed_key();
+    sim_ipc_seed_range();
+    sim_ipc_seed_observe_mode();
+    sim_ipc_seed_range_countdown();
+    sim_ipc_seed_battery();
+    sim_ipc_seed_main_display();
+    sim_ipc_seed_pseudocolor();
+    sim_ipc_seed_gnss();
+    sim_ipc_seed_peripheral_realtime();
+    sim_ipc_seed_self_test();
+    if(sim_ipc_menu) {
+        sim_ipc_seed_menu_open();
+    }
 }
 
 int main(int argc, char ** argv)
@@ -221,7 +584,25 @@ int main(int argc, char ** argv)
     rg26c_simulator_seed_peripherals();
     create_simulator_key_buttons();
 
+#ifdef UI_SIMULATOR_MOCK_DIR
+    if(sim_mock_media) {
+        rg26c_simulator_seed_media();
+    }
+#endif
+
+    if(sim_ipc_selftest) {
+        /* 真机由 ui/runtime 初始化队列并驱动处理，模拟器手动复刻。 */
+        if(ui_ipc_event_queue_init() != ROE_SUCCESS) {
+            LV_LOG_ERROR("[SIM][IPC] event queue init failed");
+        }
+        sim_ipc_selftest_seed();
+    }
+
     for(;;) {
+        if(sim_ipc_selftest) {
+            ui_ipc_process_pending_events();
+        }
+
         uint32_t delay_ms = lv_timer_handler();
         if(delay_ms < 1U) delay_ms = 1U;
         if(delay_ms > 20U) delay_ms = 20U;

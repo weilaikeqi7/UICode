@@ -6,6 +6,7 @@
 #include "lvgl/lvgl.h"
 #include "response_handler.h"
 #include "response_helpers.h"
+#include "ui/ipc/product_port.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -61,7 +62,12 @@ ROE_S32 UiIpcHandleResponseAdjustFogIntensity(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleResponseAdjustInfraredPseudoColor(ROE_U8 * msgData)
 {
-    UI_IPC_RETURN_RESPONSE(msgData, UiResponseAdjustInfraredPseudoColor);
+    if(msgData == NULL) return ui_ipc_response_result(NULL, 0U, __func__);
+    const UiResponseAdjustInfraredPseudoColor * response =
+        (const UiResponseAdjustInfraredPseudoColor *)msgData;
+    /* 产品要按成功/失败决定「更新菜单项文字」还是「回滚索引」。 */
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_PSEUDOCOLOR_RESULT, response);
+    return ui_ipc_response_result(response, response->result, __func__);
 }
 
 ROE_S32 UiIpcHandleResponseAdjustCameraSaturation(ROE_U8 * msgData)

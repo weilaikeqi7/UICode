@@ -25,12 +25,18 @@ ROE_S32 UiIpcHandleResponseSetSystemTime(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleResponseRestoreFactory(ROE_U8 * msgData)
 {
-    UI_IPC_RETURN_RESPONSE(msgData, UiResponseRestoreFactory);
+    if(msgData == NULL) return ui_ipc_response_result(NULL, 0U, __func__);
+    const UiResponseRestoreFactory * response = (const UiResponseRestoreFactory *)msgData;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_RESET_RESULT, response);
+    return ui_ipc_response_result(response, response->result, __func__);
 }
 
 ROE_S32 UiIpcHandleResponseFormatDisk(ROE_U8 * msgData)
 {
-    UI_IPC_RETURN_RESPONSE(msgData, UiResponseFormatDisk);
+    if(msgData == NULL) return ui_ipc_response_result(NULL, 0U, __func__);
+    const UiResponseFormatDisk * response = (const UiResponseFormatDisk *)msgData;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_FORMAT_RESULT, response);
+    return ui_ipc_response_result(response, response->result, __func__);
 }
 
 ROE_S32 UiIpcHandleResponseGetAppVersion(ROE_U8 * msgData)

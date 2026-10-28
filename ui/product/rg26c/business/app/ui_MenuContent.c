@@ -6,6 +6,9 @@
 
 #include "ui_MenuContent.h"
 
+#include "ui/core/types.h"
+#include "ui/ipc/requests/request_sender.h"
+
 #include "msgNotify.h"
 #include "ui_Hint.h"
 extern int IMAGE_COUNT;
@@ -142,7 +145,7 @@ ui_MenuContent_1_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(imageModeMenu.dayNight.des[imageModeMenu.dayNight.index]));
-                            SendMsg4UiDayNightAdjustReq(sendMsgQueId, imageModeMenu.dayNight.index);
+                            UiIpcSendDayNightRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustDayNight){.mode = imageModeMenu.dayNight.index});
                         } break;
                         case 1: {
                             imageModeMenu.fusionMode.index =
@@ -158,7 +161,7 @@ ui_MenuContent_1_event_cb(lv_event_t* e) {
                             } else if (imageModeMenu.fusionMode.index == 2) {
                                 lv_image_set_src(ui_MI, IMAGES_PATH "mode3.png");
                             }
-                            SendMsg4UiModeAdjustReq(sendMsgQueId, imageModeMenu.fusionMode.index);
+                            UiIpcSendObserveModeRequest(global_parameters.send_msg_queue_id, &(UiRequestSwitchMainObserveMode){.mainObserveMode = imageModeMenu.fusionMode.index});
                         } break;
                         case 2: {
                             imageModeMenu.detectSwitch.index =
@@ -167,7 +170,7 @@ ui_MenuContent_1_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(imageModeMenu.detectSwitch.des[imageModeMenu.detectSwitch.index]));
-                            SendMsg4UiRecognitionSwitchAdjustReq(sendMsgQueId, !imageModeMenu.detectSwitch.index);
+                            UiIpcSendRecognitionSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRecognitionSwitch){.sw = !imageModeMenu.detectSwitch.index});
                         } break;
                         default: break;
                     }
@@ -185,7 +188,7 @@ ui_MenuContent_1_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(imageModeMenu.dayNight.des[imageModeMenu.dayNight.index]));
-                            SendMsg4UiDayNightAdjustReq(sendMsgQueId, imageModeMenu.dayNight.index);
+                            UiIpcSendDayNightRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustDayNight){.mode = imageModeMenu.dayNight.index});
                         } break;
                         case 1: {
                             imageModeMenu.fusionMode.index =
@@ -200,7 +203,7 @@ ui_MenuContent_1_event_cb(lv_event_t* e) {
                             } else if (imageModeMenu.fusionMode.index == 2) {
                                 lv_image_set_src(ui_MI, IMAGES_PATH "mode3.png");
                             }
-                            SendMsg4UiModeAdjustReq(sendMsgQueId, imageModeMenu.fusionMode.index);
+                            UiIpcSendObserveModeRequest(global_parameters.send_msg_queue_id, &(UiRequestSwitchMainObserveMode){.mainObserveMode = imageModeMenu.fusionMode.index});
                         } break;
                         case 2: {
                             imageModeMenu.detectSwitch.index =
@@ -208,7 +211,7 @@ ui_MenuContent_1_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(imageModeMenu.detectSwitch.des[imageModeMenu.detectSwitch.index]));
-                            SendMsg4UiRecognitionSwitchAdjustReq(sendMsgQueId, !imageModeMenu.detectSwitch.index);
+                            UiIpcSendRecognitionSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRecognitionSwitch){.sw = !imageModeMenu.detectSwitch.index});
                         } break;
                         default: break;
                     }
@@ -325,8 +328,7 @@ ui_MenuContent_2_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 visibleParamMenu.brightness);
-                            SendMsg4UiCameraBrightnessAdjustReq(sendMsgQueId,
-                                                                (uint8_t)((float)visibleParamMenu.brightness * 12.5f));
+                            UiIpcSendCameraBrightnessRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustCameraBrightness){.brightness = (uint8_t)((float)visibleParamMenu.brightness * 12.5f)});
                         } break;
                         case 1: {
                             visibleParamMenu.contrast -= 1;
@@ -336,8 +338,7 @@ ui_MenuContent_2_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 visibleParamMenu.contrast);
-                            SendMsg4UiCameraContrastAdjustReq(sendMsgQueId,
-                                                              (uint8_t)((float)visibleParamMenu.contrast * 12.5f));
+                            UiIpcSendCameraContrastRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustCameraContrast){.contrast = (uint8_t)((float)visibleParamMenu.contrast * 12.5f)});
                         } break;
                         case 2: {
                             visibleParamMenu.fogSwitch.index =
@@ -346,7 +347,7 @@ ui_MenuContent_2_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(visibleParamMenu.fogSwitch.des[visibleParamMenu.fogSwitch.index]));
-                            SendMsg4UiFogSwitchAdjustReq(sendMsgQueId, !visibleParamMenu.fogSwitch.index);
+                            UiIpcSendFogSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustFogSwitch){.sw = !visibleParamMenu.fogSwitch.index});
                         } break;
                         case 3: {
                             visibleParamMenu.fogStrength -= 1;
@@ -356,8 +357,7 @@ ui_MenuContent_2_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 visibleParamMenu.fogStrength);
-                            SendMsg4UiFogIntensityAdjustReq(sendMsgQueId,
-                                                            (uint8_t)((float)visibleParamMenu.fogStrength * 12.5f));
+                            UiIpcSendFogIntensityRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustFogIntensity){.intensity = (uint8_t)((float)visibleParamMenu.fogStrength * 12.5f)});
                         } break;
                         default: break;
                     }
@@ -377,8 +377,7 @@ ui_MenuContent_2_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 visibleParamMenu.brightness);
-                            SendMsg4UiCameraBrightnessAdjustReq(sendMsgQueId,
-                                                                (uint8_t)((float)visibleParamMenu.brightness * 12.5f));
+                            UiIpcSendCameraBrightnessRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustCameraBrightness){.brightness = (uint8_t)((float)visibleParamMenu.brightness * 12.5f)});
                         } break;
                         case 1: {
                             visibleParamMenu.contrast += 1;
@@ -388,8 +387,7 @@ ui_MenuContent_2_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 visibleParamMenu.contrast);
-                            SendMsg4UiCameraContrastAdjustReq(sendMsgQueId,
-                                                              (uint8_t)((float)visibleParamMenu.contrast * 12.5f));
+                            UiIpcSendCameraContrastRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustCameraContrast){.contrast = (uint8_t)((float)visibleParamMenu.contrast * 12.5f)});
                         } break;
                         case 2: {
                             visibleParamMenu.fogSwitch.index =
@@ -397,7 +395,7 @@ ui_MenuContent_2_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(visibleParamMenu.fogSwitch.des[visibleParamMenu.fogSwitch.index]));
-                            SendMsg4UiFogSwitchAdjustReq(sendMsgQueId, !visibleParamMenu.fogSwitch.index);
+                            UiIpcSendFogSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustFogSwitch){.sw = !visibleParamMenu.fogSwitch.index});
                         } break;
                         case 3: {
                             visibleParamMenu.fogStrength += 1;
@@ -407,8 +405,7 @@ ui_MenuContent_2_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 visibleParamMenu.fogStrength);
-                            SendMsg4UiFogIntensityAdjustReq(sendMsgQueId,
-                                                            (uint8_t)((float)visibleParamMenu.fogStrength * 12.5f));
+                            UiIpcSendFogIntensityRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustFogIntensity){.intensity = (uint8_t)((float)visibleParamMenu.fogStrength * 12.5f)});
                         } break;
                         default: break;
                     }
@@ -525,8 +522,7 @@ ui_MenuContent_3_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 infraredParamMenu.brightness);
-                            SendMsg4UiInfraredBrightnessAdjustReq(
-                                sendMsgQueId, (uint8_t)((float)infraredParamMenu.brightness * 12.5f));
+                            UiIpcSendInfraredBrightnessRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustInfraredBrightness){.brightness = (uint8_t)((float)infraredParamMenu.brightness * 12.5f)});
                         } break;
                         case 1: {
                             infraredParamMenu.contrast -= 1;
@@ -536,8 +532,7 @@ ui_MenuContent_3_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 infraredParamMenu.contrast);
-                            SendMsg4UiInfraredContrastAdjustReq(sendMsgQueId,
-                                                                (uint8_t)((float)infraredParamMenu.contrast * 12.5f));
+                            UiIpcSendInfraredContrastRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustInfraredContrast){.contrast = (uint8_t)((float)infraredParamMenu.contrast * 12.5f)});
                         } break;
                         default: break;
                     }
@@ -557,8 +552,7 @@ ui_MenuContent_3_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 infraredParamMenu.brightness);
-                            SendMsg4UiInfraredBrightnessAdjustReq(
-                                sendMsgQueId, (uint8_t)((float)infraredParamMenu.brightness * 12.5f));
+                            UiIpcSendInfraredBrightnessRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustInfraredBrightness){.brightness = (uint8_t)((float)infraredParamMenu.brightness * 12.5f)});
                         } break;
                         case 1: {
                             infraredParamMenu.contrast += 1;
@@ -568,8 +562,7 @@ ui_MenuContent_3_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 infraredParamMenu.contrast);
-                            SendMsg4UiInfraredContrastAdjustReq(sendMsgQueId,
-                                                                (uint8_t)((float)infraredParamMenu.contrast * 12.5f));
+                            UiIpcSendInfraredContrastRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustInfraredContrast){.contrast = (uint8_t)((float)infraredParamMenu.contrast * 12.5f)});
                         } break;
                         default: break;
                     }
@@ -686,9 +679,9 @@ ui_MenuContent_3_1_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP3P[menu_state_3.current_index], UI_COMP_MCITEM_MCP2P1L2), "%u",
                                 badPoint.threshold);
-                            RequestThreshold_st threshold_st;
+                            UiRequestInfraredSetBadPixelThreshold threshold_st;
                             threshold_st.threshold = badPoint.threshold;
-                            SendMsg4UiRequestThresholdReq(sendMsgQueId, &threshold_st);
+                            UiIpcSendInfraredSetBadPixelThresholdRequest(global_parameters.send_msg_queue_id, &threshold_st);
                         } break;
                         default: break;
                     }
@@ -711,9 +704,9 @@ ui_MenuContent_3_1_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP3P[menu_state_3.current_index], UI_COMP_MCITEM_MCP2P1L2), "%u",
                                 badPoint.threshold);
-                            RequestThreshold_st threshold_st;
+                            UiRequestInfraredSetBadPixelThreshold threshold_st;
                             threshold_st.threshold = badPoint.threshold;
-                            SendMsg4UiRequestThresholdReq(sendMsgQueId, &threshold_st);
+                            UiIpcSendInfraredSetBadPixelThresholdRequest(global_parameters.send_msg_queue_id, &threshold_st);
                         } break;
                         default: break;
                     }
@@ -737,16 +730,16 @@ ui_MenuContent_3_1_event_cb(lv_event_t* e) {
                             menu_state.current_item_state = NAVIGATION_STATE;
                             set_navigation_item_style(ui_MCP2P[menu_state.current_index]);
                         } else {
-                            RequestType_st request_type;
+                            UiRequestInfraredBadPixelOperate request_type;
                             if (menu_state_3.current_index == 2) {
-                                request_type.type = 0;
-                                SendMsg4UiRequestTypeReq(sendMsgQueId, &request_type);
+                                request_type.opType = 0;
+                                UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &request_type);
                             } else if (menu_state_3.current_index == 3) {
-                                request_type.type = 1;
-                                SendMsg4UiRequestTypeReq(sendMsgQueId, &request_type);
+                                request_type.opType = 1;
+                                UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &request_type);
                             } else if (menu_state_3.current_index == 4) {
-                                request_type.type = 2;
-                                SendMsg4UiRequestTypeReq(sendMsgQueId, &request_type);
+                                request_type.opType = 2;
+                                UiIpcSendInfraredBadPixelOperateRequest(global_parameters.send_msg_queue_id, &request_type);
                             }
                         }
                     }
@@ -808,9 +801,9 @@ ui_MenuContent_3_1(void) {
     }
     menu_state_3.current_index = 1;
     menu_state_3.current_item_state = NAVIGATION_STATE;
-    RequestThreshold_st threshold_st;
+    UiRequestInfraredSetBadPixelThreshold threshold_st;
     threshold_st.threshold = badPoint.threshold;
-    SendMsg4UiRequestThresholdReq(sendMsgQueId, &threshold_st);
+    UiIpcSendInfraredSetBadPixelThresholdRequest(global_parameters.send_msg_queue_id, &threshold_st);
 }
 
 void
@@ -833,7 +826,7 @@ ui_MenuContent_4_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(gpsMenu.power.des[gpsMenu.power.index]));
-                            SendMsg4UiGnssSwitchAdjustReq(sendMsgQueId, !gpsMenu.power.index);
+                            UiIpcSendGnssSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustGnssSwitch){.sw = !gpsMenu.power.index});
                             if (gpsMenu.power.index == 0) {
                                 gnss_first_flag = 0;
                                 lv_obj_set_style_image_recolor(ui_SI2, lv_color_hex(0xFFFFFF),
@@ -855,7 +848,7 @@ ui_MenuContent_4_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(gpsMenu.mode.des[gpsMenu.mode.index]));
-                            SendMsg4UiGnssSystemAdjustReq(sendMsgQueId, gpsMenu.mode.index);
+                            UiIpcSendGnssSystemRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustGnssSystem){.system = gpsMenu.mode.index});
                         } break;
                         default: break;
                     }
@@ -872,7 +865,7 @@ ui_MenuContent_4_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(gpsMenu.power.des[gpsMenu.power.index]));
-                            SendMsg4UiGnssSwitchAdjustReq(sendMsgQueId, !gpsMenu.power.index);
+                            UiIpcSendGnssSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustGnssSwitch){.sw = !gpsMenu.power.index});
                             if (gpsMenu.power.index == 0) {
                                 gnss_first_flag = 0;
                                 lv_obj_set_style_image_recolor(ui_SI2, lv_color_hex(0xFFFFFF),
@@ -894,7 +887,7 @@ ui_MenuContent_4_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(gpsMenu.mode.des[gpsMenu.mode.index]));
-                            SendMsg4UiGnssSystemAdjustReq(sendMsgQueId, gpsMenu.mode.index);
+                            UiIpcSendGnssSystemRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustGnssSystem){.system = gpsMenu.mode.index});
                         } break;
                         default: break;
                     }
@@ -1031,7 +1024,7 @@ ui_MenuContent_5_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(compassMenu.power.des[compassMenu.power.index]));
-                            SendMsg4UiCompassSwitchAdjustReq(sendMsgQueId, !compassMenu.power.index);
+                            UiIpcSendCompassSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustCompassSwitch){.sw = !compassMenu.power.index});
                             if (compassMenu.power.index == 0) {
                                 lv_obj_set_hidden(ui_Pitch, false);
                                 lv_obj_set_hidden(ui_Dir, false);
@@ -1051,14 +1044,14 @@ ui_MenuContent_5_event_cb(lv_event_t* e) {
                                 compassMenu.total += 100;
                             }
                             update_from_total();
-                            SendMsg4UiReqSetMagneticDeclination(sendMsgQueId, (float)compassMenu.total / 100.0f);
+                            UiIpcSendSetCompassDeclinationRequest(global_parameters.send_msg_queue_id, &(UiRequestSetCompassDeclination){.declination = (float)compassMenu.total / 100.0f});
                         } break;
                         case 3: {
                             if (compassMenu.total < 18000) {
                                 compassMenu.total += 1;
                             }
                             update_from_total();
-                            SendMsg4UiReqSetMagneticDeclination(sendMsgQueId, (float)compassMenu.total / 100.0f);
+                            UiIpcSendSetCompassDeclinationRequest(global_parameters.send_msg_queue_id, &(UiRequestSetCompassDeclination){.declination = (float)compassMenu.total / 100.0f});
                         } break;
                         default: break;
                     }
@@ -1075,7 +1068,7 @@ ui_MenuContent_5_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(compassMenu.power.des[compassMenu.power.index]));
-                            SendMsg4UiCompassSwitchAdjustReq(sendMsgQueId, !compassMenu.power.index);
+                            UiIpcSendCompassSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustCompassSwitch){.sw = !compassMenu.power.index});
                             if (compassMenu.power.index == 0) {
                                 lv_obj_set_hidden(ui_Pitch, false);
                                 lv_obj_set_hidden(ui_Dir, false);
@@ -1095,14 +1088,14 @@ ui_MenuContent_5_event_cb(lv_event_t* e) {
                                 compassMenu.total -= 100;
                             }
                             update_from_total();
-                            SendMsg4UiReqSetMagneticDeclination(sendMsgQueId, (float)compassMenu.total / 100.0f);
+                            UiIpcSendSetCompassDeclinationRequest(global_parameters.send_msg_queue_id, &(UiRequestSetCompassDeclination){.declination = (float)compassMenu.total / 100.0f});
                         } break;
                         case 3: {
                             if (compassMenu.total > -18000) {
                                 compassMenu.total -= 1;
                             }
                             update_from_total();
-                            SendMsg4UiReqSetMagneticDeclination(sendMsgQueId, (float)compassMenu.total / 100.0f);
+                            UiIpcSendSetCompassDeclinationRequest(global_parameters.send_msg_queue_id, &(UiRequestSetCompassDeclination){.declination = (float)compassMenu.total / 100.0f});
                         } break;
                         default: break;
                     }
@@ -1210,7 +1203,7 @@ ui_MenuContent_7_event_cb(lv_event_t* e) {
 
     if (event_code == LV_EVENT_KEY) {
         uint32_t key = *((uint32_t*)lv_event_get_param(e));
-        RequestType_st request_type;
+        UiRequestSaveLanguageConfig request_type;
 
         switch (key) {
             case LV_KEY_UP:
@@ -1229,20 +1222,20 @@ ui_MenuContent_7_event_cb(lv_event_t* e) {
                                 _(setMenu.language.des[setMenu.language.index]));
                             if (setMenu.language.index == 0) {
                                 lv_i18n_set_locale("zh");
-                                request_type.type = 0;
-                                SendMsg4UiRequestLanguageReq(sendMsgQueId, &request_type);
+                                request_type.langType = 0;
+                                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &request_type);
                             } else if (setMenu.language.index == 1) {
                                 lv_i18n_set_locale("en");
-                                request_type.type = 1;
-                                SendMsg4UiRequestLanguageReq(sendMsgQueId, &request_type);
+                                request_type.langType = 1;
+                                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &request_type);
                             } else if (setMenu.language.index == 2) {
                                 lv_i18n_set_locale("ru");
-                                request_type.type = 2;
-                                SendMsg4UiRequestLanguageReq(sendMsgQueId, &request_type);
+                                request_type.langType = 2;
+                                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &request_type);
                             } else if (setMenu.language.index == 3) {
                                 lv_i18n_set_locale("ar");
-                                request_type.type = 3;
-                                SendMsg4UiRequestLanguageReq(sendMsgQueId, &request_type);
+                                request_type.langType = 3;
+                                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &request_type);
                             }
                             ui_self_screen_relocalize();
                             ui_Initial_interface_screen_relocalize();
@@ -1294,7 +1287,7 @@ ui_MenuContent_7_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(setMenu.wifi.des[setMenu.wifi.index]));
-                            SendMsg4UiWifiSwitchReq(sendMsgQueId, !setMenu.wifi.index);
+                            UiIpcSendWifiSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustWifiSwitch){.sw = !setMenu.wifi.index});
                             if (setMenu.wifi.index == 1) {
                                 lv_image_set_src(ui_SI1, IMAGES_PATH "wifi-1.png");
                             } else {
@@ -1318,20 +1311,20 @@ ui_MenuContent_7_event_cb(lv_event_t* e) {
                                 _(setMenu.language.des[setMenu.language.index]));
                             if (setMenu.language.index == 0) {
                                 lv_i18n_set_locale("zh");
-                                request_type.type = 0;
-                                SendMsg4UiRequestLanguageReq(sendMsgQueId, &request_type);
+                                request_type.langType = 0;
+                                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &request_type);
                             } else if (setMenu.language.index == 1) {
                                 lv_i18n_set_locale("en");
-                                request_type.type = 1;
-                                SendMsg4UiRequestLanguageReq(sendMsgQueId, &request_type);
+                                request_type.langType = 1;
+                                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &request_type);
                             } else if (setMenu.language.index == 2) {
                                 lv_i18n_set_locale("ru");
-                                request_type.type = 2;
-                                SendMsg4UiRequestLanguageReq(sendMsgQueId, &request_type);
+                                request_type.langType = 2;
+                                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &request_type);
                             } else if (setMenu.language.index == 3) {
                                 lv_i18n_set_locale("ar");
-                                request_type.type = 3;
-                                SendMsg4UiRequestLanguageReq(sendMsgQueId, &request_type);
+                                request_type.langType = 3;
+                                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &request_type);
                             }
                             ui_self_screen_relocalize();
                             ui_Initial_interface_screen_relocalize();
@@ -1382,7 +1375,7 @@ ui_MenuContent_7_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(setMenu.wifi.des[setMenu.wifi.index]));
-                            SendMsg4UiWifiSwitchReq(sendMsgQueId, !setMenu.wifi.index);
+                            UiIpcSendWifiSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustWifiSwitch){.sw = !setMenu.wifi.index});
                             if (setMenu.wifi.index == 1) {
                                 lv_image_set_src(ui_SI1, IMAGES_PATH "wifi-1.png");
                             } else {
@@ -1414,8 +1407,8 @@ ui_MenuContent_7_event_cb(lv_event_t* e) {
                             case 1: set_restore_hint(); break;
                             case 2: set_format_hint(); break;
                             case 3: set_date_hint(); break;
-                            case 5: SendMsg4UiWifiInfoReq(sendMsgQueId); break;
-                            case 6: SendMsg4UiAppVersionReq(sendMsgQueId); break;
+                            case 5: UiIpcSendGetWifiInfoRequest(global_parameters.send_msg_queue_id); break;
+                            case 6: UiIpcSendGetAppVersionRequest(global_parameters.send_msg_queue_id); break;
                             default: break;
                         }
                     }
@@ -1518,7 +1511,7 @@ ui_MenuContent_9_event_cb(lv_event_t* e) {
                             pseudoMenu.pre_index = pseudoMenu.pseudo.index;
                             pseudoMenu.pseudo.index =
                                 (pseudoMenu.pseudo.index - 1 + pseudoMenu.pseudo.count) % pseudoMenu.pseudo.count;
-                            SendMsg4UiPseudocolorAdjustReq(sendMsgQueId, pseudoMenu.pseudo.index);
+                            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustInfraredPseudoColor){.mode = pseudoMenu.pseudo.index});
                         } break;
                         default: break;
                     }
@@ -1533,7 +1526,7 @@ ui_MenuContent_9_event_cb(lv_event_t* e) {
                         case 0: {
                             pseudoMenu.pre_index = pseudoMenu.pseudo.index;
                             pseudoMenu.pseudo.index = (pseudoMenu.pseudo.index + 1) % pseudoMenu.pseudo.count;
-                            SendMsg4UiPseudocolorAdjustReq(sendMsgQueId, pseudoMenu.pseudo.index);
+                            UiIpcSendInfraredPseudoColorRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustInfraredPseudoColor){.mode = pseudoMenu.pseudo.index});
                         } break;
                         default: break;
                     }
@@ -1629,7 +1622,7 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(rangeMenu.power.des[rangeMenu.power.index]));
-                            SendMsg4UiRangeSwitchAdjustReq(sendMsgQueId, !rangeMenu.power.index);
+                            UiIpcSendRangeFinderOperateRequest(global_parameters.send_msg_queue_id, &(UiRequestRangeFinderOperate){.sw = !rangeMenu.power.index});
                             if (rangeMenu.power.index == 1) {
                                 lv_obj_set_hidden(ui_Plate1, true);
                                 lv_obj_set_hidden(ui_Plate2, true);
@@ -1657,7 +1650,7 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                                         lv_label_set_text(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2),
                                                           _(rangeMenu.duration.des[rangeMenu.duration.index]));
                                         duration = 0;
-                                        SendMsg4UiRangeTimeSetAdjustReq(sendMsgQueId, duration);
+                                        UiIpcSendAdjustRangeDurationRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeDuration){.duration = duration});
                                     }
                                 } break;
                                 case 1: {
@@ -1667,12 +1660,12 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                                         lv_label_set_text(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2),
                                                           _(rangeMenu.duration.des[rangeMenu.duration.index]));
                                         duration = -1;
-                                        SendMsg4UiRangeTimeSetAdjustReq(sendMsgQueId, duration);
+                                        UiIpcSendAdjustRangeDurationRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeDuration){.duration = duration});
                                     }
                                 } break;
                                 default: break;
                             }
-                            SendMsg4UiRangeFrequencyAdjustReq(sendMsgQueId, frequency);
+                            UiIpcSendRangeFrequencyRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeFrequency){.freq = frequency});
                         } break;
                         case 2: {
                             rangeMenu.duration.index =
@@ -1706,7 +1699,7 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                                     lv_label_set_text(ui_comp_get_child(ui_MCP2P[1], UI_COMP_MCITEM_MCP2P1L2),
                                                       _(rangeMenu.frequency.des[rangeMenu.frequency.index]));
                                     frequency = 0;
-                                    SendMsg4UiRangeFrequencyAdjustReq(sendMsgQueId, frequency);
+                                    UiIpcSendRangeFrequencyRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeFrequency){.freq = frequency});
                                 }
                             } else {
                                 if (rangeMenu.frequency.index == 0) {
@@ -1714,10 +1707,10 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                                     lv_label_set_text(ui_comp_get_child(ui_MCP2P[1], UI_COMP_MCITEM_MCP2P1L2),
                                                       _(rangeMenu.frequency.des[rangeMenu.frequency.index]));
                                     frequency = 1;
-                                    SendMsg4UiRangeFrequencyAdjustReq(sendMsgQueId, frequency);
+                                    UiIpcSendRangeFrequencyRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeFrequency){.freq = frequency});
                                 }
                             }
-                            SendMsg4UiRangeTimeSetAdjustReq(sendMsgQueId, duration);
+                            UiIpcSendAdjustRangeDurationRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeDuration){.duration = duration});
                         } break;
                         default: break;
                     }
@@ -1734,7 +1727,7 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(rangeMenu.power.des[rangeMenu.power.index]));
-                            SendMsg4UiRangeSwitchAdjustReq(sendMsgQueId, !rangeMenu.power.index);
+                            UiIpcSendRangeFinderOperateRequest(global_parameters.send_msg_queue_id, &(UiRequestRangeFinderOperate){.sw = !rangeMenu.power.index});
                             if (rangeMenu.power.index == 1) {
                                 lv_obj_set_hidden(ui_Plate1, true);
                                 lv_obj_set_hidden(ui_Plate2, true);
@@ -1761,7 +1754,7 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                                         lv_label_set_text(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2),
                                                           _(rangeMenu.duration.des[rangeMenu.duration.index]));
                                         duration = 0;
-                                        SendMsg4UiRangeTimeSetAdjustReq(sendMsgQueId, duration);
+                                        UiIpcSendAdjustRangeDurationRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeDuration){.duration = duration});
                                     }
                                 } break;
                                 case 1: {
@@ -1771,12 +1764,12 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                                         lv_label_set_text(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2),
                                                           _(rangeMenu.duration.des[rangeMenu.duration.index]));
                                         duration = -1;
-                                        SendMsg4UiRangeTimeSetAdjustReq(sendMsgQueId, duration);
+                                        UiIpcSendAdjustRangeDurationRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeDuration){.duration = duration});
                                     }
                                 } break;
                                 default: break;
                             }
-                            SendMsg4UiRangeFrequencyAdjustReq(sendMsgQueId, frequency);
+                            UiIpcSendRangeFrequencyRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeFrequency){.freq = frequency});
                         } break;
                         case 2: {
                             rangeMenu.duration.index = (rangeMenu.duration.index + 1) % rangeMenu.duration.count;
@@ -1809,7 +1802,7 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                                     lv_label_set_text(ui_comp_get_child(ui_MCP2P[1], UI_COMP_MCITEM_MCP2P1L2),
                                                       _(rangeMenu.frequency.des[rangeMenu.frequency.index]));
                                     frequency = 0;
-                                    SendMsg4UiRangeFrequencyAdjustReq(sendMsgQueId, frequency);
+                                    UiIpcSendRangeFrequencyRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeFrequency){.freq = frequency});
                                 }
                             } else {
                                 if (rangeMenu.frequency.index == 0) {
@@ -1817,10 +1810,10 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                                     lv_label_set_text(ui_comp_get_child(ui_MCP2P[1], UI_COMP_MCITEM_MCP2P1L2),
                                                       _(rangeMenu.frequency.des[rangeMenu.frequency.index]));
                                     frequency = 1;
-                                    SendMsg4UiRangeFrequencyAdjustReq(sendMsgQueId, frequency);
+                                    UiIpcSendRangeFrequencyRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeFrequency){.freq = frequency});
                                 }
                             }
-                            SendMsg4UiRangeTimeSetAdjustReq(sendMsgQueId, duration);
+                            UiIpcSendAdjustRangeDurationRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustRangeDuration){.duration = duration});
                         } break;
                         default: break;
                     }
@@ -1931,7 +1924,7 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(display.pipPower.des[display.pipPower.index]));
-                            SendMsg4UiPipSwitchAdjustReq(sendMsgQueId, !display.pipPower.index);
+                            UiIpcSendPipSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustPipSwitch){.sw = !display.pipPower.index});
                         } break;
                         case 1: {
                             display.expPower.index =
@@ -1939,7 +1932,7 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(display.expPower.des[display.expPower.index]));
-                            SendMsg4UiExtendDisplaySwitchAdjustReq(sendMsgQueId, !display.expPower.index);
+                            UiIpcSendExtendDisplaySwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustExtendDisplaySwitch){.sw = !display.expPower.index});
                         } break;
                         case 2: {
                             // int curRatio = 0;
@@ -1955,7 +1948,7 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                             //     default: break;
                             // }
                             // lv_label_set_text_fmt(ui_SL1, "X%d", curRatio);
-                            SendMsg4UiZoomAdjustReq(sendMsgQueId, 0);
+                            UiIpcSendVideoZoomRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustVideoZoom){.direction = 0});
                         } break;
                         case 3: {
                             display.brightness -= 1;
@@ -1965,8 +1958,7 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 display.brightness);
-                            SendMsg4UiBrightnessOledAdjustReq(sendMsgQueId,
-                                                              (uint8_t)((float)display.brightness * 12.5f));
+                            UiIpcSendMainDisplayBrightnessRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustMainDisplayBrightness){.brightness = (uint8_t)((float)display.brightness * 12.5f)});
                         } break;
                         case 4: {
                             display.contrast -= 1;
@@ -1976,7 +1968,7 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 display.contrast);
-                            SendMsg4UiContrastOledAdjustReq(sendMsgQueId, (uint8_t)((float)display.contrast * 12.5f));
+                            UiIpcSendMainDisplayContrastRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustMainDisplayContrast){.contrast = (uint8_t)((float)display.contrast * 12.5f)});
                         } break;
                         default: break;
                     }
@@ -1993,14 +1985,14 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(display.pipPower.des[display.pipPower.index]));
-                            SendMsg4UiPipSwitchAdjustReq(sendMsgQueId, !display.pipPower.index);
+                            UiIpcSendPipSwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustPipSwitch){.sw = !display.pipPower.index});
                         } break;
                         case 1: {
                             display.expPower.index = (display.expPower.index + 1) % display.expPower.count;
                             lv_label_set_text(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
                                 _(display.expPower.des[display.expPower.index]));
-                            SendMsg4UiExtendDisplaySwitchAdjustReq(sendMsgQueId, !display.expPower.index);
+                            UiIpcSendExtendDisplaySwitchRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustExtendDisplaySwitch){.sw = !display.expPower.index});
                         } break;
                         case 2: {
                             // int curRatio = 0;
@@ -2016,7 +2008,7 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                             //     default: break;
                             // }
                             // lv_label_set_text_fmt(ui_SL1, "X%d", curRatio);
-                            SendMsg4UiZoomAdjustReq(sendMsgQueId, 1);
+                            UiIpcSendVideoZoomRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustVideoZoom){.direction = 1});
                         } break;
                         case 3: {
                             display.brightness += 1;
@@ -2026,8 +2018,7 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 display.brightness);
-                            SendMsg4UiBrightnessOledAdjustReq(sendMsgQueId,
-                                                              (uint8_t)((float)display.brightness * 12.5f));
+                            UiIpcSendMainDisplayBrightnessRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustMainDisplayBrightness){.brightness = (uint8_t)((float)display.brightness * 12.5f)});
                         } break;
                         case 4: {
                             display.contrast += 1;
@@ -2037,7 +2028,7 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 display.contrast);
-                            SendMsg4UiContrastOledAdjustReq(sendMsgQueId, (uint8_t)((float)display.contrast * 12.5f));
+                            UiIpcSendMainDisplayContrastRequest(global_parameters.send_msg_queue_id, &(UiRequestAdjustMainDisplayContrast){.contrast = (uint8_t)((float)display.contrast * 12.5f)});
                         } break;
                         default: break;
                     }
@@ -2156,60 +2147,60 @@ ui_MenuContent_13_event_cb(lv_event_t* e) {
                         case 0: {
                             holder.up.index = (holder.up.index - 1 + holder.up.count) % holder.up.count;
                             if (holder.up.index == 0) {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 1;
-                                requestHolderRunStatus.type = 1;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 1;
+                                requestHolderRunStatus.ctrlType = 1;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             } else {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 1;
-                                requestHolderRunStatus.type = 0;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 1;
+                                requestHolderRunStatus.ctrlType = 0;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             }
                             holder.up.index = (holder.up.index - 1 + holder.up.count) % holder.up.count;
                         } break;
                         case 1: {
                             holder.down.index = (holder.down.index - 1 + holder.down.count) % holder.down.count;
                             if (holder.down.index == 0) {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 1;
-                                requestHolderRunStatus.type = 2;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 1;
+                                requestHolderRunStatus.ctrlType = 2;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             } else {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 1;
-                                requestHolderRunStatus.type = 0;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 1;
+                                requestHolderRunStatus.ctrlType = 0;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             }
                             holder.down.index = (holder.down.index - 1 + holder.down.count) % holder.down.count;
                         } break;
                         case 2: {
                             holder.left.index = (holder.left.index - 1 + holder.left.count) % holder.left.count;
                             if (holder.left.index == 0) {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 0;
-                                requestHolderRunStatus.type = 2;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 0;
+                                requestHolderRunStatus.ctrlType = 2;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             } else {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 0;
-                                requestHolderRunStatus.type = 0;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 0;
+                                requestHolderRunStatus.ctrlType = 0;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             }
                             holder.left.index = (holder.left.index - 1 + holder.left.count) % holder.left.count;
                         } break;
                         case 3: {
                             holder.right.index = (holder.right.index - 1 + holder.right.count) % holder.right.count;
                             if (holder.right.index == 0) {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 0;
-                                requestHolderRunStatus.type = 1;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 0;
+                                requestHolderRunStatus.ctrlType = 1;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             } else {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 0;
-                                requestHolderRunStatus.type = 0;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 0;
+                                requestHolderRunStatus.ctrlType = 0;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             }
                             holder.right.index = (holder.right.index - 1 + holder.right.count) % holder.right.count;
                         } break;
@@ -2221,11 +2212,11 @@ ui_MenuContent_13_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 holder.horizontal);
-                            RequestHolderRunSpeed_st requestHolderSpeedStatus;
-                            requestHolderSpeedStatus.dir = 0;
-                            requestHolderSpeedStatus.speed = holder.horizontal * 13 - 1;
-                            SendMsg4UiHolderRunSpeedReq(sendMsgQueId, &requestHolderSpeedStatus);
-                            LV_LOG_USER("horizontal speed = %d", requestHolderSpeedStatus.speed);
+                            UiRequestPanTiltSpeedControl requestHolderSpeedStatus;
+                            requestHolderSpeedStatus.direction = 0;
+                            requestHolderSpeedStatus.ctrlType = holder.horizontal * 13 - 1;
+                            UiIpcSendPanTiltSpeedControlRequest(global_parameters.send_msg_queue_id, &requestHolderSpeedStatus);
+                            LV_LOG_USER("horizontal speed = %d", requestHolderSpeedStatus.ctrlType);
                         } break;
                         case 5: {
                             holder.vertical -= 1;
@@ -2235,11 +2226,11 @@ ui_MenuContent_13_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 holder.vertical);
-                            RequestHolderRunSpeed_st requestHolderSpeedStatus;
-                            requestHolderSpeedStatus.dir = 1;
-                            requestHolderSpeedStatus.speed = holder.vertical * 13 - 1;
-                            SendMsg4UiHolderRunSpeedReq(sendMsgQueId, &requestHolderSpeedStatus);
-                            LV_LOG_USER("vertical speed = %d", requestHolderSpeedStatus.speed);
+                            UiRequestPanTiltSpeedControl requestHolderSpeedStatus;
+                            requestHolderSpeedStatus.direction = 1;
+                            requestHolderSpeedStatus.ctrlType = holder.vertical * 13 - 1;
+                            UiIpcSendPanTiltSpeedControlRequest(global_parameters.send_msg_queue_id, &requestHolderSpeedStatus);
+                            LV_LOG_USER("vertical speed = %d", requestHolderSpeedStatus.ctrlType);
                         } break;
                         default: break;
                     }
@@ -2254,60 +2245,60 @@ ui_MenuContent_13_event_cb(lv_event_t* e) {
                         case 0: {
                             holder.up.index = (holder.up.index - 1 + holder.up.count) % holder.up.count;
                             if (holder.up.index == 0) {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 1;
-                                requestHolderRunStatus.type = 1;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 1;
+                                requestHolderRunStatus.ctrlType = 1;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             } else {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 1;
-                                requestHolderRunStatus.type = 0;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 1;
+                                requestHolderRunStatus.ctrlType = 0;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             }
                             holder.up.index = (holder.up.index - 1 + holder.up.count) % holder.up.count;
                         } break;
                         case 1: {
                             holder.down.index = (holder.down.index - 1 + holder.down.count) % holder.down.count;
                             if (holder.down.index == 0) {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 1;
-                                requestHolderRunStatus.type = 2;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 1;
+                                requestHolderRunStatus.ctrlType = 2;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             } else {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 1;
-                                requestHolderRunStatus.type = 0;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 1;
+                                requestHolderRunStatus.ctrlType = 0;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             }
                             holder.down.index = (holder.down.index - 1 + holder.down.count) % holder.down.count;
                         } break;
                         case 2: {
                             holder.left.index = (holder.left.index - 1 + holder.left.count) % holder.left.count;
                             if (holder.left.index == 0) {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 0;
-                                requestHolderRunStatus.type = 2;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 0;
+                                requestHolderRunStatus.ctrlType = 2;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             } else {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 0;
-                                requestHolderRunStatus.type = 0;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 0;
+                                requestHolderRunStatus.ctrlType = 0;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             }
                             holder.left.index = (holder.left.index - 1 + holder.left.count) % holder.left.count;
                         } break;
                         case 3: {
                             holder.right.index = (holder.right.index - 1 + holder.right.count) % holder.right.count;
                             if (holder.right.index == 0) {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 0;
-                                requestHolderRunStatus.type = 1;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 0;
+                                requestHolderRunStatus.ctrlType = 1;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             } else {
-                                RequestHolderRunStatus_st requestHolderRunStatus;
-                                requestHolderRunStatus.dir = 0;
-                                requestHolderRunStatus.type = 0;
-                                SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+                                UiRequestPanTiltMoveControl requestHolderRunStatus;
+                                requestHolderRunStatus.direction = 0;
+                                requestHolderRunStatus.ctrlType = 0;
+                                UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
                             }
                             holder.right.index = (holder.right.index - 1 + holder.right.count) % holder.right.count;
                         } break;
@@ -2319,11 +2310,11 @@ ui_MenuContent_13_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 holder.horizontal);
-                            RequestHolderRunSpeed_st requestHolderSpeedStatus;
-                            requestHolderSpeedStatus.dir = 0;
-                            requestHolderSpeedStatus.speed = holder.horizontal * 13 - 1;
-                            SendMsg4UiHolderRunSpeedReq(sendMsgQueId, &requestHolderSpeedStatus);
-                            LV_LOG_USER("horizontal speed = %d", requestHolderSpeedStatus.speed);
+                            UiRequestPanTiltSpeedControl requestHolderSpeedStatus;
+                            requestHolderSpeedStatus.direction = 0;
+                            requestHolderSpeedStatus.ctrlType = holder.horizontal * 13 - 1;
+                            UiIpcSendPanTiltSpeedControlRequest(global_parameters.send_msg_queue_id, &requestHolderSpeedStatus);
+                            LV_LOG_USER("horizontal speed = %d", requestHolderSpeedStatus.ctrlType);
                         } break;
                         case 5: {
                             holder.vertical += 1;
@@ -2333,11 +2324,11 @@ ui_MenuContent_13_event_cb(lv_event_t* e) {
                             lv_label_set_text_fmt(
                                 ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2), "%d",
                                 holder.vertical);
-                            RequestHolderRunSpeed_st requestHolderSpeedStatus;
-                            requestHolderSpeedStatus.dir = 1;
-                            requestHolderSpeedStatus.speed = holder.vertical * 13 - 1;
-                            SendMsg4UiHolderRunSpeedReq(sendMsgQueId, &requestHolderSpeedStatus);
-                            LV_LOG_USER("vertical speed = %d", requestHolderSpeedStatus.speed);
+                            UiRequestPanTiltSpeedControl requestHolderSpeedStatus;
+                            requestHolderSpeedStatus.direction = 1;
+                            requestHolderSpeedStatus.ctrlType = holder.vertical * 13 - 1;
+                            UiIpcSendPanTiltSpeedControlRequest(global_parameters.send_msg_queue_id, &requestHolderSpeedStatus);
+                            LV_LOG_USER("vertical speed = %d", requestHolderSpeedStatus.ctrlType);
                         } break;
                         default: break;
                     }

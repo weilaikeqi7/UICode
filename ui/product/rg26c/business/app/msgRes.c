@@ -5,6 +5,9 @@
 #include <stdio.h>
 
 #include "msgRes.h"
+
+#include "ui/core/types.h"
+#include "ui/ipc/requests/request_sender.h"
 #include "ui_Hint.h"
 #include "ui_MenuContent.h"
 #include "ui_playlist.h"
@@ -77,126 +80,63 @@ void
 set_del_ok(void) {
     LV_LOG_USER("del cur page:%d, total page:%d", playlist_state.current_page_index, playlist_state.total_page_index);
     LV_LOG_USER("playlist_state.find_type = %d", playlist_state.find_type);
-    RequestFileList_st FileList;
-    FileList.reqFileType = -1;
+    UiRequestGetMediaFileList FileList;
+    FileList.requestedFileType = -1;
     if (playlist_state.find_type == 1) {
-        FileList.timeInfo.year = 2024;
-        FileList.timeInfo.month = 0;
-        FileList.timeInfo.day = 0;
-        FileList.timeInfo.hour = -1;
-        FileList.timeInfo.minute = -1;
-        FileList.timeInfo.second = -1;
+        FileList.year = 2024;
+        FileList.month = 0;
+        FileList.day = 0;
+        FileList.hour = -1;
+        FileList.minute = -1;
+        FileList.second = -1;
         if (findDateTime.year == 2024) {
         } else if (findDateTime.month == 0) {
-            FileList.timeInfo.year = findDateTime.year;
+            FileList.year = findDateTime.year;
         } else if (findDateTime.day == 0) {
-            FileList.timeInfo.year = findDateTime.year;
-            FileList.timeInfo.month = findDateTime.month;
+            FileList.year = findDateTime.year;
+            FileList.month = findDateTime.month;
         } else if (findDateTime.hour == -1) {
-            FileList.timeInfo.year = findDateTime.year;
-            FileList.timeInfo.month = findDateTime.month;
-            FileList.timeInfo.day = findDateTime.day;
+            FileList.year = findDateTime.year;
+            FileList.month = findDateTime.month;
+            FileList.day = findDateTime.day;
         } else if (findDateTime.minute == -1) {
-            FileList.timeInfo.year = findDateTime.year;
-            FileList.timeInfo.month = findDateTime.month;
-            FileList.timeInfo.day = findDateTime.day;
-            FileList.timeInfo.hour = findDateTime.hour;
+            FileList.year = findDateTime.year;
+            FileList.month = findDateTime.month;
+            FileList.day = findDateTime.day;
+            FileList.hour = findDateTime.hour;
         } else {
-            FileList.timeInfo.year = findDateTime.year;
-            FileList.timeInfo.month = findDateTime.month;
-            FileList.timeInfo.day = findDateTime.day;
-            FileList.timeInfo.hour = findDateTime.hour;
-            FileList.timeInfo.minute = findDateTime.minute;
+            FileList.year = findDateTime.year;
+            FileList.month = findDateTime.month;
+            FileList.day = findDateTime.day;
+            FileList.hour = findDateTime.hour;
+            FileList.minute = findDateTime.minute;
         }
     } else if (playlist_state.find_type == 2) {
-        FileList.timeInfo.year = 2024;
-        FileList.timeInfo.month = 0;
-        FileList.timeInfo.day = 0;
-        FileList.timeInfo.hour = -1;
-        FileList.timeInfo.minute = -1;
-        FileList.timeInfo.second = -1;
+        FileList.year = 2024;
+        FileList.month = 0;
+        FileList.day = 0;
+        FileList.hour = -1;
+        FileList.minute = -1;
+        FileList.second = -1;
     }
+    /* current_items = 9 个固定控件 + 本页条数 + 3 个分页按钮。
+     * == 13 表示本页只有 1 条（9+1+3），删掉后要退回上一页。 */
+    const uint32_t rows = media_page_rows();
     if (playlist_state.current_items == 13) {
-        FileList.fileNo =
-            (playlist_state.current_page_index - 1) * UI_MAX_MEDIA_FILE_NUM_ONE_PAGE - UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
+        FileList.startIndex = (playlist_state.current_page_index - 1) * rows - rows;
         playlist_state.current_page_index--;
     } else {
-        FileList.fileNo = (playlist_state.current_page_index - 1) * UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
+        FileList.startIndex = (playlist_state.current_page_index - 1) * rows;
     }
-    LV_LOG_USER("fileNo %d", FileList.fileNo);
-    FileList.fileNum = 10;
+    LV_LOG_USER("fileNo %d", FileList.startIndex);
+    FileList.requestCount = (ROE_U8)rows;
     playlist_state.req_type = 1;
-    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
 }
 
-void
-set_pantilt_Response(MoveControlResponse_t* res) {
-    if (res->dir == 0) {
-        if (res->type == 0) {
-            if (res->result == 0) {
-                holder.left.index = 0;
-                holder.right.index = 0;
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.left.des[holder.left.index]));
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[3], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.right.des[holder.right.index]));
-            } else {
-            }
-        } else if (res->type == 1) {
-            if (res->result == 0) {
-                holder.left.index = 1;
-                holder.right.index = 0;
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.left.des[holder.left.index]));
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[3], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.right.des[holder.right.index]));
-            }
-        } else if (res->type == 2) {
-            if (res->result == 0) {
-                holder.left.index = 0;
-                holder.right.index = 1;
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.left.des[holder.left.index]));
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[3], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.right.des[holder.right.index]));
-            }
-        }
-    } else if (res->dir == 1) {
-        if (res->type == 0) {
-            if (res->result == 0) {
-                holder.up.index = 0;
-                holder.down.index = 0;
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[0], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.up.des[holder.up.index]));
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[1], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.down.des[holder.down.index]));
-            } else {
-            }
-        } else if (res->type == 1) {
-            if (res->result == 0) {
-                holder.up.index = 0;
-                holder.down.index = 1;
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[0], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.up.des[holder.up.index]));
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[1], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.down.des[holder.down.index]));
-            }
-        } else if (res->type == 2) {
-            if (res->result == 0) {
-                holder.up.index = 1;
-                holder.down.index = 0;
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[0], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.up.des[holder.up.index]));
-                lv_label_set_text(ui_comp_get_child(ui_MCP2P[1], UI_COMP_MCITEM_MCP2P1L2),
-                                  _(holder.down.des[holder.down.index]));
-            }
-        }
-    }
-}
-
-void set_PseudcolorModeAdjust(ResponseSuccOrFail_st* result) {
-    LV_LOG_USER("set_PseudcolorModeAdjust result = %d", result->result);
-    if (result->result == 0) {
+void set_PseudcolorModeAdjust(ROE_S8 result) {
+    LV_LOG_USER("set_PseudcolorModeAdjust result = %d", result);
+    if (result == 0) {
         lv_label_set_text(
             ui_comp_get_child(ui_MCP2P[menu_state.current_index], UI_COMP_MCITEM_MCP2P1L2),
             _(pseudoMenu.pseudo.des[pseudoMenu.pseudo.index]));

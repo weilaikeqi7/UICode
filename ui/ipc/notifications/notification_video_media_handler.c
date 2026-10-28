@@ -13,7 +13,10 @@ ROE_S32 UiIpcHandleNotificationRangeData(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationRangeCountdown(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_RANGE_COUNTDOWN,
+                             (const UiNotificationRangeCountdown *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationCaptureStatus(ROE_U8 * msgData)

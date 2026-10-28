@@ -29,7 +29,12 @@ ROE_S32 UiIpcHandleNotificationInitialMagneticDeclination(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationObserveMode(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    /* 观察模式不写入 g_app.video.mode：那个字段是伪彩索引（0..7），
+     * 与观察模式不是一回事，写错会让菜单可见性判断错乱。只转发。 */
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_OBSERVE_MODE,
+                             (const UiNotificationObserveMode *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationPeripheralSelfTestInfo(ROE_U8 * msgData)
@@ -50,7 +55,11 @@ ROE_S32 UiIpcHandleNotificationCompassData(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationGnssData(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    /* 协议文档 §3.7.6.1：质量、卫星数、高斯带号、X、Y、经度、纬度、海拔。 */
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_GNSS,
+                             (const UiNotificationGnssData *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationPeripheralRealTimeInfo(ROE_U8 * msgData)
@@ -63,7 +72,10 @@ ROE_S32 UiIpcHandleNotificationPeripheralRealTimeInfo(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationCompassCalibrationScore(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_CALIBRATION_SCORE,
+                             (const UiNotificationCompassCalibrationScore *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationDialogBoxDisplay(ROE_U8 * msgData)
@@ -117,6 +129,8 @@ ROE_S32 UiIpcHandleNotificationResourcePathInfo(ROE_U8 * msgData)
     }
     fprintf(stderr, "[MEDIA][NTF] resource paths album:%s thumbnail:%s\n",
             g_app.resources.album, g_app.resources.thumbnail);
+    /* 迁入产品用它设置播放列表的媒体目录与缩略图目录。 */
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_RESOURCE_PATH, &g_app.resources);
     return ROE_SUCCESS;
 }
 
@@ -140,17 +154,27 @@ ROE_S32 UiIpcHandleNotificationPanTiltVerticalAngle(ROE_U8 * msgData)
 
 ROE_S32 UiIpcHandleNotificationPanTiltHorizontalRunningStatus(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_PANTILT_H_RUNNING,
+                             (const UiNotificationPanTiltHorizontalRunningStatus *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationPanTiltVerticalRunningStatus(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_PANTILT_V_RUNNING,
+                             (const UiNotificationPanTiltVerticalRunningStatus *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationDeviceAbility(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    /* 18 个 U8 的设备能力清单，迁入产品据此动态创建菜单图标。 */
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_DEVICE_ABILITY,
+                             (const UiNotificationDeviceAbility *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationInfraredBadPixelThreshold(ROE_U8 * msgData)
@@ -180,22 +204,33 @@ ROE_S32 UiIpcHandleNotificationDeviceInitConfig(ROE_U8 * msgData)
     const UiNotificationDeviceInitConfig * config = (const UiNotificationDeviceInitConfig *)msgData;
     if(config->language >= (ROE_U8)g_app.ui.language_item.count) return ROE_FAILURE;
     g_app.ui.language_item.index = config->language;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_DEVICE_INIT_CONFIG,
+                             (const UiNotificationDeviceInitConfig *)msgData);
     return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationPeripheralBatteryInfo(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_BATTERY_INFO,
+                             (const UiNotificationPeripheralBatteryInfo *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationPanTiltOperateInfo(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_PANTILT_OPERATE,
+                             (const UiNotificationPanTiltOperateInfo *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationMainDisplayStatus(ROE_U8 * msgData)
 {
-    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+    if(msgData == NULL) return ROE_FAILURE;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_MAIN_DISPLAY_STATUS,
+                             (const UiNotificationMainDisplayStatus *)msgData);
+    return ROE_SUCCESS;
 }
 
 ROE_S32 UiIpcHandleNotificationInfraredHotPixelRepairCorrection(ROE_U8 * msgData)

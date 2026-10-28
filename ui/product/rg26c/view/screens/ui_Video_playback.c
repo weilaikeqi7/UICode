@@ -5,6 +5,9 @@
 
 #include "ui.h"
 
+
+#include "ui/core/types.h"
+#include "ui/ipc/requests/request_sender.h"
 lv_obj_t *ui_Video_playback_root = NULL;
 lv_obj_t* ui_Video_playback = NULL;
 lv_obj_t* ui_PlayPro = NULL;
@@ -26,9 +29,9 @@ ui_event_video_play(lv_event_t* e) {
         uint32_t key = *((uint32_t*)lv_event_get_param(e));
 
         switch (key) {
-            case LV_KEY_UP: SendMsg4UiNextOrPriorMediaFilePlayReq(sendMsgQueId, 0); break;
-            case LV_KEY_DOWN: SendMsg4UiNextOrPriorMediaFilePlayReq(sendMsgQueId, 1); break;
-            case LV_KEY_ENTER: SendMsg4UiMediaFilePlayExitReq(sendMsgQueId); break;
+            case LV_KEY_UP: UiIpcSendPlayAdjacentMediaFileRequest(global_parameters.send_msg_queue_id, 0); break;
+            case LV_KEY_DOWN: UiIpcSendPlayAdjacentMediaFileRequest(global_parameters.send_msg_queue_id, 1); break;
+            case LV_KEY_ENTER: UiIpcSendStopMediaFilePlayRequest(global_parameters.send_msg_queue_id); break;
             default: break;
         }
     }

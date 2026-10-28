@@ -7,9 +7,15 @@
 #include <time.h>
 
 #include "ui_playlist.h"
+
+#include "ui/core/types.h"
+#include "ui/ipc/requests/request_sender.h"
+#include "ui_playlist_thumb.h"
 #include "msgNotify.h"
 #include "ui_Hint.h"
 #include "ui_MenuContent.h"
+
+#include "ui/core/types.h"
 
 extern int IMAGE_COUNT;
 
@@ -24,6 +30,67 @@ PlayListState playlist_state = {.current_items = 0,
 FindDateTime findDateTime;
 
 int cur_focus_index = 0;
+
+/* 缩略图卡片包装（与 ui_PlayList 同下标，表格视图下为 NULL）。 */
+static ui_thumb_t* playlist_thumbs[UI_MAX_MEDIA_FILE_NUM_PER_PAGE];
+
+/*
+ * 当前页每条记录的文件名。
+ *
+ * 表格视图原先是从 label 文本回读文件名，caption 一旦被裁断就会删错文件；
+ * 这里在填充时直接存一份，两种视图共用。
+ */
+static char playlist_files[UI_MAX_MEDIA_FILE_NUM_PER_PAGE][UI_THUMB_FILE_MAX];
+
+bool
+playlist_is_thumb_view(void) {
+    return app_args.playback_view == PLAYBACK_VIEW_THUMBNAIL;
+}
+
+uint32_t
+media_page_rows(void) {
+    return playlist_is_thumb_view() ? (uint32_t)UI_MAX_MEDIA_FILE_NUM_THUMB_PAGE
+                                    : (uint32_t)UI_MEDIA_PAGE_ROWS_TABLE;
+}
+
+void
+playlist_view_layout_init(void) {
+    if (!playlist_is_thumb_view()) {
+        return;
+    }
+
+    /* 表头只有表格视图需要。 */
+    if (ui_List_Header != NULL && lv_obj_is_valid(ui_List_Header)) {
+        lv_obj_set_hidden(ui_List_Header, true);
+    }
+
+    /* 容器可用高度按画布扣掉硬件按键条（第二种接法下画布比底层矮 48）。 */
+    uint32_t canvas_h = args.set_h_res;
+    if (args.res_is_same != 1 && canvas_h > 48) {
+        canvas_h -= 48;
+    }
+    ui_thumb_grid_init(ui_List_Container, args.set_w_res, canvas_h);
+}
+
+const char*
+playlist_item_file(uint32_t item_index) {
+    if (item_index >= UI_MAX_MEDIA_FILE_NUM_PER_PAGE) {
+        return NULL;
+    }
+    return playlist_files[item_index];
+}
+
+void
+playlist_release_items(void) {
+    /* 屏幕销毁时调用：控件树随父对象一起删，这里只回收我们自己的解码缓冲。 */
+    for (uint32_t i = 0; i < UI_MAX_MEDIA_FILE_NUM_PER_PAGE; i++) {
+        if (playlist_thumbs[i] != NULL) {
+            ui_thumb_free(playlist_thumbs[i]);
+            playlist_thumbs[i] = NULL;
+        }
+    }
+    playlist_state.current_play_list = 0;
+}
 
 void
 ui_event_PlayList_1(lv_event_t* e) {
@@ -43,20 +110,20 @@ ui_event_PlayList_1(lv_event_t* e) {
                 lv_group_focus_obj(ui_PlayList[playlist_state.current_index]);
                 break;
             case LV_KEY_ENTER: {
-                RequestFileList_st FileList;
-                FileList.reqFileType = -1;
-                FileList.timeInfo.year = 2024;
-                FileList.timeInfo.month = 0;
-                FileList.timeInfo.day = 0;
-                FileList.timeInfo.hour = -1;
-                FileList.timeInfo.minute = -1;
-                FileList.timeInfo.second = -1;
-                FileList.fileNo = 0;
-                FileList.fileNum = 10;
+                UiRequestGetMediaFileList FileList;
+                FileList.requestedFileType = -1;
+                FileList.year = 2024;
+                FileList.month = 0;
+                FileList.day = 0;
+                FileList.hour = -1;
+                FileList.minute = -1;
+                FileList.second = -1;
+                FileList.startIndex = 0;
+                FileList.requestCount = (ROE_U8)media_page_rows();
                 playlist_state.req_type = 1;
                 playlist_state.current_page_index = 1;
                 playlist_state.find_type = 2;
-                SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+                UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
                 cur_focus_index = FOCUS_ALL;
                 break;
             }
@@ -290,46 +357,46 @@ ui_event_PlayList_6(lv_event_t* e) {
                 lv_group_focus_obj(ui_PlayList[playlist_state.current_index]);
                 break;
             case LV_KEY_ENTER: {
-                RequestFileList_st FileList;
-                FileList.reqFileType = -1;
-                FileList.timeInfo.year = 2024;
-                FileList.timeInfo.month = 0;
-                FileList.timeInfo.day = 0;
-                FileList.timeInfo.hour = -1;
-                FileList.timeInfo.minute = -1;
-                FileList.timeInfo.second = -1;
-                FileList.fileNo = 0;
-                FileList.fileNum = 10;
+                UiRequestGetMediaFileList FileList;
+                FileList.requestedFileType = -1;
+                FileList.year = 2024;
+                FileList.month = 0;
+                FileList.day = 0;
+                FileList.hour = -1;
+                FileList.minute = -1;
+                FileList.second = -1;
+                FileList.startIndex = 0;
+                FileList.requestCount = (ROE_U8)media_page_rows();
                 playlist_state.find_type = 1;
                 playlist_state.req_type = 1;
                 playlist_state.current_page_index = 1;
                 if (findDateTime.year == 2024) {
-                    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+                    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
                 } else if (findDateTime.month == 0) {
-                    FileList.timeInfo.year = findDateTime.year;
-                    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+                    FileList.year = findDateTime.year;
+                    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
                 } else if (findDateTime.day == 0) {
-                    FileList.timeInfo.year = findDateTime.year;
-                    FileList.timeInfo.month = findDateTime.month;
-                    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+                    FileList.year = findDateTime.year;
+                    FileList.month = findDateTime.month;
+                    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
                 } else if (findDateTime.hour == -1) {
-                    FileList.timeInfo.year = findDateTime.year;
-                    FileList.timeInfo.month = findDateTime.month;
-                    FileList.timeInfo.day = findDateTime.day;
-                    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+                    FileList.year = findDateTime.year;
+                    FileList.month = findDateTime.month;
+                    FileList.day = findDateTime.day;
+                    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
                 } else if (findDateTime.minute == -1) {
-                    FileList.timeInfo.year = findDateTime.year;
-                    FileList.timeInfo.month = findDateTime.month;
-                    FileList.timeInfo.day = findDateTime.day;
-                    FileList.timeInfo.hour = findDateTime.hour;
-                    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+                    FileList.year = findDateTime.year;
+                    FileList.month = findDateTime.month;
+                    FileList.day = findDateTime.day;
+                    FileList.hour = findDateTime.hour;
+                    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
                 } else {
-                    FileList.timeInfo.year = findDateTime.year;
-                    FileList.timeInfo.month = findDateTime.month;
-                    FileList.timeInfo.day = findDateTime.day;
-                    FileList.timeInfo.hour = findDateTime.hour;
-                    FileList.timeInfo.minute = findDateTime.minute;
-                    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+                    FileList.year = findDateTime.year;
+                    FileList.month = findDateTime.month;
+                    FileList.day = findDateTime.day;
+                    FileList.hour = findDateTime.hour;
+                    FileList.minute = findDateTime.minute;
+                    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
                 }
 
                 cur_focus_index = FOCUS_FIND;
@@ -432,7 +499,7 @@ ui_event_PlayList_back(lv_event_t* e) {
                     lv_group_add_obj(keypad_group, ui_MP1I[i]);
                 }
                 lv_group_focus_obj(ui_MP1I[7]);
-                SendMsg4UiPlayBackExitReq(sendMsgQueId);
+                UiIpcSendExitPlaybackListRequest(global_parameters.send_msg_queue_id);
                 break;
             default: break;
         }
@@ -462,50 +529,50 @@ ui_event_PlayList_prev(lv_event_t* e) {
                 // LV_LOG_USER("up cur page:%d, total page:%d", playlist_state.current_page_index,
                 //             playlist_state.total_page_index);
                 if (playlist_state.current_page_index > 1) {
-                    RequestFileList_st FileList;
-                    FileList.reqFileType = -1;
+                    UiRequestGetMediaFileList FileList;
+                    FileList.requestedFileType = -1;
                     if (playlist_state.find_type == 1) {
-                        FileList.timeInfo.year = 2024;
-                        FileList.timeInfo.month = 0;
-                        FileList.timeInfo.day = 0;
-                        FileList.timeInfo.hour = -1;
-                        FileList.timeInfo.minute = -1;
-                        FileList.timeInfo.second = -1;
+                        FileList.year = 2024;
+                        FileList.month = 0;
+                        FileList.day = 0;
+                        FileList.hour = -1;
+                        FileList.minute = -1;
+                        FileList.second = -1;
                         if (findDateTime.year == 2024) {
                         } else if (findDateTime.month == 0) {
-                            FileList.timeInfo.year = findDateTime.year;
+                            FileList.year = findDateTime.year;
                         } else if (findDateTime.day == 0) {
-                            FileList.timeInfo.year = findDateTime.year;
-                            FileList.timeInfo.month = findDateTime.month;
+                            FileList.year = findDateTime.year;
+                            FileList.month = findDateTime.month;
                         } else if (findDateTime.hour == -1) {
-                            FileList.timeInfo.year = findDateTime.year;
-                            FileList.timeInfo.month = findDateTime.month;
-                            FileList.timeInfo.day = findDateTime.day;
+                            FileList.year = findDateTime.year;
+                            FileList.month = findDateTime.month;
+                            FileList.day = findDateTime.day;
                         } else if (findDateTime.minute == -1) {
-                            FileList.timeInfo.year = findDateTime.year;
-                            FileList.timeInfo.month = findDateTime.month;
-                            FileList.timeInfo.day = findDateTime.day;
-                            FileList.timeInfo.hour = findDateTime.hour;
+                            FileList.year = findDateTime.year;
+                            FileList.month = findDateTime.month;
+                            FileList.day = findDateTime.day;
+                            FileList.hour = findDateTime.hour;
                         } else {
-                            FileList.timeInfo.year = findDateTime.year;
-                            FileList.timeInfo.month = findDateTime.month;
-                            FileList.timeInfo.day = findDateTime.day;
-                            FileList.timeInfo.hour = findDateTime.hour;
-                            FileList.timeInfo.minute = findDateTime.minute;
+                            FileList.year = findDateTime.year;
+                            FileList.month = findDateTime.month;
+                            FileList.day = findDateTime.day;
+                            FileList.hour = findDateTime.hour;
+                            FileList.minute = findDateTime.minute;
                         }
                     } else if (playlist_state.find_type == 2) {
-                        FileList.timeInfo.year = 2024;
-                        FileList.timeInfo.month = 0;
-                        FileList.timeInfo.day = 0;
-                        FileList.timeInfo.hour = -1;
-                        FileList.timeInfo.minute = -1;
-                        FileList.timeInfo.second = -1;
+                        FileList.year = 2024;
+                        FileList.month = 0;
+                        FileList.day = 0;
+                        FileList.hour = -1;
+                        FileList.minute = -1;
+                        FileList.second = -1;
                     }
-                    FileList.fileNo = (playlist_state.current_page_index - 1) * UI_MAX_MEDIA_FILE_NUM_ONE_PAGE
-                                      - UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
-                    //LV_LOG_USER("fileNo %d", FileList.fileNo);
-                    FileList.fileNum = 10;
-                    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+                    FileList.startIndex = (playlist_state.current_page_index - 1) * media_page_rows()
+                                      - media_page_rows();
+                    //LV_LOG_USER("fileNo %d", FileList.startIndex);
+                    FileList.requestCount = (ROE_U8)media_page_rows();
+                    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
                     cur_focus_index = FOCUS_PREV;
                 }
                 break;
@@ -536,49 +603,49 @@ ui_event_PlayList_next(lv_event_t* e) {
                 // LV_LOG_USER("down cur page:%d, total page:%d", playlist_state.current_page_index,
                 //             playlist_state.total_page_index);
                 if ((int)playlist_state.current_page_index < (int)playlist_state.total_page_index) {
-                    RequestFileList_st FileList;
-                    FileList.reqFileType = -1;
+                    UiRequestGetMediaFileList FileList;
+                    FileList.requestedFileType = -1;
                     if (playlist_state.find_type == 1) {
-                        FileList.timeInfo.year = 2024;
-                        FileList.timeInfo.month = 0;
-                        FileList.timeInfo.day = 0;
-                        FileList.timeInfo.hour = -1;
-                        FileList.timeInfo.minute = -1;
-                        FileList.timeInfo.second = -1;
+                        FileList.year = 2024;
+                        FileList.month = 0;
+                        FileList.day = 0;
+                        FileList.hour = -1;
+                        FileList.minute = -1;
+                        FileList.second = -1;
                         if (findDateTime.year == 2024) {
                         } else if (findDateTime.month == 0) {
-                            FileList.timeInfo.year = findDateTime.year;
+                            FileList.year = findDateTime.year;
                         } else if (findDateTime.day == 0) {
-                            FileList.timeInfo.year = findDateTime.year;
-                            FileList.timeInfo.month = findDateTime.month;
+                            FileList.year = findDateTime.year;
+                            FileList.month = findDateTime.month;
                         } else if (findDateTime.hour == -1) {
-                            FileList.timeInfo.year = findDateTime.year;
-                            FileList.timeInfo.month = findDateTime.month;
-                            FileList.timeInfo.day = findDateTime.day;
+                            FileList.year = findDateTime.year;
+                            FileList.month = findDateTime.month;
+                            FileList.day = findDateTime.day;
                         } else if (findDateTime.minute == -1) {
-                            FileList.timeInfo.year = findDateTime.year;
-                            FileList.timeInfo.month = findDateTime.month;
-                            FileList.timeInfo.day = findDateTime.day;
-                            FileList.timeInfo.hour = findDateTime.hour;
+                            FileList.year = findDateTime.year;
+                            FileList.month = findDateTime.month;
+                            FileList.day = findDateTime.day;
+                            FileList.hour = findDateTime.hour;
                         } else {
-                            FileList.timeInfo.year = findDateTime.year;
-                            FileList.timeInfo.month = findDateTime.month;
-                            FileList.timeInfo.day = findDateTime.day;
-                            FileList.timeInfo.hour = findDateTime.hour;
-                            FileList.timeInfo.minute = findDateTime.minute;
+                            FileList.year = findDateTime.year;
+                            FileList.month = findDateTime.month;
+                            FileList.day = findDateTime.day;
+                            FileList.hour = findDateTime.hour;
+                            FileList.minute = findDateTime.minute;
                         }
                     } else if (playlist_state.find_type == 2) {
-                        FileList.timeInfo.year = 2024;
-                        FileList.timeInfo.month = 0;
-                        FileList.timeInfo.day = 0;
-                        FileList.timeInfo.hour = -1;
-                        FileList.timeInfo.minute = -1;
-                        FileList.timeInfo.second = -1;
+                        FileList.year = 2024;
+                        FileList.month = 0;
+                        FileList.day = 0;
+                        FileList.hour = -1;
+                        FileList.minute = -1;
+                        FileList.second = -1;
                     }
-                    FileList.fileNo = playlist_state.current_page_index * UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
-                    //LV_LOG_USER("fileNo %d", FileList.fileNo);
-                    FileList.fileNum = 10;
-                    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+                    FileList.startIndex = playlist_state.current_page_index * media_page_rows();
+                    //LV_LOG_USER("fileNo %d", FileList.startIndex);
+                    FileList.requestCount = (ROE_U8)media_page_rows();
+                    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
                     cur_focus_index = FOCUS_NEXT;
                 }
                 break;
@@ -604,51 +671,87 @@ ui_event_play_or_del(lv_event_t* e) {
                 playlist_state.current_index = (playlist_state.current_index + 1) % playlist_state.current_items;
                 lv_group_focus_obj(ui_PlayList[playlist_state.current_index]);
                 break;
-            case LV_KEY_ENTER:
+            case LV_KEY_ENTER: {
+                /* current_index 是 ui_PlayList[] 的下标，数据条目从 9 开始。
+                 * 文件名取自填充时保存的副本，不再从 label 文本回读
+                 * （caption 在缩略图里会被 CLIP 裁断，回读会删错文件）。 */
+                const uint32_t item_index = playlist_state.current_index - 9;
+                const char* file = playlist_item_file(item_index);
+                if (file == NULL || file[0] == '\0') {
+                    break;
+                }
+
                 if (playlist_state.current_item_mode == PLAY_MODE) {
-                    char tempBuff[256];
-                    sprintf(tempBuff, "%s",
-                            lv_label_get_text(
-                                ui_comp_get_child(ui_PlayList[playlist_state.current_index], UI_COMP_LISTITEM_1)));
-                    //LV_LOG_USER("play %s", tempBuff);
-                    SendMsg4UiMediaFilePlayReq(sendMsgQueId, (ROE_S8*)tempBuff);
+                    UiIpcSendPlayMediaFileRequest(global_parameters.send_msg_queue_id, (ROE_S8*)file);
                 } else {
-                    char tempBuff[256];
-                    sprintf(tempBuff, "%s",
-                            lv_label_get_text(
-                                ui_comp_get_child(ui_PlayList[playlist_state.current_index], UI_COMP_LISTITEM_1)));
-                    SendMsg4UiMediaFileDelReq(sendMsgQueId, (ROE_S8*)tempBuff);
-                    //LV_LOG_USER("del %s", tempBuff);
+                    UiIpcSendDeleteMediaFileRequest(global_parameters.send_msg_queue_id, (ROE_S8*)file);
                     cur_focus_index = FOCUS_DEL;
                 }
                 break;
+            }
             default: break;
         }
     }
 }
 
 void
-play_list_display(ResponseGainMeidaFileList_st* fileInfo, ResponseFileInfo_st* fileList) {
+play_list_display(const UiResponseGetMediaFileList* fileInfo, const UiMediaFileInfo* const* fileList) {
 
-    if (fileInfo->currentFileNum > UI_MAX_MEDIA_FILE_NUM_ONE_PAGE) {
+    const uint32_t rows = media_page_rows();
+    if (fileInfo->fileCount > rows) {
         return;
     }
 
-    // LV_LOG_USER("playlist_state.current_play_list:%d", playlist_state.current_play_list);
-
+    /* 清掉上一页条目：先删控件树，再释放解码缓冲与包装结构，
+     * 避免控件在销毁过程中还引用已经释放的图像数据。 */
     if (playlist_state.current_play_list > 0) {
-        for (int i = 9; i < (int)playlist_state.current_play_list + 9; i++) {
-            lv_obj_delete(ui_PlayList[i]);
-            ui_PlayList[i] = NULL;
+        for (uint32_t i = 0; i < playlist_state.current_play_list; i++) {
+            if (ui_PlayList[9 + i] != NULL) {
+                lv_obj_delete(ui_PlayList[9 + i]);
+                ui_PlayList[9 + i] = NULL;
+            }
+            if (playlist_thumbs[i] != NULL) {
+                ui_thumb_free(playlist_thumbs[i]);
+                playlist_thumbs[i] = NULL;
+            }
         }
         playlist_state.current_play_list = 0;
     }
 
-    for (int i = 9; i < fileInfo->currentFileNum + 9; i++) {
-        char buf[256] = {0};
+    for (uint32_t k = 0; k < fileInfo->fileCount; k++) {
+        const int i = (int)k + 9;
+        const UiMediaFileInfo* info = fileList[k];
+        const char* name = (const char*)info->name;
+
+        /* 保存完整文件名：缩略图的 caption 会被裁断，不能回读。 */
+        snprintf(playlist_files[k], sizeof(playlist_files[k]), "%s", (name != NULL) ? name : "");
+
+        uint32_t hours = info->duration / 3600;
+        uint32_t mins = (info->duration % 3600) / 60;
+        uint32_t secs = info->duration % 60;
+
+        if (playlist_is_thumb_view()) {
+            /* 时长文本：0 时长（照片）不显示角标。 */
+            char dur[16];
+            if (info->duration > 0) {
+                snprintf(dur, sizeof(dur), "%02d:%02d:%02d", hours, mins, secs);
+            } else {
+                dur[0] = '\0';
+            }
+
+            ui_thumb_t* thumb = ui_thumb_create(ui_List_Container);
+            if (thumb == NULL) {
+                break;
+            }
+            ui_thumb_set(thumb, play_thumb_path, playlist_files[k], dur);
+            playlist_thumbs[k] = thumb;
+            ui_PlayList[i] = thumb->root;
+            continue;
+        }
+
         ui_PlayList[i] = ui_listItem_create(ui_List_Container);
-        lv_label_set_text(ui_comp_get_child(ui_PlayList[i], UI_COMP_LISTITEM_1), (const char*)fileList[i - 9].fileName);
-        int64_t bytes = fileList[i - 9].fileSize;
+        lv_label_set_text(ui_comp_get_child(ui_PlayList[i], UI_COMP_LISTITEM_1), playlist_files[k]);
+        int64_t bytes = info->size;
         const char* units[] = {"B", "KB", "MB", "GB", "TB", "PB", "EB"};
         int uint_index = 0;
         double value = (double)bytes;
@@ -658,21 +761,21 @@ play_list_display(ResponseGainMeidaFileList_st* fileInfo, ResponseFileInfo_st* f
         }
         lv_label_set_text_fmt(ui_comp_get_child(ui_PlayList[i], UI_COMP_LISTITEM_2), "%.2f%s", value,
                               units[uint_index]);
-        uint32_t hours = fileList[i - 9].fileDuration / 3600;
-        uint32_t mins = (fileList[i - 9].fileDuration % 3600) / 60;
-        uint32_t secs = fileList[i - 9].fileDuration % 60;
         lv_label_set_text_fmt(ui_comp_get_child(ui_PlayList[i], UI_COMP_LISTITEM_3), "%02d:%02d:%02d", hours, mins,
                               secs);
-        time_t fileTime = fileList[i - 9].fileCreateTime;
+        time_t fileTime = info->createTime;
         struct tm* pTmInfo = localtime(&fileTime);
-        strftime(buf, 256, "%Y-%m-%d %H:%M:%S", pTmInfo);
+        char buf[64] = {0};
+        if (pTmInfo != NULL) {
+            strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", pTmInfo);
+        }
         lv_label_set_text_fmt(ui_comp_get_child(ui_PlayList[i], UI_COMP_LISTITEM_4), "%s", buf);
     }
-    playlist_state.total_page_index = fileInfo->totalFileSize;
-    if (playlist_state.total_page_index % UI_MAX_MEDIA_FILE_NUM_ONE_PAGE == 0) {
-        playlist_state.total_page_index /= UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
+    playlist_state.total_page_index = fileInfo->totalCount;
+    if (playlist_state.total_page_index % rows == 0) {
+        playlist_state.total_page_index /= rows;
     } else {
-        playlist_state.total_page_index /= UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
+        playlist_state.total_page_index /= rows;
         playlist_state.total_page_index += 1;
     }
 
@@ -681,17 +784,17 @@ play_list_display(ResponseGainMeidaFileList_st* fileInfo, ResponseFileInfo_st* f
     } else if (playlist_state.req_type == 3) {
         playlist_state.current_page_index++;
     }
-    if (fileInfo->currentFileNum == 0) {
+    if (fileInfo->fileCount == 0) {
         playlist_state.current_page_index = 0;
     }
 
     lv_label_set_text_fmt(ui_comp_get_child(ui_BTN7, UI_COMP_BTN_BTNL), "%d/%d", playlist_state.current_page_index,
                           playlist_state.total_page_index);
-    ui_PlayList[fileInfo->currentFileNum + 9] = ui_BTN4;
-    ui_PlayList[fileInfo->currentFileNum + 9 + 1] = ui_BTN5;
-    ui_PlayList[fileInfo->currentFileNum + 9 + 2] = ui_BTN6;
+    ui_PlayList[fileInfo->fileCount + 9] = ui_BTN4;
+    ui_PlayList[fileInfo->fileCount + 9 + 1] = ui_BTN5;
+    ui_PlayList[fileInfo->fileCount + 9 + 2] = ui_BTN6;
 
-    playlist_state.current_play_list = fileInfo->currentFileNum;
+    playlist_state.current_play_list = fileInfo->fileCount;
     playlist_state.current_items = 9 + playlist_state.current_play_list + 3;
     playlist_state.current_index = 0;
     lv_group_remove_all_objs(keypad_group);
@@ -710,11 +813,11 @@ play_list_display(ResponseGainMeidaFileList_st* fileInfo, ResponseFileInfo_st* f
         playlist_state.current_index = 6;
         lv_group_focus_obj(ui_PlayList[6]);
     } else if (cur_focus_index == FOCUS_PREV) {
-        playlist_state.current_index = fileInfo->currentFileNum + 9 + 1;
-        lv_group_focus_obj(ui_PlayList[fileInfo->currentFileNum + 9 + 1]);
+        playlist_state.current_index = fileInfo->fileCount + 9 + 1;
+        lv_group_focus_obj(ui_PlayList[fileInfo->fileCount + 9 + 1]);
     } else if (cur_focus_index == FOCUS_NEXT) {
-        playlist_state.current_index = fileInfo->currentFileNum + 9 + 2;
-        lv_group_focus_obj(ui_PlayList[fileInfo->currentFileNum + 9 + 2]);
+        playlist_state.current_index = fileInfo->fileCount + 9 + 2;
+        lv_group_focus_obj(ui_PlayList[fileInfo->fileCount + 9 + 2]);
     } else if (cur_focus_index == FOCUS_DEL) {
         playlist_state.current_index = 9;
         lv_group_focus_obj(ui_PlayList[9]);
@@ -726,20 +829,20 @@ un_play_list_display(void) {}
 
 void
 ui_MenuContent_10(void) {
-    RequestFileList_st FileList;
-    FileList.reqFileType = -1;
-    FileList.timeInfo.year = 2024;
-    FileList.timeInfo.month = 0;
-    FileList.timeInfo.day = 0;
-    FileList.timeInfo.hour = -1;
-    FileList.timeInfo.minute = -1;
-    FileList.timeInfo.second = -1;
-    FileList.fileNo = 0;
-    FileList.fileNum = 10;
+    UiRequestGetMediaFileList FileList;
+    FileList.requestedFileType = -1;
+    FileList.year = 2024;
+    FileList.month = 0;
+    FileList.day = 0;
+    FileList.hour = -1;
+    FileList.minute = -1;
+    FileList.second = -1;
+    FileList.startIndex = 0;
+    FileList.requestCount = (ROE_U8)media_page_rows();
     playlist_state.req_type = 1;
     playlist_state.current_page_index = 1;
     playlist_state.find_type = 2;
-    SendMsg4UiGainMediaListReq(sendMsgQueId, &FileList);
+    UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
 
     time_t rawtime;
     struct tm* timeinfo;

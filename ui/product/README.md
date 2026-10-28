@@ -142,6 +142,75 @@ bin/rg26c/rg26cUiAarch64V01c01Glibc.exe -W 960 -H 720 -fb 1280x768
 参考图：`tools/screenshots/rg26c-1024x768-fullscreen.png`（接法一）、
 `tools/screenshots/rg26c-960x720-framed-1280x768.png`（接法二）。
 
+## 6.2 播放列表的两种视图（RG26C）
+
+三个产品现在一致：**默认缩略图**，可用 `--playview` 切回表格。
+
+| 视图 | `--playview` | 每页条数 | 布局 |
+| --- | --- | --- | --- |
+| 缩略图（默认） | `1` | 12 | 4 列 x 3 行网格，图片 + 右下角时长 + 下方文件名 |
+| 表格 | `0` | 10 | 名称 / 大小 / 时长 / 时间 四列 |
+
+```bash
+# 默认就是缩略图
+bin/rg26c/rg26cUiAarch64V01c01Glibc.exe -f /mnt/data/app/assets/fonts/
+# 切回表格
+bin/rg26c/rg26cUiAarch64V01c01Glibc.exe --playview 0
+```
+
+每页条数在运行期由 `media_page_rows()` 决定（`business/app/ui_playlist.c`），
+请求主控时的 `fileNum` 与分页运算都走它，所以两种视图共用同一套翻页逻辑。
+接收缓冲与 `ui_PlayList[]` 容量按较大值 `UI_MAX_MEDIA_FILE_NUM_PER_PAGE`（12）分配。
+
+### 6.2.1 版面：两画布接法用同一套缩略图尺寸
+
+RG26C 没有 ZK1756/BS7535 顶部那条「N Storage Files.」，所以整个纵向版面
+比它们上提了 36px，把高度让给缩略图网格：
+
+| 元素 | 位置 | 常量（`business/app/ui_playlist.h`） |
+| --- | --- | --- |
+| 筛选栏 + 播放/删除模式按钮 | y = 16 | `UI_PLAYLIST_FILTER_Y` |
+| 列表 / 网格容器 | y = 68 | `UI_PLAYLIST_GRID_Y` |
+| 分页栏 | 距底 16 | `UI_PLAYLIST_PAGER_BOTTOM` / `_H` |
+
+**关键约束：卡片尺寸是固定的，不随画布变化**（`UI_THUMB_IMG_W/H` =
+204x153，4:3；卡片高 173）。两种接法下算出的可用高度：
+
+| 接法 | 画布高 | 网格可用高 | 3 行 x 173 + 2 x 6 |
+| --- | --- | --- | --- |
+| 1024x768 | 768 | 648 | 531，上下各留 58 |
+| 960x720（fb 1280x768） | 672 | 552 | 531，上下各留 10 |
+
+所以两种接法缩略图完全一样大，只是上下留白不同——网格整体在可用区域内
+**横向按剩余宽度均分、纵向用 `pad_top` 居中**，不靠缩放去填满。
+
+> 改这几个 y 偏移时必须同步改常量，否则网格算出的可用高度会和实际容器对不上。
+
+缩略图来源有两条容易踩的点：
+
+1. **目录**：协议 `MSG_4_NOTIFY_RESOURCE_PATH_INFO` 里第 2 个字符串就是
+   「缩略图文件列表路径」，RG26C 原来是把它当成分划板路径丢掉的。
+   现在存进 `play_thumb_path`（见 `ipc/recv.c:handlePathDataNotify`）。
+   注意这几条字符串是**长度前缀、不带 NUL 结尾**的，必须按长度拷贝。
+2. **文件名**：协议只给目录、不给每条记录的缩略图文件名，所以按
+   「主文件名相同」扫目录匹配（后缀不固定），未命中回退到 `<主干>.jpg`。
+   解码走 TJPGD 整图解码到内存再 COVER 缩放，与另外两个产品同一套做法——
+   LVGL 内置解码器是分块的，无法缩放/裁切。
+
+模拟器验证：
+
+```bash
+# --mock 造一页 12 条假数据，缩略图取 ui/product/rg26c/mock_thumbs/
+bin/rg26c/rg26cUiAarch64V01c01Glibc.exe --mock
+bin/rg26c/rg26cUiAarch64V01c01Glibc.exe --mock -v 0     # 表格视图
+```
+
+`mock_thumbs/` 里的 JPEG 是 160x120（4:3），与 `PRODUCT_THUMB_SRC_W/H` 一致。
+
+参考图：`tools/screenshots/rg26c-playlist-thumbnail-1024x768.png`（缩略图）、
+`tools/screenshots/rg26c-playlist-thumbnail-960x720-framed.png`（缩略图 + 按键边条）、
+`tools/screenshots/rg26c-playlist-table-1024x768.png`（表格）。
+
 ## 7. 迁入时最容易踩的坑
 
 | 现象 | 原因 | 处理 |
@@ -208,3 +277,379 @@ bin/rg26c/rg26cUiAarch64V01c01Glibc.exe -W 960 -H 720 -fb 1280x768
 
 改完执行 `bash tools/warn_report.sh`，正常应输出 `build rc=0` / 告警总数 `0`；
 再加 `bash tools/cross_check.sh zk1756 bs7535` 确认没牵连其它产品。
+
+## 9. RG26C 的 IPC 收敛（进行中）
+
+目标：让 RG26C 和 ZK1756 / BS7535 用同一套 IPC 架构 —— 共享 `ui/ipc` 负责
+协议解析与校验，产品只实现 `ui_ipc_product_port` 回调。
+
+### 9.1 现状
+
+| 层 | ZK1756 / BS7535 | RG26C（目标） |
+| --- | --- | --- |
+| 发送 | 直接调 `UiIpcSendXxx()` | **已完成**：`requests.c` 已删除，调用点直接调共享 API |
+| 报文枚举 | 共享 `protocol.h` | **已完成**：产品侧不再有枚举副本 |
+| 接收分发 | 共享 `dispatch/` + 产品端口 | **已完成**：`recv.c` 与 `interop.c` 已删除，77 条全部走共享分发 |
+| 协议结构体 | 共享 `protocol/*.h` | **已完成**：`protocol/` 目录已删除，协议类型引用数为 0 |
+
+过渡期做法：`ipc/interop.c` 的原始报文接管按类型「让位」——
+`rg26c_message_migrated()` 里列出的类型返回 `ROE_FAILURE`，交给共享分发；
+其余仍由 `ipc/recv.c` 处理。每迁一条就从两边各删一处。
+
+### 9.2 模拟器验证手段（`--ipc-selftest`）
+
+模拟器不跑收包线程，所以由 `simulator.c` 手动初始化事件队列、每帧调用
+`ui_ipc_process_pending_events()`，并按真机帧格式注入合成报文：
+
+```
+4 字节 dataLength + data[18 字节报文头 + 载荷]
+```
+
+报文头有两个字段是校验器硬性要求的，构造时别漏：
+
+- `version == UI_IPC_MESSAGE_VERSION`
+- `concreteMsgType == (uint8_t)(msgType - MSG_4_NOTIFY_INIT)`（响应类用 `MSG_4_REQ_RES_INIT`）
+
+漏填会看到 `[IPC][DROP] invalid queued message`，报文被静默丢弃。
+
+### 9.3 三处协议分歧：已按协议文档定案
+
+> **已定案（第 21 轮）**：以《9341平台进程间通信协议.docx》为准（三个产品共用该协议），
+> 结论是 **共享层的定义全部正确，RG26C 原有的协议副本已经过时**：
+>
+> | 报文 | 文档章节 | 文档载荷 | 共享层 | RG26C 旧副本 |
+> | --- | --- | --- | --- | --- |
+> | 设备自检信息 `0x02070002` | §3.7.1.3 | 状态 + 7 项 + `reserved` = 9 字节 | 一致 ✅ | 8 字节（缺 `reserved`）❌ |
+> | 外设实时信息 `0x02070003` | §3.7.1.4 | SD比例 + 外接电源 + 电量 + SD容量(F32) = 7 字节 | 一致 ✅ | 3 字节 ❌ |
+> | 卫星定位数据 `0x02090200` | §3.7.6.1 | 质量 + 卫星数 + 带号 + X(8) + Y(8) + 经度 + 纬度 + 海拔 = 31 字节 | 一致 ✅ | 经纬度在前 ❌ |
+>
+> 同时核对了枚举值：`0x02070000` 区间内 设备能力=0 / 设备状态=1 / 自检=2 / 实时=3 / 电量=4，
+> 与文档「通知类型」编号完全一致；`GNSS_DATA = 0x02090200` 与文档偏移量一致。
+>
+> 因此三条报文都已迁移到共享层，产品侧不再保留任何协议副本（见 9.3 之后的收尾记录）。
+
+以下为定案前的原始记录，保留供追溯：
+
+这两处 RG26C 副本与共享层**载荷布局不同**，直接迁移会让报文被校验器丢弃：
+
+| 报文 | RG26C 副本 | 共享层 |
+| --- | --- | --- |
+| `MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO` | `{sdCardLeftVol:U8, isAc:U8, vccLevel:U8}` = 3 字节 | `{sdPercent:U8, externalPower:U8, batteryPercent:U8, sdAvailableGB:F32}` = 7 字节 |
+| `MSG_4_NOTIFY_PERIPHERAL_SELF_TEST_INFO` | `{isShow:U8, testStatus[7]}` = 8 字节 | `{selfCheckState:U8, selfItem[7], reserved:U8}` = 9 字节 |
+
+需要拿主控实际报文核对后再决定改哪一边。同理，这两条在迁完之前不能从
+`recv.c` 删掉。
+
+另有一处**非布局**差异（数值层面）：`MSG_4_REQ_RES_GET_PERIPHERAL_LOW_LIGHT_MODULE_PARA`
+在 RG26C 副本里是 `0x3080100`，共享层是 `0x3080200`。RG26C 不使用该报文，
+但另两个产品用的是共享值，建议核对协议文档。
+
+### 9.5 共享层通知 handler 多数是空实现
+
+排查 14 条「只更新 `g_app`、不发事件」的通知时发现：其中 **11 条的共享 handler
+根本是空壳** —— 形如
+
+```c
+ROE_S32 UiIpcHandleNotificationPanTiltOperateInfo(ROE_U8 * msgData)
+{
+    return msgData != NULL ? ROE_SUCCESS : ROE_FAILURE;
+}
+```
+
+既不解析也不用。ZK1756 / BS7535 用不到这些实时数据，所以一直没暴露。
+
+给迁入产品补事件时，做法是**只转发、不落 `g_app`**，对老产品零影响：
+
+```c
+ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_OBSERVE_MODE,
+                         (const UiNotificationObserveMode *)msgData);
+```
+
+⚠️ 有个坑：`g_app.video.mode` 是**伪彩索引（0..7）**，`ZK1756` 的菜单可见性
+判断依赖它，不要拿观察模式的 `mainScreenMode` 去覆盖它。
+
+已按这种方式补齐 3 个事件：`OBSERVE_MODE`、`RANGE_COUNTDOWN`、`RESOURCE_PATH`
+（后者在 `UiIpcHandleNotificationResourcePathInfo` 解析完目录后带
+`&g_app.resources` 发出，迁入产品用它设置媒体目录与缩略图目录）。
+
+随后又补齐 7 个：`CALIBRATION_SCORE`、`PANTILT_OPERATE`、`PANTILT_H_RUNNING`、
+`PANTILT_V_RUNNING`、`MAIN_DISPLAY_STATUS`、`BATTERY_INFO`、`DEVICE_INIT_CONFIG`
+（最后一个保留原有的语言解析，只在末尾追加 emit）。
+
+### 9.6 第三处协议分歧：GNSS 数据
+
+`MSG_4_NOTIFY_GNSS_DATA` 两边**总长都是 31 字节**，但字段顺序不同：
+
+```
+RG26C 副本 : valid, satNum, longitude, latitude, altitude, gaussZone, gaussX, gaussY
+共享层     : valid, satNum, gaussZone, gaussX, gaussY, longitude, latitude, altitude
+```
+
+同长度、不同序 —— 必有一边与主控实际报文不符。ZK1756 / BS7535 一直用共享层的
+解析，如果共享层是错的，它们的定位显示应该是乱的。需核对协议文档后再决定改哪边；
+在此之前 `GNSS_DATA` 不能迁。
+
+### 9.7 「纯空转」handler 直接删掉，不必迁适配器
+
+`recv.c` 里有一大批报文 handler 只做「强转 + return」——既不调 setter 也不写全局，
+纯粹是把报文接过来再丢掉。这类不需要写适配器，直接从 `recv.c` 删掉、把类型
+加进 `rg26c_message_migrated()` 让共享层处理即可。
+
+判据（`tools/analyze_remaining.py`）：去掉注释与日志后，函数体里
+既没有 `set_*` / `ui_*` 调用，也没有任何全局赋值。
+
+按这个判据一次删掉 36 条，`recv.c` 从 598 行降到 268 行。
+⚠️ 判据要盯住「非 set_ 的副作用」——例如媒体列表响应的 handler 调的是
+`play_list_display()` 而不是 `set_*`，第一版判据把它误判成空转，必须排除。
+
+**教训（真实踩过）**：第二版判据用 `/\*.*?\*/` 正则去块注释，遇到文件里的大段
+块注释会吞掉后面的代码，把 `handlePseudcolorModeAdjustResponse` 误判成空转删掉了
+（它实际调用 `set_PseudcolorModeAdjust`，负责「切换伪彩成功后更新菜单项文字，
+失败则回滚索引」）。复核时用 `git show HEAD:ui/product/rg26c/ipc/recv.c`
+重新提取原始函数体逐个人工核对，36 个里只有这 1 个误删，已按 RESET/FORMAT
+同一模式补回产品事件 `PSEUDOCOLOR_RESULT` 并端到端验证。
+
+结论：**批量删除前必须用 git 原始版本复核**，静态判据不可全信。
+
+### 9.8 媒体响应走 `media_response_port`（与 ZK1756 同一套机制）
+
+播放列表的四条响应（列表 / 删除 / 播放 / 停止）不再由产品自行解析，而是由共享层
+`s/response_media_handler.c` 完成「报文校验 + 变长条目指针步进」后，通过
+`ui_ipc_media_response_register()` 注册的四个回调交给产品：
+
+```c
+static const ui_ipc_media_response_ops_t rg26c_media_ops = {
+    .on_file_list = rg26c_media_on_file_list,   /* -> play_list_display() */
+    .on_delete    = rg26c_media_on_delete,      /* -> set_del_ok()        */
+    .on_play      = rg26c_media_on_play,        /* -> set_play_ok()       */
+    .on_stop      = rg26c_media_on_stop,        /* -> set_exit_play_ok()  */
+};
+```
+
+因此 `play_list_display()` 的参数也改成了共享结构体：
+
+```c
+void play_list_display(const UiResponseGetMediaFileList* fileInfo,
+                       const UiMediaFileInfo* const* fileList);
+```
+
+注意共享端给的是**条目指针数组**（`UiMediaFileInfo **`），不是连续定长数组；
+条目本身是柔性数组（`name[]`），步进由共享层负责。
+
+### 9.9 一个已经排除的宏冲突隐患
+
+RG26C 的 `ipcMsgQue4UiTypeCommon.h` 曾在 include 共享 `protocol.h` **之前**
+定义 `UI_MAX_MEDIA_FILE_NUM_ONE_PAGE 10`，而共享头把它定义成 `12`（报文单页容量）。
+同名宏的最终取值取决于 include 顺序，实测 GCC 没有报重定义（更隐蔽）。
+
+已改成不重名：表格页容量叫 `UI_MEDIA_PAGE_ROWS_TABLE`（10），
+共享的 `UI_MAX_MEDIA_FILE_NUM_ONE_PAGE`（12）只表示报文容量。
+
+### 9.11 请求侧也在收敛：调用点直接建共享结构
+
+协议副本的引用已经从 254 处降到 32 处。做法是「调用点直接构造共享请求结构并调共享 API」，
+不再经过产品自己的 `SendMsg4Ui*` 封装。例如菜单里的云台控制：
+
+```c
+/* 之前 */
+RequestHolderRunStatus_st requestHolderRunStatus;
+requestHolderRunStatus.dir = 1;
+requestHolderRunStatus.type = 1;
+SendMsg4UiHolderRunStatusReq(sendMsgQueId, &requestHolderRunStatus);
+
+/* 现在 */
+UiRequestPanTiltMoveControl requestHolderRunStatus;
+requestHolderRunStatus.direction = 1;
+requestHolderRunStatus.ctrlType = 1;
+UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &requestHolderRunStatus);
+```
+
+字段对照：
+
+| 私有结构 | 共享结构 | 字段变化 |
+| --- | --- | --- |
+| `RequestHolderRunStatus_st` | `UiRequestPanTiltMoveControl` | `dir`→`direction`, `type`→`ctrlType` |
+| `RequestHolderRunSpeed_st` | `UiRequestPanTiltSpeedControl` | `dir`→`direction`, `speed`→`ctrlType` |
+| `RequestThreshold_st` | `UiRequestInfraredSetBadPixelThreshold` | 同名 |
+| `RequestType_st`（坏点） | `UiRequestInfraredBadPixelOperate` | `type`→`opType` |
+| `RequestType_st`（语言） | `UiRequestSaveLanguageConfig` | `type`→`langType` |
+| `RequestFileList_st` | `UiRequestGetMediaFileList` | `timeInfo.*` 展平、`fileNo`→`startIndex`、`fileNum`→`requestCount`、`reqFileType`→`requestedFileType` |
+| `TimeInfo_st` | `UiRequestSetSystemTime` | 同名 |
+| `RequestCompassStartCali_st` | `UiRequestStartCompassCalibration` | 同名（但私有结构多一个报文头） |
+
+⚠️ 两处 `RequestType_st` 用的是**同一个私有类型却对应两条不同报文**（坏点操作 / 保存语言），
+替换时必须按行号范围区分，不能按类型名批量替换。
+
+### 9.12 迁移后的两项自动自查
+
+批量删除 / 大批量让位之后，光「编译通过 + 界面正常」不足以保证没有静默死路。
+两个脚本专门查这类问题：
+
+| 脚本 | 查什么 | 期望输出 |
+| --- | --- | --- |
+| `tools/check_dispatch_coverage.py` | `rg26c_message_migrated()` 里每个类型，共享层是否真有 handler 表项（越界/NULL 都会静默丢包） | `区间表覆盖不到: 0` / `无法分发: 0` |
+| `tools/check_events.py` | 适配器里的每个 `case`，共享层是否真的会 `emit`（加了分支忘了 emit = 永不触发） | 死分支 `无` |
+
+编写这两个脚本时踩过的坑：`protocol.h` 的枚举是隐式递增的，必须按顺序求值；
+`OFFSET`/`BUTT` 是枚举成员而不是宏；响应侧的 handler 表是 `g_*` 前缀（通知侧是 `f_*`）。
+
+当前状态：72 个让位类型全部可分发，适配器 30 个分支全部有对应 emit。
+
+### 9.14 分划板那条其实是死数据
+
+`MSG_4_NOTIFY_RETICLE_OVERALL_INFO` 一度被列为「需要单独设计」，因为 RG26C 的
+handler 会解析定长条目 + 每条一个长度前缀文件名，看起来是个真实功能。
+
+实际查 `reticle[]` 的全部使用后：
+
+```
+msgNotify.c:24   extern ReticleInfo_st reticle[UI_RETICLE_NUM];   // 只有声明
+recv.c:16        ReticleInfo_st reticle[UI_RETICLE_NUM];          // 定义
+recv.c:51/53     memcpy + 赋值 filename                            // 只写
+```
+
+**只有写、没有读**。写进去的坐标和文件名从头到尾没被任何界面消费。
+于是这条可以直接让位给共享层，不需要任何设计，`recv.c` 再减 6 处引用。
+
+教训：判断一条报文「要不要特殊处理」之前，先确认它写入的数据**有没有读者**，
+否则容易把死数据当成复杂需求。
+
+### 9.15 `ipc/requests.c` 已删除
+
+39 个 `SendMsg4Ui*` 封装、80 处调用点全部折叠成「调用点直接调共享 API」，
+`ipc/requests.c` 与 `ipc/rg26c_requests.h` 已删除。做法按封装的三种形态：
+
+| 形态 | 折叠后 |
+| --- | --- |
+| 包结构体 | `UiIpcSendYyyRequest(Q, &(UiRequestZzz){.f = 实参})` |
+| 直接透传 | `UiIpcSendYyyRequest(Q, 实参)` |
+| 无参数 | `UiIpcSendYyyRequest(Q)` |
+
+用**复合字面量**而不是「先声明局部变量再传 &」是有原因的：很多调用点位于
+`case` 标签之后，C 不允许在标签后直接声明变量，而复合字面量是表达式，任何语句位置都合法。
+
+折叠脚本 `tools/fold_requests.py` 会先从封装体里反推「字段 ← 形参」的对应关系，
+只处理 1:1 直传（允许一层强制转换）的封装，其余列出来人工处理；本次 39 个全部满足。
+
+删除文件后要同步三处，否则会编译失败或留下陈旧产物：
+1. `ui/product/rg26c/sources.cmake` 里删掉对应条目；
+2. 依赖它间接拿到枚举的文件（如 `ipc/interop.c`）要显式 `#include "ui/ipc/protocol/protocol.h"`；
+3. WSL 镜像不会自动删除文件，要手动 `rm` 掉，`tools/diff_rg26c.sh` 的 `FILES` 清单也要同步。
+
+### 9.16 三条未知报文的现场诊断
+
+三处协议分歧无法从代码判断（两边的协议副本都是各自产品验证过的）。为此在
+`ipc/interop.c` 里加了探针：真机收到这 3 条时打印载荷原始字节。
+
+```
+[RG26C-PROBE] GNSS_DATA payloadLen=31 payload=01 0C 03 00 00 00 00 0C 24 FE 40 ...
+```
+
+- **GNSS_DATA**（31 字节，两边同长不同序）→ 探针能打出来，因为校验层放行；
+- **SELF_TEST / PERIPHERAL_REAL_TIME**（长度不符）→ 校验层会先拒收，
+  这时看的是共享层的 `[IPC][DROP] invalid queued message type:... receivedBytes:...`，
+  `receivedBytes - 4 - 18` 就是载荷长度。
+
+拿到原始字节后用 `tools/decode_probe.py` 解码，它会把同一串字节按**两种解释**
+分别展开，并用「经纬度是否在合理区间」这类检查告诉你哪边更可能正确：
+
+```bash
+python3 tools/decode_probe.py GNSS_DATA "01 0C 03 00 00 ..."
+python3 tools/decode_probe.py SELF_TEST "01 02 02 00 00 00 00 00"
+python3 tools/decode_probe.py PERIPHERAL_REAL_TIME "37 01 03"
+```
+
+实测（模拟器按共享层顺序发出的一组 GNSS 数据）：
+
+```
+[共享层顺序]   lon=116.3975  lat=39.9087  alt=45.5      -> 4/4 项合理
+[RG26C 顺序]   lon=4.2e-45   lat=-5.4e+37  alt=9.0e-44  -> 2/4 项合理
+结论倾向：共享层顺序正确
+```
+
+其中 2/4 是 `valid` 和 `satNum` —— 两种解释共用这两个字段，所以「合理项数」
+天然从 2 起算，不是误判。
+
+`tools/test_decode.sh` 是解码器的自测脚本（5 组样例，覆盖三种报文和各自的两种形态）。
+
+### 9.17 协议副本缩到只剩两条报文
+
+`protocol/` 下原有 4 个副本头（133 个类型）：
+
+| 文件 | 处理 |
+| --- | --- |
+| `ipcMsgQue4UiTypeRequest.h` | **已删除**（迁移完请求类型后已无人 include） |
+| `ipcMsgQue4UiTypeResponse.h` | **已删除**（3 个响应类型全部迁到共享层，4 处 include 清空） |
+| `ipcMsgQue4UiTypeCommon.h` | 保留（报文头 `MsgQueHeader4Ui_st` 等基础类型） |
+| `ipcMsgQue4UiTypeNotify.h` | 保留（最后 3 条待确认协议的报文类型） |
+
+现在副本提供 46 个类型，业务只引用 17 处，全部来自那 3 条报文。
+
+顺带修了一处「放错位置」：`UI_MEDIA_PAGE_ROWS_TABLE`、`UI_MAX_MEDIA_FILE_NUM_THUMB_PAGE`、
+`UI_MEDIA_THUMB_COLUMNS` 等 5 个**界面版面宏**原先定义在协议副本里。
+删掉 Response 头后 `ui_playlist_thumb.c` 拿不到它们，正好把它们搬到 `ui_playlist.h`——
+协议副本只该描述报文，版面参数跟着界面走。
+
+### 9.18 上机验收清单
+
+收敛过程改动面很大（发送侧封装全删、接收侧 77→3 条、共享层新增 16 个事件），
+真机上建议按下面顺序过一遍。每项都给了「怎么触发」和「应该看到什么」。
+
+**基础**
+
+- [ ] 开机进主界面，不崩溃、状态栏完整（时间 / 模式图标 / 变倍 / 电量 / 存储 / 状态图标）
+- [ ] 三轴角度随设备转动实时更新（`R/P/Y`），数值单位与方向正确
+- [ ] 菜单能展开 7 个图标，上下翻页正常，焦点高亮跟随
+
+**收发链路（对应本次改动最大的部分）**
+
+- [ ] 变倍 +/-：状态栏 `X` 值变化（走 `VIDEO_ZOOM` 事件）
+- [ ] 拍照：出现拍照图标（`CAPTURE_STATUS`）
+- [ ] 录像：计时走动 + 红点（`RECORD_STATUS`）
+- [ ] 测距开关与倒计时：出现倒计时牌（`RANGE_COUNTDOWN`）
+- [ ] 测距结果：目标距离与坐标显示（`RANGE_DATA`，本次从嵌套结构改成读扁平字段）
+- [ ] 罗盘校准：进入校准后能看到得分/采样点数（`CALIBRATION_SCORE`）
+- [ ] 系统设置里改语言 → 重启后语言保持（`DEVICE_INIT_CONFIG`）
+- [ ] 系统设置里恢复出厂 / 格式化 → 有成功或失败提示（`RESET_RESULT` / `FORMAT_RESULT`）
+- [ ] WiFi 开关 → 有反馈（`WIFI_SWITCH_RESULT`）
+- [ ] 伪彩切换 → **成功时菜单项文字更新，失败时回滚原选项**（`PSEUDOCOLOR_RESULT`）
+- [ ] 云台上下左右微调：按键图标有按下/抬起反馈（`PANTILT_OPERATE`）
+- [ ] OLED 状态图标随主显示开关变化（`MAIN_DISPLAY_STATUS`）
+- [ ] 外接电池电量图标（`BATTERY_INFO`）
+
+**播放列表（改动最大的一块）**
+
+- [ ] 进入播放列表：12 张缩略图按 4×3 排布，居中
+- [ ] 切到表格视图：**正好 10 行**（不是 12）
+- [ ] 翻页 / 返回 / 上一页 / 下一页都正常
+- [ ] 删除一个文件后有提示，列表刷新
+- [ ] 播放一个文件能进入播放页，退出正常
+- [ ] 两种画布（1024×768 与 960×720）下缩略图尺寸一致、整体居中
+
+**回归（另两个产品）**
+
+- [ ] ZK1756、BS7535 各自功能正常（本次给共享层加了 16 个事件、改了 9 个共享文件，
+      它们不处理新事件、默认分支忽略，但需要实测确认没有副作用）
+
+### 9.19 剩余步骤
+
+`recv.c` 现在只剩 3 条，全部卡在「需要先确认协议」上：
+
+| 报文 | 卡点 |
+| --- | --- |
+| `NOTIFY_PERIPHERAL_SELF_TEST_INFO` | 载荷 8 vs 9 字节（见 9.3）；自检面板是真实功能 |
+| `NOTIFY_PERIPHERAL_REAL_TIME_INFO` | 载荷 3 vs 7 字节（见 9.3）；电量/SD 指示是真实功能 |
+| `NOTIFY_GNSS_DATA` | 字段顺序不同（见 9.6）；定位显示是真实功能 |
+
+`NOTIFY_RETICLE_OVERALL_INFO` 已解决：查下来 `reticle[]` 只有 `extern` 声明，
+**从没人读**，解析完就丢，属于死数据，直接让位给共享层即可（见 9.14）。
+
+确认协议后，这 4 条按前文同样的两步走（改 setter 签名 + 补共享事件）即可，
+然后 `recv.c` 与 `interop.c` 可整体删除。
+
+其余待办：
+
+1. 删 `protocol/ipcMsgQue4UiType*.h` 副本（业务代码约 80 处引用）。
+2. 折叠 236 处 `SendMsg4Ui*` 调用点，最后删 `requests.c`。
+   —— 目前 `requests.c` 已不含任何协议常量，只是「产品习惯参数 → 共享结构体」的
+   一层薄适配；是否值得为此改 236 处调用点，需要权衡。

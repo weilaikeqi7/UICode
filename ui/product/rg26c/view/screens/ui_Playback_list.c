@@ -73,7 +73,9 @@ ui_Playback_list_screen_init(void) {
     lv_obj_set_width(ui_UPLIST, LV_SIZE_CONTENT);  /// 1
     lv_obj_set_height(ui_UPLIST, LV_SIZE_CONTENT); /// 1
     lv_obj_set_x(ui_UPLIST, 16);
-    lv_obj_set_y(ui_UPLIST, 52);
+    /* RG26C 没有 ZK1756/BS7535 那条「N Storage Files.」，所以筛选栏从原来的
+     * y=52 上提到 16，把省下的 36px 让给缩略图网格，两种画布下卡片才能同尺寸。 */
+    lv_obj_set_y(ui_UPLIST, UI_PLAYLIST_FILTER_Y);
     lv_obj_set_flex_flow(ui_UPLIST, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(ui_UPLIST, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
     lv_obj_set_scrollable(ui_UPLIST, false); /// Flags
@@ -212,7 +214,7 @@ ui_Playback_list_screen_init(void) {
     lv_obj_set_height(ui_BTN2, 36);
     lv_obj_set_align(ui_BTN2, LV_ALIGN_TOP_RIGHT);
     lv_obj_set_x(ui_BTN2, -194);
-    lv_obj_set_y(ui_BTN2, 52);
+    lv_obj_set_y(ui_BTN2, UI_PLAYLIST_FILTER_Y);
 
     lv_label_set_text(ui_comp_get_child(ui_BTN2, UI_COMP_BTN_BTNL), _("播放模式"));
 
@@ -221,14 +223,14 @@ ui_Playback_list_screen_init(void) {
     lv_obj_set_height(ui_BTN3, 36);
     lv_obj_set_align(ui_BTN3, LV_ALIGN_TOP_RIGHT);
     lv_obj_set_x(ui_BTN3, -14);
-    lv_obj_set_y(ui_BTN3, 52);
+    lv_obj_set_y(ui_BTN3, UI_PLAYLIST_FILTER_Y);
 
     lv_label_set_text(ui_comp_get_child(ui_BTN3, UI_COMP_BTN_BTNL), _("删除模式"));
 
     ui_List_Container = lv_obj_create(ui_Playback_list);
     lv_obj_set_width(ui_List_Container, 928);
     lv_obj_set_align(ui_List_Container, LV_ALIGN_TOP_MID);
-    lv_obj_set_y(ui_List_Container, 104);
+    lv_obj_set_y(ui_List_Container, UI_PLAYLIST_GRID_Y);
     lv_obj_set_height(ui_List_Container, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(ui_List_Container, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(ui_List_Container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
@@ -307,7 +309,7 @@ ui_Playback_list_screen_init(void) {
     lv_obj_set_width(ui_DOWNLIST, LV_SIZE_CONTENT);  /// 1
     lv_obj_set_height(ui_DOWNLIST, LV_SIZE_CONTENT); /// 1
     lv_obj_set_x(ui_DOWNLIST, -16);
-    lv_obj_set_y(ui_DOWNLIST, -74);
+    lv_obj_set_y(ui_DOWNLIST, -UI_PLAYLIST_PAGER_BOTTOM);
     lv_obj_set_align(ui_DOWNLIST, LV_ALIGN_BOTTOM_RIGHT);
     lv_obj_set_flex_flow(ui_DOWNLIST, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(ui_DOWNLIST, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
@@ -367,10 +369,17 @@ ui_Playback_list_screen_init(void) {
     lv_obj_add_event_cb(ui_BTN4, ui_event_PlayList_back, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_BTN5, ui_event_PlayList_prev, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_BTN6, ui_event_PlayList_next, LV_EVENT_ALL, NULL);
+
+    /* 视图模式在启动时确定：缩略图（默认，4x3 网格）或表格（10 行）。
+     * 这里只调整容器布局与表头显隐，条目本身在 play_list_display() 里创建。 */
+    playlist_view_layout_init();
 }
 
 void
 ui_Playback_list_screen_destroy(void) {
+    /* 先回收缩略图的整图解码缓冲，再删控件树。 */
+    playlist_release_items();
+
     if (ui_Playback_list) {
         lv_obj_del(ui_Playback_list);
     }

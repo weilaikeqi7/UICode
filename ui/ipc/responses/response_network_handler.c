@@ -6,7 +6,10 @@
 
 ROE_S32 UiIpcHandleResponseAdjustWifiSwitch(ROE_U8 * msgData)
 {
-    UI_IPC_RETURN_RESPONSE(msgData, UiResponseAdjustWifiSwitch);
+    if(msgData == NULL) return ui_ipc_response_result(NULL, 0U, __func__);
+    const UiResponseAdjustWifiSwitch * response = (const UiResponseAdjustWifiSwitch *)msgData;
+    ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_WIFI_SWITCH_RESULT, response);
+    return ui_ipc_response_result(response, response->result, __func__);
 }
 
 ROE_S32 UiIpcHandleResponseGetWifiInfo(ROE_U8 * msgData)

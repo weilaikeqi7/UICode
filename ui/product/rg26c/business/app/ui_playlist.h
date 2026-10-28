@@ -6,7 +6,26 @@
 #define UI_PLAYLIST_H
 
 #include "ui.h"
-#include "ipcMsgQue4UiTypeResponse.h"
+#include "ui/ipc/protocol/response_types.h"
+
+/*
+ * 播放列表版面常量（界面布局，与协议无关）。
+ *
+ * 原先定义在 protocol/ipcMsgQue4UiTypeCommon.h 里，属于放错位置：
+ * 协议副本只该描述报文，版面跟着界面走。
+ *
+ * 注意别再定义 UI_MAX_MEDIA_FILE_NUM_ONE_PAGE —— 共享的
+ * ui/ipc/protocol/protocol.h 用这个名字表示「报文单页容量」（12），
+ * 同名会让取值依赖 include 顺序。所以表格页容量叫 UI_MEDIA_PAGE_ROWS_TABLE。
+ */
+#define UI_MEDIA_PAGE_ROWS_TABLE         10
+#define UI_MAX_MEDIA_FILE_NUM_THUMB_PAGE 12
+#define UI_MAX_MEDIA_FILE_NUM_PER_PAGE   12
+
+/* 缩略图网格 4 列 x 3 行。 */
+#define UI_MEDIA_THUMB_COLUMNS 4
+#define UI_MEDIA_THUMB_ROWS    3
+
 
 enum mode { PLAY_MODE, DEL_MODE };
 
@@ -33,8 +52,41 @@ typedef struct {
 
 extern PlayListState playlist_state;
 
+/*
+ * 播放页纵向版面（画布坐标，单位 px）。
+ * ui_Playback_list.c 里各控件的 y 偏移直接引用这几个值，改一处即可整体上移/下移。
+ *
+ *   y=16 起：筛选栏 + 播放/删除模式按钮（RG26C 没有「N Storage Files.」那行，
+ *            所以比其他两个产品上提了 36px，把高度让给缩略图网格）
+ *   y=68 起：列表/网格容器
+ *   底部   ：分页栏贴画布底，只留 16px
+ */
+#define UI_PLAYLIST_FILTER_Y     16
+#define UI_PLAYLIST_GRID_Y       68
+#define UI_PLAYLIST_PAGER_BOTTOM 16
+#define UI_PLAYLIST_PAGER_H      36
+
+/* 当前视图每页条数：缩略图 12（4x3），表格 10。 */
+uint32_t media_page_rows(void);
+
+/* 当前是否为缩略图视图（默认是）。 */
+bool playlist_is_thumb_view(void);
+
+/*
+ * 按视图模式配置播放列表容器，屏幕创建完调用一次。
+ * 缩略图视图会把表头隐藏、容器改成 4x3 网格；表格视图保持屏幕里的默认列布局。
+ */
+void playlist_view_layout_init(void);
+
 void ui_MenuContent_10(void);
-void play_list_display(ResponseGainMeidaFileList_st* fileInfo, ResponseFileInfo_st* fileList);
+
+/* 第 item_index 条（0 基，不含顶部固定控件）的完整文件名；越界返回 NULL。 */
+const char* playlist_item_file(uint32_t item_index);
+
+/* 释放缩略图解码缓冲（屏幕销毁时调用，控件树由父对象负责）。 */
+void playlist_release_items(void);
+void play_list_display(const UiResponseGetMediaFileList* fileInfo,
+                    const UiMediaFileInfo* const* fileList);
 void un_play_list_display(void);
 void ui_event_PlayList_1(lv_event_t* e);
 void ui_event_PlayList_1_5(lv_event_t* e);

@@ -7,8 +7,11 @@
 #include <time.h>
 
 #include "ui_MenuContent.h"
+
+#include "ui/core/types.h"
+#include "ui/ipc/requests/request_sender.h"
 #include "ui.h"
-#include "ipcMsgQue4UiTypeNotify.h"
+#include "ui/ipc/protocol/notification_types.h"
 #include "ui_playlist.h"
 
 //#define IMAGE_COUNT      12
@@ -161,7 +164,7 @@ lv_style_t section_main_line_style_roll;
 lv_style_t section_red_style_roll;
 
 static int current_index = 0;
-extern NotifyPeripherals_st peripheralsStatus;
+extern UiNotificationDeviceAbility peripheralsStatus;
 // 更新图片位置和焦点样式
 void
 update_images_position(void) {
@@ -366,7 +369,7 @@ ui_event_MP1I5(lv_event_t* e) {
 
         switch (key) {
             case LV_KEY_UP:
-                if (peripheralsStatus.gns == 1) {
+                if (peripheralsStatus.gnssCount == 1) {
                     current_index = (current_index - 1 + IMAGE_COUNT) % IMAGE_COUNT;
                 }
                 else {
@@ -643,7 +646,7 @@ ui_event_MP1I14(lv_event_t* e) {
                     lv_obj_set_hidden(ui_ROL1, false);
                 }
                 lv_group_remove_all_objs(keypad_group);
-                SendMsg4UiMenuExitReq(sendMsgQueId);
+                UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
                 break;
             default: break;
         }
@@ -691,7 +694,7 @@ ui_hidden_menu(void) {
     lv_obj_set_style_image_recolor_opa(ui_MP1I2, LV_OPA_0, LV_PART_MAIN);
     _ui_image_set_property(ui_MP1I3, _UI_IMAGE_PROPERTY_IMAGE, IMAGES_PATH "Imagemodeir-1.png");
     lv_obj_set_style_image_recolor_opa(ui_MP1I3, LV_OPA_0, LV_PART_MAIN);
-    if (peripheralsStatus.gns == 1) {
+    if (peripheralsStatus.gnssCount == 1) {
         _ui_image_set_property(ui_MP1I4, _UI_IMAGE_PROPERTY_IMAGE, IMAGES_PATH "modegps-1.png");
         lv_obj_set_style_image_recolor_opa(ui_MP1I4, LV_OPA_0, LV_PART_MAIN);
     }
@@ -707,7 +710,7 @@ ui_hidden_menu(void) {
     lv_obj_set_style_image_recolor_opa(ui_MP1I11, LV_OPA_0, LV_PART_MAIN);
     _ui_image_set_property(ui_MP1I12, _UI_IMAGE_PROPERTY_IMAGE, IMAGES_PATH "modeDisplay-1.png");
     lv_obj_set_style_image_recolor_opa(ui_MP1I12, LV_OPA_0, LV_PART_MAIN);
-    if (peripheralsStatus.holder == 1) {
+    if (peripheralsStatus.panTiltCount == 1) {
         _ui_image_set_property(ui_MP1I13, _UI_IMAGE_PROPERTY_IMAGE, IMAGES_PATH "modeholder-1.png");
         lv_obj_set_style_image_recolor_opa(ui_MP1I13, LV_OPA_0, LV_PART_MAIN);
     }

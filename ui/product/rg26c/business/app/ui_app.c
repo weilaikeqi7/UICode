@@ -8,10 +8,10 @@
 //
 
 #include "ui_app.h"
+#include "ui_ipc_adapter.h"
 #include "ui.h"
 
 #include "ui/core/types.h"
-#include "ipc/rg26c_ipc.h"
 #include "ui_MenuContent.h"
 #include "platform/font.h"
 #include "platform/indev.h"
@@ -101,8 +101,9 @@ void ui_init(void)
     lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, LV_PART_MAIN);
 #endif
 
-    /* IPC 语义分发注册：共享 receiver 线程启动前调用（main.c 里先 ui_init 再进 runtime）。 */
-    rg26c_ipc_bind();
+    /* 产品事件端口：共享 IPC 层解析完报文后回调到 ui_ipc_adapter.c。
+     * 必须在任何报文到达之前注册（main.c 里先 ui_init 再进 runtime）。 */
+    ui_ipc_adapter_init();
 }
 
 void ui_destroy(void)

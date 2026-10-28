@@ -4,10 +4,11 @@
 
 #include "msgNotify.h"
 
+
+#include "ui/core/types.h"
+#include "ui/ipc/requests/request_sender.h"
 #include <math.h>
 #include <stdio.h>
-
-#include "ipcMsgQue4UiTypeNotify.h"
 #include "ui_Hint.h"
 #include "ui_MenuContent.h"
 extern int IMAGE_COUNT;
@@ -18,13 +19,13 @@ my_timer_t range_timer;
 my_timer_t record_timer;
 lv_obj_t* cur_focus_obj;
 char play_list_path[256];
+char play_thumb_path[256];
 int gnss_first_flag = 0;
 uint8_t dialogboxlayle = 0;
-extern ReticleInfo_st reticle[UI_RETICLE_NUM];
 extern Holder holder;
 extern BadPoint badPoint;
 extern GpsMenu gpsMenu;
-NotifyPeripherals_st peripheralsStatus;
+UiNotificationDeviceAbility peripheralsStatus;
 
 void
 set_Magnetic(float angle) {
@@ -57,7 +58,7 @@ self_timer_cb(lv_timer_t* timer) {
     }
     if (dialogboxlayle == 1) {
         //LV_LOG_USER("SendMsg4UiDialogBoxExitReq");
-        SendMsg4UiDialogBoxExitReq(sendMsgQueId);
+        UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
         lv_group_remove_obj(ui_panel_button);
         dialogboxlayle = 0;
     } else {
@@ -85,7 +86,7 @@ ui_event_selfbutton(lv_event_t* e) {
                                   &ui_Initial_interface_screen_init);
                 if (dialogboxlayle == 1) {
                     //LV_LOG_USER("SendMsg4UiDialogBoxExitReq");
-                    SendMsg4UiDialogBoxExitReq(sendMsgQueId);
+                    UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
                     lv_group_remove_obj(ui_panel_button);
                     dialogboxlayle = 0;
                 } else {
@@ -99,20 +100,20 @@ ui_event_selfbutton(lv_event_t* e) {
 }
 
 void
-set_self_data(SelfTestInfo_st* selfTestData) {
+set_self_data(const UiNotificationPeripheralSelfTestInfo* selfTestData) {
     int sum = 0;
-    //LV_LOG_USER("selfTestData->isShow = %d", selfTestData->isShow);
+    //LV_LOG_USER("selfTestData->selfCheckState = %d", selfTestData->selfCheckState);
     for (uint8_t i = 0; i < 7; i++) {
 
-        lv_label_set_text(ui_panelItemL2[i], _(self_info[selfTestData->testStatus[i]]));
-        //LV_LOG_USER("selfTestData->testStatus[%d] = %d", i, selfTestData->testStatus[i]);
-        if (selfTestData->testStatus[i] == 2) {
+        lv_label_set_text(ui_panelItemL2[i], _(self_info[selfTestData->selfItem[i]]));
+        //LV_LOG_USER("selfTestData->selfItem[%d] = %d", i, selfTestData->selfItem[i]);
+        if (selfTestData->selfItem[i] == 2) {
             lv_obj_set_style_text_color(ui_panelItemL2[i], lv_color_hex(0xFF3B30), LV_PART_MAIN | LV_STATE_DEFAULT);
         }
     }
-    if (selfTestData->isShow) {
+    if (selfTestData->selfCheckState) {
         for (uint8_t i = 0; i < 7; i++) {
-            sum += selfTestData->testStatus[i];
+            sum += selfTestData->selfItem[i];
         }
         if (sum == 7) {
             self_timer = lv_timer_create(self_timer_cb, 1000, NULL);
@@ -122,27 +123,27 @@ set_self_data(SelfTestInfo_st* selfTestData) {
             lv_group_add_obj(keypad_group, ui_panel_button);
             lv_obj_add_event_cb(ui_panel_button, ui_event_selfbutton, LV_EVENT_ALL, NULL);
         }
-        if (selfTestData->testStatus[0] == 1) {
+        if (selfTestData->selfItem[0] == 1) {
         } else {
         }
-        if (selfTestData->testStatus[1] == 1) {
+        if (selfTestData->selfItem[1] == 1) {
         } else {
         }
-        if (selfTestData->testStatus[2] == 1) {
+        if (selfTestData->selfItem[2] == 1) {
             lv_image_set_src(ui_SI3, IMAGES_PATH "sd-1.png");
         } else {
             lv_image_set_src(ui_SI3, IMAGES_PATH "sd-2.png");
         }
-        if (selfTestData->testStatus[3] == 1) {
+        if (selfTestData->selfItem[3] == 1) {
         } else {
         }
-        if (selfTestData->testStatus[4] == 1) {
+        if (selfTestData->selfItem[4] == 1) {
         } else {
         }
-        if (selfTestData->testStatus[5] == 1) {
+        if (selfTestData->selfItem[5] == 1) {
         } else {
         }
-        if (selfTestData->testStatus[6] == 1) {
+        if (selfTestData->selfItem[6] == 1) {
         } else {
         }
     }
@@ -220,91 +221,91 @@ coord_to_dms_str(float coord, char* output, int is_lat) {
 }
 
 void
-set_gnss_data(GnssCompletedData_st* gnss_data) {
-    //LV_LOG_USER("gnss_data->quality = %d", gnss_data->quality);
+set_gnss_data(const UiNotificationGnssData* gnss_data) {
+    //LV_LOG_USER("gnss_data->valid = %d", gnss_data->valid);
     char buf[256];
 
-    if (gnss_data->quality) {
+    if (gnss_data->valid) {
         if (gnss_first_flag == 0) {
             gnss_first_flag = 1;
             lv_obj_set_hidden(ui_LocalCoord, false);
         }
 
-        lv_label_set_text_fmt(ui_SL2, "%d", (int)gnss_data->satNum);
-        coord_to_dms_str(gnss_data->basicData.longtitude, buf, 0);
+        lv_label_set_text_fmt(ui_SL2, "%d", (int)gnss_data->satelliteCount);
+        coord_to_dms_str(gnss_data->longitude, buf, 0);
         lv_label_set_text(ui_LCP1L1, buf);
 
-        coord_to_dms_str(gnss_data->basicData.latitude, buf, 1);
+        coord_to_dms_str(gnss_data->latitude, buf, 1);
         lv_label_set_text(ui_LCP2L1, buf);
 
-        lv_label_set_text_fmt(ui_LCP1L4, ":%.1fm", gnss_data->basicData.altitude);
+        lv_label_set_text_fmt(ui_LCP1L4, ":%.1fm", gnss_data->altitude);
 
-        lv_label_set_text_fmt(ui_LCP1L2, "%d %.2f", gnss_data->basicData.gaussCode,
-                              gnss_data->basicData.gaussData.gaussY);
-        lv_label_set_text_fmt(ui_LCP2L2, "    %.2f", gnss_data->basicData.gaussData.gaussX);
+        lv_label_set_text_fmt(ui_LCP1L2, "%d %.2f", gnss_data->gaussZone,
+                              gnss_data->gaussY);
+        lv_label_set_text_fmt(ui_LCP2L2, "    %.2f", gnss_data->gaussX);
     } else {
     }
 }
 
 void
-set_range_data(RangeCompletedData_st* rangeData) {
-    //LV_LOG_USER("objnum = %d", rangeData->objNum);
+set_range_data(const UiNotificationRangeData* rangeData) {
+    //LV_LOG_USER("objnum = %d", rangeData->targetCount);
     char buf[256];
-    if (rangeData->objNum == 1) {
+    if (rangeData->targetCount == 1) {
         lv_obj_set_hidden(ui_Plate1, false);
         lv_obj_set_hidden(ui_Plate2, true);
-        lv_label_set_text_fmt(ui_P1L1, "%.1fm", rangeData->basicData[0].distance);
-        if (rangeData->isGnssValid) {
+        lv_label_set_text_fmt(ui_P1L1, "%.1fm", rangeData->firstDistance);
+        if (rangeData->hasLocation) {
             lv_obj_set_hidden(ui_P1P1, false);
             lv_obj_set_hidden(ui_P1P2, false);
             lv_obj_set_hidden(ui_P1P3, false);
 
-            coord_to_dms_str(rangeData->basicData[0].gnssBasic.longtitude, buf, 0);
+            coord_to_dms_str(rangeData->firstLongitude, buf, 0);
             lv_label_set_text(ui_P1P2L1, buf);
 
-            coord_to_dms_str(rangeData->basicData[0].gnssBasic.latitude, buf, 1);
+            coord_to_dms_str(rangeData->firstLatitude, buf, 1);
             lv_label_set_text(ui_P1P3L1, buf);
 
-            lv_label_set_text_fmt(ui_P1P1L2, ":%.1fm  ", rangeData->basicData[0].gnssBasic.altitude);
-            lv_label_set_text_fmt(ui_P1P2L2, "%d %.2f", rangeData->basicData[0].gnssBasic.gaussCode,
-                                  rangeData->basicData[0].gnssBasic.gaussData.gaussY);
-            lv_label_set_text_fmt(ui_P1P3L2, "   %.2f", rangeData->basicData[0].gnssBasic.gaussData.gaussX);
+            lv_label_set_text_fmt(ui_P1P1L2, ":%.1fm  ", rangeData->firstAltitude);
+            lv_label_set_text_fmt(ui_P1P2L2, "%d %.2f", rangeData->firstGaussZone,
+                                  rangeData->firstGaussY);
+            lv_label_set_text_fmt(ui_P1P3L2, "   %.2f", rangeData->firstGaussX);
         } else {
             lv_obj_set_hidden(ui_P1P1, true);
             lv_obj_set_hidden(ui_P1P2, true);
             lv_obj_set_hidden(ui_P1P3, true);
         }
-    } else if (rangeData->objNum == 2) {
+    } else if (rangeData->targetCount == 2) {
         lv_obj_set_hidden(ui_Plate1, false);
         lv_obj_set_hidden(ui_Plate2, false);
-        lv_label_set_text_fmt(ui_P1L1, "%.1fm", rangeData->basicData[0].distance);
-        lv_label_set_text_fmt(ui_P2L1, "%.1fm", rangeData->basicData[1].distance);
+        lv_label_set_text_fmt(ui_P1L1, "%.1fm", rangeData->firstDistance);
+        lv_label_set_text_fmt(ui_P2L1, "%.1fm", rangeData->lastDistance);
 
-        if (rangeData->isGnssValid) {
+        if (rangeData->hasLocation) {
             lv_obj_set_hidden(ui_P1P1, false);
             lv_obj_set_hidden(ui_P1P2, false);
             lv_obj_set_hidden(ui_P1P3, false);
-            coord_to_dms_str(rangeData->basicData[0].gnssBasic.longtitude, buf, 0);
+            coord_to_dms_str(rangeData->firstLongitude, buf, 0);
             lv_label_set_text(ui_P1P2L1, buf);
-            coord_to_dms_str(rangeData->basicData[0].gnssBasic.latitude, buf, 1);
+            coord_to_dms_str(rangeData->firstLatitude, buf, 1);
             lv_label_set_text(ui_P1P3L1, buf);
-            lv_label_set_text_fmt(ui_P1P1L2, ":%.1fm  ", rangeData->basicData[0].gnssBasic.altitude);
-            lv_label_set_text_fmt(ui_P1P2L2, "%d %.2f", rangeData->basicData[0].gnssBasic.gaussCode,
-                                  rangeData->basicData[0].gnssBasic.gaussData.gaussY);
-            lv_label_set_text_fmt(ui_P1P3L2, "   %.2f", rangeData->basicData[0].gnssBasic.gaussData.gaussX);
+            lv_label_set_text_fmt(ui_P1P1L2, ":%.1fm  ", rangeData->firstAltitude);
+            lv_label_set_text_fmt(ui_P1P2L2, "%d %.2f", rangeData->firstGaussZone,
+                                  rangeData->firstGaussY);
+            lv_label_set_text_fmt(ui_P1P3L2, "   %.2f", rangeData->firstGaussX);
 
             lv_obj_set_hidden(ui_P2P1, false);
             lv_obj_set_hidden(ui_P2P2, false);
             lv_obj_set_hidden(ui_P2P3, false);
-            coord_to_dms_str(rangeData->basicData[1].gnssBasic.longtitude, buf, 0);
+            coord_to_dms_str(rangeData->lastLongitude, buf, 0);
             lv_label_set_text(ui_P2P2L1, buf);
-            coord_to_dms_str(rangeData->basicData[1].gnssBasic.latitude, buf, 1);
+            coord_to_dms_str(rangeData->lastLatitude, buf, 1);
             lv_label_set_text(ui_P2P3L1, buf);
 
-            lv_label_set_text_fmt(ui_P2P1L2, ":%.1fm  ", rangeData->basicData[1].gnssBasic.altitude);
-            lv_label_set_text_fmt(ui_P2P2L2, "%d %.2f", rangeData->basicData[1].gnssBasic.gaussCode,
-                                  rangeData->basicData[1].gnssBasic.gaussData.gaussY);
-            lv_label_set_text_fmt(ui_P2P3L2, "   %.2f", rangeData->basicData[1].gnssBasic.gaussData.gaussX);
+            lv_label_set_text_fmt(ui_P2P1L2, ":%.1fm  ", rangeData->lastAltitude);
+            lv_label_set_text_fmt(ui_P2P2L2, "%d %.2f", rangeData->lastGaussZone,
+                                  rangeData->lastGaussY);
+            lv_label_set_text_fmt(ui_P2P3L2, "   %.2f", rangeData->lastGaussX);
         } else {
             lv_obj_set_hidden(ui_P1P1, true);
             lv_obj_set_hidden(ui_P1P2, true);
@@ -324,34 +325,34 @@ set_range_data(RangeCompletedData_st* rangeData) {
 }
 
 void
-set_state_data(VccVolData_st* vccVolData) {
-    if (vccVolData->isAc == 1) {
+set_state_data(const UiNotificationPeripheralRealTimeInfo* vccVolData) {
+    if (vccVolData->externalPower == 1) {
         lv_image_set_src(ui_SI4, IMAGES_PATH "bty-0.png");
-    } else if (vccVolData->isAc == 0) {
-        if (vccVolData->vccLevel < 10) {
+    } else if (vccVolData->externalPower == 0) {
+        if (vccVolData->batteryPercent < 10) {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-10.png");
-        } else if (vccVolData->vccLevel > 10 && vccVolData->vccLevel < 20) {
+        } else if (vccVolData->batteryPercent > 10 && vccVolData->batteryPercent < 20) {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-9.png");
-        } else if (vccVolData->vccLevel > 20 && vccVolData->vccLevel < 30) {
+        } else if (vccVolData->batteryPercent > 20 && vccVolData->batteryPercent < 30) {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-8.png");
-        } else if (vccVolData->vccLevel > 30 && vccVolData->vccLevel < 40) {
+        } else if (vccVolData->batteryPercent > 30 && vccVolData->batteryPercent < 40) {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-7.png");
-        } else if (vccVolData->vccLevel > 40 && vccVolData->vccLevel < 50) {
+        } else if (vccVolData->batteryPercent > 40 && vccVolData->batteryPercent < 50) {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-6.png");
-        } else if (vccVolData->vccLevel > 50 && vccVolData->vccLevel < 60) {
+        } else if (vccVolData->batteryPercent > 50 && vccVolData->batteryPercent < 60) {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-5.png");
-        } else if (vccVolData->vccLevel > 60 && vccVolData->vccLevel < 70) {
+        } else if (vccVolData->batteryPercent > 60 && vccVolData->batteryPercent < 70) {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-4.png");
-        } else if (vccVolData->vccLevel > 70 && vccVolData->vccLevel < 80) {
+        } else if (vccVolData->batteryPercent > 70 && vccVolData->batteryPercent < 80) {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-3.png");
-        } else if (vccVolData->vccLevel > 80 && vccVolData->vccLevel < 90) {
+        } else if (vccVolData->batteryPercent > 80 && vccVolData->batteryPercent < 90) {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-2.png");
         } else {
             lv_image_set_src(ui_SI4, IMAGES_PATH "bty-1.png");
         }
     }
-    lv_label_set_text_fmt(ui_SL3, "%d", vccVolData->sdCardLeftVol);
-    if (vccVolData->sdCardLeftVol < 10) {
+    lv_label_set_text_fmt(ui_SL3, "%d", vccVolData->sdPercent);
+    if (vccVolData->sdPercent < 10) {
         lv_obj_set_style_text_color(ui_SL3, lv_color_hex(0xFF0000), 0);
     } else {
         lv_obj_set_style_text_color(ui_SL3, lv_color_hex(0xFFFFFF), 0);
@@ -415,24 +416,24 @@ set_record_data(ROE_S32 countUpTime) {
 }
 
 void
-set_zoom_data(NotifyZoom_st* zoomRatio) {
+set_zoom_data(const UiNotificationVideoZoomInfo* zoomRatio) {
     if (menu_state.current_menu_state == 12) {
-        lv_label_set_text_fmt(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2), "x%.*f", zoomRatio->accuracy,
-                              zoomRatio->curRatio);
+        lv_label_set_text_fmt(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2), "x%.*f", zoomRatio->precision,
+                              zoomRatio->zoomValue);
     }
 
-    lv_label_set_text_fmt(ui_SL1, "X%.*f", zoomRatio->accuracy, zoomRatio->curRatio);
+    lv_label_set_text_fmt(ui_SL1, "X%.*f", zoomRatio->precision, zoomRatio->zoomValue);
 }
 
 void
-set_calibration_info(CalibrationInfo_st* calibrationData) {
-    //LV_LOG_USER("scores = %d, totalPoints = %d, calibratedPoints = %d", calibrationData->scores,
+set_calibration_info(const UiNotificationCompassCalibrationScore* calibrationData) {
+    //LV_LOG_USER("scores = %d, totalPoints = %d, calibratedPoints = %d", calibrationData->score,
     // calibrationData->totalPoints, calibrationData->calibratedPoints);
-    if (calibrationData->scores <= 100) {
-        if (calibrationData->scores < 10) {
+    if (calibrationData->score <= 100) {
+        if (calibrationData->score < 10) {
             char buf[512] = {0};
             sprintf(buf, "%s\n%s\n%s\n%s%d\n%s%d\n%s%d", _("请先将设备水平旋转360度"), _("再将设备抬头45°旋转360度"),
-                    _("最后将设备低头45°旋转360度"), _("校准失败 校准得分："), calibrationData->scores,
+                    _("最后将设备低头45°旋转360度"), _("校准失败 校准得分："), calibrationData->score,
                     _("总采样点数："), calibrationData->totalPoints, _("已采样点数："),
                     calibrationData->calibratedPoints);
             lv_label_set_text(ui_WL1, buf);
@@ -440,7 +441,7 @@ set_calibration_info(CalibrationInfo_st* calibrationData) {
             char buf[512] = {0};
             sprintf(buf, "%s\n%s\n%s\n%s%d\n%s%d\n%s%d\n%s", _("请先将设备水平旋转360度"),
                     _("再将设备抬头45°旋转360度"), _("最后将设备低头45°旋转360度"), _("校准成功 校准得分："),
-                    calibrationData->scores, _("总采样点数："), calibrationData->totalPoints, _("已采样点数："),
+                    calibrationData->score, _("总采样点数："), calibrationData->totalPoints, _("已采样点数："),
                     calibrationData->calibratedPoints, _("确定保存结果？"));
             lv_label_set_text(ui_WL1, buf);
         }
@@ -483,7 +484,7 @@ ui_event_shutdown(lv_event_t* e) {
                 break;
             case LV_KEY_ENTER:
                 if (lv_group_get_focused(keypad_group) == ui_DBL2) {
-                    SendMsg4UiShutdownReq(sendMsgQueId);
+                    UiIpcSendShutdownRequest(global_parameters.send_msg_queue_id);
                     lv_group_remove_obj(ui_DBL2);
                     lv_group_remove_obj(ui_DBL3);
                     lv_obj_remove_event_cb(ui_DBL2, ui_event_shutdown);
@@ -501,7 +502,7 @@ ui_event_shutdown(lv_event_t* e) {
                     lv_obj_set_hidden(ui_DialogBox, true);
                     if (dialogboxlayle == 2) {
                         //LV_LOG_USER("SendMsg4UiDialogBoxExitReq");
-                        SendMsg4UiDialogBoxExitReq(sendMsgQueId);
+                        UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
                         dialogboxlayle = 0;
                         if (cur_focus_obj != NULL) {
                             lv_group_focus_obj(cur_focus_obj);
@@ -536,7 +537,7 @@ ui_event_hint(lv_event_t* e) {
                 lv_obj_set_hidden(ui_Hint, true);
                 if (dialogboxlayle == 4) {
                     //LV_LOG_USER("SendMsg4UiDialogBoxExitReq");
-                    SendMsg4UiDialogBoxExitReq(sendMsgQueId);
+                    UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
                     dialogboxlayle = 0;
                     if (cur_focus_obj != NULL) {
                         lv_group_focus_obj(cur_focus_obj);
@@ -556,10 +557,10 @@ ui_event_hint(lv_event_t* e) {
 }
 
 void
-set_DialogBox_data(NotifyDialogBox_st* dialogBoxStatus) {
-    switch (dialogBoxStatus->dialogBoxStatus) {
+set_DialogBox_data(const UiNotificationDialogBoxDisplay* dialogBoxStatus) {
+    switch (dialogBoxStatus->dialogType) {
         case 0:
-            if (dialogBoxStatus->dialogBoxItem == 1) {
+            if (dialogBoxStatus->option == 1) {
                 switch (dialogboxlayle) {
                     case 2:
                     case 3:
@@ -571,7 +572,7 @@ set_DialogBox_data(NotifyDialogBox_st* dialogBoxStatus) {
                         if (dialogboxlayle == 2) {
                             dialogboxlayle = 0;
                             //LV_LOG_USER("SendMsg4UiDialogBoxExitReq");
-                            SendMsg4UiDialogBoxExitReq(sendMsgQueId);
+                            UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
                             if (cur_focus_obj != NULL) {
                                 lv_group_focus_obj(cur_focus_obj);
                                 cur_focus_obj = NULL;
@@ -588,7 +589,7 @@ set_DialogBox_data(NotifyDialogBox_st* dialogBoxStatus) {
                         if (dialogboxlayle == 4) {
                             dialogboxlayle = 0;
                             //LV_LOG_USER("SendMsg4UiDialogBoxExitReq");
-                            SendMsg4UiDialogBoxExitReq(sendMsgQueId);
+                            UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
                             if (cur_focus_obj != NULL) {
                                 lv_group_focus_obj(cur_focus_obj);
                                 cur_focus_obj = NULL;
@@ -611,7 +612,7 @@ set_DialogBox_data(NotifyDialogBox_st* dialogBoxStatus) {
                         if (dialogboxlayle == 6) {
                             dialogboxlayle = 0;
                             //LV_LOG_USER("SendMsg4UiDialogBoxExitReq");
-                            SendMsg4UiDialogBoxExitReq(sendMsgQueId);
+                            UiIpcSendExitDialogBoxRequest(global_parameters.send_msg_queue_id);
                             if (cur_focus_obj != NULL) {
                                 lv_group_focus_obj(cur_focus_obj);
                                 cur_focus_obj = NULL;
@@ -657,8 +658,8 @@ set_DialogBox_data(NotifyDialogBox_st* dialogBoxStatus) {
             break;
         default: break;
     }
-    // LV_LOG_USER("dialogBoxStatus->dialogBoxStatus = %d, dialogBoxStatus->dialogBoxItem = %d, dialogboxlayle = %d",
-    //             dialogBoxStatus->dialogBoxStatus, dialogBoxStatus->dialogBoxItem, dialogboxlayle);
+    // LV_LOG_USER("dialogBoxStatus->dialogType = %d, dialogBoxStatus->option = %d, dialogboxlayle = %d",
+    //             dialogBoxStatus->dialogType, dialogBoxStatus->option, dialogboxlayle);
 }
 
 void
@@ -673,13 +674,13 @@ set_button_data(uint8_t code, uint8_t value) {
 }
 
 void
-set_menu_display(NotifyMenu_st* recordMenuData) {
-    // LV_LOG_USER("recordMenuData->menuStatus = %d, recordMenuData->menuItem = %d", recordMenuData->menuStatus,
-    //             recordMenuData->menuItem);
-    if (recordMenuData->menuStatus == 0 && recordMenuData->menuItem == 1) {
+set_menu_display(const UiNotificationMainMenuOperate* recordMenuData) {
+    // LV_LOG_USER("recordMenuData->action = %d, recordMenuData->option = %d", recordMenuData->action,
+    //             recordMenuData->option);
+    if (recordMenuData->action == 0 && recordMenuData->option == 1) {
         ui_hidden_menu();
-        SendMsg4UiMenuExitReq(sendMsgQueId);
-    } else if (recordMenuData->menuStatus == 1) {
+        UiIpcSendExitMenuRequest(global_parameters.send_msg_queue_id);
+    } else if (recordMenuData->action == 1) {
         ui_display_menu();
     }
 }
@@ -710,8 +711,14 @@ set_path_data(ROE_CHAR* mediaFilePath) {
 }
 
 void
-set_pantiltHorizontalRun_data(NotifyHolderRun_st* HolderRun) {
-    if (HolderRun->runStatus == 1) {
+set_thumb_path_data(ROE_CHAR* thumbFilePath) {
+    //LV_LOG_USER("thumbFilePath = %s", thumbFilePath);
+    lv_strcpy(play_thumb_path, thumbFilePath);
+}
+
+void
+set_pantiltHorizontalRun_data(const UiNotificationPanTiltHorizontalRunningStatus* HolderRun) {
+    if (HolderRun->state == 1) {
         if (holder.left.index == 0) {
             holder.left.index = 1;
             if (menu_state.current_menu_state == 13) {
@@ -724,7 +731,7 @@ set_pantiltHorizontalRun_data(NotifyHolderRun_st* HolderRun) {
             lv_label_set_text(ui_comp_get_child(ui_MCP2P[3], UI_COMP_MCITEM_MCP2P1L2),
                               _(holder.right.des[holder.right.index]));
         }
-    } else if (HolderRun->runStatus == 2) {
+    } else if (HolderRun->state == 2) {
         if (holder.right.index == 0) {
             holder.right.index = 1;
             if (menu_state.current_menu_state == 13) {
@@ -737,7 +744,7 @@ set_pantiltHorizontalRun_data(NotifyHolderRun_st* HolderRun) {
             lv_label_set_text(ui_comp_get_child(ui_MCP2P[2], UI_COMP_MCITEM_MCP2P1L2),
                               _(holder.left.des[holder.left.index]));
         }
-    } else if (HolderRun->runStatus == 0) {
+    } else if (HolderRun->state == 0) {
         holder.right.index = 1;
         holder.left.index = 1;
         if (menu_state.current_menu_state == 13) {
@@ -752,9 +759,9 @@ set_pantiltHorizontalRun_data(NotifyHolderRun_st* HolderRun) {
 }
 
 void
-set_pantiltVerticalRun_data(NotifyHolderRun_st* HolderRun) {
+set_pantiltVerticalRun_data(const UiNotificationPanTiltVerticalRunningStatus* HolderRun) {
 
-    if (HolderRun->runStatus == 1) {
+    if (HolderRun->state == 1) {
         if (holder.down.index == 0) {
             holder.down.index = 1;
             if (menu_state.current_menu_state == 13) {
@@ -767,7 +774,7 @@ set_pantiltVerticalRun_data(NotifyHolderRun_st* HolderRun) {
             lv_label_set_text(ui_comp_get_child(ui_MCP2P[0], UI_COMP_MCITEM_MCP2P1L2),
                               _(holder.up.des[holder.up.index]));
         }
-    } else if (HolderRun->runStatus == 2) {
+    } else if (HolderRun->state == 2) {
         if (holder.up.index == 0) {
             holder.up.index = 1;
             if (menu_state.current_menu_state == 13) {
@@ -780,7 +787,7 @@ set_pantiltVerticalRun_data(NotifyHolderRun_st* HolderRun) {
             lv_label_set_text(ui_comp_get_child(ui_MCP2P[1], UI_COMP_MCITEM_MCP2P1L2),
                               _(holder.down.des[holder.down.index]));
         }
-    } else if (HolderRun->runStatus == 0) {
+    } else if (HolderRun->state == 0) {
         holder.up.index = 1;
         holder.down.index = 1;
         if (menu_state.current_menu_state == 13) {
@@ -795,14 +802,14 @@ set_pantiltVerticalRun_data(NotifyHolderRun_st* HolderRun) {
 }
 
 void
-set_perpheral_data(NotifyPeripherals_st* Peripherals) {
-    lv_memcpy(&peripheralsStatus, Peripherals, sizeof(NotifyPeripherals_st));
-    if (Peripherals->fusionStatus == 1) {
+set_perpheral_data(const UiNotificationDeviceAbility* Peripherals) {
+    lv_memcpy(&peripheralsStatus, Peripherals, sizeof(UiNotificationDeviceAbility));
+    if (Peripherals->mcfVideoInputCount == 1) {
         imageModeMenu.fusionMode.count = 3;
     } else {
         imageModeMenu.fusionMode.count = 2;
     }
-    if (Peripherals->holder == 1) {
+    if (Peripherals->panTiltCount == 1) {
         ui_MP1I1 = lv_image_create(ui_MP1);
         lv_image_set_src(ui_MP1I1, IMAGES_PATH "Imagemode-1.png");
         lv_obj_set_width(ui_MP1I1, LV_SIZE_CONTENT);  /// 1
@@ -818,7 +825,7 @@ set_perpheral_data(NotifyPeripherals_st* Peripherals) {
         lv_obj_set_width(ui_MP1I3, LV_SIZE_CONTENT);  /// 1
         lv_obj_set_height(ui_MP1I3, LV_SIZE_CONTENT); /// 1
 
-        if (Peripherals->gns == 1) {
+        if (Peripherals->gnssCount == 1) {
             IMAGE_COUNT = 12;
             ui_MP1I4 = lv_image_create(ui_MP1);
             lv_image_set_src(ui_MP1I4, IMAGES_PATH "modegps-1.png");
@@ -868,7 +875,7 @@ set_perpheral_data(NotifyPeripherals_st* Peripherals) {
         lv_obj_set_width(ui_MP1I14, LV_SIZE_CONTENT);  /// 1
         lv_obj_set_height(ui_MP1I14, LV_SIZE_CONTENT); /// 1
 
-        if (Peripherals->gns == 1) {
+        if (Peripherals->gnssCount == 1) {
             ui_MP1I[0] = ui_MP1I1;
             ui_MP1I[1] = ui_MP1I2;
             ui_MP1I[2] = ui_MP1I3;
@@ -902,7 +909,7 @@ set_perpheral_data(NotifyPeripherals_st* Peripherals) {
         lv_obj_add_event_cb(ui_MP1I1, ui_event_MP1I1, LV_EVENT_ALL, NULL);
         lv_obj_add_event_cb(ui_MP1I2, ui_event_MP1I2, LV_EVENT_ALL, NULL);
         lv_obj_add_event_cb(ui_MP1I3, ui_event_MP1I3, LV_EVENT_ALL, NULL);
-        if (Peripherals->gns == 1) {
+        if (Peripherals->gnssCount == 1) {
             lv_obj_add_event_cb(ui_MP1I4, ui_event_MP1I4, LV_EVENT_ALL, NULL);
         }
         lv_obj_add_event_cb(ui_MP1I5, ui_event_MP1I5, LV_EVENT_ALL, NULL);
@@ -929,7 +936,7 @@ set_perpheral_data(NotifyPeripherals_st* Peripherals) {
         lv_obj_set_width(ui_MP1I3, LV_SIZE_CONTENT);  /// 1
         lv_obj_set_height(ui_MP1I3, LV_SIZE_CONTENT); /// 1
 
-        if (Peripherals->gns == 1) {
+        if (Peripherals->gnssCount == 1) {
             IMAGE_COUNT = 11;
             ui_MP1I4 = lv_image_create(ui_MP1);
             lv_image_set_src(ui_MP1I4, IMAGES_PATH "modegps-1.png");
@@ -974,7 +981,7 @@ set_perpheral_data(NotifyPeripherals_st* Peripherals) {
         lv_obj_set_width(ui_MP1I14, LV_SIZE_CONTENT);  /// 1
         lv_obj_set_height(ui_MP1I14, LV_SIZE_CONTENT); /// 1
 
-        if (Peripherals->gns == 1) {
+        if (Peripherals->gnssCount == 1) {
             ui_MP1I[0] = ui_MP1I1;
             ui_MP1I[1] = ui_MP1I2;
             ui_MP1I[2] = ui_MP1I3;
@@ -1006,7 +1013,7 @@ set_perpheral_data(NotifyPeripherals_st* Peripherals) {
         lv_obj_add_event_cb(ui_MP1I1, ui_event_MP1I1, LV_EVENT_ALL, NULL);
         lv_obj_add_event_cb(ui_MP1I2, ui_event_MP1I2, LV_EVENT_ALL, NULL);
         lv_obj_add_event_cb(ui_MP1I3, ui_event_MP1I3, LV_EVENT_ALL, NULL);
-        if (Peripherals->gns == 1) {
+        if (Peripherals->gnssCount == 1) {
             lv_obj_add_event_cb(ui_MP1I4, ui_event_MP1I4, LV_EVENT_ALL, NULL);
         }
         lv_obj_add_event_cb(ui_MP1I5, ui_event_MP1I5, LV_EVENT_ALL, NULL);
@@ -1020,93 +1027,93 @@ set_perpheral_data(NotifyPeripherals_st* Peripherals) {
 }
 
 void
-set_bad_point_th(NotifyBadPointTh_st* BadPointThreshold) {
-    badPoint.threshold = BadPointThreshold->badPoint;
-    badPoint.threshold_max = BadPointThreshold->badPoint_max;
-    badPoint.threshold_min = BadPointThreshold->badPoint_min;
+set_bad_point_th(const UiNotificationInfraredBadPixelThreshold* BadPointThreshold) {
+    badPoint.threshold = BadPointThreshold->defaultValue;
+    badPoint.threshold_max = BadPointThreshold->maxValue;
+    badPoint.threshold_min = BadPointThreshold->minValue;
     // LV_LOG_USER("threshold_default = %u, threshold_max = %u, threshold_min = %u", badPoint.threshold,
     //             badPoint.threshold_max, badPoint.threshold_min);
 }
 
 void
-set_bad_point_num(NotifyBadPointNum_st* BadPointNum) {
-    badPoint.bpnum = BadPointNum->badPoint_num;
+set_bad_point_num(const UiNotificationInfraredBadPixelCount* BadPointNum) {
+    badPoint.bpnum = BadPointNum->badPixelCount;
     lv_label_set_text_fmt(ui_comp_get_child(ui_MCP3P[0], UI_COMP_MCITEM_MCP2P1L2), "%u", badPoint.bpnum);
     //LV_LOG_USER("badPoint.bpnum = %u", badPoint.bpnum);
 }
 
 void
-set_gps_index(NotifyGpsIndex_st* gpsIndex) {
-    gpsMenu.mode.index = gpsIndex->gps_index;
+set_gps_index(const UiNotificationDeviceInitConfig* gpsIndex) {
+    gpsMenu.mode.index = gpsIndex->satelliteSystem;
     imageModeMenu.detectSwitch.index = !gpsIndex->targetRecognitionSwitch;
 }
 
 void
-set_bty_info(NotifyBtyInfo_st* bty_info) {
-    if (bty_info->type == 0) {
-        // if (bty_info->bty < 10) {
+set_bty_info(const UiNotificationPeripheralBatteryInfo* bty_info) {
+    if (bty_info->deviceType == 0) {
+        // if (bty_info->batteryPercent < 10) {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-10.png");
-        // } else if (bty_info->bty > 10 && bty_info->bty < 20) {
+        // } else if (bty_info->batteryPercent > 10 && bty_info->batteryPercent < 20) {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-9.png");
-        // } else if (bty_info->bty > 20 && bty_info->bty < 30) {
+        // } else if (bty_info->batteryPercent > 20 && bty_info->batteryPercent < 30) {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-8.png");
-        // } else if (bty_info->bty > 30 && bty_info->bty < 40) {
+        // } else if (bty_info->batteryPercent > 30 && bty_info->batteryPercent < 40) {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-7.png");
-        // } else if (bty_info->bty > 40 && bty_info->bty < 50) {
+        // } else if (bty_info->batteryPercent > 40 && bty_info->batteryPercent < 50) {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-6.png");
-        // } else if (bty_info->bty > 50 && bty_info->bty < 60) {
+        // } else if (bty_info->batteryPercent > 50 && bty_info->batteryPercent < 60) {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-5.png");
-        // } else if (bty_info->bty > 60 && bty_info->bty < 70) {
+        // } else if (bty_info->batteryPercent > 60 && bty_info->batteryPercent < 70) {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-4.png");
-        // } else if (bty_info->bty > 70 && bty_info->bty < 80) {
+        // } else if (bty_info->batteryPercent > 70 && bty_info->batteryPercent < 80) {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-3.png");
-        // } else if (bty_info->bty > 80 && bty_info->bty < 90) {
+        // } else if (bty_info->batteryPercent > 80 && bty_info->batteryPercent < 90) {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-2.png");
         // } else {
         //     lv_image_set_src(ui_SI4, IMAGES_PATH "bty-1.png");
         // }
-    } else if (bty_info->type == 1) {
+    } else if (bty_info->deviceType == 1) {
         lv_obj_set_hidden(ui_Bty1, false);
-        if (bty_info->bty < 10) {
+        if (bty_info->batteryPercent < 10) {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-10.png");
-        } else if (bty_info->bty > 10 && bty_info->bty < 20) {
+        } else if (bty_info->batteryPercent > 10 && bty_info->batteryPercent < 20) {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-9.png");
-        } else if (bty_info->bty > 20 && bty_info->bty < 30) {
+        } else if (bty_info->batteryPercent > 20 && bty_info->batteryPercent < 30) {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-8.png");
-        } else if (bty_info->bty > 30 && bty_info->bty < 40) {
+        } else if (bty_info->batteryPercent > 30 && bty_info->batteryPercent < 40) {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-7.png");
-        } else if (bty_info->bty > 40 && bty_info->bty < 50) {
+        } else if (bty_info->batteryPercent > 40 && bty_info->batteryPercent < 50) {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-6.png");
-        } else if (bty_info->bty > 50 && bty_info->bty < 60) {
+        } else if (bty_info->batteryPercent > 50 && bty_info->batteryPercent < 60) {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-5.png");
-        } else if (bty_info->bty > 60 && bty_info->bty < 70) {
+        } else if (bty_info->batteryPercent > 60 && bty_info->batteryPercent < 70) {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-4.png");
-        } else if (bty_info->bty > 70 && bty_info->bty < 80) {
+        } else if (bty_info->batteryPercent > 70 && bty_info->batteryPercent < 80) {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-3.png");
-        } else if (bty_info->bty > 80 && bty_info->bty < 90) {
+        } else if (bty_info->batteryPercent > 80 && bty_info->batteryPercent < 90) {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-2.png");
         } else {
             lv_image_set_src(ui_B1I2, IMAGES_PATH "bty-1.png");
         }
-    } else if (bty_info->type == 2) {
+    } else if (bty_info->deviceType == 2) {
         lv_obj_set_hidden(ui_Bty2, false);
-        if (bty_info->bty < 10) {
+        if (bty_info->batteryPercent < 10) {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-10.png");
-        } else if (bty_info->bty > 10 && bty_info->bty < 20) {
+        } else if (bty_info->batteryPercent > 10 && bty_info->batteryPercent < 20) {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-9.png");
-        } else if (bty_info->bty > 20 && bty_info->bty < 30) {
+        } else if (bty_info->batteryPercent > 20 && bty_info->batteryPercent < 30) {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-8.png");
-        } else if (bty_info->bty > 30 && bty_info->bty < 40) {
+        } else if (bty_info->batteryPercent > 30 && bty_info->batteryPercent < 40) {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-7.png");
-        } else if (bty_info->bty > 40 && bty_info->bty < 50) {
+        } else if (bty_info->batteryPercent > 40 && bty_info->batteryPercent < 50) {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-6.png");
-        } else if (bty_info->bty > 50 && bty_info->bty < 60) {
+        } else if (bty_info->batteryPercent > 50 && bty_info->batteryPercent < 60) {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-5.png");
-        } else if (bty_info->bty > 60 && bty_info->bty < 70) {
+        } else if (bty_info->batteryPercent > 60 && bty_info->batteryPercent < 70) {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-4.png");
-        } else if (bty_info->bty > 70 && bty_info->bty < 80) {
+        } else if (bty_info->batteryPercent > 70 && bty_info->batteryPercent < 80) {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-3.png");
-        } else if (bty_info->bty > 80 && bty_info->bty < 90) {
+        } else if (bty_info->batteryPercent > 80 && bty_info->batteryPercent < 90) {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-2.png");
         } else {
             lv_image_set_src(ui_B2I2, IMAGES_PATH "bty-1.png");
@@ -1115,54 +1122,54 @@ set_bty_info(NotifyBtyInfo_st* bty_info) {
 }
 
 void
-set_button_status(NotifyButton_st* buttonData) {
+set_button_status(const UiNotificationKeyEventInfo* buttonData) {
     if (args.res_is_same != 1) {
-        switch (buttonData->event.code) {
+        switch (buttonData->keyCode) {
             case 4:
-                if (buttonData->event.value == 1) {
+                if (buttonData->keyEvent == 1) {
                     lv_image_set_src(ui_Image6, IMAGES_PATH "imagePress-06.png");
 
-                } else if (buttonData->event.value == 0) {
+                } else if (buttonData->keyEvent == 0) {
                     lv_image_set_src(ui_Image6, IMAGES_PATH "imageRelease-06.png");
                 }
                 break;
             case 0:
-                if (buttonData->event.value == 1) {
+                if (buttonData->keyEvent == 1) {
                     lv_image_set_src(ui_Image4, IMAGES_PATH "imagePress-04.png");
 
-                } else if (buttonData->event.value == 0) {
+                } else if (buttonData->keyEvent == 0) {
                     lv_image_set_src(ui_Image4, IMAGES_PATH "imageRelease-04.png");
                 }
                 break;
             case 1:
-                if (buttonData->event.value == 1) {
+                if (buttonData->keyEvent == 1) {
                     lv_image_set_src(ui_Image5, IMAGES_PATH "imagePress-05.png");
 
-                } else if (buttonData->event.value == 0) {
+                } else if (buttonData->keyEvent == 0) {
                     lv_image_set_src(ui_Image5, IMAGES_PATH "imageRelease-05.png");
                 }
                 break;
             case 2:
-                if (buttonData->event.value == 1) {
+                if (buttonData->keyEvent == 1) {
                     lv_image_set_src(ui_Image3, IMAGES_PATH "imagePress-03.png");
 
-                } else if (buttonData->event.value == 0) {
+                } else if (buttonData->keyEvent == 0) {
                     lv_image_set_src(ui_Image3, IMAGES_PATH "imageRelease-03.png");
                 }
                 break;
             case 6:
-                if (buttonData->event.value == 1) {
+                if (buttonData->keyEvent == 1) {
                     lv_image_set_src(ui_Image1, IMAGES_PATH "imagePress-01.png");
 
-                } else if (buttonData->event.value == 0) {
+                } else if (buttonData->keyEvent == 0) {
                     lv_image_set_src(ui_Image1, IMAGES_PATH "imageRelease-01.png");
                 }
                 break;
             case 3:
-                if (buttonData->event.value == 1) {
+                if (buttonData->keyEvent == 1) {
                     lv_image_set_src(ui_Image2, IMAGES_PATH "imagePress-02.png");
 
-                } else if (buttonData->event.value == 0) {
+                } else if (buttonData->keyEvent == 0) {
                     lv_image_set_src(ui_Image2, IMAGES_PATH "imageRelease-02.png");
                 }
                 break;
@@ -1172,32 +1179,32 @@ set_button_status(NotifyButton_st* buttonData) {
 }
 
 void
-set_gimbal_status(NotifyGimbal_st* gimbal_info) {
+set_gimbal_status(const UiNotificationPanTiltOperateInfo* gimbal_info) {
     if (args.res_is_same != 1) {
-        switch (gimbal_info->dir) {
+        switch (gimbal_info->direction) {
             case 0:
-                if (gimbal_info->status) {
+                if (gimbal_info->state) {
                     lv_image_set_src(ui_Image12, IMAGES_PATH "terUpPress.png");
                 } else {
                     lv_image_set_src(ui_Image12, IMAGES_PATH "terUpRelease.png");
                 }
                 break;
             case 1:
-                if (gimbal_info->status) {
+                if (gimbal_info->state) {
                     lv_image_set_src(ui_Image11, IMAGES_PATH "terDownPress.png");
                 } else {
                     lv_image_set_src(ui_Image11, IMAGES_PATH "terDownRelease.png");
                 }
                 break;
             case 2:
-                if (gimbal_info->status) {
+                if (gimbal_info->state) {
                     lv_image_set_src(ui_Image8, IMAGES_PATH "terLeftPress.png");
                 } else {
                     lv_image_set_src(ui_Image8, IMAGES_PATH "terLeftRelease.png");
                 }
                 break;
             case 3:
-                if (gimbal_info->status) {
+                if (gimbal_info->state) {
                     lv_image_set_src(ui_Image7, IMAGES_PATH "terRightPress.png");
                 } else {
                     lv_image_set_src(ui_Image7, IMAGES_PATH "terRightRelease.png");
@@ -1209,12 +1216,12 @@ set_gimbal_status(NotifyGimbal_st* gimbal_info) {
 }
 
 void
-set_oled_status(NotifyOLedIInfo_st* oled_info) {
+set_oled_status(const UiNotificationMainDisplayStatus* oled_info) {
     if (args.res_is_same != 1) {
-        if (oled_info->status == 1) {
+        if (oled_info->state == 1) {
             lv_image_set_src(ui_Image9, IMAGES_PATH "status2.png");
             lv_image_set_src(ui_Image10, IMAGES_PATH "status2.png");
-        } else if (oled_info->status == 0) {
+        } else if (oled_info->state == 0) {
             lv_image_set_src(ui_Image9, IMAGES_PATH "status1.png");
             lv_image_set_src(ui_Image10, IMAGES_PATH "status1.png");
         }

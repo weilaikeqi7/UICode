@@ -6,6 +6,9 @@
 #include <time.h>
 
 #include "ui_Hint.h"
+
+#include "ui/core/types.h"
+#include "ui/ipc/requests/request_sender.h"
 #include "ui_MenuContent.h"
 
 hintState hint_state;
@@ -36,7 +39,7 @@ ui_event_compass_calibration_hint(lv_event_t* e) {
                             case 0: {
                                 char buf[512] = {0};
                                 hint_state.current_item_state = 2;
-                                RequestCompassStartCali_st compassStartCali;
+                                UiRequestStartCompassCalibration compassStartCali;
                                 sprintf(buf, "%s\n%s\n%s\n%s", _("请先将设备水平旋转360度"),
                                         _("再将设备抬头45°旋转360度"), _("最后将设备低头45°旋转360度"), _("校准中"));
                                 lv_label_set_text(ui_WL1, buf);
@@ -48,7 +51,7 @@ ui_event_compass_calibration_hint(lv_event_t* e) {
                                 lv_group_add_obj(keypad_group, ui_WL3);
                                 compassStartCali.method = 0;
                                 compassStartCali.number = -1;
-                                SendMsg4UiCompassStartCalibrationReq(sendMsgQueId, &compassStartCali);
+                                UiIpcSendStartCompassCalibrationRequest(global_parameters.send_msg_queue_id, &compassStartCali);
                             } break;
                             case 1:
                                 hint_state.current_item_state = 0;
@@ -56,7 +59,7 @@ ui_event_compass_calibration_hint(lv_event_t* e) {
                                 group_add_menu_item();
                                 lv_obj_remove_event_cb(ui_hint[0], ui_event_compass_calibration_hint);
                                 lv_obj_remove_event_cb(ui_hint[1], ui_event_compass_calibration_hint);
-                                SendMsg4UiCompassStopCalibrationReq(sendMsgQueId, 1);
+                                UiIpcSendStopCompassCalibrationRequest(global_parameters.send_msg_queue_id, &(UiRequestStopCompassCalibration){.saveFlag = 1});
                                 break;
                             case 2:
                                 hint_state.current_item_state = 0;
@@ -64,7 +67,7 @@ ui_event_compass_calibration_hint(lv_event_t* e) {
                                 group_add_menu_item();
                                 lv_obj_remove_event_cb(ui_hint[0], ui_event_compass_calibration_hint);
                                 lv_obj_remove_event_cb(ui_hint[1], ui_event_compass_calibration_hint);
-                                SendMsg4UiCompassStopCalibrationReq(sendMsgQueId, 0);
+                                UiIpcSendStopCompassCalibrationRequest(global_parameters.send_msg_queue_id, &(UiRequestStopCompassCalibration){.saveFlag = 0});
                                 break;
                             default: break;
                         }
@@ -76,7 +79,7 @@ ui_event_compass_calibration_hint(lv_event_t* e) {
                         lv_obj_remove_event_cb(ui_hint[1], ui_event_compass_calibration_hint);
                         if (hint_state.current_item_state == 1) {
                             hint_state.current_item_state = 0;
-                            SendMsg4UiCompassStopCalibrationReq(sendMsgQueId, 0);
+                            UiIpcSendStopCompassCalibrationRequest(global_parameters.send_msg_queue_id, &(UiRequestStopCompassCalibration){.saveFlag = 0});
                         }
                         break;
                     default: break;
@@ -137,7 +140,7 @@ ui_event_compass_save_hint(lv_event_t* e) {
                         group_add_menu_item();
                         lv_obj_remove_event_cb(ui_hint[0], ui_event_compass_save_hint);
                         lv_obj_remove_event_cb(ui_hint[1], ui_event_compass_save_hint);
-                        SendMsg4UiCompassSaveCfgReq(sendMsgQueId);
+                        UiIpcSendSaveCompassConfigRequest(global_parameters.send_msg_queue_id);
                         break;
                     case 1:
                         lv_obj_set_hidden(ui_window, true);
@@ -202,7 +205,7 @@ ui_event_set_restore_hint(lv_event_t* e) {
                         if (hint_state.current_item_state == 0) {
                             lv_obj_set_hidden(ui_WL3, true);
                             lv_group_remove_all_objs(keypad_group);
-                            SendMsg4UiResetReq(sendMsgQueId);
+                            UiIpcSendRestoreFactoryRequest(global_parameters.send_msg_queue_id);
                         } else if (hint_state.current_item_state == 1) {
                             lv_obj_set_hidden(ui_window, true);
                             group_add_menu_item();
@@ -275,7 +278,7 @@ ui_event_set_format_hint(lv_event_t* e) {
                             lv_obj_set_hidden(ui_WL3, true);
                             lv_group_remove_all_objs(keypad_group);
                             lv_label_set_text(ui_WL1, _("正在格式化，请勿进行任何操作"));
-                            SendMsg4UiFormatReq(sendMsgQueId);
+                            UiIpcSendFormatDiskRequest(global_parameters.send_msg_queue_id);
                         } else if (hint_state.current_item_state == 1) {
                             lv_obj_set_hidden(ui_window, true);
                             group_add_menu_item();
@@ -510,14 +513,14 @@ ui_event_set_date_hint(lv_event_t* e) {
                             for (uint32_t i = 0; i < hint_state.current_items; i++) {
                                 lv_obj_remove_event_cb(ui_setDate[i], ui_event_set_date_hint);
                             }
-                            TimeInfo_st timeInfo;
+                            UiRequestSetSystemTime timeInfo;
                             timeInfo.year = setDateTime.year;
                             timeInfo.month = setDateTime.month;
                             timeInfo.day = setDateTime.day;
                             timeInfo.hour = setDateTime.hour;
                             timeInfo.minute = setDateTime.minute;
                             timeInfo.second = setDateTime.second;
-                            SendMsg4UiSetSystemTimeReq(sendMsgQueId, &timeInfo);
+                            UiIpcSendTimeRequest(global_parameters.send_msg_queue_id, &timeInfo);
                             break;
                         case 7:
                             lv_obj_set_hidden(ui_Setdate, true);

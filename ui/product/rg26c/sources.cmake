@@ -40,16 +40,14 @@ set(UI_PRODUCT_SOURCES
         ${PRODUCT_DIR}/view/components/ui_comp_videolist.c
         # ---- 业务层 ----
         ${PRODUCT_DIR}/business/app/ui_app.c
+        ${PRODUCT_DIR}/business/app/ui_ipc_adapter.c
         ${PRODUCT_DIR}/business/app/msgNotify.c
         ${PRODUCT_DIR}/business/app/msgRes.c
         ${PRODUCT_DIR}/business/app/ui_MenuContent.c
         ${PRODUCT_DIR}/business/app/ui_Hint.c
         ${PRODUCT_DIR}/business/app/ui_playlist.c
+        ${PRODUCT_DIR}/business/app/ui_playlist_thumb.c
         # ---- 协议适配 ----
-        ${PRODUCT_DIR}/ipc/requests.c
-        ${PRODUCT_DIR}/ipc/rg26c_bridge.c
-        ${PRODUCT_DIR}/ipc/recv.c
-        ${PRODUCT_DIR}/ipc/interop.c
         # ---- 移植层 ----
         ${PRODUCT_DIR}/platform/font.c
         ${PRODUCT_DIR}/platform/indev.c
@@ -69,20 +67,13 @@ set(UI_PRODUCT_HEADERS
         ${PRODUCT_DIR}/view/screens/ui_self.h
         ${PRODUCT_DIR}/view/screens/ui_top_button.h
         ${PRODUCT_DIR}/business/app/ui_app.h
+        ${PRODUCT_DIR}/business/app/ui_ipc_adapter.h
         ${PRODUCT_DIR}/business/app/msgNotify.h
         ${PRODUCT_DIR}/business/app/msgRes.h
         ${PRODUCT_DIR}/business/app/ui_MenuContent.h
         ${PRODUCT_DIR}/business/app/ui_Hint.h
         ${PRODUCT_DIR}/business/app/ui_playlist.h
-        ${PRODUCT_DIR}/ipc/rg26c_ipc.h
-        ${PRODUCT_DIR}/ipc/rg26c_requests.h
-        ${PRODUCT_DIR}/ipc/rg26c_recv.h
-        ${PRODUCT_DIR}/ipc/ipcMsgQue4UiTransmission.h
-        ${PRODUCT_DIR}/protocol/rg26c_msgque.h
-        ${PRODUCT_DIR}/protocol/ipcMsgQue4UiTypeCommon.h
-        ${PRODUCT_DIR}/protocol/ipcMsgQue4UiTypeNotify.h
-        ${PRODUCT_DIR}/protocol/ipcMsgQue4UiTypeRequest.h
-        ${PRODUCT_DIR}/protocol/ipcMsgQue4UiTypeResponse.h
+        ${PRODUCT_DIR}/business/app/ui_playlist_thumb.h
         ${PRODUCT_DIR}/platform/font.h
         ${PRODUCT_DIR}/platform/indev.h
         ${PRODUCT_DIR}/translations/lv_i18n.h
@@ -95,10 +86,10 @@ set(UI_PRODUCT_INCLUDE_DIRS
         ${PRODUCT_DIR}/view/components
         ${PRODUCT_DIR}/view/screens
         ${PRODUCT_DIR}/business/app
-        ${PRODUCT_DIR}/ipc
-        ${PRODUCT_DIR}/protocol
         ${PRODUCT_DIR}/platform
         ${PRODUCT_DIR}/translations
+        # TJPGD 头文件：播放列表把缩略图整图解码到内存后再缩放。
+        ${PROJECT_SOURCE_DIR}/lvgl/src/libs/tjpgd
 )
 
 set(UI_PRODUCT_DEFINES

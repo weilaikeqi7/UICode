@@ -25,7 +25,6 @@ extern "C" {
 #include "ui_theme_manager.h"
 #include "ui_themes.h"
 
-#include "ipc/rg26c_ipc.h"
 #include "platform/font.h"
 #include "platform/indev.h"
 #include "translations/lv_i18n.h"
