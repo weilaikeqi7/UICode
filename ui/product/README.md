@@ -193,6 +193,24 @@ RG26C 没有 ZK1756/BS7535 顶部那条「N Storage Files.」，顶部只留 28p
 
 > 改这几个 y 偏移时必须同步改常量，否则网格算出的可用高度会和实际容器对不上。
 
+筛选行里混了两种高度：日期项 `ui_DateItem` 是 **45**，搜索/播放模式/删除模式按钮是
+**36**。行高由最高的日期项决定，36 的按钮在行内被垂直居中，而右侧两个模式按钮
+是独立 `TOP_RIGHT` 定位、直接用 `UI_PLAYLIST_FILTER_Y`，结果两边**错开 7px**，
+看着不在同一行。
+
+`ui_Playback_list.c` 在创建完筛选行后按行高把模式按钮的纵向中心对齐：
+
+```c
+lv_obj_update_layout(ui_Playback_list);
+const lv_coord_t row_h = lv_obj_get_height(ui_UPLIST);
+const lv_coord_t btn_y = UI_PLAYLIST_FILTER_Y + (row_h - lv_obj_get_height(ui_BTN2)) / 2;
+lv_obj_set_y(ui_BTN2, btn_y);
+lv_obj_set_y(ui_BTN3, btn_y);
+```
+
+实测对齐后两边中心 y 相差 1px（`tools/measure_row.py` 能量出这个偏差）。
+改日期项或按钮高度时这段会自动跟随，不用再手工调 y。
+
 缩略图来源有两条容易踩的点：
 
 1. **目录**：协议 `MSG_4_NOTIFY_RESOURCE_PATH_INFO` 里第 2 个字符串就是

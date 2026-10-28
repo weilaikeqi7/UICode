@@ -223,6 +223,21 @@ ui_Playback_list_screen_init(void) {
 
     lv_label_set_text(ui_comp_get_child(ui_BTN3, UI_COMP_BTN_BTNL), _("删除模式"));
 
+    /*
+     * 筛选行里的日期项（ui_DateItem）高 45，而搜索/模式按钮高 36，
+     * 行高由最高的日期项决定，36 的按钮在行内被垂直居中，于是右侧两个模式按钮
+     * 看起来比左侧筛选按钮高半行。这里按行高把两者纵向中心对齐。
+     */
+    lv_obj_update_layout(ui_Playback_list);
+    {
+        const lv_coord_t row_h = lv_obj_get_height(ui_UPLIST);
+        const lv_coord_t btn_h = lv_obj_get_height(ui_BTN2);
+        const lv_coord_t btn_y = UI_PLAYLIST_FILTER_Y + (row_h - btn_h) / 2;
+
+        lv_obj_set_y(ui_BTN2, btn_y);
+        lv_obj_set_y(ui_BTN3, btn_y);
+    }
+
     ui_List_Container = lv_obj_create(ui_Playback_list);
     lv_obj_set_width(ui_List_Container, 928);
     lv_obj_set_align(ui_List_Container, LV_ALIGN_TOP_MID);
