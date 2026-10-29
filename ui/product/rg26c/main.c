@@ -37,10 +37,11 @@ static void app_args_init(AppArgs * args)
     args->self_pass_index = 0;
     args->send_key = 2027;
     args->recv_key = 2026;
-    /* 默认画布 1024x768。两种真机接法：
-     *   1024x768 且底层 1024x768 -> 整屏铺满，不画按键边条
-     *    960x720 且底层 1280x720 -> 多出的 320px 全在左右两条竖边（各 160），
-     *    底部 48px 按键条叠在画布上，内容区高 720-48=672（见 args.res_is_same） */
+    /* 默认画布 1024x768。只有 960x720 这一种画布会启用「带外部硬件按键」接法：
+     *   960x720 且底层 1280x720 -> 多出的 320px 全在左右两条竖边（各 160），
+     *   底部 48px 按键条叠在画布上，内容区高 720-48=672；
+     * 其它分辨率（含默认 1024x768）一律按默认全屏处理，不画按键边条。
+     * 判定只看传入的画布尺寸，见 ui_app.c 的 args.res_is_same。 */
     args->set_w_res = 1024;
     args->set_h_res = 768;
     args->fonts_path = "./assets/fonts/";

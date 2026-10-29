@@ -44,6 +44,12 @@ extern "C" {
 #define IMAGES_PATH UI_IMAGES_PATH
 
 /* 老工程的运行参数结构（由 app_args 转换而来，见 business/app/ui_app.c）。 */
+/* 带外部硬件按键的画布尺寸（960x720 画布 / 1280x720 底层）。
+ * 只有这一种分辨率会启用左右两条竖边 + 底部 48px 按键条；
+ * 其它分辨率一律按默认全屏处理（res_is_same = 1）。 */
+#define UI_FRAMED_CANVAS_W 960
+#define UI_FRAMED_CANVAS_H 720
+
 typedef struct {
     int sendKey;
     int recvKey;

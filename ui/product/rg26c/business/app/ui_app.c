@@ -33,7 +33,10 @@ static void rg26c_args_from_app_args(void)
     args.set_h_res = (uint32_t)app_args.set_h_res;
     args.get_w_res = (uint32_t)lv_display_get_horizontal_resolution(lv_display_get_default());
     args.get_h_res = (uint32_t)lv_display_get_vertical_resolution(lv_display_get_default());
-    args.res_is_same = (args.set_w_res == args.get_w_res && args.set_h_res == args.get_h_res) ? 1U : 0U;
+    /* 只有 960x720 这一种画布才走「带外部硬件按键」的接法（左右竖边 +
+     * 底部 48px 按键条，内容区让出 48）。其它分辨率一律按默认全屏处理，
+     * 不再因为 set != get 就误入带边条分支。 */
+    args.res_is_same = (args.set_w_res == UI_FRAMED_CANVAS_W && args.set_h_res == UI_FRAMED_CANVAS_H) ? 0U : 1U;
 
     if(app_args.fonts_path != NULL) {
         snprintf(args.path, sizeof(args.path), "%s", app_args.fonts_path);
