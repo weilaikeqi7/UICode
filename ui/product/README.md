@@ -746,10 +746,12 @@ business/app/msgRes.c
 队列管理代码。共享层经 `ui_ipc_product_port` 单向回调产品，与 ZK1756/BS7535
 完全同构。
 
-### 9.20 唯一剩下的工作：真机实测
+### 9.20 真机实测：两处只有上机才暴露的问题
 
-代码侧没有已知待办。尚未做的是**上机验证**——本次全部结论来自构建与
-Windows 模拟器的合成报文注入，真机行为需要用 9.18 的清单过一遍。
+代码侧没有已知待办。本次全部结论来自构建与 Windows 模拟器的合成报文注入，
+真机行为需要用 9.18 的清单过一遍。**第一次上机就暴露了两个模拟器测不出来的
+问题**，两个都不是「协议没对上」，而是编译期宏和共享层的一个越界判断，
+记录如下。
 
 重点确认三条按文档改过来的报文在 RG26C 真机上确实按新格式发：
 
@@ -759,3 +761,100 @@ Windows 模拟器的合成报文注入，真机行为需要用 9.18 的清单过
 
 若真机表现与预期不符，用 `tools/decode_probe.py` 把原始载荷解出来对比
 （见 9.16），能立刻判断是报文格式还是产品侧解析的问题。
+
+#### 9.20.1 所有图片都打不开：`sources.cmake` 把绝对路径宏写死了
+
+现象：真机日志里每一个 PNG 都是同一句
+
+```
+image_decoder_get_info: File open failed: 13
+```
+
+紧跟的路径是 `A:/home/gaotao/code/uicode/assets/images/xxx.png`——**构建机的
+WSL 绝对路径**，设备上当然没有这个目录。
+
+原因是宏被定义了两遍，`sources.cmake` 那遍覆盖了兜底：
+
+- `ui/CMakeLists.txt:508-519` 的共享逻辑本身是对的，只在 WIN32 分支
+  （模拟器）才 `UI_IMAGES_PATH="A:${PRODUCT_IMAGES_DIR}/"`。
+- 但 `ui/product/rg26c/sources.cmake` 的 `UI_PRODUCT_DEFINES` 里对同一个宏
+  **无条件**又定义了一遍，而 `ui/CMakeLists.txt:521-523` 会把它
+  `target_compile_definitions(ui_app PUBLIC ${UI_PRODUCT_DEFINES})`
+  ——于是真机构建也吃到了绝对路径，`view/core/ui.h` 里的
+  `#ifndef UI_IMAGES_PATH / #define UI_IMAGES_PATH "A:./assets/images/"`
+  兜底永远不生效。
+
+修法是把 `sources.cmake` 里那一条删掉，只留 `UI_SIMULATOR_FONT_PATH`。
+真机回落到相对路径后，与字体路径 `A:./assets/fonts/`
+（`platform/font.c:9` 一直写的是相对路径，所以真机字体从来没问题）保持一致
+——这条旁证说明设备上确实部署着 `./assets/` 目录，缺的只是路径写法。
+
+**教训**：凡是「共享层已经按平台分情况给了宏」的东西，产品侧的
+`UI_PRODUCT_DEFINES` 就不能再无条件写一遍；`sources.cmake` 里出现的
+`${CMAKE_SOURCE_DIR}` 绝对路径一律可疑。用 `tools/check_img_macro.sh`
+自查——它数 aarch64 的 `build.ninja` 里 `IMAGES_PATH` 出现几次，期望 0，
+并对照打印 Windows 模拟器侧（那里应该还是绝对路径）。
+
+#### 9.20.2 `type:33619968` 通知被整条丢弃：共享层把 4 种语言判成越界
+
+现象：真机第一条报文就是
+
+```
+UiIpcDispatchNotification: [IPC][NOTIFY] no handler or handler failed type:33619968
+```
+
+`33619968` = `0x02010000` = `MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO`
+（`ui/ipc/protocol/protocol.h`），也就是设备初始化配置。此后每秒刷的
+`bty-0.png` 打不开是另一个问题（9.20.1），与此无关。
+
+根因在共享 handler `ui/ipc/notifications/notification_system_device_handler.c`
+开头那句越界检查：
+
+```c
+if(config->language >= (ROE_U8)g_app.ui.language_item.count) return ROE_FAILURE;
+```
+
+`g_app.ui.language_item.count` 是共享菜单层的语言数量，只有 **3**
+（中文/英文/俄文，见 `ui/core/app_state.c`）；而 RG26C 自己有 **4** 种
+（`business/app/ui_MenuContent.c` 的 `{"中文","英文","俄文","阿拉伯语"}`，
+`main.c` 的 `-l NUM` 也是 0..3）。主控下发 `language=3` 是合法值，却被
+判成越界，`return ROE_FAILURE` 让**整条通知**被丢弃——payload 里的卫星系统
+和目视识别开关一起没了。
+
+修法：越界时只跳过语言索引，不返回失败。
+
+```c
+/* 语言索引只影响共享菜单层（zk1756/bs7535，3 种语言），越界时记默认值就够了，
+ * 不要把整条通知丢掉：payload 里还有卫星系统和目标识别开关，产品侧要靠它们。
+ * RG26C 自带 4 种语言（中文/英文/俄文/阿拉伯文），主控下发 language=3 是合法值。 */
+if(config->language < (ROE_U8)g_app.ui.language_item.count) {
+    g_app.ui.language_item.index = config->language;
+}
+```
+
+**教训**：共享 handler 里一句 `return ROE_FAILURE` 的代价是整条报文消失，
+而同一个 payload 里可能还装着别的产品的字段。校验失败的字段跳过就好，
+不要因为一个字段不合口味就把整条通知拒掉——尤其在「共享层不知道各产品
+有几套语言」这种天然存在分歧的地方。
+
+#### 9.20.3 这两个问题是怎么验的
+
+模拟器测不出来的是**编译期宏**（`sources.cmake` 无条件定义）和**真机才有的
+下发值**（`language=3`），所以两处都要能用别的手段复现：
+
+- 图片路径：`tools/check_img_macro.sh` 数宏定义次数，再
+  `strings bin/rg26c/rg26cUiAarch64V01c01Glibc | grep -o 'A:[^ ]*' | sort -u`
+  确认二进制里只剩 `A:./assets/images/`、`A:./assets/fonts/` 这类相对路径。
+  （唯一剩下的 `home/gaotao` 字符串是 LVGL 的
+  `/home/gaotao/code/uicode/lvgl/src/image/lv_lodepng.c` 调试信息，与资源无关。）
+- 通知被丢：模拟器 `--ipc-selftest` 里的 `sim_ipc_seed_device_init()` 会 push
+  一条 `satelliteSystem=1, language=3, hotTrackSwitch=0,
+  targetRecognitionSwitch=1` 的 DEVICE_INIT_CONFIG，正好踩中越界分支。
+  用 `git stash push` 只回退 handler 这一个文件重跑，日志出现 1 条
+  `no handler`；恢复后 0 条——因果确认。再临时在 `set_gps_index()` 打一行
+  日志，能看到 `gpsMenu.mode.index=1 detectSwitch.index=0`，证明通知不只是
+  没被丢，还真的写进了产品状态。
+
+**这两个问题都不是模拟器的能力不足，而是「模拟器走的路径和真机走的路径不同」**：
+模拟器给的是自己拼的绝对路径宏、自己拼的合法载荷。凡是「构建脚本里的条件分支」
+和「共享层对各产品的隐含假设」，都必须单独验证，跑通模拟器证明不了。

@@ -92,9 +92,13 @@ set(UI_PRODUCT_INCLUDE_DIRS
         ${PROJECT_SOURCE_DIR}/lvgl/src/libs/tjpgd
 )
 
+# UI_IMAGES_PATH 不要在这里定义：ui/CMakeLists.txt 只在 WIN32（模拟器）下把
+# PRODUCT_IMAGES_DIR 展开成绝对路径，真机则沿用 view/core/ui.h 里的默认相对路径
+# "A:./assets/images/"（与 zk1756/bs7535 一致）。
+# 在这里无条件定义会把构建机的绝对路径（如 /home/xxx/uicode/assets/images/）
+# 编进固件，真机上所有图片都会 File open failed: 13。
 set(UI_PRODUCT_DEFINES
         UI_SIMULATOR_FONT_PATH="${PRODUCT_FONTS_DIR}/"
-        UI_IMAGES_PATH="A:${PRODUCT_IMAGES_DIR}/"
 )
 
 # ---------------------------------------------------------------------------

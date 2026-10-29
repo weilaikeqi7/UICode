@@ -618,8 +618,25 @@ static void sim_ipc_seed_self_test(void)
     LV_LOG_USER("[SIM][IPC] pushed self test state=0 all ok");
 }
 
+/* 设备初始配置：RG26C 有 4 种语言（中文/英文/俄文/阿拉伯文），
+ * 这里用 language=3 复现真机上「共享层按 3 种语言判越界、整条通知被丢弃」的路径。 */
+static void sim_ipc_seed_device_init(void)
+{
+    UiNotificationDeviceInitConfig msg;
+
+    memset(&msg, 0, sizeof(msg));
+    msg.satelliteSystem = 1U;
+    msg.language = 3U; /* Arabic */
+    msg.hotTrackSwitch = 0U;
+    msg.targetRecognitionSwitch = 1U;
+
+    sim_ipc_push(MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO, &msg, sizeof(msg));
+    LV_LOG_USER("[SIM][IPC] pushed device init config lang=3 satsys=1");
+}
+
 static void sim_ipc_selftest_seed(void)
 {
+    sim_ipc_seed_device_init();
     sim_ipc_seed_compass();
     sim_ipc_seed_capture();
     sim_ipc_seed_record();
