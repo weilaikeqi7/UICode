@@ -10,7 +10,7 @@
 #include "ui_playlist_thumb.h"
 
 #include "ui.h"
-#include "ui_playlist.h" /* 播放页纵向版面常量 UI_PLAYLIST_GRID_Y 等 */
+#include "ui_playlist.h" /* 播放页纵向版面：playlist_grid_y()/playlist_pager_bottom() 等 */
 
 #include <stdio.h>
 #include <string.h>
@@ -264,7 +264,7 @@ void ui_thumb_grid_init(lv_obj_t* container, uint32_t canvas_w, lv_coord_t page_
     }
 
     /* 纵向：筛选栏下方到分页栏上方。 */
-    lv_coord_t grid_h = page_h - UI_PLAYLIST_GRID_Y - pager_bottom - UI_PLAYLIST_PAGER_H;
+    lv_coord_t grid_h = page_h - playlist_grid_y() - pager_bottom - UI_PLAYLIST_PAGER_H;
     if (grid_h < s_card_h) {
         grid_h = s_card_h;
     }

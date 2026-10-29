@@ -50,9 +50,10 @@ AppArgs app_args = {
 
 /* 模拟「底层实际分辨率」。
  *
- * 真机上 fb 由 /dev/fb0 决定，可能比传入的画布大（例如传入 960x720、底层 1280x768），
- * 多出来的 320x48 区域用来画硬件按键边条。模拟器默认让底层等于画布（res_is_same=1），
- * 用 --fb 1280x768 可以复现第二种接法，用来核对边条版面。 */
+ * 真机上 fb 由 /dev/fb0 决定，可能比传入的画布宽（例如传入 960x720、底层 1280x720），
+ * 多出来的 320px 用来画左右两条硬件按键竖边；底部 48px 的按键横条叠在画布上。
+ * 模拟器默认让底层等于画布（res_is_same=1），
+ * 用 --fb 1280x720 可以复现第二种接法，用来核对边条版面。 */
 static uint32_t sim_fb_w = 0;
 static uint32_t sim_fb_h = 0;
 
@@ -146,7 +147,7 @@ static void simulator_parse_args(int argc, char ** argv)
                 sim_fb_h = (uint32_t)fh;
                 i++;
             } else {
-                LV_LOG_ERROR("[SIM][ARGS] --fb expects WxH, e.g. 1280x768");
+                LV_LOG_ERROR("[SIM][ARGS] --fb expects WxH, e.g. 1280x720");
             }
         } else {
             LV_LOG_WARN("[SIM][ARGS] ignore unknown option:%s", arg);

@@ -4,6 +4,15 @@
 
 #ifndef RG26CUIAARCH64V01C01GLIBC_UI_TOP_BUTTON_H
 #define RG26CUIAARCH64V01C01GLIBC_UI_TOP_BUTTON_H
+
+/* 底部硬件按键条的高度。
+ *
+ * 带边条接法（960x720 画布 + 1280x720 底层）下，垂直方向没有多余像素：
+ * 1280-960=320 全在左右两条竖边上，底部这条只能叠在画布最下面 48px 上
+ * （layer_top + BOTTOM_MID）。所以内容区高度必须是 set_h_res - 48，
+ * 主界面/自检/视频播放三页一直这么写，播放列表也照这个来。 */
+#define UI_TOP_BUTTON_BOTTOM_H 48
+
 void ui_top_button_init(void);
 
 extern lv_obj_t* ui_Left_Button;

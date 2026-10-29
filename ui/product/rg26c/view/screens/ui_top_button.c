@@ -68,9 +68,9 @@ void ui_top_button_init(void) {
 
     ui_Bottom_Button = lv_obj_create(lv_layer_top());
     lv_obj_set_scrollable(ui_Bottom_Button, false);
-    // Was hardcoded 960; follow the canvas. The 48 pairs with (set_h_res - 48) in the screens.
+    // Was hardcoded 960; follow the canvas. Height pairs with (set_h_res - 48) in the screens.
     lv_obj_set_width(ui_Bottom_Button, (int)args.set_w_res);
-    lv_obj_set_height(ui_Bottom_Button, 48);
+    lv_obj_set_height(ui_Bottom_Button, UI_TOP_BUTTON_BOTTOM_H);
     lv_obj_set_align(ui_Bottom_Button, LV_ALIGN_BOTTOM_MID);
     lv_obj_set_x(ui_Bottom_Button, 0);
     lv_obj_set_y(ui_Bottom_Button, 0);

@@ -39,7 +39,8 @@ static void app_args_init(AppArgs * args)
     args->recv_key = 2026;
     /* 默认画布 1024x768。两种真机接法：
      *   1024x768 且底层 1024x768 -> 整屏铺满，不画按键边条
-     *    960x720 且底层 1280x768 -> 多出的 320x48 用来画硬件按键边条（见 args.res_is_same） */
+     *    960x720 且底层 1280x720 -> 多出的 320px 全在左右两条竖边（各 160），
+     *    底部 48px 按键条叠在画布上，内容区高 720-48=672（见 args.res_is_same） */
     args->set_w_res = 1024;
     args->set_h_res = 768;
     args->fonts_path = "./assets/fonts/";
@@ -64,7 +65,8 @@ static void usage(void)
                 "./rg26cUi -l 0 -p 1 -s 2027 -r 2026 -f /mnt/data/app/assets/fonts/\n"
                 "    default canvas 1024x768 (fb 1024x768, no button bars)\n"
                 "./rg26cUi -W 960 -H 720\n"
-                "    canvas 960x720 on fb 1280x768, spare 320x48 hosts the hardware key bars\n");
+                "    canvas 960x720 on fb 1280x720: 160px key bars on both sides,\n"
+                "    bottom 48px key bar overlays the canvas (content height 672)\n");
 }
 
 static int parse_init(const char * optstr, int * out_val)

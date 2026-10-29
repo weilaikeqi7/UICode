@@ -54,25 +54,41 @@ media_page_rows(void) {
 }
 
 /*
- * 播放页可用高度 = 画布高度。
+ * 带边条接法：960x720 画布放在 1280x720 的底层上，多出来的 320px 全在左右
+ * 两条竖边（各 160）。垂直方向没有多余像素，底部那条 48px 的硬件按键条只能
+ * 叠在画布最下面（ui_top_button.c，layer_top + BOTTOM_MID）。
  *
- * 带边条接法下画布是 960x720，底层 fb 才是 1280x768，多出来的 320x48 用来画
- * 硬件按键边条——也就是说「矮 48」的是画布相对底层，而 args.set_h_res 存的
- * 已经是画布高（720）。这里再减 48 会把页面压成 672，底部空出一条，
- * 纵向余量从 96 掉到 48，看起来就比全屏接法挤很多。
+ * 所以内容区必须让出这 48px——主界面、自检、视频播放三页一直都是
+ * set_h_res - 48，播放列表这里也一样，否则分页栏会被按键条盖住下边框。
  */
+static bool
+playlist_is_framed(void) {
+    return args.res_is_same != 1;
+}
+
 lv_coord_t
 playlist_page_height(void) {
-    return (lv_coord_t)args.set_h_res;
+    return playlist_is_framed() ? (lv_coord_t)args.set_h_res - UI_TOP_BUTTON_BOTTOM_H
+                                : (lv_coord_t)args.set_h_res;
+}
+
+lv_coord_t
+playlist_filter_y(void) {
+    return playlist_is_framed() ? UI_PLAYLIST_FILTER_Y_FRAMED : UI_PLAYLIST_FILTER_Y;
+}
+
+lv_coord_t
+playlist_grid_y(void) {
+    return playlist_is_framed() ? UI_PLAYLIST_GRID_Y_FRAMED : UI_PLAYLIST_GRID_Y;
 }
 
 /*
- * 分页栏底距。页面按画布全高算之后，两种接法的纵向余量分别是
- * 768-80-40-36=612 和 720-80-40-36=564，都不再需要压到 16，统一用 40。
+ * 分页栏底距。带边条接法下页面底就是按键条顶，留 12px 即可；
+ * 网格可用高度 = 672 - 68 - 12 - 36 = 556，3 行卡片占 531，上下各余 12.5。
  */
 lv_coord_t
 playlist_pager_bottom(void) {
-    return UI_PLAYLIST_PAGER_BOTTOM;
+    return playlist_is_framed() ? UI_PLAYLIST_PAGER_BOTTOM_FRAMED : UI_PLAYLIST_PAGER_BOTTOM;
 }
 
 void

@@ -54,12 +54,19 @@ extern PlayListState playlist_state;
 
 /*
  * 播放页纵向版面（画布坐标，单位 px）。
- * ui_Playback_list.c 里各控件的 y 偏移直接引用这几个值，改一处即可整体上移/下移。
+ * 屏幕创建时按接法二选一，统一走 playlist_filter_y()/playlist_grid_y()/
+ * playlist_pager_bottom()，不要在控件代码里直接写宏。
  *
+ * 全屏接法（画布=底层，无按键条）：
  *   y=28 起：筛选栏 + 播放/删除模式按钮（RG26C 没有「N Storage Files.」那行，
- *            但顶部要留出与全屏接法一致的呼吸空间）
+ *            但顶部要留出呼吸空间）
  *   y=80 起：列表/网格容器（与筛选栏保持 52px 间距，容纳按钮高度 + 间隔）
  *   底部   ：分页栏离页面底 40px
+ *
+ * 带边条接法（960x720 画布 + 1280x720 底层）：底部 48px 被硬件按键条压住
+ * （见 UI_TOP_BUTTON_BOTTOM_H），可用高度只剩 672。为了让 3 行 204x153 的
+ * 缩略图仍然放得下，整行内容上移 12px（筛选栏与网格的 52px 间距不变），
+ * 分页栏底距收到 12px。纵向余量 12.5px，与全屏接法的观感接近。
  *
  * UI_PLAYLIST_FILTER_GAP 是筛选行内各控件之间的横向间距。原先这行 pad_column=0，
  * 控件紧贴在一起；改为 6，与另两个产品的 PB_FILTER_GAP 一致（分隔符「-」「:」
@@ -71,14 +78,21 @@ extern PlayListState playlist_state;
 #define UI_PLAYLIST_PAGER_BOTTOM 40
 #define UI_PLAYLIST_FILTER_GAP   6
 
+#define UI_PLAYLIST_FILTER_Y_FRAMED     (UI_PLAYLIST_FILTER_Y - 12)
+#define UI_PLAYLIST_GRID_Y_FRAMED       (UI_PLAYLIST_GRID_Y - 12)
+#define UI_PLAYLIST_PAGER_BOTTOM_FRAMED 12
+
 /* 日期项上下箭头的缩放倍数（256 = 原尺寸）。素材 up-1/down-1.png 只有 8x5，
  * 原样显示几乎看不见，放大 1.5 倍约 12x8，与 zk1756 的 imageup.png（11x7）接近。 */
 #define PLAYLIST_SPIN_ARROW_SCALE 384
 
-/* 播放页可用高度 = 画布高度（带边条接法下画布是 960x720，48px 按键条在底层多出的区域里）。 */
+/* 播放页可用高度。带边条接法要减去底部按键条的 48px（按键条叠在画布上，
+ * 不是画在画布之外），与主界面/自检/视频播放三页的算法一致。 */
 lv_coord_t playlist_page_height(void);
 
-/* 分页栏底距。 */
+/* 筛选栏 / 网格容器的 y 偏移、分页栏底距：带边条接法用另一组值。 */
+lv_coord_t playlist_filter_y(void);
+lv_coord_t playlist_grid_y(void);
 lv_coord_t playlist_pager_bottom(void);
 
 /* 当前视图每页条数：缩略图 12（4x3），表格 10。 */
