@@ -156,8 +156,8 @@ add_subdirectory(ui)
 
 if(WIN32)
     add_executable(${PROJECT_NAME} ${PRODUCT_DIR}/simulator.c)
-    # 字体目录：产品可自带（ZK1756/BS7535 在 product 目录下），也可声明共享目录
-    # （RG26C 的 MiSans 约 24MB，放在仓库根 assets/fonts 避免按产品复制）。
+    # 字体目录：三个产品都放各自 ${PRODUCT_DIR}/fonts；PRODUCT_FONTS_DIR 留给
+    # 以后真有产品要把字体放到别处时用（当前无人定义）。
     if(DEFINED PRODUCT_FONTS_DIR)
         set(UI_SIM_FONT_DIR "${PRODUCT_FONTS_DIR}")
     else()

@@ -10,8 +10,8 @@
 #         但语义分发仍走产品自带解析（ipc/recv.c），尚未改成共享强类型 handler，
 #         后续可逐条收敛到 ui/ipc/notifications 与 ui/ipc/responses。
 #
-# 注意：本文件在 project() 之前被 include，只能使用 CMAKE_SOURCE_DIR
-# （此时 PROJECT_SOURCE_DIR 仍为空，用了会得到 "/assets/..." 这种路径）。
+# 注意：本文件在 project() 之前被 include，只能用 CMAKE_SOURCE_DIR
+# （此时 PROJECT_SOURCE_DIR 仍为空，用了会得到 "//..." 这种路径）。
 #
 set(PRODUCT_TARGET        rg26cUiAarch64V01c01Glibc)
 set(PRODUCT_DISPLAY_NAME  "RG26C")
@@ -32,6 +32,12 @@ set(PRODUCT_UI_SCALE  1.0)
 set(PRODUCT_THUMB_SRC_W 160)
 set(PRODUCT_THUMB_SRC_H 120)
 
-# 资源目录：MiSans 字体约 24MB，不按产品复制，统一放仓库根 assets/。
-set(PRODUCT_FONTS_DIR   ${CMAKE_SOURCE_DIR}/assets/fonts)
-set(PRODUCT_IMAGES_DIR  ${CMAKE_SOURCE_DIR}/assets/images)
+# 资源目录：图片在 ui/product/rg26c/images、字体在 ui/product/rg26c/fonts。
+# 与 ZK1756 / BS7535 一样不定义 PRODUCT_IMAGES_DIR / PRODUCT_FONTS_DIR，
+# 由 ui/CMakeLists.txt 与顶层 CMakeLists.txt 统一回落到 ${PRODUCT_DIR}/images、
+# ${PRODUCT_DIR}/fonts —— 三个产品的目录形态至此完全一致。
+#
+# 注意：这里说的只是**源码树**里的位置。真机上的部署路径不变，仍是
+#   A:./assets/images/  （view/core/ui.h 的默认值）
+#   A:./assets/fonts/   （platform/font.c 的默认值，可被 -f 覆盖）
+# 所以搬目录不影响固件运行期路径。

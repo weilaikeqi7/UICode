@@ -93,13 +93,17 @@ set(UI_PRODUCT_INCLUDE_DIRS
 )
 
 # UI_IMAGES_PATH 不要在这里定义：ui/CMakeLists.txt 只在 WIN32（模拟器）下把
-# PRODUCT_IMAGES_DIR 展开成绝对路径，真机则沿用 view/core/ui.h 里的默认相对路径
-# "A:./assets/images/"（与 zk1756/bs7535 一致）。
-# 在这里无条件定义会把构建机的绝对路径（如 /home/xxx/uicode/assets/images/）
+# PRODUCT_IMAGES_DIR（或 ${PRODUCT_DIR}/images）展开成绝对路径，真机则沿用
+# view/core/ui.h 里的默认相对路径 "A:./assets/images/"（与 zk1756/bs7535 一致）。
+# 在这里无条件定义会把构建机的绝对路径（如 /home/xxx/uicode/ui/product/rg26c/images/）
 # 编进固件，真机上所有图片都会 File open failed: 13。
-set(UI_PRODUCT_DEFINES
-        UI_SIMULATOR_FONT_PATH="${PRODUCT_FONTS_DIR}/"
-)
+#
+# UI_SIMULATOR_FONT_PATH 同理不要在这里定义：顶层 CMakeLists.txt 已经给
+# ${PROJECT_NAME} 定义了 UI_SIM_FONT_DIR（无 PRODUCT_FONTS_DIR 时回落
+# ${PRODUCT_DIR}/fonts），模拟器读的就是那一个。
+# 两处都定义既重复，又会在 PRODUCT_FONTS_DIR 不再定义时展开成 "/"。
+#
+# 因此本产品与 ZK1756 / BS7535 一样，不再需要 UI_PRODUCT_DEFINES。
 
 # ---------------------------------------------------------------------------
 # 本产品全部手工维护

@@ -3,16 +3,26 @@
 本工程用 **一套共享代码 + 每个产品一个目录** 的方式管理多个整机产品：
 
 ```
-zk1756UiCode/
+UiCode/
 ├── CMakeLists.txt              # -DPRODUCT=<name> 选择产品
 ├── lv_conf.h                   # 所有产品共用一份 LVGL 配置
-├── assets/                     # 体积大的共用资源（MiSans 字体等）
 ├── lvgl/  freetype/            # 三方库
 └── ui/
     ├── core/  ipc/  runtime/  platform/   # 共享层
     └── product/
         ├── zk1756/  bs7535/    # 已有两型
         └── rg26c/              # 本次迁入的第三型
+```
+
+每个产品目录自带 `images/` 与 `fonts/`，**不设仓库级 `assets/`**（三个产品一致）：
+
+```
+ui/product/rg26c/
+├── images/     # 187 个 png
+├── fonts/      # 8 个 ttf（MiSans 5 款 + Inter 2 款 + Arabic 系列）
+├── mock_thumbs/
+├── view/  business/  platform/  translations/
+└── sources.cmake  product.cmake
 ```
 
 ## 1. 建目录并写 `product.cmake`
@@ -25,12 +35,15 @@ set(PRODUCT_HEIGHT  720)
 set(PRODUCT_UI_SCALE  1.0)
 set(PRODUCT_THUMB_SRC_W 160)
 set(PRODUCT_THUMB_SRC_H 120)
-set(PRODUCT_FONTS_DIR   ${CMAKE_SOURCE_DIR}/assets/fonts)
-set(PRODUCT_IMAGES_DIR  ${CMAKE_SOURCE_DIR}/assets/images)
 ```
 
+> **不要**在 `product.cmake` 里定义 `PRODUCT_IMAGES_DIR` / `PRODUCT_FONTS_DIR`：
+> 图片和字体都放产品自己的 `ui/product/<name>/images`、`fonts`，由
+> `ui/CMakeLists.txt`（模拟器绝对路径）与顶层 `CMakeLists.txt`（模拟器字体目录）
+> 自动回落到 `${PRODUCT_DIR}/images`、`${PRODUCT_DIR}/fonts`。三个产品都是这样。
+>
 > `product.cmake` 在 `project()` **之前** 被 include，所以只能用 `CMAKE_SOURCE_DIR`；
-> 用 `PROJECT_SOURCE_DIR` 会得到空值，路径变成 `/assets/...`，运行期所有图片都加载失败。
+> 用 `PROJECT_SOURCE_DIR` 会得到空值，路径变成 `//...`。
 
 ## 2. 提供界面 / 业务源码
 
@@ -86,11 +99,34 @@ set(UI_PRODUCT_DEFINES   ...)
 
 ## 5. 资源存放
 
-字体（MiSans 三款约 23MB）放在仓库根 `assets/fonts/`，不按产品复制。
-界面图片按产品放：量小的放 `assets/images/`（RG26C），量大的留在产品目录
-（ZK1756 / BS7535 的 `ui/product/<p>/images/`）。
+三个产品目录形态一致：图片在自己 `ui/product/<name>/images/`，字体在
+`ui/product/<name>/fonts/`。仓库根**没有** `assets/` 目录。
+
+```bash
+ui/product/rg26c/images/   # 187 个 png
+ui/product/rg26c/fonts/    # 8 个 ttf
+ui/product/zk1756/images/  # 102 个 png
+ui/product/zk1756/fonts/   # 14 个 Webnar ttf
+ui/product/bs7535/images/  # 102 个 png
+ui/product/bs7535/fonts/   # 14 个 Webnar ttf
+```
+
+这带来两件必须记住的事：
+
+| 场景 | 图片路径怎么来 | 字体路径怎么来 |
+| --- | --- | --- |
+| 模拟器（WIN32） | `ui/CMakeLists.txt` 给 `UI_IMAGES_PATH="A:<绝对路径>/images/"` | 顶层 `CMakeLists.txt` 给 `UI_SIMULATOR_FONT_PATH="<绝对路径>/fonts/"` |
+| 真机 | 产品 `view/core/ui.h` 的默认 `"A:./assets/images/"` | 产品 `platform/font.c` 的 `"A:./assets/fonts/"`（可被 `-f` 覆盖） |
+
+**源码树位置 ≠ 部署路径**。搬目录只改源码树，固件运行期仍从设备上的
+`./assets/images/`、`./assets/fonts/` 读，部署脚本不需要跟着改。
 
 `UI_IMAGES_PATH` / `IMAGES_PATH` 必须 **以 `/` 结尾** 且保留 `A:` 前缀。
+
+> 不要在 `product.cmake` 里定义 `PRODUCT_IMAGES_DIR`/`PRODUCT_FONTS_DIR`，也不要
+> 在 `sources.cmake` 的 `UI_PRODUCT_DEFINES` 里重复定义 `UI_IMAGES_PATH` /
+> `UI_SIMULATOR_FONT_PATH`——那样会把构建机的绝对路径编进真机固件，所有图片都
+> `File open failed: 13`（详见 §9.20.1）。
 
 ## 6. 编译
 
@@ -216,7 +252,7 @@ lv_obj_set_y(ui_BTN3, btn_y);
 按 ENTER 进入编辑态（`SELECT_STATE`）时，日期项上方要出现向上箭头、下方出现向下箭头。
 这里有两个坑，都来自组件 `view/components/ui_comp_dateitem.c`：
 
-1. **箭头素材只有 8x5**（`assets/images/up-1.png` / `down-1.png`），原样显示在
+1. **箭头素材只有 8x5**（`ui/product/rg26c/images/up-1.png` / `down-1.png`），原样显示在
    1024x768 的屏上几乎看不见。`playlist_spin_prepare()` 用
    `lv_image_set_scale(obj, PLAYLIST_SPIN_ARROW_SCALE)`（384 = 150%）放大到约 12x8，
    与 zk1756 的 `imageup.png`（11x7）观感接近。放大后「箭头 + 数字框 + 箭头」约 50 高，
@@ -784,10 +820,20 @@ WSL 绝对路径**，设备上当然没有这个目录。
   `#ifndef UI_IMAGES_PATH / #define UI_IMAGES_PATH "A:./assets/images/"`
   兜底永远不生效。
 
-修法是把 `sources.cmake` 里那一条删掉，只留 `UI_SIMULATOR_FONT_PATH`。
-真机回落到相对路径后，与字体路径 `A:./assets/fonts/`
-（`platform/font.c:9` 一直写的是相对路径，所以真机字体从来没问题）保持一致
-——这条旁证说明设备上确实部署着 `./assets/` 目录，缺的只是路径写法。
+修法分两步：
+
+1. 把 `sources.cmake` 里那条 `UI_IMAGES_PATH` 删掉（`UI_SIMULATOR_FONT_PATH`
+   也一起删——顶层 `CMakeLists.txt` 已经给模拟器定义过，重复定义还会在
+   `PRODUCT_FONTS_DIR` 不存在时展开成 `"/"`）。真机因此回落到
+   `view/core/ui.h` 的 `"A:./assets/images/"`，与字体路径 `A:./assets/fonts/`
+   （`platform/font.c:9` 一直写的是相对路径，所以真机字体从来没问题）一致
+   ——这条旁证说明设备上确实部署着 `./assets/` 目录，缺的只是路径写法。
+2. 之后又把资源目录统一搬进产品目录（§5），`product.cmake` 不再定义
+   `PRODUCT_IMAGES_DIR` / `PRODUCT_FONTS_DIR`，由 `ui/CMakeLists.txt` 与顶层
+   `CMakeLists.txt` 统一回落 `${PRODUCT_DIR}/images`、`${PRODUCT_DIR}/fonts`。
+   此时 `ui/CMakeLists.txt` 的 WIN32 分支必须给「有 sources.cmake 但没定义
+   `PRODUCT_IMAGES_DIR`」的产品兜底，否则模拟器会退回 `A:./assets/images/`
+   相对路径而图片全部失效。
 
 **教训**：凡是「共享层已经按平台分情况给了宏」的东西，产品侧的
 `UI_PRODUCT_DEFINES` 就不能再无条件写一遍；`sources.cmake` 里出现的
@@ -858,3 +904,63 @@ if(config->language < (ROE_U8)g_app.ui.language_item.count) {
 **这两个问题都不是模拟器的能力不足，而是「模拟器走的路径和真机走的路径不同」**：
 模拟器给的是自己拼的绝对路径宏、自己拼的合法载荷。凡是「构建脚本里的条件分支」
 和「共享层对各产品的隐含假设」，都必须单独验证，跑通模拟器证明不了。
+
+### 9.21 资源目录统一进产品目录（`assets/` 已消失）
+
+最初 RG26C 的图片和字体放在仓库根 `assets/`，理由是「MiSans 约 24MB，避免按
+产品复制」。实际统计下来这个理由不成立：
+
+| 产品 | `platform/font.c` 引用的字体族 | images | fonts |
+| --- | --- | --- | --- |
+| zk1756 | Webnar × 36 处，0 处 MiSans/Inter | 102 | 14 Webnar |
+| bs7535 | Webnar × 36 处，0 处 MiSans/Inter | 102（与 zk1756 完全相同） | 14 Webnar |
+| rg26c | MiSans × 48 处 + Inter × 7 处，0 处 Webnar | 187 | 8 MiSans/Inter |
+
+也就是说 **MiSans/Inter 只有 RG26C 用**，不存在跨产品复用；而且 `assets/images`
+里的 195 个文件中有 62 个无人引用、被 zk1756/bs7535 引用的 7 个 `selfItem*.png`
+在它们各自 `images/` 里也都有副本。共享层（`ui/core`、`ui/ipc`、`ui/runtime`、
+`ui/platform`）引用 png 名 0 个。
+
+搬迁做法（保留 git 历史）：
+
+```bash
+git mv assets/images ui/product/rg26c/images
+git mv assets/fonts  ui/product/rg26c/fonts
+```
+
+孤儿文件全部搬过去、一个不删（留着可能后续要用）。随后三处配置要同步：
+
+1. `ui/product/rg26c/product.cmake`：删掉 `PRODUCT_FONTS_DIR` /
+   `PRODUCT_IMAGES_DIR` 两行，与 ZK1756/BS7535 一样靠兜底。
+2. `ui/product/rg26c/sources.cmake`：`UI_PRODUCT_DEFINES` 整个清空（见 §9.20.1）。
+3. `ui/CMakeLists.txt` 的 WIN32 分支：原来只有 `if(UI_PRODUCT_HAS_SOURCES_CMAKE)`
+   里面 `if(DEFINED PRODUCT_IMAGES_DIR)` 才定义宏，现在改成
+
+   ```cmake
+   if(UI_PRODUCT_HAS_SOURCES_CMAKE AND DEFINED PRODUCT_IMAGES_DIR)
+       target_compile_definitions(ui_app PUBLIC UI_IMAGES_PATH="A:${PRODUCT_IMAGES_DIR}/")
+   else()
+       target_compile_definitions(ui_app PUBLIC UI_IMAGES_PATH="A:${PRODUCT_DIR}/images/")
+   endif()
+   ```
+
+   否则 RG26C 的模拟器构建会一个宏都拿不到，退回 `A:./assets/images/`，
+   而那个目录已经不在仓库根了 —— 模拟器图片会全部打不开。
+
+**注意源码树位置和部署位置是两件事**：搬到 `ui/product/rg26c/images/` 只影响
+构建期（模拟器拿绝对路径）与源码组织；真机固件里的路径仍是 `A:./assets/images/`，
+设备上的部署结构不用改。
+
+验证方式（搬完之后必须全过）：
+
+```bash
+bash tools/diff_rg26c.sh                    # WSL 镜像一致，不一致 0
+bash tools/check_img_macro.sh               # aarch64 宏命中 0；模拟器仍是绝对路径
+bash tools/warn_report.sh                   # build rc=0 / 告警总数 0
+bash tools/cross_check.sh zk1756 bs7535     # 两者 rc=0
+strings bin/rg26c/rg26cUiAarch64V01c01Glibc | grep -o 'A:[^ ]*' | sort -u
+#   -> 只剩 A:./assets/images/、A:./assets/fonts/ 及派生文件名，无构建机绝对路径
+```
+
+再加两条模拟器截图回归（`--mock` 的 1024×768 与 960×720+1280×768 两种接法），
+确认缩略图与图标都画得出来、日志里没有 `File open failed`。

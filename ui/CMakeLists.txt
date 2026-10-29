@@ -509,10 +509,14 @@ if(NOT WIN32)
     target_link_libraries(ui_app PUBLIC m pthread)
 else()
     # 模拟器：图片走绝对路径宏（真机沿用产品 lv_conf/头文件里的默认相对路径）。
-    if(UI_PRODUCT_HAS_SOURCES_CMAKE)
-        if(DEFINED PRODUCT_IMAGES_DIR)
-            target_compile_definitions(ui_app PUBLIC UI_IMAGES_PATH="A:${PRODUCT_IMAGES_DIR}/")
-        endif()
+    #
+    # 三个产品现在目录形态一致：都在 ${PRODUCT_DIR}/images。ZK1756/BS7535 走
+    # 下面 else 分支；RG26C 因为自带 sources.cmake 走上面那个分支，但它也不再
+    # 定义 PRODUCT_IMAGES_DIR，所以同样落到 ${PRODUCT_DIR}/images —— 这里必须
+    # 显式兜底，否则模拟器会退回 "A:./assets/images/" 相对路径，而 assets/ 已
+    # 搬进产品目录，图片会全部打不开。
+    if(UI_PRODUCT_HAS_SOURCES_CMAKE AND DEFINED PRODUCT_IMAGES_DIR)
+        target_compile_definitions(ui_app PUBLIC UI_IMAGES_PATH="A:${PRODUCT_IMAGES_DIR}/")
     else()
         target_compile_definitions(ui_app PUBLIC UI_IMAGES_PATH="A:${PRODUCT_DIR}/images/")
     endif()
