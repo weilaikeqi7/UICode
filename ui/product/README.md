@@ -248,6 +248,31 @@ lv_obj_set_style_opa(add, LV_OPA_TRANSP, ...);   /* 未编辑 = 透明 */
 > `ui_Hint.c` 里仍是 hidden 写法（同一个组件、同一个坑），但那是另一个页面、
 > 布局依赖 45 定高，改动需要单独验证，暂未同步。
 
+**模拟器里点浮层 ENTER 会「焦点丢失」的坑**（只影响模拟器，真机没有这条路径）：
+`simulator.c` 的 `simulator_key_clicked()` 曾经在「`ui_Menu` 隐藏」时顺手
+`ui_display_menu()`，好让按键能打开菜单。但 `ui_display_menu()` 会
+`lv_group_remove_all_objs(keypad_group)` 再换成菜单图标——如果当时正停在播放列表上，
+焦点会被整组摘掉，ENTER 也送不到页面，表现就是「按 ENTER 焦点没了、上下箭头不出来」。
+现在加了屏幕判断，只有菜单所在的屏幕（主界面）是当前屏幕时才走这条捷径：
+
+```c
+if(key->key_index == 0U && ui_Menu != NULL && lv_obj_is_hidden(ui_Menu) &&
+    lv_obj_get_screen(ui_Menu) == lv_screen_active()) {
+    ui_display_menu();
+}
+```
+
+`--keys` 走的是 `lv_port_indev_simulate_key()`，不经过这个回调，所以**只测 `--keys`
+发现不了这个问题**——要复现真实点击用 `tools/click_sim.ps1`：
+
+```powershell
+& .\tools\click_sim.ps1 -Exe (Resolve-Path 'bin\rg26c\rg26cUiAarch64V01c01Glibc.exe') `
+  -SimArgs '-l 0 --mock' -Clicks '222,729;134,729' -Out '.dsh-tmp\click-sel.png'
+```
+
+`Clicks` 是客户区坐标（1024x768 / 1280x768 两种窗口都一样）：UP(46,729)
+ENTER(134,729) DOWN(222,729)。
+
 缩略图来源有两条容易踩的点：
 
 1. **目录**：协议 `MSG_4_NOTIFY_RESOURCE_PATH_INFO` 里第 2 个字符串就是

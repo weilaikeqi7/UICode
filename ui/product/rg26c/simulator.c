@@ -233,8 +233,14 @@ static void simulator_key_clicked(lv_event_t * event)
 
     /* 真机上菜单的开关由主控下发 MSG_4_NOTIFY_MAIN_MENU_OPERATE 驱动
      * （见 business/app/msgNotify.c:set_menu_display）。模拟器没有 IPC，
-     * 这里用 ENTER 本地复现同一个动作，否则按键只能在当前页面里移动焦点。 */
-    if(key->key_index == 0U && ui_Menu != NULL && lv_obj_is_hidden(ui_Menu)) {
+     * 这里用 ENTER 本地复现同一个动作，否则按键只能在当前页面里移动焦点。
+     *
+     * 只在该「主界面」是当前屏幕时才这么做：ui_display_menu() 会
+     * lv_group_remove_all_objs(keypad_group) 再换成菜单图标，如果此时正停在
+     * 播放列表这类有自己的 ENTER 语义的页面上，焦点会被整组摘掉、ENTER 也
+     * 送不到页面（表现为「按 ENTER 焦点没了、上下箭头也不出来」）。 */
+    if(key->key_index == 0U && ui_Menu != NULL && lv_obj_is_hidden(ui_Menu) &&
+        lv_obj_get_screen(ui_Menu) == lv_screen_active()) {
         ui_display_menu();
     }
 
