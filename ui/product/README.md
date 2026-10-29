@@ -1028,3 +1028,69 @@ lv_obj_set_y(ui_IconExplanation, UI_ICON_EXPLAIN_CENTER_Y - parent_h / 2);
 
 验证：两种接法各截一张菜单打开态（`--ipc-menu`），在标签左边框同一列扫
 青色像素行，全屏与带边条都得到 185..217，菜单图标边框也都是 179/180/223/224。
+
+### 9.23 图片目录可以像字体目录一样用参数指定（`-i/--imagepath`）
+
+**起因**：BS7535 的界面尺寸是 ZK1756 的 ×1.25，但两个产品的 `images/` 目录
+内容完全相同，真机上又都部署在同一路径 `./assets/images/`。于是 BS7535 的
+容器放大了、图标没放大，视觉上与 ZK1756 不一致。要给它单独一套图，就需要
+图片目录能像字体目录（`-f/--fontpath`）一样在启动时指定。
+
+**难点**：图片路径是**编译期字符串拼接**——
+
+```c
+lv_image_set_src(obj, IMAGES_PATH "SD.png");   /* 宏 + 字面量，必须是编译期常量 */
+```
+
+这种写法没法直接换成运行期变量。全工程有 85（zk1756）/ 85（bs7535）/ 304（rg26c）
+处拼接，另外还有 28 处把拼接结果当作**静态初始化**的菜单图标表
+（`business/menu/model/subpages.c` 的 `.icon = IMAGES_PATH "menu1-1.png"`），
+逐个改调用点代价很大。
+
+**做法**：不改任何调用点，改为包装 LVGL stdio（`A:`）驱动的 `open` 回调。
+新增共享文件 `ui/platform/image_path.c`：
+
+```c
+void ui_image_path_init(const char * path)   /* lv_init() 之后、加载图片之前调用一次 */
+{
+    ui_images_set_path(path);
+    lv_fs_drv_t * drv = lv_fs_get_drv(LV_FS_STDIO_LETTER);  /* 公开 API */
+    g_orig_open = drv->open_cb;
+    drv->open_cb = image_open_redirect;                       /* 包一层重定向 */
+}
+```
+
+重定向只命中路径里含 `images/` 的请求，取最后一段文件名拼到新目录：
+
+| 原路径 | 传入 `-i ./assets/images_bs7535/` 后 |
+| --- | --- |
+| `./assets/images/SD.png`（真机） | `./assets/images_bs7535/SD.png` |
+| `D:/.../ui/product/bs7535/images/SD.png`（模拟器） | `./assets/images_bs7535/SD.png` |
+| `./assets/fonts/Webnar-*.ttf` | 不变（不含 `images/`） |
+
+字体路径不受影响；不传参数时钩子虽然装了，但 `g_images_path` 为空，
+所有请求原样放行，**行为与原来完全一致**。
+
+**用法**（三个产品的真机 `main.c` 与模拟器都支持）：
+
+```bash
+# 真机
+./bs7535Ui -f /mnt/data/app/assets/fonts/ -i /mnt/data/app/assets/images_bs7535/
+# 模拟器
+bin/bs7535/bs7535UiAarch64V01c01Glibc.exe --imagepath ui/product/bs7535/images
+```
+
+`AppArgs` 新增 `images_path`（默认 `NULL`），`ui/CMakeLists.txt` 把
+`platform/image_path.c` 无条件编进共享层。
+
+**验证方式**（不用肉眼猜）：
+
+```bash
+# 指向空目录：应当全部 File open failed，证明重定向确实生效
+... --imagepath .dsh-tmp/empty_images   # 实测 176 条 File open failed
+# 指向真实目录：0 条失败，界面正常
+# 不传参数：0 条失败，且无 "image directory overridden" 日志
+```
+
+> 注意 `ui_image_path_init()` 必须在 `lv_init()` 之后调用——`A:` 驱动是
+> `lv_init()` 里注册的，早了拿不到。三个产品的调用点都紧跟 `lv_init()`。

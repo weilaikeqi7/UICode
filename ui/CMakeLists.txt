@@ -105,7 +105,8 @@ set(UI_IPC_LINUX_SOURCES
 )
 
 # 共享层平台代码（输入设备按产品选择是否复用）
-set(UI_PLATFORM_SHARED_SOURCES)
+set(UI_PLATFORM_SHARED_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/platform/image_path.c)
 if(UI_USE_SHARED_INDEV)
     list(APPEND UI_PLATFORM_SHARED_SOURCES
             ${CMAKE_CURRENT_SOURCE_DIR}/platform/lv_port_indev.c)

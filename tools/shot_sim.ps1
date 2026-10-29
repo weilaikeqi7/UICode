@@ -9,6 +9,7 @@ param(
 )
 
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -16,6 +17,8 @@ public static class SimShot {
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
 '@
@@ -53,6 +56,20 @@ $rect = New-Object SimShot+RECT
 [void][SimShot]::GetWindowRect($hwnd, [ref]$rect)
 $w = $rect.Right - $rect.Left
 $h = $rect.Bottom - $rect.Top
+# 窗口比屏幕高时（例如 1280x1024 的 BS7535 在 1080 高的桌面上），底部会被
+# 任务栏/屏幕下缘挡住，CopyFromScreen 只能抓到被遮挡后的像素。把窗口整体上移，
+# 让它完整落在屏幕内再抓，否则状态栏这类贴底元素量不准。
+# 注意不能用 System.Windows.Forms.Screen.WorkingArea：在这个进程里它返回 0，
+# 会把窗口直接移到屏幕外，抓出一张全白的图。
+$screenH = [SimShot]::GetSystemMetrics(1)   # SM_CYSCREEN
+$taskbar = 48
+if ($screenH -gt 0 -and $rect.Bottom -gt ($screenH - $taskbar)) {
+    $newTop = $screenH - $taskbar - $h
+    if ($newTop -gt ($rect.Top - 1)) { $newTop = $rect.Top }  # 只在确有需要时上移
+    [void][SimShot]::SetWindowPos($hwnd, [IntPtr]::Zero, $rect.Left, $newTop, 0, 0, 0x0001 -bor 0x0004)
+    Start-Sleep -Milliseconds 400
+    [void][SimShot]::GetWindowRect($hwnd, [ref]$rect)
+}
 Write-Output ("window '{0}' {1}x{2} at {3},{4}" -f $proc.MainWindowTitle, $w, $h, $rect.Left, $rect.Top)
 
 $bmp = New-Object System.Drawing.Bitmap $w, $h

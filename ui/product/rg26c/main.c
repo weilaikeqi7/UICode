@@ -21,6 +21,7 @@
 #include "ui.h"
 #include "ui/core/types.h"
 #include "ui/runtime/ui_runtime.h"
+#include "ui/platform/image_path.h"
 
 GlobalParameters global_parameters = {
     .send_msg_queue_id = -1,
@@ -46,6 +47,7 @@ static void app_args_init(AppArgs * args)
     args->set_h_res = 768;
     args->fonts_path = "./assets/fonts/";
     /* 播放列表默认缩略图（4x3 网格），与 ZK1756/BS7535 一致。 */
+    args->images_path = NULL;
     args->playback_view = PLAYBACK_VIEW_THUMBNAIL;
 }
 
@@ -60,6 +62,7 @@ static void usage(void)
                 "   -W,--width      NUM      screen width\n"
                 "   -H,--height     NUM      screen height\n"
                 "   -f,--fontpath   PATH     font assets directory\n"
+                "   -i,--imagepath  PATH     image assets directory\n"
                 "   -v,--playview   0|1      playback list view: 0=table 1=thumbnail (default)\n"
                 "   -h,--help                show this help\n\n"
                 "Examples:\n"
@@ -124,10 +127,11 @@ int main(int argc, char * argv[])
         {"width", required_argument, NULL, 'W'},
         {"height", required_argument, NULL, 'H'},
         {"fontpath", required_argument, NULL, 'f'},
+        {"imagepath", required_argument, NULL, 'i'},
         {"playview", required_argument, NULL, 'v'},
         {"help", no_argument, NULL, 'h'},
     };
-    while((opt = getopt_long(argc, argv, "l:p:s:r:W:H:f:v:h", long_opts, NULL)) != -1) {
+    while((opt = getopt_long(argc, argv, "l:p:s:r:W:H:f:i:v:h", long_opts, NULL)) != -1) {
         switch(opt) {
         case 'l':
             if(parse_init(optarg, &app_args.language_index)) { usage(); return 1; }
@@ -149,6 +153,9 @@ int main(int argc, char * argv[])
             break;
         case 'f':
             app_args.fonts_path = optarg;
+            break;
+        case 'i':
+            app_args.images_path = optarg;
             break;
         case 'v': {
             int view = 0;
@@ -181,6 +188,7 @@ int main(int argc, char * argv[])
     }
 
     lv_init();
+    ui_image_path_init(app_args.images_path);
     if(lv_linux_disp_init() != 0) {
         lv_deinit();
         return 1;

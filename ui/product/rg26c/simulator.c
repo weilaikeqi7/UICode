@@ -14,6 +14,7 @@
 
 #include "ui.h"
 #include "ui/core/types.h"
+#include "ui/platform/image_path.h"
 #include "business/app/msgNotify.h"
 #include "business/app/ui_playlist.h"
 /* 共享 IPC 链路自检：把合成报文塞进共享事件队列，走
@@ -44,6 +45,7 @@ AppArgs app_args = {
     .set_w_res = 1024, /* 默认画布 1024x768，与底层 fb 一致：不画边条 */
     .set_h_res = 768,
     .fonts_path = UI_SIMULATOR_FONT_PATH,
+    .images_path = NULL,
     /* 播放列表默认缩略图（4x3 网格），与 ZK1756/BS7535 一致。 */
     .playback_view = PLAYBACK_VIEW_THUMBNAIL,
 };
@@ -122,6 +124,10 @@ static void simulator_parse_args(int argc, char ** argv)
                 app_args.set_h_res = parsed;
                 i++;
             }
+        } else if(strcmp(arg, "-i") == 0 || strcmp(arg, "--imagepath") == 0) {
+            app_args.images_path = value;
+            i++;
+            LV_LOG_USER("[SIM][ARGS] image path:%s", app_args.images_path);
         } else if(strcmp(arg, "-v") == 0 || strcmp(arg, "--playview") == 0) {
             if(simulator_parse_int(value, &parsed) == 0 && (parsed == 0 || parsed == 1)) {
                 app_args.playback_view = (parsed == 1) ? PLAYBACK_VIEW_THUMBNAIL : PLAYBACK_VIEW_TABLE;
@@ -663,6 +669,7 @@ int main(int argc, char ** argv)
     simulator_parse_args(argc, argv);
 
     lv_init();
+    ui_image_path_init(app_args.images_path);
 
     /* 窗口尺寸 = 底层实际分辨率。ui_init() 里会比较 canvas 与底层：
      * 相等则整屏铺满，不画边条；不等则画硬件按键边条（真机第二种接法）。 */

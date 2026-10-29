@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/platform/image_path.h"
+
 #define SIMULATOR_WIDTH  1024
 #define SIMULATOR_HEIGHT 768
 
@@ -27,6 +29,7 @@ AppArgs app_args = {
     .set_w_res = SIMULATOR_WIDTH,
     .set_h_res = SIMULATOR_HEIGHT,
     .fonts_path = UI_SIMULATOR_FONT_PATH,
+    .images_path = NULL,
     .playback_view = PLAYBACK_VIEW_THUMBNAIL,
 };
 
@@ -43,6 +46,15 @@ static void simulator_parse_args(int argc, char ** argv)
     for(int i = 1; i < argc; i++) {
         const char * arg = argv[i];
 
+        if(strcmp(arg, "--imagepath") == 0 || strcmp(arg, "-i") == 0) {
+            if(i + 1 < argc) {
+                app_args.images_path = argv[++i];
+                LV_LOG_USER("[SIM][ARGS] image path:%s", app_args.images_path);
+            } else {
+                LV_LOG_ERROR("[SIM][ARGS] %s requires a directory", arg);
+            }
+            continue;
+        }
         if(strcmp(arg, "--mock") == 0) {
             s_mock_playback = 1;
             LV_LOG_USER("[SIM][ARGS] mock playback enabled");
@@ -107,7 +119,7 @@ static void create_simulator_key_buttons(void)
 {
     lv_obj_t * panel = lv_obj_create(lv_layer_top());
     lv_obj_set_size(panel, LV_SIZE_CONTENT, 58);
-    lv_obj_align(panel, LV_ALIGN_BOTTOM_MID, 0, -8);
+    lv_obj_align(panel, LV_ALIGN_BOTTOM_MID, 0, -60);
     lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_all(panel, 6, LV_PART_MAIN);
@@ -135,6 +147,7 @@ int main(int argc, char ** argv)
     lv_init();
     /* lv_init() 之后才可用 LV_LOG_*，参数解析放在这里。 */
     simulator_parse_args(argc, argv);
+    ui_image_path_init(app_args.images_path);
 
     lv_display_t * display = lv_sdl_window_create(app_args.set_w_res, app_args.set_h_res);
     if(display == NULL) return 1;
