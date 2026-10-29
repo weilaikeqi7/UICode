@@ -45,7 +45,7 @@ AppArgs app_args = {
     .set_w_res = 1024, /* 默认画布 1024x768，与底层 fb 一致：不画边条 */
     .set_h_res = 768,
     .fonts_path = UI_SIMULATOR_FONT_PATH,
-    .images_path = NULL,
+    .images_path = UI_SIMULATOR_IMAGE_PATH,
     /* 播放列表默认缩略图（4x3 网格），与 ZK1756/BS7535 一致。 */
     .playback_view = PLAYBACK_VIEW_THUMBNAIL,
 };

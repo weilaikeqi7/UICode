@@ -29,7 +29,7 @@ AppArgs app_args = {
     .set_w_res = SIMULATOR_WIDTH,
     .set_h_res = SIMULATOR_HEIGHT,
     .fonts_path = UI_SIMULATOR_FONT_PATH,
-    .images_path = NULL,
+    .images_path = UI_SIMULATOR_IMAGE_PATH,
     .playback_view = PLAYBACK_VIEW_THUMBNAIL,
 };
 

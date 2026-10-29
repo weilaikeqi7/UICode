@@ -163,9 +163,17 @@ if(WIN32)
     else()
         set(UI_SIM_FONT_DIR "${PRODUCT_DIR}/fonts")
     endif()
+    # 模拟器的图片目录同理：启动时经 app_args.images_path 覆盖编译期默认值
+    # （真机不传参，仍走 image_path.h 里的 "./assets/images/"）。
+    if(DEFINED PRODUCT_IMAGES_DIR)
+        set(UI_SIM_IMAGE_DIR "${PRODUCT_IMAGES_DIR}")
+    else()
+        set(UI_SIM_IMAGE_DIR "${PRODUCT_DIR}/images")
+    endif()
     target_compile_definitions(${PROJECT_NAME}
             PRIVATE
             UI_SIMULATOR_FONT_PATH="${UI_SIM_FONT_DIR}/"
+            UI_SIMULATOR_IMAGE_PATH="${UI_SIM_IMAGE_DIR}/"
     )
     if(EXISTS ${PRODUCT_DIR}/mock_thumbs)
         # --mock 使用的预置假缩略图目录（随产品代码提交）。

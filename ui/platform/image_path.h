@@ -18,6 +18,16 @@
 extern "C" {
 #endif
 
+/* 图片目录的唯一编译期默认值，三个产品共用（与字体默认 ./assets/fonts/ 对应）。
+ *
+ * 注意这个宏删不得：全工程几百处 lv_image_set_src(obj, IMAGES_PATH "x.png")
+ * 靠它做编译期字符串拼接。能做到的是「只有这一处定义」——各产品 ui.h 不再
+ * 各自 #define，CMake 也不再按平台/产品下发 UI_IMAGES_PATH。
+ * 真机就用这个相对路径；模拟器由 app_args.images_path 在启动时覆盖成产品目录。 */
+#ifndef IMAGES_PATH
+#define IMAGES_PATH "A:./assets/images/"
+#endif
+
 /* 设置运行期图片目录，例如 "./assets/images_bs7535/"。
  * 末尾的 '/' 可省略，会补上。传 NULL / 空串 = 恢复编译期默认路径。 */
 void ui_images_set_path(const char * path);

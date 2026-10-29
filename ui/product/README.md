@@ -115,18 +115,19 @@ ui/product/bs7535/fonts/   # 14 个 Webnar ttf
 
 | 场景 | 图片路径怎么来 | 字体路径怎么来 |
 | --- | --- | --- |
-| 模拟器（WIN32） | `ui/CMakeLists.txt` 给 `UI_IMAGES_PATH="A:<绝对路径>/images/"` | 顶层 `CMakeLists.txt` 给 `UI_SIMULATOR_FONT_PATH="<绝对路径>/fonts/"` |
-| 真机 | 产品 `view/core/ui.h` 的默认 `"A:./assets/images/"` | 产品 `platform/font.c` 的 `"A:./assets/fonts/"`（可被 `-f` 覆盖） |
+| 真机 | 共享 `ui/platform/image_path.h` 里唯一的 `IMAGES_PATH = "A:./assets/images/"` | 产品 `platform/font.c` 的 `"A:./assets/fonts/"`（可被 `-f` 覆盖） |
+| 模拟器（WIN32） | 同一个默认值，但启动时被 `app_args.images_path = UI_SIMULATOR_IMAGE_PATH` 覆盖成产品目录（也可 `-i` 再覆盖） | 顶层 `CMakeLists.txt` 给 `UI_SIMULATOR_FONT_PATH="<绝对路径>/fonts/"` |
 
 **源码树位置 ≠ 部署路径**。搬目录只改源码树，固件运行期仍从设备上的
 `./assets/images/`、`./assets/fonts/` 读，部署脚本不需要跟着改。
 
-`UI_IMAGES_PATH` / `IMAGES_PATH` 必须 **以 `/` 结尾** 且保留 `A:` 前缀。
+`IMAGES_PATH` 必须 **以 `/` 结尾** 且保留 `A:` 前缀。它**只有一处定义**
+（`ui/platform/image_path.h`），CMake 不再下发 `UI_IMAGES_PATH`，三个产品的
+`ui.h` 都只是 `#include "ui/platform/image_path.h"`。
 
 > 不要在 `product.cmake` 里定义 `PRODUCT_IMAGES_DIR`/`PRODUCT_FONTS_DIR`，也不要
-> 在 `sources.cmake` 的 `UI_PRODUCT_DEFINES` 里重复定义 `UI_IMAGES_PATH` /
-> `UI_SIMULATOR_FONT_PATH`——那样会把构建机的绝对路径编进真机固件，所有图片都
-> `File open failed: 13`（详见 §9.20.1）。
+> 在 `sources.cmake` 的 `UI_PRODUCT_DEFINES` 里重复定义图片/字体路径宏——那样会把
+> 构建机的绝对路径编进真机固件，所有图片都 `File open failed: 13`（详见 §9.20.1）。
 
 ## 6. 编译
 
@@ -1094,3 +1095,35 @@ bin/bs7535/bs7535UiAarch64V01c01Glibc.exe --imagepath ui/product/bs7535/images
 
 > 注意 `ui_image_path_init()` 必须在 `lv_init()` 之后调用——`A:` 驱动是
 > `lv_init()` 里注册的，早了拿不到。三个产品的调用点都紧跟 `lv_init()`。
+
+### 9.24 `IMAGES_PATH` 收成唯一一处定义，模拟器改走运行期路径
+
+§9.23 之后图片路径仍有两个「定义点」：三个产品 `ui.h` 各有一份
+`#ifndef UI_IMAGES_PATH / #define UI_IMAGES_PATH "A:./assets/images/"`，
+`ui/CMakeLists.txt` 还给模拟器下发绝对路径宏。这次全部收拢：
+
+```c
+/* ui/platform/image_path.h —— 全工程唯一一处 */
+#ifndef IMAGES_PATH
+#define IMAGES_PATH "A:./assets/images/"
+#endif
+```
+
+- 三个产品的 `ui.h` 删掉本地宏块，只保留 `#include "ui/platform/image_path.h"`。
+- `ui/CMakeLists.txt` 的 WIN32 分支不再定义 `UI_IMAGES_PATH`（整段删除）。
+- 顶层 `CMakeLists.txt` 新增 `UI_SIMULATOR_IMAGE_PATH="${UI_SIM_IMAGE_DIR}/"`
+  （无 `PRODUCT_IMAGES_DIR` 时回落 `${PRODUCT_DIR}/images`）。
+- 三产品 `simulator.c`：`.images_path = UI_SIMULATOR_IMAGE_PATH`（原来是 `NULL`），
+  启动时经 §9.23 的重定向覆盖成产品目录；`-i` 仍可再覆盖。
+
+**真机行为不变**：不传 `-i` → `images_path = NULL` → 重定向不生效 → 走宏默认值
+`A:./assets/images/`，与字体 `./assets/fonts/` 对应。
+
+**宏为什么删不掉**：几百处 `lv_image_set_src(obj, IMAGES_PATH "x.png")` 靠它做
+编译期字符串拼接，另有 28 处菜单图标静态初始化表。能做到的是「只有一处定义」。
+
+**验证**：三产品模拟器与 aarch64 均 rc=0、rg26c 告警 0；
+`tools/check_img_macro.sh` 现在要求 `UI_IMAGES_PATH` 在 aarch64 **和模拟器**的
+`build.ninja` 里都命中 0 次，`UI_SIMULATOR_*_PATH` 只出现在模拟器构建里；
+三产品模拟器不传 `-i` 截图均正常（0 条 `File open failed`），
+日志里各有 `[IMG] image directory overridden: <产品目录>/images/`。

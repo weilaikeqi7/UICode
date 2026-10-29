@@ -48,10 +48,8 @@ extern "C" {
 // EVENTS
 extern lv_obj_t * ui_initial_actions;
 
-#ifndef UI_IMAGES_PATH
-#define UI_IMAGES_PATH "A:./assets/images/"
-#endif
-#define IMAGES_PATH UI_IMAGES_PATH
+/* IMAGES_PATH 统一定义在 ui/platform/image_path.h（默认 A:./assets/images/）。 */
+#include "ui/platform/image_path.h"
 #define OFF 0
 #define ON  1
 // FONTS
