@@ -16,6 +16,10 @@
 
 //#define IMAGE_COUNT      12
 int IMAGE_COUNT = 12;
+
+/* 菜单图标说明标签（ui_IconExplanation）在 1024x768 设计稿里的中心 y。
+ * 两种画布接法都用这个绝对位置，不随主界面高度变化。 */
+#define UI_ICON_EXPLAIN_CENTER_Y 204
 lv_obj_t* ui_Initial_interface_root = NULL;
 lv_obj_t* ui_Initial_interface = NULL;
 lv_obj_t* ui_Time = NULL;
@@ -1851,7 +1855,19 @@ ui_Initial_interface_screen_init(void) {
     lv_obj_set_height(ui_IconExplanation, LV_SIZE_CONTENT); /// 1
     lv_obj_set_align(ui_IconExplanation, LV_ALIGN_RIGHT_MID);
     lv_obj_set_x(ui_IconExplanation, -80);
-    lv_obj_set_y(ui_IconExplanation, -180);
+    /* 标签位置以 1024x768 设计稿为准：中心落在 y=204，与菜单第一项同高。
+     *
+     * 注意不能照抄原来的 -180：RIGHT_MID 是相对**父容器中心**的，而菜单
+     * ui_Menu 用 TOP_RIGHT + 固定 y=125，跟父容器高度无关。带边条接法下
+     * 主界面只有 672 高（720 再让出底部 48 按键条），中心比 768 的画布高 48，
+     * 写死 -180 会让标签跟着上移 48、和菜单项错开。按实际父高补偿后，
+     * 两种接法下标签的绝对位置都与设计稿一致（全屏时正好退化为 -180）。 */
+    {
+        const lv_coord_t parent_h = (args.res_is_same != 1)
+                                        ? (lv_coord_t)args.set_h_res - UI_TOP_BUTTON_BOTTOM_H
+                                        : (lv_coord_t)args.set_h_res;
+        lv_obj_set_y(ui_IconExplanation, UI_ICON_EXPLAIN_CENTER_Y - parent_h / 2);
+    }
     lv_obj_set_hidden(ui_IconExplanation, true);        /// Flags
     lv_obj_set_scrollable(ui_IconExplanation, false); /// Flags
     lv_obj_set_style_radius(ui_IconExplanation, 4, LV_PART_MAIN | LV_STATE_DEFAULT);

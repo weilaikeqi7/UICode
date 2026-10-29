@@ -983,3 +983,41 @@ strings bin/rg26c/rg26cUiAarch64V01c01Glibc | grep -o 'A:[^ ]*' | sort -u
 
 再加两条模拟器截图回归（`--mock` 的 1024×768 与 960×720+1280×720 两种接法），
 确认缩略图与图标都画得出来、日志里没有 `File open failed`。
+
+### 9.22 带边条接法下，「相对父容器中心」的定位会整体漂移
+
+第二种接法（960×720 画布 / 1280×720 底层）让主界面内容区从 768 变成 672
+（见 §6.1 与 `UI_TOP_BUTTON_BOTTOM_H`）。凡是挂在主界面上、用
+`LV_ALIGN_RIGHT_MID` / `LEFT_MID` / `CENTER` **再加大偏移**的控件，都会跟着
+父容器中心移动，而旁边用 `TOP_*` + 固定 `y` 的控件不动 —— 两者就错开了。
+
+实际案例：菜单图标列 `ui_Menu` 用 `LV_ALIGN_TOP_RIGHT` + 固定 `y=125`，
+两种接法位置完全一样；而「图像模式」说明标签 `ui_IconExplanation` 原来写死
+
+```c
+lv_obj_set_align(ui_IconExplanation, LV_ALIGN_RIGHT_MID);
+lv_obj_set_y(ui_IconExplanation, -180);   /* 相对父容器中心，不是相对顶部 */
+```
+
+于是全屏时中心在 `768/2 - 180 = 204`，带边条时变成 `672/2 - 180 = 156`，
+比菜单第一项图标（中心约 202）高出 48。
+
+修法是**按实际父高补偿，让绝对位置始终以 1024×768 设计稿为准**
+（`ui_Initial_interface.c`）：
+
+```c
+#define UI_ICON_EXPLAIN_CENTER_Y 204
+const lv_coord_t parent_h = (args.res_is_same != 1)
+                                ? (lv_coord_t)args.set_h_res - UI_TOP_BUTTON_BOTTOM_H
+                                : (lv_coord_t)args.set_h_res;
+lv_obj_set_y(ui_IconExplanation, UI_ICON_EXPLAIN_CENTER_Y - parent_h / 2);
+```
+
+全屏时恰好退化为原来的 `-180`，所以原设计一个像素都没动。
+
+**排查这类问题的顺序**：先看「没动的那一个」用的是什么对齐方式。
+这里菜单没动、标签动了，说明问题在标签而不在菜单。同一屏里
+`ui_LocalCoord` 用 `BOTTOM_MID` 是刻意贴底、本就该跟着让位，不要一起改。
+
+验证：两种接法各截一张菜单打开态（`--ipc-menu`），在标签左边框同一列扫
+青色像素行，全屏与带边条都得到 185..217，菜单图标边框也都是 179/180/223/224。
