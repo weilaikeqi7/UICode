@@ -4,8 +4,8 @@
 #include "request_sender.h"
 #include "ui/core/types.h"
 #include "ui/core/app_state.h"
+#include "lvgl/lvgl.h"
 
-#include <stdio.h>
 #include <string.h>
 
 ROE_S32 UiIpcHandleNotificationInitialMagneticDeclination(ROE_U8 * msgData)
@@ -127,8 +127,8 @@ ROE_S32 UiIpcHandleNotificationResourcePathInfo(ROE_U8 * msgData)
         destinations[i][copy_len] = '\0';
         data += path_len;
     }
-    fprintf(stderr, "[MEDIA][NTF] resource paths album:%s thumbnail:%s\n",
-            g_app.resources.album, g_app.resources.thumbnail);
+    LV_LOG_USER("[MEDIA][NTF] resource paths album:%s thumbnail:%s",
+                g_app.resources.album, g_app.resources.thumbnail);
     /* 迁入产品用它设置播放列表的媒体目录与缩略图目录。 */
     ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_RESOURCE_PATH, &g_app.resources);
     return ROE_SUCCESS;
