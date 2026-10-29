@@ -70,6 +70,9 @@ typedef struct {
     uint8_t key_index;
 } SimulatorKey;
 
+/* --keys 的解析在参数解析里用到，实现在 simulator_keys[] 之后。 */
+static void simulator_parse_keys(const char * value);
+
 /*
  * 模拟器参数。只实现真机里会影响界面表现的那几个：
  *   -l/--lang 0..3   语言（0=zh 1=en 2=ru 3=ar）
@@ -132,6 +135,9 @@ static void simulator_parse_args(int argc, char ** argv)
             sim_ipc_menu = 1;
         } else if(strcmp(arg, "--mock") == 0) {
             sim_mock_media = 1;
+        } else if(strcmp(arg, "--keys") == 0) {
+            simulator_parse_keys(value);
+            i++;
         } else if(strcmp(arg, "-fb") == 0 || strcmp(arg, "--fb") == 0) {
             int fw = 0;
             int fh = 0;
@@ -160,6 +166,65 @@ static const SimulatorKey simulator_keys[] = {
     {"ENTER", 0U},
     {"DOWN", 2U},
 };
+
+/*
+ * --keys：脚本化按键序列，用来复现焦点问题（自动化截图里点不了浮层按钮）。
+ * 下标与 simulator_keys 一致：0=ENTER、1=UP、2=DOWN；逗号分隔，例如 `--keys 2,0`
+ * 表示「下移到年 → 回车」。
+ */
+#define SIM_KEYS_MAX 16
+static uint8_t sim_keys_seq[SIM_KEYS_MAX];
+static uint32_t sim_keys_seq_len = 0;
+static uint32_t sim_keys_pos = 0;
+static uint32_t sim_keys_wait = 0;
+
+static void simulator_parse_keys(const char * value)
+{
+    sim_keys_seq_len = 0;
+    if(value == NULL) return;
+
+    const char * p = value;
+    while(*p != '\0' && sim_keys_seq_len < SIM_KEYS_MAX) {
+        while(*p == ' ' || *p == ',') p++;
+        if(*p < '0' || *p > '9') break;
+        sim_keys_seq[sim_keys_seq_len++] = (uint8_t)(*p - '0');
+        while(*p >= '0' && *p <= '9') p++;
+    }
+
+    LV_LOG_USER("[SIM][KEYS] sequence length:%u", (unsigned)sim_keys_seq_len);
+}
+
+static void simulator_tick_keys(void)
+{
+    static uint32_t dumped = 0;
+    static uint32_t after_last = 0;
+
+    if(sim_keys_seq_len == 0U || dumped != 0U) return;
+
+    /* 前 40 帧（约 0.8s）留给页面加载，之后每 30 帧注入一个键。 */
+    if(sim_keys_wait < 40U) {
+        sim_keys_wait++;
+        return;
+    }
+
+    if(sim_keys_pos < sim_keys_seq_len) {
+        if((sim_keys_wait++ - 40U) % 30U != 0U) return;
+
+        uint8_t key_index = sim_keys_seq[sim_keys_pos++];
+        lv_port_indev_simulate_key(key_index);
+        LV_LOG_USER("[SIM][KEYS] inject #%u key:%u", (unsigned)sim_keys_pos, (unsigned)key_index);
+        after_last = 0;
+        return;
+    }
+
+    /* 全部注入完再等 25 帧，让按键被 indev 读完，然后打印一次终态。 */
+    if(++after_last < 25U) return;
+    dumped = 1U;
+    LV_LOG_USER("[SIM][KEYS] final index:%u state:%u items:%u",
+                (unsigned)playlist_state.current_index,
+                (unsigned)playlist_state.current_item_state,
+                (unsigned)playlist_state.current_items);
+}
 
 static void simulator_key_clicked(lv_event_t * event)
 {
@@ -290,6 +355,10 @@ static void rg26c_simulator_seed_media(void)
     /* 直接建播放页：真机上是收到菜单通知后由 msgNotify 调用同一套函数。 */
     ui_Playback_list_screen_init();
     lv_screen_load(ui_Playback_list_root);
+
+    /* 真机在进页/点「全部」时会用系统时钟初始化筛选日期，这里补上同一步，
+     * 否则 --mock 下按 UP/DOWN 调年份会从 0 开始涨。 */
+    playlist_sync_datetime_from_clock();
 
     playlist_state.req_type = 1;
     playlist_state.current_page_index = 1;
@@ -602,6 +671,8 @@ int main(int argc, char ** argv)
         if(sim_ipc_selftest) {
             ui_ipc_process_pending_events();
         }
+
+        simulator_tick_keys();
 
         uint32_t delay_ms = lv_timer_handler();
         if(delay_ms < 1U) delay_ms = 1U;

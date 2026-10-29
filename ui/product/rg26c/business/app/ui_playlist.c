@@ -89,6 +89,90 @@ playlist_view_layout_init(void) {
     ui_thumb_grid_init(ui_List_Container, args.set_w_res, playlist_page_height(), playlist_pager_bottom());
 }
 
+/*
+ * 日期项的上下箭头是 8x5 的图片，而组件（view/components/ui_comp_dateitem.c）把容器
+ * 定死在 45 高、箭头默认 hidden：在 1024x768 的屏上那点箭头几乎看不见，而且 hidden
+ * 的子对象在 flex 里不占位，显隐一次整行会重新居中、数字框上下跳约 7px，
+ * 看起来就像焦点丢了。这里按 zk1756/bs7535 的 pb_spin 改两处：
+ *   1. 容器高度改成 LV_SIZE_CONTENT——放大后的「箭头 + 数字框 + 箭头」约 50 高，
+ *      45 的定高会把它裁掉；
+ *   2. 箭头常驻占位、只用透明度显隐，任何一帧都不改变布局。
+ */
+void
+playlist_spin_prepare(lv_obj_t* item) {
+    if (item == NULL || !lv_obj_is_valid(item)) {
+        return;
+    }
+
+    lv_obj_set_height(item, LV_SIZE_CONTENT);
+
+    lv_obj_t* add = ui_comp_get_child(item, UI_COMP_DATEITEM_ADD);
+    lv_obj_t* sub = ui_comp_get_child(item, UI_COMP_DATEITEM_SUB);
+
+    /* 素材只有 8x5，在 1024x768 的屏上几乎看不见；放大到 1.5 倍（约 12x8），
+     * 与 zk1756 的 imageup.png（11x7）观感接近。 */
+    if (add != NULL) {
+        lv_obj_set_hidden(add, false);
+        lv_image_set_scale(add, PLAYLIST_SPIN_ARROW_SCALE);
+        lv_obj_set_style_opa(add, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (sub != NULL) {
+        lv_obj_set_hidden(sub, false);
+        lv_image_set_scale(sub, PLAYLIST_SPIN_ARROW_SCALE);
+        lv_obj_set_style_opa(sub, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+}
+
+/* 步进条的调整态：只切箭头透明度，任何一帧都不改变布局。 */
+static void
+playlist_spin_set_editing(lv_obj_t* item, bool editing) {
+    if (item == NULL || !lv_obj_is_valid(item)) {
+        return;
+    }
+
+    const lv_opa_t opa = editing ? LV_OPA_COVER : LV_OPA_TRANSP;
+    lv_obj_t* add = ui_comp_get_child(item, UI_COMP_DATEITEM_ADD);
+    lv_obj_t* sub = ui_comp_get_child(item, UI_COMP_DATEITEM_SUB);
+
+    if (add != NULL) {
+        lv_obj_set_style_opa(add, opa, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+    if (sub != NULL) {
+        lv_obj_set_style_opa(sub, opa, LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+}
+
+/*
+ * 用系统时钟初始化筛选日期（也用来把设计稿里的 2025/12/30 换成今天的日期）。
+ * 屏幕上没有这 5 个 label 时（还没建播放页）直接返回。
+ */
+void
+playlist_sync_datetime_from_clock(void) {
+    if (ui_PlayList[1] == NULL) {
+        return;
+    }
+
+    time_t rawtime;
+    struct tm* timeinfo;
+    time(&rawtime);
+    timeinfo = localtime(&rawtime);
+    if (timeinfo == NULL) {
+        return;
+    }
+
+    findDateTime.year = timeinfo->tm_year + 1900;
+    findDateTime.month = timeinfo->tm_mon + 1;
+    findDateTime.day = timeinfo->tm_mday;
+    findDateTime.hour = timeinfo->tm_hour;
+    findDateTime.minute = timeinfo->tm_min;
+
+    lv_label_set_text_fmt(ui_PlayList[1], "%d", findDateTime.year);
+    lv_label_set_text_fmt(ui_PlayList[2], "%02d", findDateTime.month);
+    lv_label_set_text_fmt(ui_PlayList[3], "%02d", findDateTime.day);
+    lv_label_set_text_fmt(ui_PlayList[4], "%02d", findDateTime.hour);
+    lv_label_set_text_fmt(ui_PlayList[5], "%02d", findDateTime.minute);
+}
+
 const char*
 playlist_item_file(uint32_t item_index) {
     if (item_index >= UI_MAX_MEDIA_FILE_NUM_PER_PAGE) {
@@ -329,9 +413,8 @@ ui_event_PlayList_1_5(lv_event_t* e) {
                         case 4:
                         case 5:
                             playlist_state.current_item_state = SELECT_STATE;
-                            lv_obj_t* parent = lv_obj_get_parent(ui_PlayList[playlist_state.current_index]);
-                            lv_obj_set_hidden(ui_comp_get_child(parent, UI_COMP_DATEITEM_ADD), false);
-                            lv_obj_set_hidden(ui_comp_get_child(parent, UI_COMP_DATEITEM_SUB), false);
+                            playlist_spin_set_editing(
+                                lv_obj_get_parent(ui_PlayList[playlist_state.current_index]), true);
                             break;
                         default: break;
                     }
@@ -343,9 +426,8 @@ ui_event_PlayList_1_5(lv_event_t* e) {
                         case 4:
                         case 5:
                             playlist_state.current_item_state = NAVIGATION_STATE;
-                            lv_obj_t* parent = lv_obj_get_parent(ui_PlayList[playlist_state.current_index]);
-                            lv_obj_set_hidden(ui_comp_get_child(parent, UI_COMP_DATEITEM_ADD), true);
-                            lv_obj_set_hidden(ui_comp_get_child(parent, UI_COMP_DATEITEM_SUB), true);
+                            playlist_spin_set_editing(
+                                lv_obj_get_parent(ui_PlayList[playlist_state.current_index]), false);
                             break;
                         default: break;
                     }
@@ -861,22 +943,7 @@ ui_MenuContent_10(void) {
     playlist_state.find_type = 2;
     UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);
 
-    time_t rawtime;
-    struct tm* timeinfo;
-    time(&rawtime);
-    timeinfo = localtime(&rawtime);
-
-    findDateTime.year = timeinfo->tm_year + 1900;
-    findDateTime.month = timeinfo->tm_mon + 1;
-    findDateTime.day = timeinfo->tm_mday;
-    findDateTime.hour = timeinfo->tm_hour;
-    findDateTime.minute = timeinfo->tm_min;
-
-    lv_label_set_text_fmt(ui_PlayList[1], "%d", findDateTime.year);
-    lv_label_set_text_fmt(ui_PlayList[2], "%02d", findDateTime.month);
-    lv_label_set_text_fmt(ui_PlayList[3], "%02d", findDateTime.day);
-    lv_label_set_text_fmt(ui_PlayList[4], "%02d", findDateTime.hour);
-    lv_label_set_text_fmt(ui_PlayList[5], "%02d", findDateTime.minute);
+    playlist_sync_datetime_from_clock();
 
     ui_object_set_themeable_style_property(ui_PlayList[7], LV_PART_MAIN | LV_STATE_DEFAULT, LV_STYLE_BORDER_COLOR,
                                            _ui_theme_color_border2);

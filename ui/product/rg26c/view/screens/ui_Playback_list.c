@@ -224,6 +224,19 @@ ui_Playback_list_screen_init(void) {
     lv_label_set_text(ui_comp_get_child(ui_BTN3, UI_COMP_BTN_BTNL), _("删除模式"));
 
     /*
+     * 日期项组件定高 45，会把 8x5 的上下箭头裁掉，而且箭头默认是 hidden 的。
+     * 先把 5 个日期项改成「箭头常驻占位 + 高度自适应」，再量行高，
+     * 右侧两个模式按钮的对齐才不会按旧的 45 去算。
+     */
+    {
+        lv_obj_t* const spins[] = {ui_year, ui_month, ui_day, ui_hour, ui_min};
+
+        for (int i = 0; i < (int)(sizeof(spins) / sizeof(spins[0])); i++) {
+            playlist_spin_prepare(spins[i]);
+        }
+    }
+
+    /*
      * 筛选行里的日期项（ui_DateItem）高 45，而搜索/模式按钮高 36，
      * 行高由最高的日期项决定，36 的按钮在行内被垂直居中，于是右侧两个模式按钮
      * 看起来比左侧筛选按钮高半行。这里按行高把两者纵向中心对齐。

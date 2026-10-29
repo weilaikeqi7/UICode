@@ -71,6 +71,10 @@ extern PlayListState playlist_state;
 #define UI_PLAYLIST_PAGER_BOTTOM 40
 #define UI_PLAYLIST_FILTER_GAP   6
 
+/* 日期项上下箭头的缩放倍数（256 = 原尺寸）。素材 up-1/down-1.png 只有 8x5，
+ * 原样显示几乎看不见，放大 1.5 倍约 12x8，与 zk1756 的 imageup.png（11x7）接近。 */
+#define PLAYLIST_SPIN_ARROW_SCALE 384
+
 /* 播放页可用高度 = 画布高度（带边条接法下画布是 960x720，48px 按键条在底层多出的区域里）。 */
 lv_coord_t playlist_page_height(void);
 
@@ -88,6 +92,18 @@ bool playlist_is_thumb_view(void);
  * 缩略图视图会把表头隐藏、容器改成 4x3 网格；表格视图保持屏幕里的默认列布局。
  */
 void playlist_view_layout_init(void);
+
+/*
+ * 日期项的步进条准备：让上下箭头常驻占位（初始透明）、容器高度改成内容自适应。
+ * 屏幕创建完、量行高之前调用，传入 ui_DateItem 本身（不是里面的数字 label）。
+ */
+void playlist_spin_prepare(lv_obj_t* item);
+
+/*
+ * 用系统时钟初始化筛选日期（年/月/日/时/分）。
+ * 进入播放页时调用；屏幕还没建好时直接返回。
+ */
+void playlist_sync_datetime_from_clock(void);
 
 void ui_MenuContent_10(void);
 

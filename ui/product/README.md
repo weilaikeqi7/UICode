@@ -211,11 +211,49 @@ lv_obj_set_y(ui_BTN3, btn_y);
 实测对齐后两边中心 y 相差 1px（`tools/measure_row.py` 能量出这个偏差）。
 改日期项或按钮高度时这段会自动跟随，不用再手工调 y。
 
+### 6.2.2 日期项的编辑态：上下箭头与焦点
+
+按 ENTER 进入编辑态（`SELECT_STATE`）时，日期项上方要出现向上箭头、下方出现向下箭头。
+这里有两个坑，都来自组件 `view/components/ui_comp_dateitem.c`：
+
+1. **箭头素材只有 8x5**（`assets/images/up-1.png` / `down-1.png`），原样显示在
+   1024x768 的屏上几乎看不见。`playlist_spin_prepare()` 用
+   `lv_image_set_scale(obj, PLAYLIST_SPIN_ARROW_SCALE)`（384 = 150%）放大到约 12x8，
+   与 zk1756 的 `imageup.png`（11x7）观感接近。放大后「箭头 + 数字框 + 箭头」约 50 高，
+   超过组件定死的 45，所以容器高度也要同步改成内容自适应。
+2. **箭头默认 `lv_obj_set_hidden(true)`**，而组件容器是 COLUMN flex——hidden 的子对象
+   不占位。显隐一次，容器内容高度从「只有数字框」变成「箭头 + 数字框 + 箭头」，
+   父级 flex 重新居中，数字框上下移动约 7px（两个箭头加行距的一半），
+   看起来就像焦点丢了。
+
+所以显隐**只切透明度、不切 hidden**，容器高度也改成内容自适应：
+
+```c
+lv_obj_set_height(item, LV_SIZE_CONTENT);        /* 45 定高会把箭头裁掉 */
+lv_obj_set_hidden(add, false);                   /* 常驻占位 */
+lv_obj_set_style_opa(add, LV_OPA_TRANSP, ...);   /* 未编辑 = 透明 */
+/* 编辑态：只把 opa 在 COVER / TRANSP 之间切 */
+```
+
+这与 zk1756/bs7535 的 `pb_spin_create()` / `pb_spin_set_editing()` 是同一套做法，那边
+源码注释写得很清楚：「保持占位 + opa 0 可以让 row 的高度自始至终不变」。
+
+实测（`--keys 2` 导航态 vs `--keys 2,0` 编辑态，逐列比对青色像素行）：数字框边框
+两态都在 y=63..93 不动，编辑态只在 57..61 / 95..99 多出上下箭头。
+
+调值的日期基准由 `playlist_sync_datetime_from_clock()` 用系统时钟初始化（原先这段
+代码内联在「发送文件列表请求」里）。`--mock` 建完播放页也会调一次，否则模拟器里
+按 UP/DOWN 调年份会从 0 开始涨（0 → 1 → 2），看起来像日期没初始化。
+
+> `ui_Hint.c` 里仍是 hidden 写法（同一个组件、同一个坑），但那是另一个页面、
+> 布局依赖 45 定高，改动需要单独验证，暂未同步。
+
 缩略图来源有两条容易踩的点：
 
 1. **目录**：协议 `MSG_4_NOTIFY_RESOURCE_PATH_INFO` 里第 2 个字符串就是
    「缩略图文件列表路径」，RG26C 原来是把它当成分划板路径丢掉的。
-   现在存进 `play_thumb_path`（见 `ipc/recv.c:handlePathDataNotify`）。
+   现在由 `ui_ipc_adapter.c` 的 `RESOURCE_PATH` 分支交给
+   `set_thumb_path_data()` 存进 `play_thumb_path`（`business/app/msgNotify.c`）。
    注意这几条字符串是**长度前缀、不带 NUL 结尾**的，必须按长度拷贝。
 2. **文件名**：协议只给目录、不给每条记录的缩略图文件名，所以按
    「主文件名相同」扫目录匹配（后缀不固定），未命中回退到 `<主干>.jpg`。

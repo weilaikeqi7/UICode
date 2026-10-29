@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Exe,
     [string]$SimArgs = '',
     [Parameter(Mandatory = $true)][string]$Out,
-    [int]$WaitSec = 6
+    [int]$WaitSec = 6,
+    [string]$Log = ''
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -21,7 +22,15 @@ public static class SimShot {
 
 [void][SimShot]::SetProcessDPIAware()
 
-$proc = Start-Process -FilePath $Exe -ArgumentList $SimArgs -PassThru
+if ($Log) {
+    $logFull = Join-Path (Get-Location) $Log
+    $logDir = Split-Path -Parent $logFull
+    if ($logDir -and -not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+    $proc = Start-Process -FilePath $Exe -ArgumentList $SimArgs -PassThru `
+        -RedirectStandardOutput $logFull -RedirectStandardError "$logFull.err"
+} else {
+    $proc = Start-Process -FilePath $Exe -ArgumentList $SimArgs -PassThru
+}
 Start-Sleep -Seconds $WaitSec
 
 $hwnd = [IntPtr]::Zero
