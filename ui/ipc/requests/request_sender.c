@@ -1,11 +1,18 @@
 //
-// Created by jinxing on 2026/2/11.
+// 报文组帧与发送。
+//
+// 线上格式（msgType 之外的部分，msgsnd 只拷这一段）：
+//   dataLength(4) | header(18) | 定长载荷 | 变长字符串段
+// 字符串段每条 = 1 字节长度 + 内容，长度包含结尾 '\0'。
+//
+// 组帧只有 frame_append() 一处做边界检查，游标 used 始终等于已写字节数，
+// 不再靠「返回值既是长度又是错误码」在中间层之间传递状态。
 //
 
-#include "request_sender.h"
 #include "request_internal.h"
 #include "message.h"
 #include "lvgl/lvgl.h"
+
 #include <errno.h>
 #include <limits.h>
 #include <string.h>
@@ -13,167 +20,92 @@
 #include <sys/msg.h>
 #include <sys/time.h>
 
-static ROE_SIZE roe_strlen(const char * str)
+static ROE_S32 frame_append(UiIpcRawData * raw, ROE_SIZE * used, const void * src, ROE_SIZE len)
 {
-    return str ? strlen(str) : 0;
-}
-
-static ROE_S32 set_msg_header4_ui(UiIpcMessageHeader * head, ROE_U8 version, ROE_U8 concrete_type)
-{
-    struct timeval now;
-
-    if(!head || gettimeofday(&now, ROE_NULL) != 0) {
+    if(len == 0) return ROE_SUCCESS;
+    if(src == NULL || *used > sizeof(raw->data) || len > sizeof(raw->data) - *used) {
         return ROE_FAILURE;
     }
-
-    head->version = version;
-    head->concreteMsgType = concrete_type;
-    head->timestamp.seconds = (ROE_S64)now.tv_sec;
-    head->timestamp.microseconds = (ROE_S64)now.tv_usec;
-    return sizeof(UiIpcMessageHeader);
-}
-
-static ROE_S32 fill_extendstring_to_msg(ROE_U8 * buf,
-                                      ROE_SIZE buf_size,
-                                      const UiIpcStringList * str_data)
-{
-    if(!buf || !str_data || str_data->string_num > UI_MAX_EXTEND_STRING_NUM) {
-        return ROE_FAILURE;
-    }
-
-    ROE_U8 string_count = str_data->string_num;
-    const ROE_S8 * const * p_str = str_data->p_string_list;
-    if(string_count > 0 && !p_str) {
-        return ROE_FAILURE;
-    }
-
-    ROE_U8 * cur = buf;
-    const ROE_U8 * current_text;
-    ROE_U8 size;
-    for(ROE_U8 index = 0; index < string_count; index++) {
-        current_text = (const ROE_U8 *)p_str[index];
-        if(!current_text) {
-            return ROE_FAILURE;
-        }
-        ROE_SIZE str_len = roe_strlen((const char *)current_text);
-        if(str_len >= UCHAR_MAX) {
-            return ROE_FAILURE;
-        }
-
-        size = (ROE_U8)str_len;
-        if(size) size++;
-
-        if(buf_size < (ROE_SIZE)size + 1U) {
-            return ROE_FAILURE;
-        }
-        memcpy(cur++, &size, sizeof(size));
-        if(size) {
-            memcpy(cur, current_text, size);
-            cur += size;
-        }
-        buf_size -= (ROE_SIZE)size + 1U;
-    }
-    return (ROE_S32)(cur - buf);
-}
-
-static ROE_S32 fill_msg4_ui_transmission(ROE_U8 * buf,
-                                       ROE_SIZE buf_size,
-                                       const void * arg,
-                                       ROE_S32 arg_size,
-                                       const UiIpcStringList * str_data)
-{
-    if(!buf || arg_size < 0 || (arg_size > 0 && !arg) || (ROE_SIZE)arg_size > buf_size) {
-        return ROE_FAILURE;
-    }
-
-    ROE_SIZE msg_text_added_size = 0;
-    if(arg_size > 0) {
-        memcpy(buf, arg, (ROE_SIZE)arg_size);
-        msg_text_added_size = (ROE_SIZE)arg_size;
-    }
-
-    if(str_data) {
-        ROE_S32 string_size = fill_extendstring_to_msg(buf + msg_text_added_size,
-                                                    buf_size - msg_text_added_size,
-                                                    str_data);
-        if(string_size < 0 || (ROE_SIZE)string_size > buf_size - msg_text_added_size) {
-            return ROE_FAILURE;
-        }
-        msg_text_added_size += (ROE_SIZE)string_size;
-    }
-
-    if(msg_text_added_size > (ROE_SIZE)INT_MAX) {
-        return ROE_FAILURE;
-    }
-    return msg_text_added_size;
-}
-
-static ROE_S32 UiIpcSendRawMessage(ROE_S32 msg_queue_id, ROE_SL msgType, ROE_VOID * param)
-{
-    if(msg_queue_id < 0 || msgType < 1) {
-        return ROE_FAILURE;
-    }
-    if(!param) {
-        return ROE_FAILURE;
-    }
-
-    const UiIpcRequestBuildParams * ui_param = param;
-    UiIpcMessageBuffer msg_buf = {.msgType = msgType};
-    UiIpcRawData * raw = (UiIpcRawData *)(msg_buf.msgData);
-
-    raw->dataLength = set_msg_header4_ui((UiIpcMessageHeader *)raw->data, ui_param->version, ui_param->concrete_type);
-    if(raw->dataLength < 0 || (ROE_SIZE)raw->dataLength > sizeof(raw->data)) {
-        return ROE_FAILURE;
-    }
-
-    ROE_S32 transmission_size = fill_msg4_ui_transmission(
-        raw->data + raw->dataLength,
-        sizeof(raw->data) - (ROE_SIZE)raw->dataLength,
-        ui_param->p_format_param,
-        ui_param->format_param_size,
-        &ui_param->str_data);
-    if(transmission_size < 0 || (ROE_SIZE)transmission_size > sizeof(raw->data) - (ROE_SIZE)raw->dataLength) {
-        return ROE_FAILURE;
-    }
-    raw->dataLength += transmission_size;
-
-    const size_t message_bytes = (size_t)raw->dataLength + sizeof(raw->dataLength);
-    if(msgsnd(msg_queue_id, &msg_buf, message_bytes, IPC_NOWAIT) == -1) {
-        LV_LOG_ERROR("[IPC][SEND] msgsnd failed type:%ld bytes:%zu errno:%d",
-                     msgType,
-                     message_bytes,
-                     errno);
-        return ROE_FAILURE;
-    }
-
+    memcpy(raw->data + *used, src, len);
+    *used += len;
     return ROE_SUCCESS;
 }
 
-static ROE_S32 UiIpcSendMessage(ROE_S32 msg_queue_id,
-                                      ROE_S32 msgType,
-                                      const void * arg,
-                                      ROE_S32 arg_size,
-                                      const UiIpcStringList * p_str_data)
+static UiIpcTimestamp frame_timestamp(void)
 {
-    if(msgType < MSG_4_REQ_RES_INIT || msgType >= MSG_4_REQ_RES_BUTT) {
-        LV_LOG_ERROR("[IPC][SEND] invalid request type:%d", msgType);
+    /* 时间戳不参与任何校验逻辑，取不到就填 0，不因此丢弃整条请求。 */
+    UiIpcTimestamp timestamp = {0, 0};
+    struct timeval now;
+    if(gettimeofday(&now, ROE_NULL) == 0) {
+        timestamp.seconds = (ROE_S64)now.tv_sec;
+        timestamp.microseconds = (ROE_S64)now.tv_usec;
+    }
+    return timestamp;
+}
+
+static ROE_S32 frame_append_strings(UiIpcRawData * raw,
+                                    ROE_SIZE * used,
+                                    const ROE_S8 * const * strings,
+                                    ROE_U8 string_count)
+{
+    for(ROE_U8 i = 0; i < string_count; i++) {
+        const ROE_S8 * text = strings[i];
+        if(text == NULL) return ROE_FAILURE;
+
+        /*
+         * 长度前缀含结尾 '\0'，故内容最长 254 字节，前缀为 255。
+         * 空串也发 01 00：旧实现只发一个 0 长度字节，而接收侧
+         * validate_length_prefixed_strings 要求每条长度 >= 1，会被判非法。
+         */
+        const ROE_SIZE len = strlen((const char *)text);
+        if(len >= UCHAR_MAX) return ROE_FAILURE;
+
+        const ROE_U8 prefixed = (ROE_U8)(len + 1U);
+        if(frame_append(raw, used, &prefixed, sizeof(prefixed)) != ROE_SUCCESS) return ROE_FAILURE;
+        if(frame_append(raw, used, text, prefixed) != ROE_SUCCESS) return ROE_FAILURE;
+    }
+    return ROE_SUCCESS;
+}
+
+ROE_S32 ui_ipc_send(ROE_S32 msg_queue_id,
+                    ROE_SL msgType,
+                    const void * payload,
+                    ROE_SIZE payload_size,
+                    const ROE_S8 * const * strings,
+                    ROE_U8 string_count)
+{
+    if(msg_queue_id < 0 || msgType < MSG_4_REQ_RES_INIT || msgType >= MSG_4_REQ_RES_BUTT) {
+        LV_LOG_ERROR("[IPC][SEND] invalid target queue:%ld type:%ld", (long)msg_queue_id, (long)msgType);
+        return ROE_FAILURE;
+    }
+    if(payload_size > 0 && payload == NULL) return ROE_FAILURE;
+    if(string_count > 0 && strings == NULL) return ROE_FAILURE;
+    if(payload_size > MAX_ROE_IPC_DATA_LENGTH - sizeof(UiIpcMessageHeader)) return ROE_FAILURE;
+
+    UiIpcMessageBuffer msg = {.msgType = msgType};
+    UiIpcRawData * raw = (UiIpcRawData *)msg.msgData;
+    ROE_SIZE used = 0;
+
+    const UiIpcMessageHeader header = {
+        .version = UI_IPC_MESSAGE_VERSION,
+        .concreteMsgType = ui_ipc_concrete_type(msgType),
+        .timestamp = frame_timestamp(),
+    };
+
+    if(frame_append(raw, &used, &header, sizeof(header)) != ROE_SUCCESS ||
+       frame_append(raw, &used, payload, payload_size) != ROE_SUCCESS ||
+       frame_append_strings(raw, &used, strings, string_count) != ROE_SUCCESS) {
+        LV_LOG_WARN("[IPC][SEND] frame overflow type:%ld payload:%u strings:%u",
+                    (long)msgType, (unsigned)payload_size, (unsigned)string_count);
         return ROE_FAILURE;
     }
 
-    UiIpcRequestBuildParams ui_param = {.version = UI_IPC_MESSAGE_VERSION,
-                                .concrete_type = ui_ipc_concrete_type(msgType),
-                                .p_format_param = arg,
-                                .format_param_size = arg_size,
-                                .str_data = {0}};
-    if(p_str_data) ui_param.str_data = *p_str_data;
-    return UiIpcSendRawMessage(msg_queue_id, msgType, &ui_param);
-}
-
-ROE_S32 UiIpcSendRequest(ROE_S32 msg_queue_id,
-                      ROE_S32 msgType,
-                      const void * arg,
-                      ROE_S32 arg_size,
-                      const UiIpcStringList * p_str_data)
-{
-    return UiIpcSendMessage(msg_queue_id, msgType, arg, arg_size, p_str_data);
+    raw->dataLength = (ROE_S32)used;
+    const size_t message_bytes = (size_t)used + sizeof(raw->dataLength);
+    if(msgsnd(msg_queue_id, &msg, message_bytes, IPC_NOWAIT) != 0) {
+        LV_LOG_ERROR("[IPC][SEND] msgsnd failed type:%ld bytes:%u errno:%d",
+                     (long)msgType, (unsigned)message_bytes, errno);
+        return ROE_FAILURE;
+    }
+    return ROE_SUCCESS;
 }

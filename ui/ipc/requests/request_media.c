@@ -1,5 +1,5 @@
 //
-// Created by jinxing on 2026/2/11.
+// 媒体文件请求：列表查询带参数校验，删除/播放带变长文件名字符串段。
 //
 
 #include "request_sender.h"
@@ -23,42 +23,33 @@ ROE_S32 UiIpcSendGetMediaFileListRequest(ROE_S32 msg_queue_id, UiRequestGetMedia
                 (unsigned)get_media_file_list->requestCount,
                 (int)get_media_file_list->requestedFileType);
 
-    ROE_S32 result = UiIpcSendRequest(
-        msg_queue_id,
-        MSG_4_REQ_RES_GET_MEDIA_FILE_LIST,
-        get_media_file_list,
-        sizeof(UiRequestGetMediaFileList),
-        ROE_NULL);
+    const ROE_S32 result = ui_ipc_send(msg_queue_id, MSG_4_REQ_RES_GET_MEDIA_FILE_LIST,
+                                       get_media_file_list, sizeof(*get_media_file_list), ROE_NULL, 0);
     LV_LOG_USER("[MEDIA][REQ] list send result:%d", (int)result);
     return result;
 }
 
-static ROE_S32 UiIpcSendDelOrPlayMediaFileRequest(ROE_S32 msg_queue_id,
-                                                  ROE_S32 concrete_type,
-                                                  const ROE_S8 * filename)
+static ROE_S32 send_media_filename_request(ROE_S32 msg_queue_id, ROE_SL msgType, const ROE_S8 * filename)
 {
     if(filename == NULL) return ROE_FAILURE;
-
-    UiIpcStringList str_data = {.string_num = 1, .p_string_list = {filename}};
-    return UiIpcSendRequest(msg_queue_id, concrete_type, ROE_NULL, 0, &str_data);
+    const ROE_S8 * strings[] = {filename};
+    return ui_ipc_send(msg_queue_id, msgType, ROE_NULL, 0, strings, 1);
 }
 
 ROE_S32 UiIpcSendDeleteMediaFileRequest(ROE_S32 msg_queue_id, const ROE_S8 * filename)
 {
-    return UiIpcSendDelOrPlayMediaFileRequest(msg_queue_id, MSG_4_REQ_RES_DEL_MEDIA_FILE, filename);
+    return send_media_filename_request(msg_queue_id, MSG_4_REQ_RES_DEL_MEDIA_FILE, filename);
 }
 
 ROE_S32 UiIpcSendPlayMediaFileRequest(ROE_S32 msg_queue_id, const ROE_S8 * filename)
 {
-    return UiIpcSendDelOrPlayMediaFileRequest(msg_queue_id, MSG_4_REQ_RES_PLAY_MEDIA_FILE, filename);
+    return send_media_filename_request(msg_queue_id, MSG_4_REQ_RES_PLAY_MEDIA_FILE, filename);
 }
 
 ROE_S32 UiIpcSendPlayAdjacentMediaFileRequest(ROE_S32 msg_queue_id, ROE_U8 direction)
 {
-    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE, &direction, sizeof(direction), ROE_NULL);
+    return ui_ipc_send(msg_queue_id, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE,
+                       &direction, sizeof(direction), ROE_NULL, 0);
 }
 
-ROE_S32 UiIpcSendStopMediaFilePlayRequest(ROE_S32 msg_queue_id)
-{
-    return UiIpcSendRequest(msg_queue_id, MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY, ROE_NULL, 0, ROE_NULL);
-}
+UI_IPC_DEFINE_EMPTY_REQUEST(StopMediaFilePlay, MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY)

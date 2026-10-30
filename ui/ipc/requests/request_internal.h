@@ -3,30 +3,32 @@
 
 #include "request_types.h"
 
-#define UI_MAX(x, y) ((x) > (y) ? (x) : (y))
-#define UI_MAX_EXTEND_STRING_NUM UI_MAX(UI_MAX_MEDIA_FILE_NUM_ONE_PAGE, UI_RETICLE_NUM)
+/*
+ * 组帧入口。payload 是定长载荷（无载荷传 NULL + 0），strings 是变长字符串段，
+ * 线上格式为「1 字节长度 + 内容（含结尾 '\0'）」。长度只在这里算一次。
+ */
+ROE_S32 ui_ipc_send(ROE_S32 msg_queue_id,
+                    ROE_SL msgType,
+                    const void * payload,
+                    ROE_SIZE payload_size,
+                    const ROE_S8 * const * strings,
+                    ROE_U8 string_count);
 
-/* Host-only descriptors. Their pointers are used while building a message
- * and are never copied to the wire. */
-typedef struct {
-    ROE_U8 string_num;
-    const ROE_S8 * p_string_list[UI_MAX_EXTEND_STRING_NUM];
-} UiIpcStringList;
+/*
+ * 生成一个纯定长请求函数。函数签名保持手写时一致，调用点无需改动，
+ * 载荷类型仍由原型检查，传错类型照样编译报错。
+ */
+#define UI_IPC_DEFINE_REQUEST(name, message_type, payload_type)                       \
+    ROE_S32 UiIpcSend##name##Request(ROE_S32 msg_queue_id, payload_type * request)    \
+    {                                                                                 \
+        return ui_ipc_send(msg_queue_id, message_type, request, sizeof(payload_type), ROE_NULL, 0); \
+    }
 
-typedef struct {
-    ROE_U8 version;
-    ROE_U8 concrete_type;
-    const void * p_format_param;
-    ROE_S32 format_param_size;
-    UiIpcStringList str_data;
-} UiIpcRequestBuildParams;
-
-
-
-ROE_S32 UiIpcSendRequest(ROE_S32 msg_queue_id,
-                      ROE_S32 msgType,
-                      const void * arg,
-                      ROE_S32 arg_size,
-                      const UiIpcStringList * p_str_data);
+/* 无载荷请求：只有 18 字节头。 */
+#define UI_IPC_DEFINE_EMPTY_REQUEST(name, message_type)              \
+    ROE_S32 UiIpcSend##name##Request(ROE_S32 msg_queue_id)           \
+    {                                                                \
+        return ui_ipc_send(msg_queue_id, message_type, ROE_NULL, 0, ROE_NULL, 0); \
+    }
 
 #endif // ZKSL_75_6LC_UI_IPC_REQUEST_INTERNAL_H

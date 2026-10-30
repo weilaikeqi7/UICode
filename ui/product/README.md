@@ -1294,3 +1294,100 @@ rg26cUi...exe --ipc-menu --no-gnss --keys 2,2,0,2,2,2,2,2,0
 > 身份**。任何「我知道第 3 个是罗盘」的硬编码都会在另一种外设组合下错位，
 > 而且错得很安静——编译没问题，只有实际少一个外设的机型才会露出来。
 > 需要指向某个具体图标时，用它的控件指针（`ui_MP1I5`），不要用下标。
+
+### 9.27 发送层重写：76 个函数收成两个宏，组帧只剩一处边界检查
+
+发送侧原来是五层转发 + 76 个手写包装函数，每加一个消息要动三个文件。
+本次重写**不改线上格式**，只改代码形态：`ui/ipc/requests/` 净删约 600 行。
+
+#### 组帧器
+
+`request_sender.c` 现在只有一个入口：
+
+```c
+ROE_S32 ui_ipc_send(ROE_S32 msg_queue_id, ROE_SL msgType,
+                    const void * payload, ROE_SIZE payload_size,
+                    const ROE_S8 * const * strings, ROE_U8 string_count);
+```
+
+配套一个静态工具，**全部边界检查只在这一处**：
+
+```c
+static ROE_S32 frame_append(UiIpcRawData * raw, ROE_SIZE * used, const void * src, ROE_SIZE len)
+{
+    if(len == 0) return ROE_SUCCESS;
+    if(src == NULL || *used > sizeof(raw->data) || len > sizeof(raw->data) - *used) return ROE_FAILURE;
+    memcpy(raw->data + *used, src, len);
+    *used += len;
+    return ROE_SUCCESS;
+}
+```
+
+被删掉的旧结构：`set_msg_header4_ui()` / `fill_msg4_ui_transmission()` /
+`fill_extendstring_to_msg()` / `UiIpcSendRawMessage()` / `UiIpcSendMessage()` /
+`UiIpcSendRequest()`，以及 `request_internal.h` 里的 `UiIpcStringList`、
+`UiIpcRequestBuildParams`、`UI_MAX_EXTEND_STRING_NUM`。
+
+> 旧设计最难读的地方：这些函数的**返回值既是长度又是错误码**，调用方要拿
+> `< 0` 判错、拿正数当偏移继续写，四层都这样。现在 `used` 始终等于已写字节数，
+> 成功/失败单独返回。
+
+#### 包装函数
+
+`request_internal.h` 提供两个宏，**函数签名与手写时完全一致**，所以：
+
+- 三产品几百处 `UiIpcSendXxxRequest(...)` 调用点**一行未改**
+- 载荷类型仍由函数原型检查，传错类型照样编译报错（没有退化成 `void*` 入口）
+
+```c
+UI_IPC_DEFINE_REQUEST(VideoZoom, MSG_4_REQ_RES_VIDEO_ZOOM, UiRequestAdjustVideoZoom)
+UI_IPC_DEFINE_EMPTY_REQUEST(Shutdown, MSG_4_REQ_RES_SHUTDOWN)
+```
+
+分布：52 个纯定长 + 23 个无载荷走宏；**6 个带业务校验的手写保留**
+（`CameraExposure` / `RecordMediaFile` / `InfraredManualRemoveBadPixel` /
+`InfraredSdNuc` / `GetMediaFileList` / `PlayAdjacentMediaFile`），
+2 个带文件名段的由 `send_media_filename_request()` 统一处理。
+
+`request_reticle.c` 原有的 10 处 `if(x == NULL) return ROE_FAILURE;` 全部删除——
+`ui_ipc_send` 入口已经做 `payload_size > 0 && payload == NULL` 检查，行为不变。
+
+#### 顺手修掉的三处
+
+1. **`concreteMsgType` 两种算法统一**。发送侧 `protocol.h:330` 取低 8 位，
+   校验侧原来是 `msgType - base_type`。因为 `MSG_4_REQ_RES_INIT = 0x03000000`
+   低 24 位为 0，两者一直等价，但**靠巧合成立**。校验器现在直接调
+   `ui_ipc_concrete_type()`，「低 8 位」成为唯一定义。
+2. **空字符串段的线上格式修正**。旧实现空串只发 1 个长度字节 `0`；而接收侧
+   `validate_length_prefixed_strings` 要求每条长度 ≥ 1，即**旧代码发的空串对端必拒**。
+   现在统一发 `01 00`。非空串的字节完全不变。
+3. **`gettimeofday()` 失败不再丢消息**。时间戳不参与任何校验逻辑，失败填 `{0,0}` 继续发。
+   另给 `msgsnd` 失败补上 `errno`（`EAGAIN` 队列满 / `EIDRM` 队列被删，处置完全不同）。
+
+> 注意第 2 点是**有意的行为变更**，不是字节级等价。目前只有删除/播放媒体文件
+> 用字符串段，文件名不会为空，实际无影响。
+
+#### Windows 桩
+
+`ui/CMakeLists.txt:115-120` 在 WIN32 下用 `platform/windows/windows_ipc_stub.c`
+**顶替** `request_sender.c`，所以桩必须导出 `ui_ipc_send`（原来是 `UiIpcSendRequest`）。
+只改真实实现不改桩 → 模拟器全部 76 个符号链接失败。
+
+#### 验证
+
+新增 `tools/frame_format_test.sh`（WSL 跑，gitignored），把 `msgsnd` 用宏拦下来，
+抓出组好的帧与按协议手工计算的期望字节逐段比较，不连真队列、不依赖 LVGL 运行时：
+
+```
+24 项组帧断言 ALL PASSED   —— 定长 / 无载荷 / 字符串段 / 空串 /
+                              254 与 255 字节文件名边界 / 各类非法输入 / msgsnd 失败传播
+18 个协议类型 concreteMsgType 新旧算法 mismatches: 0
+校验器：合法帧接受、篡改 concreteMsgType 拒绝、篡改 version 拒绝
+```
+
+三产品 aarch64 构建 rc=0、rg26c 告警 0、模拟器 `--ipc-selftest` 全量通知注入正常、
+`--ipc-menu` 焦点不变量仍是 `focused:1 hot_icons:1`。
+
+> **教训**：「宏生成函数」值不值，取决于调用点改不改。这次保留签名 → 零调用点改动 +
+> 保留类型检查，收益全拿；如果图省事改成 `ui_ipc_request(id, void*)` 的表驱动入口，
+> 几百处调用点要改，还丢了编译期类型安全，不划算。

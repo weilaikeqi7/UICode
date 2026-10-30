@@ -460,8 +460,8 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
     const UiIpcMessageHeader * header = (const UiIpcMessageHeader *)raw_data->data;
     if(header->version != UI_IPC_MESSAGE_VERSION) return ROE_FAILURE;
 
-    ROE_SL base_type = msgType >= MSG_4_REQ_RES_INIT ? MSG_4_REQ_RES_INIT : MSG_4_NOTIFY_INIT;
-    if(header->concreteMsgType != (ROE_U8)(msgType - base_type)) return ROE_FAILURE;
+    /* 与发送侧共用同一算法：concreteMsgType = 类型码低 8 位。 */
+    if(header->concreteMsgType != ui_ipc_concrete_type(msgType)) return ROE_FAILURE;
 
     int known = 0;
     ROE_SIZE min_size = 0;
