@@ -61,6 +61,42 @@ int main(void)
           ui_ipc_request_desc(UI_REQ_ID_GetMediaFileList)->payloadSize == sizeof(UiRequestGetMediaFileList));
     check("name lookup", strcmp(ui_ipc_request_name(UI_REQ_ID_VideoZoom), "VideoZoom") == 0);
 
+    /* kind 分类：载荷形态必须能从描述表读出来，而不是靠 0/非0 猜 */
+    check("VideoZoom is FIXED", ui_ipc_request_desc(UI_REQ_ID_VideoZoom)->kind == UI_IPC_REQ_FIXED);
+    check("Shutdown is EMPTY", ui_ipc_request_desc(UI_REQ_ID_Shutdown)->kind == UI_IPC_REQ_EMPTY);
+    check("CameraExposure is CHECKED", ui_ipc_request_desc(UI_REQ_ID_CameraExposure)->kind == UI_IPC_REQ_CHECKED);
+    check("PlayMediaFile is STRING", ui_ipc_request_desc(UI_REQ_ID_PlayMediaFile)->kind == UI_IPC_REQ_STRING);
+    check("DeleteMediaFile is STRING", ui_ipc_request_desc(UI_REQ_ID_DeleteMediaFile)->kind == UI_IPC_REQ_STRING);
+    check("PlayAdjacentMediaFile is VALUE",
+          ui_ipc_request_desc(UI_REQ_ID_PlayAdjacentMediaFile)->kind == UI_IPC_REQ_VALUE);
+
+    /* CHECKED 是定长载荷，大小必须真实（旧写法把 size 当第二个语义用，容易误读） */
+    check("RecordMediaFile payload is 1 byte",
+          ui_ipc_request_desc(UI_REQ_ID_RecordMediaFile)->payloadSize == 1);
+    check("CameraExposure size matches struct",
+          ui_ipc_request_desc(UI_REQ_ID_CameraExposure)->payloadSize == sizeof(UiRequestAdjustCameraExposure));
+    check("InfraredSdNuc size matches struct",
+          ui_ipc_request_desc(UI_REQ_ID_InfraredSdNuc)->payloadSize == sizeof(UiRequestInfraredSdNuc));
+
+    /* VALUE 也是定长：方向字节 1 字节，旧清单误写 0 */
+    check("PlayAdjacentMediaFile payload is 1 byte (was 0)",
+          ui_ipc_request_desc(UI_REQ_ID_PlayAdjacentMediaFile)->payloadSize == 1);
+
+    /* STRING 没有定长部分，0 在这里才是正确值 */
+    check("PlayMediaFile has no fixed payload",
+          ui_ipc_request_desc(UI_REQ_ID_PlayMediaFile)->payloadSize == 0);
+
+    /* 每类条数符合清单构成：54 FIXED + 31 EMPTY + 5 CHECKED + 1 VALUE + 2 STRING = 93 */
+    int counts[5] = {0};
+    for(int i = 0; i < UI_REQ_ID_COUNT; i++) counts[ui_ipc_request_desc((UiIpcRequestId)i)->kind]++;
+    printf("kind counts: fixed=%d empty=%d checked=%d value=%d string=%d\n",
+           counts[0], counts[1], counts[2], counts[3], counts[4]);
+    check("54 FIXED", counts[UI_IPC_REQ_FIXED] == 54);
+    check("31 EMPTY", counts[UI_IPC_REQ_EMPTY] == 31);
+    check("5 CHECKED", counts[UI_IPC_REQ_CHECKED] == 5);
+    check("1 VALUE", counts[UI_IPC_REQ_VALUE] == 1);
+    check("2 STRING", counts[UI_IPC_REQ_STRING] == 2);
+
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED",
            g_failures, g_failures == 1 ? "" : "s");
     return g_failures ? 1 : 0;

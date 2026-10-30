@@ -8,25 +8,35 @@
 
 static const UiIpcRequestDesc g_request_desc[UI_REQ_ID_COUNT] = {
 #define UI_REQ(name, msgType, PayloadType) \
-    [UI_REQ_ID_##name] = {msgType, (ROE_U16)sizeof(PayloadType), 1},
+    [UI_REQ_ID_##name] = {msgType, (ROE_U16)sizeof(PayloadType), UI_IPC_REQ_FIXED},
 #define UI_REQ_EMPTY(name, msgType) \
-    [UI_REQ_ID_##name] = {msgType, 0, 0},
-#define UI_REQ_CUSTOM(name, msgType, size) \
-    [UI_REQ_ID_##name] = {msgType, (ROE_U16)(size), 0},
+    [UI_REQ_ID_##name] = {msgType, 0, UI_IPC_REQ_EMPTY},
+#define UI_REQ_CHECKED(name, msgType, PayloadType) \
+    [UI_REQ_ID_##name] = {msgType, (ROE_U16)sizeof(PayloadType), UI_IPC_REQ_CHECKED},
+#define UI_REQ_VALUE(name, msgType, PayloadType) \
+    [UI_REQ_ID_##name] = {msgType, (ROE_U16)sizeof(PayloadType), UI_IPC_REQ_VALUE},
+#define UI_REQ_STRING(name, msgType) \
+    [UI_REQ_ID_##name] = {msgType, 0, UI_IPC_REQ_STRING},
 #include "request_list.h"
 #undef UI_REQ
 #undef UI_REQ_EMPTY
-#undef UI_REQ_CUSTOM
+#undef UI_REQ_CHECKED
+#undef UI_REQ_VALUE
+#undef UI_REQ_STRING
 };
 
 static const char * const g_request_name[UI_REQ_ID_COUNT] = {
 #define UI_REQ(name, msgType, PayloadType) [UI_REQ_ID_##name] = #name,
 #define UI_REQ_EMPTY(name, msgType) [UI_REQ_ID_##name] = #name,
-#define UI_REQ_CUSTOM(name, msgType, size) [UI_REQ_ID_##name] = #name,
+#define UI_REQ_CHECKED(name, msgType, PayloadType) [UI_REQ_ID_##name] = #name,
+#define UI_REQ_VALUE(name, msgType, PayloadType) [UI_REQ_ID_##name] = #name,
+#define UI_REQ_STRING(name, msgType) [UI_REQ_ID_##name] = #name,
 #include "request_list.h"
 #undef UI_REQ
 #undef UI_REQ_EMPTY
-#undef UI_REQ_CUSTOM
+#undef UI_REQ_CHECKED
+#undef UI_REQ_VALUE
+#undef UI_REQ_STRING
 };
 
 const UiIpcRequestDesc * ui_ipc_request_desc(UiIpcRequestId id)
@@ -42,26 +52,15 @@ const char * ui_ipc_request_name(UiIpcRequestId id)
 }
 
 /*
- * 纯定长与无载荷请求的表驱动发送。
- * CUSTOM 项（带校验 / 字符串段 / 按值传参）必须走各自的具名函数，
+ * 表驱动发送只覆盖 FIXED / EMPTY 两类。
+ * CHECKED（业务校验）、STRING（变长文件名）、VALUE（按值传参）必须走具名函数，
  * 在这里拒绝而不是绕过校验直接组帧。
  */
 ROE_S32 ui_ipc_request(ROE_S32 msg_queue_id, UiIpcRequestId id, const void * payload)
 {
     const UiIpcRequestDesc * desc = ui_ipc_request_desc(id);
     if(desc == ROE_NULL) return ROE_FAILURE;
-
-    switch(id) {
-#define UI_REQ(name, msgType, PayloadType) case UI_REQ_ID_##name: break;
-#define UI_REQ_EMPTY(name, msgType) case UI_REQ_ID_##name: break;
-#define UI_REQ_CUSTOM(name, msgType, size) \
-    case UI_REQ_ID_##name: return ROE_FAILURE;
-#include "request_list.h"
-#undef UI_REQ
-#undef UI_REQ_EMPTY
-#undef UI_REQ_CUSTOM
-    default: return ROE_FAILURE;
-    }
+    if(desc->kind != UI_IPC_REQ_FIXED && desc->kind != UI_IPC_REQ_EMPTY) return ROE_FAILURE;
 
     return ui_ipc_send(msg_queue_id, desc->msgType, payload, desc->payloadSize, ROE_NULL, 0);
 }

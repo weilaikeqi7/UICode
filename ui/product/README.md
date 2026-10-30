@@ -1395,15 +1395,17 @@ static ROE_S32 frame_append(UiIpcRawData * raw, ROE_SIZE * used, const void * sr
 ```c
 UI_REQ(VideoZoom, MSG_4_REQ_RES_VIDEO_ZOOM, UiRequestAdjustVideoZoom)
 UI_REQ_EMPTY(Shutdown, MSG_4_REQ_RES_SHUTDOWN)
-UI_REQ_CUSTOM(CameraExposure, MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, sizeof(UiRequestAdjustCameraExposure))
+UI_REQ_CHECKED(CameraExposure, MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, UiRequestAdjustCameraExposure)
+UI_REQ_VALUE(PlayAdjacentMediaFile, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE, ROE_U8)
+UI_REQ_STRING(PlayMediaFile, MSG_4_REQ_RES_PLAY_MEDIA_FILE)
 ```
 
-93 条 = 54 定长 + 31 无载荷 + 8 个 CUSTOM。四处包含各生成一样东西：
+93 条 = 54 定长 + 31 无载荷 + 5 CHECKED + 1 VALUE + 2 STRING。四处包含各生成一样东西：
 
 | 文件 | 生成内容 |
 | --- | --- |
 | `request_sender.h` | 93 个函数**声明** + `UiIpcRequestId` 枚举 |
-| `request_definitions.c` | 85 个函数**定义**（CUSTOM 的 8 个仍手写） |
+| `request_definitions.c` | 85 个函数**定义**（CHECKED / VALUE / STRING 的 8 个仍手写） |
 | `request_table.c` | `g_request_desc[]` 描述表 + 名字表 + `ui_ipc_request()` |
 | `tools/request_table_test.c` | 完整性断言 |
 
@@ -1412,25 +1414,46 @@ UI_REQ_CUSTOM(CameraExposure, MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, sizeof(UiReq
     ROE_S32 UiIpcSend##name##Request(ROE_S32 q, PayloadType * request);
 #define UI_REQ_EMPTY(name, msgType) \
     ROE_S32 UiIpcSend##name##Request(ROE_S32 q);
-#define UI_REQ_CUSTOM(name, msgType, size)   /* 签名各异，下方手写 */
+#define UI_REQ_CHECKED(name, msgType, PayloadType)   /* 带校验，下方手写 */
+#define UI_REQ_VALUE(name, msgType, PayloadType)     /* 按值传参，下方手写 */
+#define UI_REQ_STRING(name, msgType)                 /* 变长文件名，下方手写 */
 #include "request_list.h"
 #undef UI_REQ
 #undef UI_REQ_EMPTY
-#undef UI_REQ_CUSTOM
+#undef UI_REQ_CHECKED
+#undef UI_REQ_VALUE
+#undef UI_REQ_STRING
 ```
 
 **新增一种请求现在只改一行**：清单加一条，声明、定义、描述表自动跟上。
 
-#### CUSTOM 为什么必须单独一类
+#### 为什么不能只留一个 CUSTOM：一个参数不能装两个语义
 
-8 条不能套统一签名：`CameraExposure` / `RecordMediaFile` /
-`InfraredManualRemoveBadPixel` / `InfraredSdNuc` / `GetMediaFileList` 带业务校验，
-`DeleteMediaFile` / `PlayMediaFile` 带变长字符串段，
-`PlayAdjacentMediaFile` 是 `ROE_U8 direction` **按值传参**（不是指针）。
+最初把 8 个手写函数统一写成 `UI_REQ_CUSTOM(name, msgType, size)`，结果
+「载荷大小」和「是否手写」被压进了同一个参数：
 
-清单里它们只登记类型码与载荷大小供描述表导出；`ui_ipc_request()` 对 CUSTOM
-**直接返回 `ROE_FAILURE`**，而不是绕过校验去组帧。这是有意的：表驱动入口只覆盖
-「无附加逻辑」的那 85 条。
+- 定长的 `CameraExposure` / `RecordMediaFile` / `InfraredManualRemoveBadPixel` /
+  `InfraredSdNuc` / `GetMediaFileList` 写 `sizeof(...)`；
+- 变长的 `DeleteMediaFile` / `PlayMediaFile` 写 `0`；
+- **`PlayAdjacentMediaFile` 是定长 1 字节，却跟着写了 `0`**——错的就是这一类。
+
+于是「size 为 0」同时表示「变长」和「我写错了」，读的人无法区分。
+现在按**载荷形态**拆成三类，名字直接说明原因：
+
+| 宏 | 载荷 | 函数 | 描述表大小 |
+| --- | --- | --- | --- |
+| `UI_REQ` | 定长 | 生成 | `sizeof(类型)` |
+| `UI_REQ_EMPTY` | 无 | 生成 | 0 |
+| `UI_REQ_CHECKED` | 定长 + 业务校验 | 手写 | `sizeof(类型)` |
+| `UI_REQ_VALUE` | 定长，按值传参 | 手写 | `sizeof(类型)` |
+| `UI_REQ_STRING` | 变长文件名 | 手写 | 0（发送时才知道） |
+
+`PlayAdjacentMediaFile` 是 `ROE_U8 direction` **按值传参**（不是指针），所以归 VALUE，
+载荷大小也跟着修正为 1。
+
+描述表用 `UiIpcRequestKind kind` 取代原来的 `hasPayload`；`ui_ipc_request()` 只接受
+`UI_IPC_REQ_FIXED` / `UI_IPC_REQ_EMPTY`，其余三类**直接返回 `ROE_FAILURE`**，
+而不是绕过校验去组帧。这是有意的：表驱动入口只覆盖「无附加逻辑」的那 85 条。
 
 #### 文件变动
 
@@ -1450,8 +1473,9 @@ UI_REQ_CUSTOM(CameraExposure, MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, sizeof(UiReq
 `tools/frame_format_test.sh` 现在跑三组：
 
 ```
-36 项组帧断言 ALL PASSED（新增：表驱动与具名函数字节完全一致、CUSTOM 被拒）
-93 条描述表：无空洞、类型码全在请求区间、无重复、抽样 sizeof 正确
+37 项组帧断言 ALL PASSED（表驱动与具名函数字节完全一致、CHECKED/VALUE/STRING 均被拒且未发送）
+93 条描述表：无空洞、类型码全在请求区间、无重复、抽样 sizeof 正确；
+             各 kind 分类正确、五类条数 54/31/5/1/2、定长项大小为真实值
 18 个协议类型 concreteMsgType 新旧算法 mismatches: 0 + 校验器行为
 ```
 

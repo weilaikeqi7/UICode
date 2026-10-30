@@ -1,16 +1,34 @@
 /*
  * 请求协议总清单 —— X-Macro，本文件故意没有 include guard。
  *
- * 使用前先 #define 下面三个宏，再 #include 本文件，用完 #undef。
+ * 使用前先 #define 下面几个宏，再 #include 本文件，用完 #undef。
  * 同一份清单生成：枚举、函数声明、函数定义、协议描述表，
  * 因此「消息类型码」与「载荷大小」永远出自同一行，不可能写岔。
  *
- *   UI_REQ(name, msgType, PayloadType)   定长载荷
- *   UI_REQ_EMPTY(name, msgType)          无载荷，只有 18 字节头
- *   UI_REQ_CUSTOM(name, msgType, size)   带校验或字符串段，函数手写
+ * 宏的名字描述的是「载荷形态 + 谁来组帧」，不是「有没有业务逻辑」：
+ *
+ *   UI_REQ(name, msgType, PayloadType)
+ *       定长载荷，函数由清单生成。参数是指向 PayloadType 的指针。
+ *
+ *   UI_REQ_EMPTY(name, msgType)
+ *       无载荷，只有 18 字节头，函数由清单生成。
+ *
+ *   UI_REQ_CHECKED(name, msgType, PayloadType)
+ *       同样是定长载荷，但发送前要过业务校验（取值范围、枚举合法性），
+ *       函数手写。描述表里的载荷大小由 sizeof(PayloadType) 得出，
+ *       与 UI_REQ 一样是准确的定长值。
+ *
+ *   UI_REQ_STRING(name, msgType)
+ *       没有定长载荷，载荷全部是可变长的文件名（长度前缀 + 内容），
+ *       函数手写。描述表载荷大小为 0，因为长度要到发送时才知道。
+ *
+ *   UI_REQ_VALUE(name, msgType, PayloadType)
+ *       定长载荷，但参数按值传递而非指针（历史签名如此），函数手写。
+ *       描述表载荷大小由 sizeof(PayloadType) 得出，同样是定长。
  *
  * 新增一种请求：只在本文件加一行。声明、定义、描述表会自动跟上。
- * CUSTOM 项的 size 用于协议描述表导出（载荷大小），运行期不强制。
+ * 后面三类（CHECKED / STRING / VALUE）的函数体都手写，
+ * ui_ipc_request() 表驱动入口对它们一律拒绝，不绕过校验去组帧。
  */
 
 /* ---- 系统、视频与网络 ---- */
@@ -88,10 +106,10 @@ UI_REQ_EMPTY(GetPeripheralCompassParameters, MSG_4_REQ_RES_GET_PERIPHERAL_COMPAS
 UI_REQ_EMPTY(GetPeripheralGnssParameters, MSG_4_REQ_RES_GET_PERIPHERAL_GNSS_PARA)
 UI_REQ_EMPTY(GetPeripheralRangeFinderParameters, MSG_4_REQ_RES_GET_PERIPHERAL_RANGE_FINDER_PARA)
 UI_REQ_EMPTY(GetPeripheralPanTiltParameters, MSG_4_REQ_RES_GET_PERIPHERAL_PANTILT_PARA)
-UI_REQ_CUSTOM(CameraExposure, MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, sizeof(UiRequestAdjustCameraExposure))
-UI_REQ_CUSTOM(RecordMediaFile, MSG_4_REQ_RES_RECORD_MEDIA_FILE, sizeof(UiRequestRecordMediaFile))
-UI_REQ_CUSTOM(InfraredManualRemoveBadPixel, MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL, sizeof(UiRequestInfraredManualRemoveBadPixel))
-UI_REQ_CUSTOM(InfraredSdNuc, MSG_4_REQ_RES_INFRARED_SD_NUC, sizeof(UiRequestInfraredSdNuc))
+UI_REQ_CHECKED(CameraExposure, MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, UiRequestAdjustCameraExposure)
+UI_REQ_CHECKED(RecordMediaFile, MSG_4_REQ_RES_RECORD_MEDIA_FILE, UiRequestRecordMediaFile)
+UI_REQ_CHECKED(InfraredManualRemoveBadPixel, MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL, UiRequestInfraredManualRemoveBadPixel)
+UI_REQ_CHECKED(InfraredSdNuc, MSG_4_REQ_RES_INFRARED_SD_NUC, UiRequestInfraredSdNuc)
 
 /* ---- 用户配置 ---- */
 UI_REQ_EMPTY(GetUserCommonConfig, MSG_4_REQ_RES_GET_USER_COMMON_CONFIG)
@@ -101,10 +119,10 @@ UI_REQ(SetUserMediaConfig, MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG, UiRequestSetUser
 
 /* ---- 媒体文件 ---- */
 UI_REQ_EMPTY(StopMediaFilePlay, MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY)
-UI_REQ_CUSTOM(GetMediaFileList, MSG_4_REQ_RES_GET_MEDIA_FILE_LIST, sizeof(UiRequestGetMediaFileList))
-UI_REQ_CUSTOM(PlayAdjacentMediaFile, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE, 0)
-UI_REQ_CUSTOM(DeleteMediaFile, MSG_4_REQ_RES_DEL_MEDIA_FILE, 0)
-UI_REQ_CUSTOM(PlayMediaFile, MSG_4_REQ_RES_PLAY_MEDIA_FILE, 0)
+UI_REQ_CHECKED(GetMediaFileList, MSG_4_REQ_RES_GET_MEDIA_FILE_LIST, UiRequestGetMediaFileList)
+UI_REQ_VALUE(PlayAdjacentMediaFile, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE, ROE_U8)
+UI_REQ_STRING(DeleteMediaFile, MSG_4_REQ_RES_DEL_MEDIA_FILE)
+UI_REQ_STRING(PlayMediaFile, MSG_4_REQ_RES_PLAY_MEDIA_FILE)
 
 /* ---- 分划（reticle） ---- */
 UI_REQ(SetReticleCommonConfig, MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG, UiRequestSetReticleCommonConfig)

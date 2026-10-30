@@ -214,15 +214,17 @@ int main(void)
           memcmp(named_frame, g_captured, 4 + 2) == 0 &&
           memcmp(named_frame + 4 + 18, g_captured + 4 + 18, named_empty_bytes - 4 - 18) == 0);
 
-    /* 8. CUSTOM 项不得绕过业务校验：表驱动入口必须拒绝 */
+    /* 8. 带校验 / 字符串 / 按值传参的项不得绕过业务逻辑：表驱动入口必须拒绝 */
     reset_capture();
-    check("table-driven rejects CUSTOM (CameraExposure)",
+    check("table-driven rejects CHECKED (CameraExposure)",
           ui_ipc_request(7, UI_REQ_ID_CameraExposure, NULL) == ROE_FAILURE);
-    check("table-driven rejects CUSTOM (PlayMediaFile)",
+    check("table-driven rejects STRING (PlayMediaFile)",
           ui_ipc_request(7, UI_REQ_ID_PlayMediaFile, NULL) == ROE_FAILURE);
+    check("table-driven rejects VALUE (PlayAdjacentMediaFile)",
+          ui_ipc_request(7, UI_REQ_ID_PlayAdjacentMediaFile, NULL) == ROE_FAILURE);
     check("table-driven rejects invalid id",
           ui_ipc_request(7, UI_REQ_ID_COUNT, NULL) == ROE_FAILURE);
-    check("CUSTOM rejections sent nothing", g_msgsnd_calls == 0);
+    check("rejections sent nothing", g_msgsnd_calls == 0);
 
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED",
            g_failures, g_failures == 1 ? "" : "s");
