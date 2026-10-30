@@ -214,17 +214,37 @@ int main(void)
           memcmp(named_frame, g_captured, 4 + 2) == 0 &&
           memcmp(named_frame + 4 + 18, g_captured + 4 + 18, named_empty_bytes - 4 - 18) == 0);
 
-    /* 8. 带校验 / 字符串 / 按值传参的项不得绕过业务逻辑：表驱动入口必须拒绝 */
+    /* 8. 变长载荷不是一个 const void * 能描述的：表驱动入口必须拒绝 */
     reset_capture();
-    check("table-driven rejects CHECKED (CameraExposure)",
-          ui_ipc_request(7, UI_REQ_ID_CameraExposure, NULL) == ROE_FAILURE);
-    check("table-driven rejects STRING (PlayMediaFile)",
+    check("table-driven rejects VAR (PlayMediaFile)",
           ui_ipc_request(7, UI_REQ_ID_PlayMediaFile, NULL) == ROE_FAILURE);
-    check("table-driven rejects VALUE (PlayAdjacentMediaFile)",
-          ui_ipc_request(7, UI_REQ_ID_PlayAdjacentMediaFile, NULL) == ROE_FAILURE);
+    check("table-driven rejects VAR (DeleteMediaFile)",
+          ui_ipc_request(7, UI_REQ_ID_DeleteMediaFile, NULL) == ROE_FAILURE);
     check("table-driven rejects invalid id",
           ui_ipc_request(7, UI_REQ_ID_COUNT, NULL) == ROE_FAILURE);
     check("rejections sent nothing", g_msgsnd_calls == 0);
+
+    /* 9. 生成的组帧壳必须仍然调用业务校验：校验被丢掉是这次重构最容易出的错 */
+    reset_capture();
+    UiRequestRecordMediaFile rec_on = {.recordSwitch = 1};
+    UiRequestRecordMediaFile rec_bad = {.recordSwitch = 2};
+    check("validated request accepts legal value",
+          UiIpcSendRecordMediaFileRequest(7, &rec_on) == ROE_SUCCESS);
+    check("validated request sent exactly one frame", g_msgsnd_calls == 1);
+    check("validated frame length = 4 len + 18 header + 1 payload", g_captured_bytes == 4 + 18 + 1);
+    check("validated frame payload byte", g_captured[4 + 18] == 1);
+
+    reset_capture();
+    check("validated request rejects illegal value",
+          UiIpcSendRecordMediaFileRequest(7, &rec_bad) == ROE_FAILURE);
+    check("validated request rejects NULL", UiIpcSendRecordMediaFileRequest(7, NULL) == ROE_FAILURE);
+    check("rejected values sent nothing", g_msgsnd_calls == 0);
+
+    /* 按值传参：生成的壳取局部变量地址，线上字节必须和旧手写版一致 */
+    reset_capture();
+    check("by-value request sends", UiIpcSendPlayAdjacentMediaFileRequest(7, 1) == ROE_SUCCESS);
+    check("by-value frame length = 4 len + 18 header + 1 payload", g_captured_bytes == 4 + 18 + 1);
+    check("by-value frame payload byte", g_captured[4 + 18] == 1);
 
     printf("\n%s (%d failure%s)\n", g_failures ? "FAILED" : "ALL PASSED",
            g_failures, g_failures == 1 ? "" : "s");

@@ -1393,36 +1393,32 @@ static ROE_S32 frame_append(UiIpcRawData * raw, ROE_SIZE * used, const void * sr
 `ui/ipc/requests/request_list.h`（**故意没有 include guard**）是唯一真相：
 
 ```c
-UI_REQ(VideoZoom, MSG_4_REQ_RES_VIDEO_ZOOM, UiRequestAdjustVideoZoom)
+UI_REQ(VideoZoom, MSG_4_REQ_RES_VIDEO_ZOOM, 0, UiRequestAdjustVideoZoom)
 UI_REQ_EMPTY(Shutdown, MSG_4_REQ_RES_SHUTDOWN)
-UI_REQ_CHECKED(CameraExposure, MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, UiRequestAdjustCameraExposure)
-UI_REQ_VALUE(PlayAdjacentMediaFile, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE, ROE_U8)
-UI_REQ_STRING(PlayMediaFile, MSG_4_REQ_RES_PLAY_MEDIA_FILE)
+UI_REQ_VAR(PlayMediaFile, MSG_4_REQ_RES_PLAY_MEDIA_FILE)
+UI_REQ(CameraExposure, MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, UI_IPC_REQF_VALIDATE, UiRequestAdjustCameraExposure)
+UI_REQ(PlayAdjacentMediaFile, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE, UI_IPC_REQF_VALUE_ARG, ROE_U8)
 ```
 
-93 条 = 54 定长 + 31 无载荷 + 5 CHECKED + 1 VALUE + 2 STRING。四处包含各生成一样东西：
+93 条 = 60 定长 + 31 无载荷 + 2 变长。四处包含各生成一样东西：
 
 | 文件 | 生成内容 |
 | --- | --- |
 | `request_sender.h` | 93 个函数**声明** + `UiIpcRequestId` 枚举 |
-| `request_definitions.c` | 85 个函数**定义**（CHECKED / VALUE / STRING 的 8 个仍手写） |
+| `request_definitions.c` | 91 个函数**定义**（只有 2 个变长函数手写） |
 | `request_table.c` | `g_request_desc[]` 描述表 + 名字表 + `ui_ipc_request()` |
 | `tools/request_table_test.c` | 完整性断言 |
 
 ```c
-#define UI_REQ(name, msgType, PayloadType) \
-    ROE_S32 UiIpcSend##name##Request(ROE_S32 q, PayloadType * request);
+#define UI_REQ(name, msgType, flags, PayloadType) \
+    ROE_S32 UiIpcSend##name##Request(ROE_S32 q, UI_IPC_CAT(UI_IPC_ARG_, flags)(PayloadType));
 #define UI_REQ_EMPTY(name, msgType) \
     ROE_S32 UiIpcSend##name##Request(ROE_S32 q);
-#define UI_REQ_CHECKED(name, msgType, PayloadType)   /* 带校验，下方手写 */
-#define UI_REQ_VALUE(name, msgType, PayloadType)     /* 按值传参，下方手写 */
-#define UI_REQ_STRING(name, msgType)                 /* 变长文件名，下方手写 */
+#define UI_REQ_VAR(name, msgType)                 /* 变长，声明与定义都手写 */
 #include "request_list.h"
 #undef UI_REQ
 #undef UI_REQ_EMPTY
-#undef UI_REQ_CHECKED
-#undef UI_REQ_VALUE
-#undef UI_REQ_STRING
+#undef UI_REQ_VAR
 ```
 
 **新增一种请求现在只改一行**：清单加一条，声明、定义、描述表自动跟上。
@@ -1438,30 +1434,42 @@ UI_REQ_STRING(PlayMediaFile, MSG_4_REQ_RES_PLAY_MEDIA_FILE)
 - **`PlayAdjacentMediaFile` 是定长 1 字节，却跟着写了 `0`**——错的就是这一类。
 
 于是「size 为 0」同时表示「变长」和「我写错了」，读的人无法区分。
-现在按**载荷形态**拆成三类，名字直接说明原因：
+中途曾改成五类（FIXED / EMPTY / CHECKED / VALUE / STRING），但那是把
+「载荷形态」和「函数怎么写」混在一起了：**带校验的、按值传参的，载荷都是定长**。
+最终只保留三类，差别用 flags 表达：
 
 | 宏 | 载荷 | 函数 | 描述表大小 |
 | --- | --- | --- | --- |
 | `UI_REQ` | 定长 | 生成 | `sizeof(类型)` |
 | `UI_REQ_EMPTY` | 无 | 生成 | 0 |
-| `UI_REQ_CHECKED` | 定长 + 业务校验 | 手写 | `sizeof(类型)` |
-| `UI_REQ_VALUE` | 定长，按值传参 | 手写 | `sizeof(类型)` |
-| `UI_REQ_STRING` | 变长文件名 | 手写 | 0（发送时才知道） |
+| `UI_REQ_VAR` | 变长文件名 | 手写 | 0（发送时才知道） |
 
-`PlayAdjacentMediaFile` 是 `ROE_U8 direction` **按值传参**（不是指针），所以归 VALUE，
-载荷大小也跟着修正为 1。
+flags（定义在 `request_internal.h`，**必须是纯十进制数字**，因为要拼进宏名）：
 
-描述表用 `UiIpcRequestKind kind` 取代原来的 `hasPayload`；`ui_ipc_request()` 只接受
-`UI_IPC_REQ_FIXED` / `UI_IPC_REQ_EMPTY`，其余三类**直接返回 `ROE_FAILURE`**，
-而不是绕过校验去组帧。这是有意的：表驱动入口只覆盖「无附加逻辑」的那 85 条。
+- `UI_IPC_REQF_VALIDATE`：组帧前先调手写的 `ui_ipc_validate_<name>(const void *)`，
+  校验不过返回 `ROE_FAILURE`，一帧都不发；
+- `UI_IPC_REQF_VALUE_ARG`：具名函数参数按值传递（历史签名），组帧时取局部变量地址。
+
+于是 `CameraExposure` 只是「定长 + 需要校验」，`PlayAdjacentMediaFile` 只是
+「定长 + 按值传参」，都不必手写组帧壳。**手写函数从 8 个降到 2 个**（两个变长的），
+另外保留 5 个纯校验函数——校验是业务规则，本来就该写在业务 `.c` 里。
+
+生成器靠 `UI_IPC_CAT(a,b)` 间接展开再拼接宏名。直接写 `UI_IPC_ARG_##flags`
+会得到 `UI_IPC_ARG_UI_IPC_REQF_VALIDATE`（不展开），写成 `0x01u` 又会得到
+`UI_IPC_ARG_0x01u`（非法标识符），这两个坑都踩过。
+
+描述表是 `{msgType, payloadSize, kind, flags}`；`ui_ipc_request()` 只拒绝 `UI_IPC_REQ_VAR`，
+因为变长载荷不是一个 `const void *` 能描述的。带校验的定长项走表驱动入口时不重复
+业务规则，需要校验就用具名函数。
 
 #### 文件变动
 
 - 新增 `request_list.h`、`request_definitions.c`、`request_table.c`
 - 删除 `request_system_video_network.c` / `request_video_peripheral_system.c` /
   `request_user_config.c` / `request_reticle.c`（内容已全部由清单生成）
-- `request_queries_operations.c` 只剩 4 个带校验的手写函数（原来 18 个空请求也在这）
-- `request_internal.h` 只剩 `ui_ipc_send()` 声明，两个生成宏已不需要
+- `request_queries_operations.c` 只剩 4 个纯校验函数（不组帧）
+- `request_media.c` 剩 1 个校验函数 + 2 个变长发送函数
+- `request_internal.h` 是 `ui_ipc_send()` 声明 + `UI_IPC_REQF_*` 常量
 - `ui/CMakeLists.txt:38-43` 源文件清单同步；`request_list.h` 加进头文件列表，
   否则 IDE 不索引、改清单不触发重编
 
@@ -1473,9 +1481,11 @@ UI_REQ_STRING(PlayMediaFile, MSG_4_REQ_RES_PLAY_MEDIA_FILE)
 `tools/frame_format_test.sh` 现在跑三组：
 
 ```
-37 项组帧断言 ALL PASSED（表驱动与具名函数字节完全一致、CHECKED/VALUE/STRING 均被拒且未发送）
+44 项组帧断言 ALL PASSED（表驱动与具名函数字节完全一致、VAR 被拒且未发送；
+             生成的组帧壳仍调用业务校验：合法值发一帧、非法值与 NULL 一帧不发；
+             按值传参的线上字节与旧手写版一致）
 93 条描述表：无空洞、类型码全在请求区间、无重复、抽样 sizeof 正确；
-             各 kind 分类正确、五类条数 54/31/5/1/2、定长项大小为真实值
+             三类条数 fixed=60 empty=31 var=2，其中 5 个带校验、1 个按值传参
 18 个协议类型 concreteMsgType 新旧算法 mismatches: 0 + 校验器行为
 ```
 

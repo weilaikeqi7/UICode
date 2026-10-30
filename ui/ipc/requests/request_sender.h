@@ -2,48 +2,47 @@
 #define ZKSL_75_6LC_UI_IPC_REQUEST_SENDER_H
 
 #include "request_types.h"
+#include "request_internal.h"   /* UI_IPC_REQF_*：清单里的 flags 常量 */
 
 /*
- * 大部分 UiIpcSend*Request 的声明由 request_list.h 生成。
+ * 具名函数的声明由 request_list.h 生成（变长的两条除外，见文件末尾）。
  * 函数签名与历史手写版本完全一致：载荷类型由原型检查，
  * 传错指针类型是编译错误，不会静默发出内容错误的合法报文。
  *
  * 不要在本文件手写新的请求声明，请到 request_list.h 加一行。
- * CHECKED / VALUE 的签名其实也能生成，目前集中在下方手写是为了让
- * 参数名保留业务含义（camera_exposure 而不是 request）。
+ * 需要业务校验的请求在清单里加 UI_IPC_REQF_VALIDATE 标志，
+ * 校验函数 ui_ipc_validate_<name>(const void *) 仍手写在业务 .c 里。
+ * 声明统一放在下方手写，避免在清单里混入不产生请求条目的注解。
  */
 
-#define UI_REQ(name, msgType, PayloadType) \
-    ROE_S32 UiIpcSend##name##Request(ROE_S32 msg_queue_id, PayloadType * request);
+ROE_S32 ui_ipc_validate_CameraExposure(const void * payload);
+ROE_S32 ui_ipc_validate_RecordMediaFile(const void * payload);
+ROE_S32 ui_ipc_validate_InfraredManualRemoveBadPixel(const void * payload);
+ROE_S32 ui_ipc_validate_InfraredSdNuc(const void * payload);
+ROE_S32 ui_ipc_validate_GetMediaFileList(const void * payload);
+
+/* 参数形式与定义处保持一致：VALUE_ARG 项按值传递，其余传指针。 */
+#define UI_IPC_DECL_ARG_0(T) T * request
+#define UI_IPC_DECL_ARG_1(T) T * request
+#define UI_IPC_DECL_ARG_2(T) T request
+#define UI_IPC_DECL_ARG_3(T) T request
+#define UI_IPC_DECL_CAT_(a, b) a##b
+#define UI_IPC_DECL_CAT(a, b) UI_IPC_DECL_CAT_(a, b)
+
+#define UI_REQ(name, msgType, flags, PayloadType) \
+    ROE_S32 UiIpcSend##name##Request(ROE_S32 msg_queue_id, \
+                                     UI_IPC_DECL_CAT(UI_IPC_DECL_ARG_, flags)(PayloadType));
 #define UI_REQ_EMPTY(name, msgType) \
     ROE_S32 UiIpcSend##name##Request(ROE_S32 msg_queue_id);
-#define UI_REQ_CHECKED(name, msgType, PayloadType)
-#define UI_REQ_VALUE(name, msgType, PayloadType)
-#define UI_REQ_STRING(name, msgType)
+#define UI_REQ_VAR(name, msgType)
 
 #include "request_list.h"
 
 #undef UI_REQ
 #undef UI_REQ_EMPTY
-#undef UI_REQ_CHECKED
-#undef UI_REQ_VALUE
-#undef UI_REQ_STRING
+#undef UI_REQ_VAR
 
-/* ---- CHECKED：定长载荷 + 发送前业务校验，函数体手写 ---- */
-
-ROE_S32 UiIpcSendCameraExposureRequest(ROE_S32 msg_queue_id, UiRequestAdjustCameraExposure * camera_exposure);
-ROE_S32 UiIpcSendRecordMediaFileRequest(ROE_S32 msg_queue_id, UiRequestRecordMediaFile * record_media_file);
-ROE_S32 UiIpcSendInfraredManualRemoveBadPixelRequest(
-    ROE_S32 msg_queue_id,
-    UiRequestInfraredManualRemoveBadPixel * manual_remove_bad_pixel);
-ROE_S32 UiIpcSendInfraredSdNucRequest(ROE_S32 msg_queue_id, UiRequestInfraredSdNuc * infrared_sd_nuc);
-ROE_S32 UiIpcSendGetMediaFileListRequest(ROE_S32 msg_queue_id, UiRequestGetMediaFileList * get_media_file_list);
-
-/* ---- VALUE：定长载荷，参数按值传递（历史签名） ---- */
-
-ROE_S32 UiIpcSendPlayAdjacentMediaFileRequest(ROE_S32 msg_queue_id, ROE_U8 direction);
-
-/* ---- STRING：无定长载荷，载荷是变长文件名 ---- */
+/* ---- 变长载荷：参数是文件名，声明与定义都手写 ---- */
 
 ROE_S32 UiIpcSendDeleteMediaFileRequest(ROE_S32 msg_queue_id, const ROE_S8 * filename);
 ROE_S32 UiIpcSendPlayMediaFileRequest(ROE_S32 msg_queue_id, const ROE_S8 * filename);
@@ -54,42 +53,38 @@ ROE_S32 UiIpcSendPlayMediaFileRequest(ROE_S32 msg_queue_id, const ROE_S8 * filen
  * 能写具名函数就优先用具名函数。
  */
 typedef enum {
-#define UI_REQ(name, msgType, PayloadType) UI_REQ_ID_##name,
+#define UI_REQ(name, msgType, flags, PayloadType) UI_REQ_ID_##name,
 #define UI_REQ_EMPTY(name, msgType) UI_REQ_ID_##name,
-#define UI_REQ_CHECKED(name, msgType, PayloadType) UI_REQ_ID_##name,
-#define UI_REQ_VALUE(name, msgType, PayloadType) UI_REQ_ID_##name,
-#define UI_REQ_STRING(name, msgType) UI_REQ_ID_##name,
+#define UI_REQ_VAR(name, msgType) UI_REQ_ID_##name,
 #include "request_list.h"
 #undef UI_REQ
 #undef UI_REQ_EMPTY
-#undef UI_REQ_CHECKED
-#undef UI_REQ_VALUE
-#undef UI_REQ_STRING
+#undef UI_REQ_VAR
     UI_REQ_ID_COUNT
 } UiIpcRequestId;
 
 /*
  * 协议描述表：类型码与载荷大小出自清单同一行，不可能不一致。
- * kind 标明载荷形态，UI_IPC_REQ_STRING 的 payloadSize 恒为 0（发送时才知道）。
+ * kind 只描述载荷形态（定长 / 空 / 变长）；
+ * 「是否需要业务校验」是 flags 的事，与 kind 正交，见 flags 字段。
  */
 typedef enum {
-    UI_IPC_REQ_FIXED = 0,   /* 定长载荷，可用 ui_ipc_request() 发送 */
-    UI_IPC_REQ_EMPTY,       /* 无载荷，可用 ui_ipc_request() 发送 */
-    UI_IPC_REQ_CHECKED,     /* 定长载荷 + 业务校验，必须用具名函数 */
-    UI_IPC_REQ_VALUE,       /* 定长载荷按值传参，必须用具名函数 */
-    UI_IPC_REQ_STRING       /* 变长字符串载荷，必须用具名函数 */
+    UI_IPC_REQ_FIXED = 0,   /* 定长载荷 */
+    UI_IPC_REQ_EMPTY,       /* 无载荷 */
+    UI_IPC_REQ_VAR          /* 变长载荷 */
 } UiIpcRequestKind;
 
 typedef struct {
     ROE_SL msgType;
-    ROE_U16 payloadSize;
-    ROE_U8 kind;   /* UiIpcRequestKind */
+    ROE_U16 payloadSize; /* UI_IPC_REQ_VAR 恒为 0，长度发送时才知道 */
+    ROE_U8 kind;         /* UiIpcRequestKind */
+    ROE_U8 flags;        /* UI_IPC_REQF_* */
 } UiIpcRequestDesc;
 
 const UiIpcRequestDesc * ui_ipc_request_desc(UiIpcRequestId id);
 const char * ui_ipc_request_name(UiIpcRequestId id);
 
-/* 按 id 发送。只支持 FIXED / EMPTY，其余三类必须走具名函数。 */
+/* 按 id 发送。只支持 FIXED / EMPTY，变长项必须走具名函数。 */
 ROE_S32 ui_ipc_request(ROE_S32 msg_queue_id, UiIpcRequestId id, const void * payload);
 
 #endif // ZKSL_75_6LC_UI_IPC_REQUEST_SENDER_H

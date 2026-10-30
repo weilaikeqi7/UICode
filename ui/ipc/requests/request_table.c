@@ -7,36 +7,26 @@
 #include "request_internal.h"
 
 static const UiIpcRequestDesc g_request_desc[UI_REQ_ID_COUNT] = {
-#define UI_REQ(name, msgType, PayloadType) \
-    [UI_REQ_ID_##name] = {msgType, (ROE_U16)sizeof(PayloadType), UI_IPC_REQ_FIXED},
+#define UI_REQ(name, msgType, flags, PayloadType) \
+    [UI_REQ_ID_##name] = {msgType, (ROE_U16)sizeof(PayloadType), UI_IPC_REQ_FIXED, (ROE_U8)(flags)},
 #define UI_REQ_EMPTY(name, msgType) \
-    [UI_REQ_ID_##name] = {msgType, 0, UI_IPC_REQ_EMPTY},
-#define UI_REQ_CHECKED(name, msgType, PayloadType) \
-    [UI_REQ_ID_##name] = {msgType, (ROE_U16)sizeof(PayloadType), UI_IPC_REQ_CHECKED},
-#define UI_REQ_VALUE(name, msgType, PayloadType) \
-    [UI_REQ_ID_##name] = {msgType, (ROE_U16)sizeof(PayloadType), UI_IPC_REQ_VALUE},
-#define UI_REQ_STRING(name, msgType) \
-    [UI_REQ_ID_##name] = {msgType, 0, UI_IPC_REQ_STRING},
+    [UI_REQ_ID_##name] = {msgType, 0, UI_IPC_REQ_EMPTY, 0},
+#define UI_REQ_VAR(name, msgType) \
+    [UI_REQ_ID_##name] = {msgType, 0, UI_IPC_REQ_VAR, 0},
 #include "request_list.h"
 #undef UI_REQ
 #undef UI_REQ_EMPTY
-#undef UI_REQ_CHECKED
-#undef UI_REQ_VALUE
-#undef UI_REQ_STRING
+#undef UI_REQ_VAR
 };
 
 static const char * const g_request_name[UI_REQ_ID_COUNT] = {
-#define UI_REQ(name, msgType, PayloadType) [UI_REQ_ID_##name] = #name,
+#define UI_REQ(name, msgType, flags, PayloadType) [UI_REQ_ID_##name] = #name,
 #define UI_REQ_EMPTY(name, msgType) [UI_REQ_ID_##name] = #name,
-#define UI_REQ_CHECKED(name, msgType, PayloadType) [UI_REQ_ID_##name] = #name,
-#define UI_REQ_VALUE(name, msgType, PayloadType) [UI_REQ_ID_##name] = #name,
-#define UI_REQ_STRING(name, msgType) [UI_REQ_ID_##name] = #name,
+#define UI_REQ_VAR(name, msgType) [UI_REQ_ID_##name] = #name,
 #include "request_list.h"
 #undef UI_REQ
 #undef UI_REQ_EMPTY
-#undef UI_REQ_CHECKED
-#undef UI_REQ_VALUE
-#undef UI_REQ_STRING
+#undef UI_REQ_VAR
 };
 
 const UiIpcRequestDesc * ui_ipc_request_desc(UiIpcRequestId id)
@@ -53,8 +43,9 @@ const char * ui_ipc_request_name(UiIpcRequestId id)
 
 /*
  * 表驱动发送只覆盖 FIXED / EMPTY 两类。
- * CHECKED（业务校验）、STRING（变长文件名）、VALUE（按值传参）必须走具名函数，
- * 在这里拒绝而不是绕过校验直接组帧。
+ * 变长载荷不是一个 const void * 能描述的，必须走具名函数。
+ * 带 UI_IPC_REQF_VALIDATE 标志的定长项可以走这里：校验由具名函数负责，
+ * 表驱动入口不重复业务规则，调用方需要校验时就用具名函数。
  */
 ROE_S32 ui_ipc_request(ROE_S32 msg_queue_id, UiIpcRequestId id, const void * payload)
 {

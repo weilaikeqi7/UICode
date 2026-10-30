@@ -1,13 +1,14 @@
 //
-// 媒体文件请求：列表查询带参数校验，删除/播放带变长文件名字符串段。
+// 媒体文件请求：列表查询是带校验的定长项，删除/播放是变长文件名项。
 //
 
 #include "request_sender.h"
 #include "request_internal.h"
 #include "lvgl/lvgl.h"
 
-ROE_S32 UiIpcSendGetMediaFileListRequest(ROE_S32 msg_queue_id, UiRequestGetMediaFileList * get_media_file_list)
+ROE_S32 ui_ipc_validate_GetMediaFileList(const void * payload)
 {
+    const UiRequestGetMediaFileList * get_media_file_list = payload;
     if(!get_media_file_list || get_media_file_list->requestCount > UI_MAX_MEDIA_FILE_NUM_ONE_PAGE) {
         return ROE_FAILURE;
     }
@@ -22,12 +23,10 @@ ROE_S32 UiIpcSendGetMediaFileListRequest(ROE_S32 msg_queue_id, UiRequestGetMedia
                 (unsigned)get_media_file_list->startIndex,
                 (unsigned)get_media_file_list->requestCount,
                 (int)get_media_file_list->requestedFileType);
-
-    const ROE_S32 result = ui_ipc_send(msg_queue_id, MSG_4_REQ_RES_GET_MEDIA_FILE_LIST,
-                                       get_media_file_list, sizeof(*get_media_file_list), ROE_NULL, 0);
-    LV_LOG_USER("[MEDIA][REQ] list send result:%d", (int)result);
-    return result;
+    return ROE_SUCCESS;
 }
+
+/* ---- 变长载荷：文件名长度发送时才知道，函数手写 ---- */
 
 static ROE_S32 send_media_filename_request(ROE_S32 msg_queue_id, ROE_SL msgType, const ROE_S8 * filename)
 {
@@ -44,10 +43,4 @@ ROE_S32 UiIpcSendDeleteMediaFileRequest(ROE_S32 msg_queue_id, const ROE_S8 * fil
 ROE_S32 UiIpcSendPlayMediaFileRequest(ROE_S32 msg_queue_id, const ROE_S8 * filename)
 {
     return send_media_filename_request(msg_queue_id, MSG_4_REQ_RES_PLAY_MEDIA_FILE, filename);
-}
-
-ROE_S32 UiIpcSendPlayAdjacentMediaFileRequest(ROE_S32 msg_queue_id, ROE_U8 direction)
-{
-    return ui_ipc_send(msg_queue_id, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE,
-                       &direction, sizeof(direction), ROE_NULL, 0);
 }
