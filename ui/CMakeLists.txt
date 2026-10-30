@@ -36,12 +36,10 @@ set(UI_CORE_SOURCES
 )
 
 set(UI_IPC_REQUEST_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_system_video_network.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_definitions.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_table.c
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_media.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_video_peripheral_system.c
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_queries_operations.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_user_config.c
-        ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_reticle.c
 )
 
 set(UI_IPC_TRANSPORT_SOURCES
@@ -154,6 +152,7 @@ set(UI_IPC_DISPATCH_HEADERS
 
 set(UI_IPC_REQUEST_HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_internal.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_list.h
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/requests/request_sender.h
 )
 

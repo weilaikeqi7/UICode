@@ -51,5 +51,3 @@ ROE_S32 UiIpcSendPlayAdjacentMediaFileRequest(ROE_S32 msg_queue_id, ROE_U8 direc
     return ui_ipc_send(msg_queue_id, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE,
                        &direction, sizeof(direction), ROE_NULL, 0);
 }
-
-UI_IPC_DEFINE_EMPTY_REQUEST(StopMediaFilePlay, MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY)

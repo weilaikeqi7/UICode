@@ -1297,8 +1297,8 @@ rg26cUi...exe --ipc-menu --no-gnss --keys 2,2,0,2,2,2,2,2,0
 
 ### 9.27 发送层重写：76 个函数收成两个宏，组帧只剩一处边界检查
 
-发送侧原来是五层转发 + 76 个手写包装函数，每加一个消息要动三个文件。
-本次重写**不改线上格式**，只改代码形态：`ui/ipc/requests/` 净删约 600 行。
+发送侧原来是五层转发 + 93 个手写包装函数，每加一个消息要动三个文件。
+本次重写**不改线上格式**，只改代码形态。
 
 #### 组帧器
 
@@ -1332,25 +1332,11 @@ static ROE_S32 frame_append(UiIpcRawData * raw, ROE_SIZE * used, const void * sr
 > `< 0` 判错、拿正数当偏移继续写，四层都这样。现在 `used` 始终等于已写字节数，
 > 成功/失败单独返回。
 
-#### 包装函数
+#### 包装函数 → 已升级为 X-Macro（见 §9.28）
 
-`request_internal.h` 提供两个宏，**函数签名与手写时完全一致**，所以：
-
-- 三产品几百处 `UiIpcSendXxxRequest(...)` 调用点**一行未改**
-- 载荷类型仍由函数原型检查，传错类型照样编译报错（没有退化成 `void*` 入口）
-
-```c
-UI_IPC_DEFINE_REQUEST(VideoZoom, MSG_4_REQ_RES_VIDEO_ZOOM, UiRequestAdjustVideoZoom)
-UI_IPC_DEFINE_EMPTY_REQUEST(Shutdown, MSG_4_REQ_RES_SHUTDOWN)
-```
-
-分布：52 个纯定长 + 23 个无载荷走宏；**6 个带业务校验的手写保留**
-（`CameraExposure` / `RecordMediaFile` / `InfraredManualRemoveBadPixel` /
-`InfraredSdNuc` / `GetMediaFileList` / `PlayAdjacentMediaFile`），
-2 个带文件名段的由 `send_media_filename_request()` 统一处理。
-
-`request_reticle.c` 原有的 10 处 `if(x == NULL) return ROE_FAILURE;` 全部删除——
-`ui_ipc_send` 入口已经做 `payload_size > 0 && payload == NULL` 检查，行为不变。
+本小节最初用 `UI_IPC_DEFINE_REQUEST` / `UI_IPC_DEFINE_EMPTY_REQUEST` 两个宏
+分散在 6 个 .c 里生成包装函数；随后改为**单一清单驱动**，见下一节。
+结论不变的是：**函数签名与手写时完全一致，调用点一行未改，类型检查保留**。
 
 #### 顺手修掉的三处
 
@@ -1371,11 +1357,11 @@ UI_IPC_DEFINE_EMPTY_REQUEST(Shutdown, MSG_4_REQ_RES_SHUTDOWN)
 
 `ui/CMakeLists.txt:115-120` 在 WIN32 下用 `platform/windows/windows_ipc_stub.c`
 **顶替** `request_sender.c`，所以桩必须导出 `ui_ipc_send`（原来是 `UiIpcSendRequest`）。
-只改真实实现不改桩 → 模拟器全部 76 个符号链接失败。
+只改真实实现不改桩 → 模拟器全部 93 个符号链接失败。
 
 #### 验证
 
-新增 `tools/frame_format_test.sh`（WSL 跑，gitignored），把 `msgsnd` 用宏拦下来，
+新增 `tools/frame_format_test.sh`（WSL 跑，**已入库**），把 `msgsnd` 用宏拦下来，
 抓出组好的帧与按协议手工计算的期望字节逐段比较，不连真队列、不依赖 LVGL 运行时：
 
 ```
@@ -1391,3 +1377,88 @@ UI_IPC_DEFINE_EMPTY_REQUEST(Shutdown, MSG_4_REQ_RES_SHUTDOWN)
 > **教训**：「宏生成函数」值不值，取决于调用点改不改。这次保留签名 → 零调用点改动 +
 > 保留类型检查，收益全拿；如果图省事改成 `ui_ipc_request(id, void*)` 的表驱动入口，
 > 几百处调用点要改，还丢了编译期类型安全，不划算。
+
+### 9.28 再进一步：X-Macro 单一清单，表驱动与类型安全兼得
+
+§9.27 留下的问题：93 条请求的定义散在 6 个 .c 里，`MSG_4_REQ_RES_VIDEO_ZOOM`
+和 `sizeof(UiRequestAdjustVideoZoom)` 是**两处独立书写**，写岔没人拦；而且协议
+描述不是数据，没法遍历导出给主控核对。
+
+直接换纯表驱动（`ui_ipc_request(id, const void*)`）能解决这两点，但代价是
+**传错指针从编译错误变成静默发出内容错误的合法报文**——不崩、不告警、协议校验
+全过，只是行为不对。三产品 400 多处调用点全靠人保证 id 与指针配对，不划算。
+
+#### 做法：一份清单，包含四次
+
+`ui/ipc/requests/request_list.h`（**故意没有 include guard**）是唯一真相：
+
+```c
+UI_REQ(VideoZoom, MSG_4_REQ_RES_VIDEO_ZOOM, UiRequestAdjustVideoZoom)
+UI_REQ_EMPTY(Shutdown, MSG_4_REQ_RES_SHUTDOWN)
+UI_REQ_CUSTOM(CameraExposure, MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, sizeof(UiRequestAdjustCameraExposure))
+```
+
+93 条 = 54 定长 + 31 无载荷 + 8 个 CUSTOM。四处包含各生成一样东西：
+
+| 文件 | 生成内容 |
+| --- | --- |
+| `request_sender.h` | 93 个函数**声明** + `UiIpcRequestId` 枚举 |
+| `request_definitions.c` | 85 个函数**定义**（CUSTOM 的 8 个仍手写） |
+| `request_table.c` | `g_request_desc[]` 描述表 + 名字表 + `ui_ipc_request()` |
+| `tools/request_table_test.c` | 完整性断言 |
+
+```c
+#define UI_REQ(name, msgType, PayloadType) \
+    ROE_S32 UiIpcSend##name##Request(ROE_S32 q, PayloadType * request);
+#define UI_REQ_EMPTY(name, msgType) \
+    ROE_S32 UiIpcSend##name##Request(ROE_S32 q);
+#define UI_REQ_CUSTOM(name, msgType, size)   /* 签名各异，下方手写 */
+#include "request_list.h"
+#undef UI_REQ
+#undef UI_REQ_EMPTY
+#undef UI_REQ_CUSTOM
+```
+
+**新增一种请求现在只改一行**：清单加一条，声明、定义、描述表自动跟上。
+
+#### CUSTOM 为什么必须单独一类
+
+8 条不能套统一签名：`CameraExposure` / `RecordMediaFile` /
+`InfraredManualRemoveBadPixel` / `InfraredSdNuc` / `GetMediaFileList` 带业务校验，
+`DeleteMediaFile` / `PlayMediaFile` 带变长字符串段，
+`PlayAdjacentMediaFile` 是 `ROE_U8 direction` **按值传参**（不是指针）。
+
+清单里它们只登记类型码与载荷大小供描述表导出；`ui_ipc_request()` 对 CUSTOM
+**直接返回 `ROE_FAILURE`**，而不是绕过校验去组帧。这是有意的：表驱动入口只覆盖
+「无附加逻辑」的那 85 条。
+
+#### 文件变动
+
+- 新增 `request_list.h`、`request_definitions.c`、`request_table.c`
+- 删除 `request_system_video_network.c` / `request_video_peripheral_system.c` /
+  `request_user_config.c` / `request_reticle.c`（内容已全部由清单生成）
+- `request_queries_operations.c` 只剩 4 个带校验的手写函数（原来 18 个空请求也在这）
+- `request_internal.h` 只剩 `ui_ipc_send()` 声明，两个生成宏已不需要
+- `ui/CMakeLists.txt:38-43` 源文件清单同步；`request_list.h` 加进头文件列表，
+  否则 IDE 不索引、改清单不触发重编
+
+#### 验证
+
+`tools/gen_request_list.py` 从旧宏机械生成清单，避免手抄 93 条出错；随后用脚本
+比对「原头文件 93 个声明」与「清单 93 条」，**双向差集为空**。
+
+`tools/frame_format_test.sh` 现在跑三组：
+
+```
+36 项组帧断言 ALL PASSED（新增：表驱动与具名函数字节完全一致、CUSTOM 被拒）
+93 条描述表：无空洞、类型码全在请求区间、无重复、抽样 sizeof 正确
+18 个协议类型 concreteMsgType 新旧算法 mismatches: 0 + 校验器行为
+```
+
+三产品 aarch64 rc=0、rg26c 告警 0、模拟器 `--ipc-selftest` 与 `--ipc-menu`
+焦点不变量 `focused:1 hot_icons:1` 均不变。
+
+> **取舍记录**：X-Macro 的成本是「同一文件被包含多次」这个技巧需要注释解释，
+> 否则后人看着会懵；`request_list.h` 顶部已写明用法。换来的是协议描述变成
+> 一份可遍历的数据 + 类型码与 sizeof 不可能写岔 + 保留编译期类型安全 +
+> 400 多处调用点零改动。纯表驱动只拿到前两项，代价是最后一项，故未采用。
