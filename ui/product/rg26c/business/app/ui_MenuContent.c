@@ -226,11 +226,14 @@ ui_MenuContent_1_event_cb(lv_event_t* e) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
                         if (imageModeMenu.fusionMode.index == 0) {
-                            lv_group_remove_obj(ui_MP1I[2]);
+                            lv_group_remove_obj(ui_MP1I3);
                         } else if (imageModeMenu.fusionMode.index == 1) {
-                            lv_group_remove_obj(ui_MP1I[1]);
+                            lv_group_remove_obj(ui_MP1I2);
                         }
-                        lv_group_focus_obj(ui_MP1I[0]);
+                        /* 用图标控件指针定位，不要用 ui_MP1I[下标]：下标映射随
+                         * gnssCount 变（无 GNSS 时整体前移一位，见 msgNotify.c
+                         * set_perpheral_data），下标会落到相邻图标上。 */
+                        lv_group_focus_obj(ui_MP1I1);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;
@@ -419,7 +422,7 @@ ui_MenuContent_2_event_cb(lv_event_t* e) {
                         for (uint8_t i = 0; i < IMAGE_COUNT; i++) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
-                        lv_group_focus_obj(ui_MP1I[1]);
+                        lv_group_focus_obj(ui_MP1I2);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;
@@ -576,7 +579,7 @@ ui_MenuContent_3_event_cb(lv_event_t* e) {
                         for (int i = 0; i < IMAGE_COUNT; i++) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
-                        lv_group_focus_obj(ui_MP1I[2]);
+                        lv_group_focus_obj(ui_MP1I3);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;
@@ -901,7 +904,7 @@ ui_MenuContent_4_event_cb(lv_event_t* e) {
                         for (uint8_t i = 0; i < IMAGE_COUNT; i++) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
-                        lv_group_focus_obj(ui_MP1I[3]);
+                        lv_group_focus_obj(ui_MP1I4);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;
@@ -1109,7 +1112,7 @@ ui_MenuContent_5_event_cb(lv_event_t* e) {
                         for (uint8_t i = 0; i < IMAGE_COUNT; i++) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
-                        lv_group_focus_obj(ui_MP1I[4]);
+                        lv_group_focus_obj(ui_MP1I5);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;
@@ -1395,7 +1398,7 @@ ui_MenuContent_7_event_cb(lv_event_t* e) {
                         for (uint8_t i = 0; i < IMAGE_COUNT; i++) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
-                        lv_group_focus_obj(ui_MP1I[5]);
+                        lv_group_focus_obj(ui_MP1I7);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;
@@ -1540,7 +1543,7 @@ ui_MenuContent_9_event_cb(lv_event_t* e) {
                         for (uint8_t i = 0; i < IMAGE_COUNT; i++) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
-                        lv_group_focus_obj(ui_MP1I[6]);
+                        lv_group_focus_obj(ui_MP1I9);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;
@@ -1827,7 +1830,7 @@ ui_MenuContent_11_event_cb(lv_event_t* e) {
                         for (uint8_t i = 0; i < IMAGE_COUNT; i++) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
-                        lv_group_focus_obj(ui_MP1I[8]);
+                        lv_group_focus_obj(ui_MP1I11);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;
@@ -2042,7 +2045,7 @@ ui_MenuContent_12_event_cb(lv_event_t* e) {
                         for (uint8_t i = 0; i < IMAGE_COUNT; i++) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
-                        lv_group_focus_obj(ui_MP1I[9]);
+                        lv_group_focus_obj(ui_MP1I12);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;
@@ -2342,7 +2345,7 @@ ui_MenuContent_13_event_cb(lv_event_t* e) {
                         for (uint8_t i = 0; i < IMAGE_COUNT; i++) {
                             lv_group_add_obj(keypad_group, ui_MP1I[i]);
                         }
-                        lv_group_focus_obj(ui_MP1I[10]);
+                        lv_group_focus_obj(ui_MP1I13);
                         menu_state.current_menu_state = 0;
                     } else {
                         menu_state.current_item_state = SELECT_STATE;

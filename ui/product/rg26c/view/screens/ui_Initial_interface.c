@@ -670,10 +670,12 @@ ui_display_menu(void) {
         lv_group_add_obj(keypad_group, ui_MP1I[i]);
     }
     if (display.pipPower.index != 0) {
+        /* 这里 [1]/[2] 在两套外设映射下都是「可见光」/「红外」，改用控件指针
+         * 只为和别处统一，语义不变。 */
         if (imageModeMenu.fusionMode.index == 0) {
-            lv_group_remove_obj(ui_MP1I[2]);
+            lv_group_remove_obj(ui_MP1I3);
         } else if (imageModeMenu.fusionMode.index == 1) {
-            lv_group_remove_obj(ui_MP1I[1]);
+            lv_group_remove_obj(ui_MP1I2);
         }
     }
 }

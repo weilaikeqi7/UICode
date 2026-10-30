@@ -613,7 +613,9 @@ ui_event_PlayList_back(lv_event_t* e) {
                 for (uint8_t i = 0; i < IMAGE_COUNT; i++) {
                     lv_group_add_obj(keypad_group, ui_MP1I[i]);
                 }
-                lv_group_focus_obj(ui_MP1I[7]);
+                /* 回到「回放」图标本身，不要用 ui_MP1I[7]：下标映射随 gnssCount
+                 * 变（无 GNSS 时整体前移一位，见 msgNotify.c set_perpheral_data）。 */
+                lv_group_focus_obj(ui_MP1I10);
                 UiIpcSendExitPlaybackListRequest(global_parameters.send_msg_queue_id);
                 break;
             default: break;

@@ -1207,3 +1207,90 @@ lv_port_indev_init();
 > **教训**：验证按键改动一定要重建二进制再跑。本次中途出现过「第二次点击无效」，
 > 用 `git stash` 对比基线后才发现跑的是旧产物，不是回归。`git stash` 是判断
 > 「是不是我改坏的」最快的办法。
+
+### 9.26 子菜单返回后出现两个焦点：`ui_MP1I[]` 的下标不是常量
+
+现象：菜单里从「电子罗盘」进入二级菜单，选「返回」，回来后**罗盘图标和它旁边
+的图标同时高亮**，看起来像有两个焦点。
+
+#### 根因
+
+`ui_MP1I[]` 只是「当前机型有哪些菜单图标」的一张**紧凑列表**，下标含义随主控
+上报的外设清单变化。`msgNotify.c:set_perpheral_data()` 里有两套映射：
+
+| `gnssCount` | `ui_MP1I[3]` | `ui_MP1I[4]` | `IMAGE_COUNT` |
+| --- | --- | --- | --- |
+| == 1 | `ui_MP1I4`（卫星定位） | `ui_MP1I5`（电子罗盘） | 12 |
+| != 1 | `ui_MP1I5`（电子罗盘） | `ui_MP1I7`（设置） | 11 |
+
+而 10 个子菜单的「返回」分支全都硬编码了 `lv_group_focus_obj(ui_MP1I[K])`：
+
+| 子菜单 | 返回分支 | 原写法 | 焦点落到 |
+| --- | --- | --- | --- |
+| `ui_MenuContent_1`（图像模式） | 233 | `ui_MP1I[0]` | 图像模式 ✅ |
+| `ui_MenuContent_2`（可见光） | 422 | `ui_MP1I[1]` | 可见光 ✅ |
+| `ui_MenuContent_3`（红外） | 579 | `ui_MP1I[2]` | 红外 ✅ |
+| `ui_MenuContent_4`（卫星定位） | 904 | `ui_MP1I[3]` | **无 GNSS 时是罗盘** ❌ |
+| `ui_MenuContent_5`（电子罗盘） | 1112 | `ui_MP1I[4]` | **无 GNSS 时是设置** ❌ |
+| `ui_MenuContent_7`（设置） | 1398 | `ui_MP1I[5]` | **无 GNSS 时是伪彩** ❌ |
+| 其余 4 处 | … | `[6] [8] [9] [10]` | 同样错位 ❌ |
+
+无 GNSS 机型上：罗盘在 `ui_MP1I[3]`，返回却去聚焦 `ui_MP1I[4]`（设置）。
+**罗盘图标停在 `modecompass-2.png`（它打开子菜单时自己点亮的），焦点却给了设置**
+→ 两个图标同时是亮的。
+
+配套的 `ui_playlist.c` 退出播放列表时写的是 `lv_group_focus_obj(ui_MP1I[7])`
+（本意是「回放」），同样错位。
+
+> 为什么不是「group 同时聚焦两个对象」：LVGL 的 group 只有一个 `obj_focus`，
+> 不可能。两个亮点来自**两个对象各自停在「选中」样式**上——菜单图标靠
+> `-2.png` 图 + `recolor_opa` 表达选中，而「复位」只由 DEFOCUSED 事件驱动
+> （`ui_event_MP1I*` 里换回 `-1.png`）。焦点对象错了，原来那个图标就再也
+> 收不到 DEFOCUSED，于是永远亮着。
+
+#### 修法
+
+把目标从「数组下标」改成「图标控件指针」——`ui_MP1I5` 永远是罗盘，
+`ui_MP1I10` 永远是回放，与外设清单无关：
+
+```c
+/* 不要用 ui_MP1I[下标]：下标映射随 gnssCount 变，见 msgNotify.c set_perpheral_data */
+lv_group_focus_obj(ui_MP1I5);
+```
+
+10 个子菜单的返回分支 + `ui_display_menu()` 的两处 `lv_group_remove_obj()` +
+`ui_playlist.c` 的退出回焦，全部一起改。`ui_MP1I[]` 只在三处仍按下标使用，
+且都是**遍历**（建 group、重排位置、清空），不涉及具体图标的语义。
+
+#### 复现与验证
+
+模拟器加了 `--no-gnss`（外设清单里去掉 GNSS），才能复现下标前移：
+
+```bash
+# 有 GNSS：3×DOWN 到罗盘 → ENTER → 5×DOWN 到「返回」→ ENTER
+rg26cUi...exe --ipc-menu --keys 2,2,2,0,2,2,2,2,2,0
+# 无 GNSS：先去掉了 GPS 图标，2×DOWN 就到罗盘
+rg26cUi...exe --ipc-menu --no-gnss --keys 2,2,0,2,2,2,2,2,0
+```
+
+`--keys` 跑完会打一条不变量日志（`simulator.c`）：
+
+```
+[SIM][FOCUS] menu_state:0 focused:1 hot_icons:1 last_hot:3
+```
+
+`hot_icons` = 停在 `*-2.png` 的图标个数，**必须恒为 1**（菜单打开时）或 0
+（菜单关闭时）；`focused` = 那个高亮图标是否正是 group 焦点。修复前是
+`focused:0 hot_icons:2`，修复后 `focused:1 hot_icons:1`。
+
+| 用例 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 有 GNSS 返回 | `icon[4]` 亮且聚焦 ✅ | 同（本来就对） |
+| 无 GNSS 返回 | `icon[3]` 亮、`icon[4]` 也亮，焦点在 `icon[4]` ❌ | `icon[3]` 亮且聚焦 ✅ |
+
+三产品 aarch64 构建 rc=0、rg26c 告警 0、`diff_rg26c.sh` 不一致 0。
+
+> **教训**：`ui_MP1I[]` 这类「按外设动态拼出来的紧凑列表」，下标**不是稳定的
+> 身份**。任何「我知道第 3 个是罗盘」的硬编码都会在另一种外设组合下错位，
+> 而且错得很安静——编译没问题，只有实际少一个外设的机型才会露出来。
+> 需要指向某个具体图标时，用它的控件指针（`ui_MP1I5`），不要用下标。

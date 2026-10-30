@@ -15,8 +15,11 @@
 #include "ui.h"
 #include "ui/core/types.h"
 #include "ui/platform/image_path.h"
+#include "ui/platform/lv_port_indev.h"
 #include "business/app/msgNotify.h"
+#include "business/app/ui_MenuContent.h"
 #include "business/app/ui_playlist.h"
+#include "view/screens/ui_Initial_interface.h"
 /* 共享 IPC 链路自检：把合成报文塞进共享事件队列，走
  * 校验 -> 共享 handler -> 产品端口 -> 界面 的真实路径。
  * 真机上这条链路由 ui/runtime 的收包线程驱动，模拟器没有，故在此复刻。 */
@@ -29,6 +32,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* 主菜单图标数量不是宏，定义在 view/screens/ui_Initial_interface.c:18，
+ * 运行期会按外设能力被 msgNotify.c 改成 10/11/12。 */
+extern int IMAGE_COUNT;
 
 GlobalParameters global_parameters = {
     .send_msg_queue_id = -1,
@@ -68,6 +75,11 @@ static int sim_mock_media = 0;
 static int sim_ipc_selftest = 0;
 /* --ipc-menu：在自检注入的基础上再发一条「打开菜单」通知。 */
 static int sim_ipc_menu = 0;
+/* --no-gnss / --no-compass：模拟主控没上报对应外设的机型。
+ * 无 GNSS 时 ui_MP1I[] 的下标会整体前移（msgNotify.c 的两套映射），
+ * 用来复现「子菜单返回后焦点落到相邻图标」的问题，见 README §9.26。 */
+static int sim_no_gnss = 0;
+static int sim_no_compass = 0;
 
 typedef struct {
     const char * label;
@@ -141,6 +153,10 @@ static void simulator_parse_args(int argc, char ** argv)
             /* 注入菜单打开通知，验证菜单页及菜单内的请求构造路径。 */
             sim_ipc_selftest = 1;
             sim_ipc_menu = 1;
+        } else if(strcmp(arg, "--no-gnss") == 0) {
+            sim_no_gnss = 1;
+        } else if(strcmp(arg, "--no-compass") == 0) {
+            sim_no_compass = 1;
         } else if(strcmp(arg, "--mock") == 0) {
             sim_mock_media = 1;
         } else if(strcmp(arg, "--keys") == 0) {
@@ -232,6 +248,28 @@ static void simulator_tick_keys(void)
                 (unsigned)playlist_state.current_index,
                 (unsigned)playlist_state.current_item_state,
                 (unsigned)playlist_state.current_items);
+
+    /* 菜单焦点不变量：任何时刻最多只有一个图标停在「选中」图（*-2.png）。
+     * 子菜单返回后若焦点落到相邻图标，就会出现两个，靠这条日志能直接抓到。
+     * 见 README §9.26。 */
+    {
+        int hot = 0;
+        int hot_index = -1;
+        for(int i = 0; i < IMAGE_COUNT; i++) {
+            lv_obj_t * icon = ui_MP1I[i];
+            if(icon == NULL) continue;
+            const char * src = lv_image_get_src(icon);
+            if(src != NULL && strstr(src, "-2.png") != NULL) {
+                hot++;
+                hot_index = i;
+            }
+        }
+        LV_LOG_USER("[SIM][FOCUS] menu_state:%u focused:%d hot_icons:%d last_hot:%d",
+                    (unsigned)menu_state.current_menu_state,
+                    (int)(lv_group_get_focused(keypad_group) ==
+                          (hot_index >= 0 ? ui_MP1I[hot_index] : NULL)),
+                    hot, hot_index);
+    }
 }
 
 static void simulator_key_clicked(lv_event_t * event)
@@ -313,6 +351,15 @@ static void rg26c_simulator_seed_peripherals(void)
     periph.gnssCount = 1U;
     periph.rangeFinderCount = 1U;
     periph.panTiltCount = 1U;
+
+    /* --no-gnss：模拟「主控没报 GNSS」的机型，用来复现 ui_MP1I[] 下标整体前移
+     * 时的菜单焦点问题（见 README §9.26）。 */
+    if(sim_no_gnss) periph.gnssCount = 0U;
+    /* --no-compass：连罗盘也没有，此时电子罗盘图标根本不创建。 */
+    if(sim_no_compass) {
+        periph.compassCount = 0U;
+        periph.gnssCount = 0U;
+    }
 
     set_perpheral_data(&periph);
 }
