@@ -13,9 +13,8 @@
 #   protocol                           —— 产品侧协议视图（与共享层同一份报文格式）
 #
 
-# 本产品自带 3 键 indev（g_my_keypad_btn_points[3]，键序：0=ENTER 1=UP 2=DOWN），
-# 与共享 ui/platform/lv_port_indev.c 的 4 键语义不同，故不复用。
-set(UI_USE_SHARED_INDEV OFF)
+# 3 键（0=ENTER 1=UP 2=DOWN）与另两产品的 4 键差异只在键位表，
+# 已由 business/app/ui_keymap.c 注入共享 ui/platform/lv_port_indev.c，不再有产品私有 indev。
 
 set(UI_PRODUCT_SOURCES
         # ---- SquareLine 生成：核心 ----
@@ -41,6 +40,7 @@ set(UI_PRODUCT_SOURCES
         # ---- 业务层 ----
         ${PRODUCT_DIR}/business/app/ui_app.c
         ${PRODUCT_DIR}/business/app/ui_ipc_adapter.c
+        ${PRODUCT_DIR}/business/app/ui_keymap.c
         ${PRODUCT_DIR}/business/app/msgNotify.c
         ${PRODUCT_DIR}/business/app/msgRes.c
         ${PRODUCT_DIR}/business/app/ui_MenuContent.c
@@ -50,7 +50,6 @@ set(UI_PRODUCT_SOURCES
         # ---- 协议适配 ----
         # ---- 移植层 ----
         ${PRODUCT_DIR}/platform/font.c
-        ${PRODUCT_DIR}/platform/indev.c
         # ---- 多语言（rg26c 独有，共享层没有 lv_i18n）----
         ${PRODUCT_DIR}/translations/lv_i18n.c
 )
@@ -68,6 +67,7 @@ set(UI_PRODUCT_HEADERS
         ${PRODUCT_DIR}/view/screens/ui_top_button.h
         ${PRODUCT_DIR}/business/app/ui_app.h
         ${PRODUCT_DIR}/business/app/ui_ipc_adapter.h
+        ${PRODUCT_DIR}/business/app/ui_keymap.h
         ${PRODUCT_DIR}/business/app/msgNotify.h
         ${PRODUCT_DIR}/business/app/msgRes.h
         ${PRODUCT_DIR}/business/app/ui_MenuContent.h
@@ -75,7 +75,6 @@ set(UI_PRODUCT_HEADERS
         ${PRODUCT_DIR}/business/app/ui_playlist.h
         ${PRODUCT_DIR}/business/app/ui_playlist_thumb.h
         ${PRODUCT_DIR}/platform/font.h
-        ${PRODUCT_DIR}/platform/indev.h
         ${PRODUCT_DIR}/translations/lv_i18n.h
 )
 

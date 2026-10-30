@@ -248,6 +248,7 @@ if(NOT UI_PRODUCT_HAS_SOURCES_CMAKE)
     set(UI_APP_SOURCES
             ${PRODUCT_DIR}/business/app/ui_app.c
             ${PRODUCT_DIR}/business/app/ui_ipc_adapter.c
+            ${PRODUCT_DIR}/business/app/ui_keymap.c
     )
 
     set(UI_PLATFORM_SOURCES

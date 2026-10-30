@@ -9,12 +9,13 @@
 
 #include "ui_app.h"
 #include "ui_ipc_adapter.h"
+#include "ui_keymap.h"
 #include "ui.h"
 
 #include "ui/core/types.h"
 #include "ui_MenuContent.h"
 #include "platform/font.h"
-#include "platform/indev.h"
+#include "lv_port_indev.h"
 
 #include <stdio.h>
 
@@ -75,6 +76,7 @@ void ui_init(void)
     setMenu.language.index = args.language_index;
 
     ui_fonts_init();
+    ui_keypad_config(ui_keymap_get());
     lv_port_indev_init();
 
     ui_self_screen_init();

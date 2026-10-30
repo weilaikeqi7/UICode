@@ -26,7 +26,7 @@ extern "C" {
 #include "ui_themes.h"
 
 #include "platform/font.h"
-#include "platform/indev.h"
+#include "lv_port_indev.h"
 #include "translations/lv_i18n.h"
 
 ///////////////////// SCREENS ////////////////////
@@ -84,8 +84,7 @@ extern lv_font_t* ui_font_MiSansArabicMediumttf14;
 extern lv_font_t* ui_font_MiSansArabicMediumttf16;
 extern lv_font_t* ui_font_MiSansArabicSemiboldttf16;
 
-/* 键位注入点：0=ENTER 1=UP 2=DOWN（定义在 business/app/msgNotify.c）。 */
-extern uint8_t g_my_keypad_btn_points[3];
+/* 键位表在 business/app/ui_keymap.c，序号数组已收进共享 lv_port_indev.c。 */
 extern lv_indev_t* indev_keypad;
 extern lv_group_t* keypad_group;
 extern thread_args args;

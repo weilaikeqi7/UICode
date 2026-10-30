@@ -1,66 +1,57 @@
 /**
- * @file lv_port_indev_template.c
+ * @file lv_port_indev.c
  *
+ * 按键输入移植层，三产品共用。
+ * 差异只在键位表，由 ui_keypad_config() 注入；见 lv_port_indev.h。
  */
 
-/*Copy this file as "lv_port_indev.c" and set this value to "1" to enable content*/
-#if 1
-
-/*********************
- *      INCLUDES
- *********************/
 #include "lv_port_indev.h"
 
 #include <string.h>
-
-/*********************
- *      DEFINES
- *********************/
-
-/**********************
- *      TYPEDEFS
- **********************/
 
 /**********************
  *  STATIC PROTOTYPES
  **********************/
 
-static void keypad_init(void);
-
 static void keypad_read(lv_indev_t * indev, lv_indev_data_t * data);
-
-static uint32_t keypad_get_key(void);
 
 /**********************
  *  STATIC VARIABLES
  **********************/
 
 lv_indev_t * indev_keypad;
-static uint32_t g_last_key;
-
-/**********************
- *      MACROS
- **********************/
-uint8_t g_my_keypad_btn_points[4];
 lv_group_t * keypad_group;
+
+/* 序号数组：slot 置 1 表示该键被按下一次，keypad_get_key() 取走时清零。 */
+#define UI_KEYPAD_MAX_KEYS 4
+static uint8_t g_keypad_slots[UI_KEYPAD_MAX_KEYS];
+static uint32_t g_last_key;
+static uint8_t g_key_count;
+static const UiKeypadKey * g_keys;
+static const uint8_t * g_ipc_slots;
+static uint8_t g_ipc_code_count;
+
 /**********************
  *   GLOBAL FUNCTIONS
  **********************/
+
+void ui_keypad_config(const UiKeypadConfig * config)
+{
+    if(config == NULL || config->keys == NULL || config->key_count == 0) return;
+    g_keys = config->keys;
+    g_key_count = config->key_count;
+    if(g_key_count > UI_KEYPAD_MAX_KEYS) g_key_count = UI_KEYPAD_MAX_KEYS;
+    g_ipc_slots = config->ipc_slots;
+    g_ipc_code_count = config->ipc_code_count;
+}
 
 void lv_port_indev_init(void)
 {
     if(indev_keypad != NULL || keypad_group != NULL) {
         lv_port_indev_deinit();
     }
-    memset(g_my_keypad_btn_points, 0, sizeof(g_my_keypad_btn_points));
+    memset(g_keypad_slots, 0, sizeof(g_keypad_slots));
     g_last_key = 0;
-
-    /*------------------
-     * Keypad
-     * -----------------*/
-
-    /*Initialize your keypad or keyboard if you have*/
-    keypad_init();
 
     keypad_group = lv_group_create();
     if(keypad_group == NULL) {
@@ -68,7 +59,6 @@ void lv_port_indev_init(void)
         return;
     }
 
-    /*Register a keypad input device*/
     indev_keypad = lv_indev_create();
     if(indev_keypad == NULL) {
         LV_LOG_ERROR("[INDEV][INIT] failed to create keypad input device");
@@ -80,10 +70,6 @@ void lv_port_indev_init(void)
     lv_indev_set_type(indev_keypad, LV_INDEV_TYPE_KEYPAD);
     lv_indev_set_read_cb(indev_keypad, keypad_read);
     lv_indev_set_group(indev_keypad, keypad_group);
-    /*Later you should create group(s) with `lv_group_t * group = lv_group_create()`,
-     *add objects to the group with `lv_group_add_obj(group, obj)`
-     *and assign this input device to group to navigate in it:
-     *`lv_indev_set_group(indev_keypad, group);`*/
 }
 
 void lv_port_indev_deinit(void)
@@ -99,63 +85,59 @@ void lv_port_indev_deinit(void)
         keypad_group = NULL;
     }
 
-    memset(g_my_keypad_btn_points, 0, sizeof(g_my_keypad_btn_points));
+    memset(g_keypad_slots, 0, sizeof(g_keypad_slots));
     g_last_key = 0;
 }
 
 void lv_port_indev_simulate_key(uint8_t key_index)
 {
-    if(key_index < 4U) {
-        g_my_keypad_btn_points[key_index] = 1U;
-        if(indev_keypad != NULL) {
-            lv_timer_t * read_timer = lv_indev_get_read_timer(indev_keypad);
-            if(read_timer != NULL) lv_timer_ready(read_timer);
-        }
+    if(key_index >= g_key_count) return;
+    g_keypad_slots[key_index] = 1U;
+    if(indev_keypad != NULL) {
+        lv_timer_t * read_timer = lv_indev_get_read_timer(indev_keypad);
+        if(read_timer != NULL) lv_timer_ready(read_timer);
     }
+}
+
+void ui_keypad_inject_ipc(uint8_t code)
+{
+    if(g_ipc_slots == NULL || code >= g_ipc_code_count) return;
+    /* 未定义的协议码在表里填 0xFF，不能当序号用。 */
+    uint8_t slot = g_ipc_slots[code];
+    if(slot >= g_key_count) return;
+    lv_port_indev_simulate_key(slot);
 }
 
 /**********************
  *   STATIC FUNCTIONS
  **********************/
 
-/*------------------
- * Keypad
- * -----------------*/
+/* 「没有按键」的哨兵。取一个不可能出现在键表里的值，
+ * 避免占用 LVGL 的合法键值（LV_KEY_HOME=2 等都是有效键）。 */
+#define UI_KEYPAD_NO_KEY 0xFFFFFFFFU
 
-/*Initialize your keypad*/
-static void keypad_init(void)
+/* 取出一个待处理键：按 slot 升序扫描，取走即清零。 */
+static uint32_t keypad_get_key(void)
 {
-    /*Your code comes here*/
+    for(uint8_t i = 0; i < g_key_count; i++) {
+        if(g_keypad_slots[i] == 0) continue;
+        g_keypad_slots[i] = 0;
+        /* 按 slot 在表里查，不要求键表有序，也不怕中途换表。 */
+        for(uint8_t k = 0; k < g_key_count; k++) {
+            if(g_keys[k].slot == i) return g_keys[k].key;
+        }
+        return UI_KEYPAD_NO_KEY;
+    }
+    return UI_KEYPAD_NO_KEY;
 }
 
-/*Will be called by the library to read the mouse*/
 static void keypad_read(lv_indev_t * indev_drv, lv_indev_data_t * data)
 {
     (void)indev_drv;
 
-    /*Get whether the a key is pressed and save the pressed key*/
     uint32_t act_key = keypad_get_key();
-    if(act_key != 0) {
+    if(act_key != UI_KEYPAD_NO_KEY) {
         data->state = LV_INDEV_STATE_PRESSED;
-
-        /*Translate the keys to LVGL control characters according to your key definitions*/
-        switch(act_key) {
-        case 1:
-            act_key = LV_KEY_UP;
-            break;
-        case 2:
-            act_key = LV_KEY_ENTER;
-            break;
-        case 3:
-            act_key = LV_KEY_DOWN;
-            break;
-        case 4:
-            act_key = LV_KEY_ESC;
-            break;
-        default:
-            break;
-        }
-
         g_last_key = act_key;
     } else {
         data->state = LV_INDEV_STATE_RELEASED;
@@ -163,22 +145,3 @@ static void keypad_read(lv_indev_t * indev_drv, lv_indev_data_t * data)
 
     data->key = g_last_key;
 }
-
-/*Get the currently being pressed key.  0 if no key is pressed*/
-static uint32_t keypad_get_key(void)
-{
-    /*Your code comes here*/
-    for(uint8_t i = 0; i < 4; i++) {
-        if(g_my_keypad_btn_points[i]) {
-            g_my_keypad_btn_points[i] = 0;
-            return i + 1;
-        }
-    }
-    return 0;
-}
-
-#else /*Enable this file at the top*/
-
-/*This dummy typedef exists purely to silence -Wpedantic.*/
-typedef int keep_pedantic_happy;
-#endif

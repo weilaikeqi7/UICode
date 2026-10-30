@@ -6,6 +6,7 @@
 //
 
 #include "ui_app.h"
+#include "ui_keymap.h"
 #include "ui.h"
 #include "ui/core/app_state.h"
 
@@ -89,6 +90,7 @@ void ui_init(void)
         dispp, lv_palette_main(LV_PALETTE_BLUE), lv_palette_main(LV_PALETTE_RED), false, LV_FONT_DEFAULT);
     lv_disp_set_theme(dispp, theme);
     ui_font_init();
+    ui_keypad_config(ui_keymap_get());
     lv_port_indev_init();
     if(keypad_group != NULL) {
         lv_group_set_editing(keypad_group, false);

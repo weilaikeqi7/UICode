@@ -157,7 +157,7 @@ static void on_main_menu(const UiNotificationMainMenuOperate * menu)
 {
     if(menu->action == 0) {
         if(menu->option == 0) {
-            g_my_keypad_btn_points[3] = 1;
+            lv_port_indev_simulate_key(3); /* ESC */
         } else if(menu->option == 1) {
             menu_hide_all();
         }
@@ -169,12 +169,7 @@ static void on_main_menu(const UiNotificationMainMenuOperate * menu)
 static void on_key_event(const UiNotificationKeyEventInfo * key)
 {
     if(key->inMenu != 1) return;
-    switch(key->keyCode) {
-    case 0: g_my_keypad_btn_points[2] = 1; break;
-    case 1: g_my_keypad_btn_points[0] = 1; break;
-    case 4: g_my_keypad_btn_points[1] = 1; break;
-    default: break;
-    }
+    ui_keypad_inject_ipc(key->keyCode);
 }
 
 static void on_reticle_overall(const UiNotificationReticleOverallInfo * info)

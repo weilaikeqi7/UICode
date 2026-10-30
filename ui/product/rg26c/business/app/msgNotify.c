@@ -4,6 +4,7 @@
 
 #include "msgNotify.h"
 
+#include "lv_port_indev.h"
 
 #include "ui/core/types.h"
 #include "ui/ipc/requests/request_sender.h"
@@ -14,7 +15,6 @@
 extern int IMAGE_COUNT;
 RollNotifyState rollNotify;
 pitchNotifyState pitchNotify;
-uint8_t g_my_keypad_btn_points[3]; //0 enter 1 up 2 down
 my_timer_t range_timer;
 my_timer_t record_timer;
 lv_obj_t* cur_focus_obj;
@@ -666,10 +666,7 @@ void
 set_button_data(uint8_t code, uint8_t value) {
     LV_UNUSED(value);
     switch (code) {
-        case 4: g_my_keypad_btn_points[0] = 1; break;
-        case 0: g_my_keypad_btn_points[1] = 1; break;
-        case 1: g_my_keypad_btn_points[2] = 1; break;
-        default: break;
+        default: ui_keypad_inject_ipc(code); break;
     }
 }
 

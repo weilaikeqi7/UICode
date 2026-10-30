@@ -57,12 +57,15 @@ set(PRODUCT_THUMB_SRC_H 120)
 `rg26c/sources.cmake` 需要定义四个变量：
 
 ```cmake
-set(UI_USE_SHARED_INDEV OFF)   # 自己的 3 键输入层，不用共享的 4 键
 set(UI_PRODUCT_SOURCES   ...)  # .c 列表
 set(UI_PRODUCT_HEADERS   ...)  # .h 列表（只影响 IDE 分组）
 set(UI_PRODUCT_INCLUDE_DIRS ...)
 set(UI_PRODUCT_DEFINES   ...)
 ```
+
+按键输入三个产品**共用** `ui/platform/lv_port_indev.c`，不需要再设
+`UI_USE_SHARED_INDEV`。产品差异只有键位表，写在各自的
+`business/app/ui_keymap.c` 里（见 §9.25）。
 
 界面代码在 `ui/product/rg26c/view/{core,components,screens}/`。这个目录原来叫
 `generated/`（SquareLine 导出），现在**全部手工维护**，不要再从 SquareLine 导出
@@ -370,7 +373,7 @@ bin/rg26c/rg26cUiAarch64V01c01Glibc.exe --mock -v 0     # 表格视图
 | `enum redeclaration MSG_4_*` | 共享与产品协议头同 TU | 桥接层不要 include 产品枚举头 |
 | `undefined reference to UiIpcHandleResponseWeapon*` | 共享派发表引用了产品实现 | 走产品端口注册（见 4.3） |
 | `undefined reference to playback_bridge_*` | 同上 | 走 `ui_ipc_media_response_register()` |
-| `g_my_keypad_btn_points` 尺寸冲突 | 共享 indev 是 `[4]`，产品是 `[3]` | 产品设 `UI_USE_SHARED_INDEV OFF` |
+| 各产品键数不同（3 键 / 4 键） | 曾经各写一份 indev，数组尺寸还冲突 | 共用 `lv_port_indev.c`，差异只写键位表，见 §9.25 |
 | `struct tm` 不完整类型（仅交叉编译报） | 老代码靠 musl/glibc 头间接包含 | 显式 `#include <time.h>` |
 | LVGL 9.2 生成代码在 9.6 下报 API 不存在 | API 改名 | `lv_disp_set_theme`→`lv_display_set_theme` 等 |
 | `lv_obj_add_flag` 等报 deprecated | 9.6 提供了专用 setter，语义不变 | 已全部迁移，见 8 节 |
@@ -1127,3 +1130,80 @@ bin/bs7535/bs7535UiAarch64V01c01Glibc.exe --imagepath ui/product/bs7535/images
 `build.ninja` 里都命中 0 次，`UI_SIMULATOR_*_PATH` 只出现在模拟器构建里；
 三产品模拟器不传 `-i` 截图均正常（0 条 `File open failed`），
 日志里各有 `[IMG] image directory overridden: <产品目录>/images/`。
+
+### 9.25 按键输入层收敛：三产品共用 indev，差异只剩一张键位表
+
+RG26C 原先带一份自己的 `platform/indev.c`（153 行），因为「3 键 vs 共享的 4 键」
+而设 `UI_USE_SHARED_INDEV OFF`。逐行对比后发现，两份文件除了键表，其余
+（group 创建、read 回调、取键清零、simulate、deinit）**完全等价**——
+共享版反而更健壮（有空指针检查、重复 init 会先 deinit），RG26C 版没有。
+
+**三产品的 IPC 按键协议本来就是一致的**：`0=UP 1=DOWN 4=ENTER`，只是各自
+把协议码映射到不同下标的序号数组，再各自翻译成 LVGL 键。真正该收敛的是
+「协议码 → 逻辑键」这一层，而不是再抄一份 3 键版。
+
+#### 做法
+
+共享层 `ui/platform/lv_port_indev.{c,h}` 提供实现 + 一个配置入口：
+
+```c
+typedef struct { uint8_t slot; uint32_t key; } UiKeypadKey;   /* slot=序号 key=LVGL 键 */
+typedef struct {
+    const UiKeypadKey * keys;      /* 键表 */
+    uint8_t key_count;             /* 键数，同时决定序号数组大小 */
+    const uint8_t * ipc_slots;     /* 协议码 -> 序号，未定义填 0xFF */
+    uint8_t ipc_code_count;
+} UiKeypadConfig;
+
+void ui_keypad_config(const UiKeypadConfig * config);  /* init 之前调用 */
+void ui_keypad_inject_ipc(uint8_t code);               /* IPC 通知的统一入口 */
+```
+
+每个产品只剩一份 `business/app/ui_keymap.c`：
+
+| 产品 | 键数 | 序号含义 | `ipc_slots`（协议码 0..4） |
+| --- | --- | --- | --- |
+| rg26c | 3 | 0=ENTER 1=UP 2=DOWN | `{1, 2, X, X, 0}` |
+| zk1756 / bs7535 | 4 | 0=UP 1=ENTER 2=DOWN 3=ESC | `{0, 2, X, X, 1}` |
+
+`ui_init()` 里统一一行：
+
+```c
+ui_keypad_config(ui_keymap_get());
+lv_port_indev_init();
+```
+
+原先散落的直写全部改成走接口：
+
+- `rg26c/msgNotify.c:set_button_data()` → `ui_keypad_inject_ipc(code)`，并删掉
+  它定义的 `g_my_keypad_btn_points[3]`。
+- `zk1756/bs7535/ui_ipc_adapter.c:on_key_event()` → `ui_keypad_inject_ipc()`；
+  `on_main_menu()` 的 ESC → `lv_port_indev_simulate_key(3)`。
+- 三产品 `ui.h` 的 `extern uint8_t g_my_keypad_btn_points[]` 全部删除。
+- 删除 `rg26c/platform/indev.{c,h}`、`sources.cmake` 的 `UI_USE_SHARED_INDEV OFF`。
+
+#### 三个实现细节
+
+1. **序号数组收进共享层**（`static uint8_t g_keypad_slots[4]`），不再暴露全局符号，
+   从根上消除 `[3]`/`[4]` 的尺寸冲突。
+2. **`ui_keypad_inject_ipc()` 必须挡掉 0xFF 哨兵**。协议码 2/3 未定义，表里填 0xFF；
+   第一版没挡，会把 255 当下标越界写。现在 `slot >= g_key_count` 直接返回。
+3. **取键时按 slot 查表，不假设键表有序**，也不要求 slot 连续。「无按键」用私有
+   哨兵 `0xFFFFFFFF`，不能占用 LVGL 的合法键值（`LV_KEY_HOME=2` 等都是有效键，
+   LVGL 也没有 `LV_KEY_COUNT`）。
+
+#### 验证
+
+三产品模拟器 + aarch64 均 rc=0、rg26c 告警 0。行为逐条实测（不是只看编译）：
+
+| 用例 | 结果 |
+| --- | --- |
+| rg26c `--keys 2,0` | 焦点到 2026 → 编辑态，上下箭头出现 |
+| rg26c 真实鼠标 `222,729;134,729` | 同上（这条是当初焦点被摘的坑，见 §6.2.2） |
+| rg26c `--keys 2,2,2,0` | `final index:3 state:1`，焦点在「30」且可编辑 |
+| zk1756 / bs7535 ENTER + 两次 DOWN | 菜单弹出，焦点从第 1 项走到第 3 项 |
+| rg26c `--ipc-selftest` | 含 KEY_EVENT 在内的通知全部正常 |
+
+> **教训**：验证按键改动一定要重建二进制再跑。本次中途出现过「第二次点击无效」，
+> 用 `git stash` 对比基线后才发现跑的是旧产物，不是回归。`git stash` 是判断
+> 「是不是我改坏的」最快的办法。

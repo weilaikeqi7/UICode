@@ -66,7 +66,6 @@ extern lv_font_t * ui_font_WebnarSemiBold12;
 extern lv_font_t * ui_font_WebnarSemiBold18;
 extern lv_font_t * ui_font_WebnarSemiBold24;
 
-extern uint8_t g_my_keypad_btn_points[4];
 extern lv_indev_t * indev_keypad;
 extern lv_group_t * keypad_group;
 extern popup_stack_t g_popup_stack;
