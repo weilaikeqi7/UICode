@@ -27,7 +27,14 @@ typedef struct {
 } my_timer_t;
 
 extern char play_list_path[256];
-/* 缩略图目录：协议 MSG_4_NOTIFY_RESOURCE_PATH_INFO 的第 2 个字符串。 */
+/*
+ * 缩略图目录（完整目录，不带 LVGL 盘符）。
+ *
+ * 注意协议里给的 thumbnail 是**相对 album 的子路径**（见 ui/core/app_state.h），
+ * 真机上必须拼成「相册绝对路径 + 子路径」才能用；只取 thumbnail 会落到相对
+ * 当前工作目录的位置，文件根本不存在——模拟器因为 mock 目录本身就是相对路径
+ * 所以看不出来。拼接统一走 set_thumbnail_dir()。
+ */
 extern char play_thumb_path[256];
 extern int gnss_first_flag;
 
@@ -51,6 +58,12 @@ void set_button_data(uint8_t code, uint8_t value);
 void set_range_status(ROE_U8 rangeStatus);
 void set_path_data(ROE_CHAR* mediaFilePath);
 void set_thumb_path_data(ROE_CHAR* thumbFilePath);
+/*
+ * 按协议语义设置缩略图目录：album 是相册绝对路径，thumbnail 是它下面的
+ * 相对子路径（协议不做保证，前导 '/' 可有可无）。
+ * album 为空时按 thumbnail 原样保存（模拟器直接用完整相对目录）。
+ */
+void set_thumbnail_dir(const ROE_CHAR* album, const ROE_CHAR* thumbnail);
 void set_pantiltHorizontalRun_data(const UiNotificationPanTiltHorizontalRunningStatus* HolderRun);
 void set_pantiltVerticalRun_data(const UiNotificationPanTiltVerticalRunningStatus* HolderRun);
 void set_perpheral_data(const UiNotificationDeviceAbility* Peripherals);

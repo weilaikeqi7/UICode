@@ -689,9 +689,38 @@ static void sim_ipc_seed_device_init(void)
     LV_LOG_USER("[SIM][IPC] pushed device init config lang=3 satsys=1");
 }
 
+/*
+ * 资源目录通知：album 是绝对路径，thumbnail / reticle / translate 是它下面的
+ * 相对子路径（字符串不带 NUL，前面 1 字节是长度）。
+ *
+ * 真机上缩略图全靠这一条通知拼目录，拼错就是「一张缩略图都不显示」，
+ * 所以自检里也注入一条，日志里能看到最终拼出来的目录。
+ */
+static void sim_ipc_seed_resource_path(void)
+{
+    static const char * const paths[] = {"/mnt/sdcard/DCIM", ".thumbs", "reticle", "translate"};
+    uint8_t buffer[sizeof(UiIpcMessageHeader) + 4U * 64U];
+    UiIpcMessageHeader * header = (UiIpcMessageHeader *)buffer;
+    uint8_t * cursor = buffer + sizeof(*header);
+
+    memset(buffer, 0, sizeof(buffer));
+    header->version = UI_IPC_MESSAGE_VERSION;
+
+    for(size_t i = 0; i < 4U; i++) {
+        const size_t len = strlen(paths[i]);
+        *cursor++ = (uint8_t)len;
+        memcpy(cursor, paths[i], len);
+        cursor += len;
+    }
+
+    sim_ipc_push(MSG_4_NOTIFY_RESOURCE_PATH_INFO, buffer, (ROE_SIZE)(cursor - buffer));
+    LV_LOG_USER("[SIM][IPC] pushed resource paths album:%s thumbnail:%s", paths[0], paths[1]);
+}
+
 static void sim_ipc_selftest_seed(void)
 {
     sim_ipc_seed_device_init();
+    sim_ipc_seed_resource_path();
     sim_ipc_seed_compass();
     sim_ipc_seed_capture();
     sim_ipc_seed_record();
@@ -732,12 +761,6 @@ int main(int argc, char ** argv)
     rg26c_simulator_seed_peripherals();
     create_simulator_key_buttons();
 
-#ifdef UI_SIMULATOR_MOCK_DIR
-    if(sim_mock_media) {
-        rg26c_simulator_seed_media();
-    }
-#endif
-
     if(sim_ipc_selftest) {
         /* 真机由 ui/runtime 初始化队列并驱动处理，模拟器手动复刻。 */
         if(ui_ipc_event_queue_init() != ROE_SUCCESS) {
@@ -745,6 +768,14 @@ int main(int argc, char ** argv)
         }
         sim_ipc_selftest_seed();
     }
+
+    /* 放在 IPC 自检之后：自检会下发设备的资源目录，--mock 还要覆盖回 mock
+     * 目录，否则 `--mock --ipc-selftest` 一起用时会去找 /mnt/... 里的缩略图。 */
+#ifdef UI_SIMULATOR_MOCK_DIR
+    if(sim_mock_media) {
+        rg26c_simulator_seed_media();
+    }
+#endif
 
     for(;;) {
         if(sim_ipc_selftest) {

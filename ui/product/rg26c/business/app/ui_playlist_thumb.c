@@ -93,12 +93,17 @@ static bool thumb_jpeg_decode(const char* path, thumb_jpeg_t* ctx) {
 
     memset(ctx, 0, sizeof(*ctx));
     if (lv_fs_open(&ctx->file, path, LV_FS_MODE_RD) != LV_FS_RES_OK) {
+        /* 真机上最常见的原因就是目录拼错（见 set_thumbnail_dir() 的说明），
+         * 静默失败会让「缩略图不显示」无从查起，这里必须把路径打出来。 */
+        LV_LOG_WARN("[PLAYLIST] open thumb failed: %s", path);
         return false;
     }
 
     uint8_t* workbuf = lv_malloc(UI_THUMB_DECODE_WORKBUF);
     JDEC* jd = lv_malloc(sizeof(JDEC));
     if (workbuf == NULL || jd == NULL) {
+        LV_LOG_WARN("[PLAYLIST] decoder alloc failed (workbuf:%u jd:%u)", (unsigned)UI_THUMB_DECODE_WORKBUF,
+                    (unsigned)sizeof(JDEC));
         lv_free(workbuf);
         lv_free(jd);
         lv_fs_close(&ctx->file);
@@ -119,6 +124,11 @@ static bool thumb_jpeg_decode(const char* path, thumb_jpeg_t* ctx) {
             if (!ok) {
                 LV_LOG_WARN("[PLAYLIST] jd_decomp failed rc:%d", (int)rc);
             }
+        } else {
+            /* 整图解码占 width*height*3 字节，一页 12 张叠起来不小，
+             * 真机内存吃紧时这里会失败——不打日志就只看到「不显示」。 */
+            LV_LOG_WARN("[PLAYLIST] thumb buffer alloc failed %ux%u (%u bytes)", (unsigned)ctx->width,
+                        (unsigned)ctx->height, (unsigned)size);
         }
     } else {
         LV_LOG_WARN("[PLAYLIST] jd_prepare failed rc:%d", (int)rc);

@@ -341,10 +341,14 @@ if(key->key_index == 0U && ui_Menu != NULL && lv_obj_is_hidden(ui_Menu) &&
 
 缩略图来源有两条容易踩的点：
 
-1. **目录**：协议 `MSG_4_NOTIFY_RESOURCE_PATH_INFO` 里第 2 个字符串就是
-   「缩略图文件列表路径」，RG26C 原来是把它当成分划板路径丢掉的。
-   现在由 `ui_ipc_adapter.c` 的 `RESOURCE_PATH` 分支交给
-   `set_thumb_path_data()` 存进 `play_thumb_path`（`business/app/msgNotify.c`）。
+1. **目录**：协议 `MSG_4_NOTIFY_RESOURCE_PATH_INFO` 的 4 个字符串依次是
+   `album`（相册绝对路径）和 `thumbnail` / `reticle` / `translate`
+   （**相对 album 的子路径**，见 `ui/core/app_state.h` 的注释）。
+   缩略图目录 = 两者拼接，由 `set_thumbnail_dir()` 完成
+   （`business/app/msgNotify.c`，规则与另外两个产品的
+   `pb_state_thumbnail_dir()` 一致），结果存进 `play_thumb_path`。
+   只取第 2 个字符串会拼出 `A:.thumbs` —— 相对当前工作目录，真机上一张缩略图
+   都找不到；模拟器因为 mock 目录本身就是相对路径，看不出这个问题。
    注意这几条字符串是**长度前缀、不带 NUL 结尾**的，必须按长度拷贝。
 2. **文件名**：协议只给目录、不给每条记录的缩略图文件名，所以按
    「主文件名相同」扫目录匹配（后缀不固定），未命中回退到 `<主干>.jpg`。
@@ -379,6 +383,7 @@ bin/rg26c/rg26cUiAarch64V01c01Glibc.exe --mock -v 0     # 表格视图
 | `lv_obj_add_flag` 等报 deprecated | 9.6 提供了专用 setter，语义不变 | 已全部迁移，见 8 节 |
 | `comparison of integer expressions of different signedness` | 老业务代码用 `int i` 比 `uint32_t` 计数 | 把计数侧 `(int)` 转换，见 8 节 |
 | 时间/倒计时显示成 `255` | `uint8_t` 做 `-= 1` 后判 `< 0`，永不成立 | 改成显式回绕，见 8 节 |
+| 真机缩略图一张都不显示，模拟器正常 | `thumbnail` 是相对 `album` 的子路径，只取它会拼出 `A:.thumbs`（工作目录） | `set_thumbnail_dir()` 拼接，见 §6.2 |
 
 ## 8. 告警策略
 

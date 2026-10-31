@@ -713,6 +713,40 @@ set_thumb_path_data(ROE_CHAR* thumbFilePath) {
     lv_strcpy(play_thumb_path, thumbFilePath);
 }
 
+/*
+ * 相册绝对路径 + 相对子路径 = 完整缩略图目录。
+ *
+ * 与 zk1756/bs7535 的 pb_state_thumbnail_dir() 同一套规则：
+ *   album="/mnt/camera"  thumbnail=".thumbs"  -> "/mnt/camera/.thumbs"
+ * 前导 '/' 可有可无（逐个跳过）；album 末尾没有 '/' 时补一个。
+ * album 为空时退回原样保存，方便模拟器直接给一个完整相对目录。
+ */
+void
+set_thumbnail_dir(const ROE_CHAR* album, const ROE_CHAR* thumbnail) {
+    if (thumbnail == NULL) {
+        play_thumb_path[0] = '\0';
+        return;
+    }
+
+    const ROE_CHAR* sub = thumbnail;
+    while (*sub == '/') {
+        sub++;
+    }
+
+    if (album == NULL || album[0] == '\0') {
+        lv_strcpy(play_thumb_path, thumbnail);
+    } else if (*sub == '\0') {
+        lv_strcpy(play_thumb_path, album);
+    } else {
+        const size_t album_len = lv_strlen(album);
+        const bool need_slash = (album[album_len - 1] != '/');
+        lv_snprintf(play_thumb_path, sizeof(play_thumb_path), "%s%s%s", album, need_slash ? "/" : "", sub);
+    }
+
+    LV_LOG_USER("[PLAYLIST] thumbnail dir: %s (album:%s sub:%s)", play_thumb_path,
+                (album != NULL) ? album : "(null)", thumbnail);
+}
+
 void
 set_pantiltHorizontalRun_data(const UiNotificationPanTiltHorizontalRunningStatus* HolderRun) {
     if (HolderRun->state == 1) {

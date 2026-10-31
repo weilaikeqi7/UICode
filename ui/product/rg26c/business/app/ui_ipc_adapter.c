@@ -193,12 +193,14 @@ rg26c_product_event(ui_ipc_product_event_t event, const void* payload) {
         }
 
         case UI_IPC_PRODUCT_EVENT_RESOURCE_PATH: {
-            /* 载荷是共享层已经解析好的资源目录（不带 A: 盘符）。 */
+            /* 载荷是共享层已经解析好的资源目录（不带 A: 盘符）。
+             * thumbnail 是相对 album 的子路径，缩略图目录必须两者拼起来，
+             * 只取 thumbnail 在真机上会落到工作目录，缩略图永远找不到。 */
             const app_resource_paths_t* paths = (const app_resource_paths_t*)payload;
             if (paths != NULL) {
                 /* 老接口形参是 ROE_CHAR*，指向的内容只读不写。 */
                 set_path_data((ROE_CHAR*)paths->album);
-                set_thumb_path_data((ROE_CHAR*)paths->thumbnail);
+                set_thumbnail_dir(paths->album, paths->thumbnail);
             }
             break;
         }
