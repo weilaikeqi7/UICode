@@ -146,8 +146,15 @@ rg26c_product_event(ui_ipc_product_event_t event, const void* payload) {
         case UI_IPC_PRODUCT_EVENT_KEY_EVENT: {
             const UiNotificationKeyEventInfo* key = (const UiNotificationKeyEventInfo*)payload;
             if (key != NULL) {
-                set_button_data(key->keyCode, key->keyEvent);
-                set_button_status(key);
+                /* 与迁移前一致：按 inMenu 二选一，不是两条都走。
+                 *   inMenu == 1：按键进入界面导航，注入给 LVGL 焦点系统；
+                 *   否则：只更新屏幕上的按键按下/释放图标，不移动焦点。
+                 * 迁移时误写成两条都调用，导致非菜单态的按键也会移动焦点。 */
+                if (key->inMenu == 1) {
+                    set_button_data(key->keyCode, key->keyEvent);
+                } else {
+                    set_button_status(key);
+                }
             }
             break;
         }
