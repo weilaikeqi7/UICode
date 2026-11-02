@@ -106,9 +106,11 @@ static int lv_linux_disp_init(void)
     lv_linux_fbdev_set_skip_unblank(disp, true);
     lv_linux_fbdev_set_file(disp, device);
 
-    /* 锁定 9.5 时代的像素格式，避免 9.6 的自动 BGR 判定导致 hi3519 花屏。 */
+    /* set_file() 对 32bpp 一律改成 XRGB8888（第 4 字节固定 0），而该 framebuffer
+     * 的 transp.len 为 8，透明像素会被写成全黑，所以锁回 ARGB8888。
+     * 红蓝不用强制：实测 red.offset=16 > blue.offset=0，驱动自己判定为 RGB，
+     * swap_rb 保持 false。 */
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_ARGB8888);
-    lv_linux_fbdev_set_swap_rb(disp, false);
 
     return 0;
 }

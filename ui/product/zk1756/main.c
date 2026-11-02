@@ -86,14 +86,12 @@ static int lv_linux_disp_init(void)
 
     lv_linux_fbdev_set_file(disp, device);
 
-    /* Pin the framebuffer color format to the one the project used before the
-     * LVGL 9.6 upgrade. 9.6 maps a 32bpp framebuffer to LV_COLOR_FORMAT_XRGB8888
-     * (4th byte = 0x00) and auto-detects BGR layouts to swap the red/blue
-     * channels, both new in 9.6 and not present in 9.5. On the hi3519 target
-     * that produced a garbled image, so restore ARGB8888 and no R/B swap. */
+    /* set_file() maps every 32bpp framebuffer to XRGB8888, whose 4th byte is
+     * fixed at 0x00. This framebuffer reports transp.length = 8, so transparent
+     * pixels would be written as black; pin ARGB8888 back.
+     * No R/B override: the device reports red.offset = 16 > blue.offset = 0, so
+     * the driver already leaves swap_rb false. */
     lv_display_set_color_format(disp, LV_COLOR_FORMAT_ARGB8888);
-
-    lv_linux_fbdev_set_swap_rb(disp, false);
 
     return 0;
 }
