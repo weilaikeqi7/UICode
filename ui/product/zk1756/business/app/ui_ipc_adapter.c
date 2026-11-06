@@ -399,8 +399,10 @@ static void on_pseudo_color(void)
         "Green Hot", "Red Hot", "Highlight", "Outline",
     };
     static const char * const icons[] = {
-        "HOT-W.png", "HOT-B.png", "HOT-I.png", "HOT-Y.png",
-        "HOT-G.png", "HOT-R.png", "HOT-H.png", "HOT-O.png",
+        IMAGES_PATH "HOT-W.png", IMAGES_PATH "HOT-B.png",
+        IMAGES_PATH "HOT-I.png", IMAGES_PATH "HOT-Y.png",
+        IMAGES_PATH "HOT-G.png", IMAGES_PATH "HOT-R.png",
+        IMAGES_PATH "HOT-H.png", IMAGES_PATH "HOT-O.png",
     };
 
     uint8_t mode = g_app.video.mode;
