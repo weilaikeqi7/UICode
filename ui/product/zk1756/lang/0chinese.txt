@@ -1,0 +1,171 @@
+
+language = 语言
+langType = 中文
+
+yes         = 是
+no          = 否
+confirm     = 确定
+cancel      = 取消
+exit        = 返回
+information = 信息
+warning     = 警告
+
+audio     = 音频
+video     = 视频
+daytime   = 白天
+night     = 黑夜
+camera    = 相机
+visible   = 可见光
+infrared  = 红外
+all       = 全部
+on        = 开
+off       = 关
+start     = 开始
+stop      = 停止
+duration  = 时长
+normal    = 正常
+abnormal  = 异常
+
+adjust    = 调节
+extend    = 扩展
+save      = 保存
+mode      = 模式
+status    = 状态
+type      = 类型
+color     = 颜色
+threshold = 阈值
+strength  = 强度
+
+frequency = 频率
+always    = 一直
+once      = 单次
+satellite = 卫星
+distance  = 距离
+altitude  = 海拔
+
+setup            = 设置
+reticlePara      = 分划板
+display          = 显示
+playBack         = 回放
+imageMode        = 图像模式
+imagePara        = 图像参数
+infraredPolarity = 极性
+pseudoColor      = 伪彩
+gnss             = 卫星定位
+compass          = 电子罗盘
+rangefinder      = 测距机
+
+storageCard           = 存储卡
+restoreFactorySetting = 恢复出厂设置
+formatDisk            = 格式化
+dateTime              = 日期时间
+version               = 版本
+wifi                  = WIFI
+wifiHotspotName       = 热点名称
+password              = 密码
+
+year   = 年
+month  = 月
+day    = 日
+hour   = 时
+minute = 分
+second = 秒
+
+weaponMark          = 武器型号
+shootPos            = 射击位置
+reticleStyle        = 分化样式
+reticleColor        = 分化颜色
+reticleRotate       = 分化旋转
+reticleCoordAdjust  = 坐标调节
+
+weaponMarkAbbr      = 武器
+shootPosAbbr        = 位置
+reticleStyleAbbr    = 样式
+reticleColorAbbr    = 颜色
+
+firstObjectDistatce = 首目标距离
+lastObjectDistance  = 末目标距离
+objectDistance      = 目标距离
+objectInfo          = 目标信息
+
+weaponMark1   = 5.8
+weaponMark2   = 12.7
+
+shootPos1     = 100M
+shootPos2     = 200M
+shootPos3     = 300M
+
+reticleStyle1 = 十字圈
+reticleStyle2 = 短十字点
+
+reticleColor1 = 白色
+reticleColor2 = 黑色
+reticleColor3 = 红色
+reticleColor1 = 白色
+reticleColor2 = 绿色
+reticleColor3 = 黄色
+
+first    = 首
+last     = 末
+
+page     = 页
+pageUp   = 上一页
+pageDown = 下一页
+search   = 搜索
+delete   = 删除
+play     = 播放
+
+pip       = 画中画
+objDetect = 识别
+fusion    = 融合
+
+zoom         = 放大
+augment      = 增强
+luma         = 亮度
+contrast     = 对比度
+dehaze       = 透雾
+
+pseudoColor1 = 白热
+pseudoColor2 = 黑热
+pseudoColor3 = 铁红
+pseudoColor4 = 沙漠黄
+pseudoColor5 = 绿热
+pseudoColor6 = 红热
+pseudoColor7 = 天空
+pseudoColor8 = 轮廓
+
+remove       = 清除
+restore      = 恢复
+calibration  = 校正
+
+badPixelRemoval       = 坏点清除
+hotPixelRepair        = 热像素修复
+
+magneticDeclination   = 磁偏角补偿
+
+tipSelfTesting   = 正在自检
+warningSaveOrNot = 是否保存结果？
+tipSaveSuccess   = 保存成功!!!
+
+confirmShutDown     = 确定要关机吗？
+warningShuttingDown = 正在关机，请勿进行任何操作!!!
+
+confirmRestoreFactory    = 确定要恢复出厂设置吗？
+warningRestoringFactory  = 正在恢复出厂设置，请勿进行任何操作!!!
+tipRestoreFactorySuccess = 恢复出厂设置完成!!!
+tipRestoreFactoryFail    = 恢复出厂设置失败!!!
+
+confirmFormat     = 确定要格式化吗？
+warningFormatting = 正在格式化，请勿进行任何操作!!!
+tipFormatSuccess  = 格式化完成!!!
+tipFormatFailure  = 格式化失败!!!
+
+tipTurnOnRangefinder = 请先打开测距机!!!
+
+confirmCalibrationCompass = 确定要校准罗盘吗？
+tipSampledCount           = 采样点数：
+tipCalibrationComplete    = 校准完成, 得分：
+tipCalibrationOperate1    = 请先将设备水平旋转360度；
+tipCalibrationOperate2    = 再将设备抬头45°旋转360度；
+tipCalibrationOperate3    = 最后将设备低头45°旋转360度；
+tipCalibrationOperate4    = 请将设备围绕3个轴(X, Y, Z)各旋转3圈。

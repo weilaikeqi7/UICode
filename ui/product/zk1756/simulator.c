@@ -22,7 +22,7 @@ GlobalParameters global_parameters = {
 };
 
 AppArgs app_args = {
-    .language_index = 0,
+    .language_index = 1,
     .self_pass_index = 0,
     .send_key = 2027,
     .recv_key = 2026,
@@ -30,6 +30,7 @@ AppArgs app_args = {
     .set_h_res = SIMULATOR_HEIGHT,
     .fonts_path = UI_SIMULATOR_FONT_PATH,
     .images_path = UI_SIMULATOR_IMAGE_PATH,
+    .lang_path = UI_SIMULATOR_LANG_PATH,
     .playback_view = PLAYBACK_VIEW_THUMBNAIL,
 };
 
@@ -38,7 +39,8 @@ static int s_view_explicit;
 
 /*
  * 模拟器参数解析。
- *   --playview/-v 0|1   0=表格（默认） 1=缩略图
+ *   --langpath/-L DIR   语言包目录（默认编译期 UI_SIMULATOR_LANG_PATH = 产品 lang/ 目录）
+ *   --lang/-l N         启动时载入的语言包序号（默认 1 = English）
  *   --mock              生成假缩略图并直接打开播放页（仅模拟器）
  */
 static void simulator_parse_args(int argc, char ** argv)
@@ -52,6 +54,24 @@ static void simulator_parse_args(int argc, char ** argv)
                 LV_LOG_USER("[SIM][ARGS] image path:%s", app_args.images_path);
             } else {
                 LV_LOG_ERROR("[SIM][ARGS] %s requires a directory", arg);
+            }
+            continue;
+        }
+        if(strcmp(arg, "--langpath") == 0 || strcmp(arg, "-L") == 0) {
+            if(i + 1 < argc) {
+                app_args.lang_path = argv[++i];
+                LV_LOG_USER("[SIM][ARGS] lang path:%s", app_args.lang_path);
+            } else {
+                LV_LOG_ERROR("[SIM][ARGS] %s requires a directory", arg);
+            }
+            continue;
+        }
+        if(strcmp(arg, "--lang") == 0 || strcmp(arg, "-l") == 0) {
+            if(i + 1 < argc) {
+                app_args.language_index = atoi(argv[++i]);
+                LV_LOG_USER("[SIM][ARGS] language index:%d", app_args.language_index);
+            } else {
+                LV_LOG_ERROR("[SIM][ARGS] %s requires a language index", arg);
             }
             continue;
         }

@@ -29,6 +29,12 @@ extern "C" {
  */
 void menu_sub_build_all(void);
 
+/*
+ * 语言切换后刷新全部子菜单文字（行原文翻译 + 动态文本重新应用）。
+ * 依赖 menu_sub_build_all() 已执行。词条缺失时保持原英文，不报错。
+ */
+void menu_sub_relocalize(void);
+
 #ifdef __cplusplus
 } /*extern "C"*/
 #endif

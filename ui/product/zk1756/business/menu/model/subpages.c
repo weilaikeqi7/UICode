@@ -144,19 +144,70 @@ static void menu_sub_apply_initial_state(void)
     }
 }
 
+/* 全部子菜单分组：行表是编译期常量，容器指针要等到运行时才有值，
+ * 因此分组表在 menu_sub_build_all() 里填充一次（语言切换后仍可复用）。 */
+typedef struct {
+    const sm_row_t * rows;
+    uint16_t count;
+} sub_group_src_t;
+
+static const sub_group_src_t s_sub_group_src[] = {
+    { kRfRows, (uint16_t)ARRAY_LEN(kRfRows) },
+    { kModeRows, (uint16_t)ARRAY_LEN(kModeRows) },
+    { kStandbyRows, (uint16_t)ARRAY_LEN(kStandbyRows) },
+    { kCompassCalibRows, (uint16_t)ARRAY_LEN(kCompassCalibRows) },
+    { kSettingRows, (uint16_t)ARRAY_LEN(kSettingRows) },
+    { kReticleRows, (uint16_t)ARRAY_LEN(kReticleRows) },
+    { kDistanceRows, (uint16_t)ARRAY_LEN(kDistanceRows) },
+    { kCalibrationRows, (uint16_t)ARRAY_LEN(kCalibrationRows) },
+};
+
+#define SUB_GROUP_COUNT ((uint32_t)(sizeof(s_sub_group_src) / sizeof(s_sub_group_src[0])))
+
+static sm_group_t s_sub_groups[SUB_GROUP_COUNT];
+
+/* 容器指针运行时才有值，这里统一取一次。 */
+static void sub_groups_init(void)
+{
+    lv_obj_t * parents[SUB_GROUP_COUNT] = {
+        ui_submenu_lrf,
+        ui_submenu_image_mode,
+        ui_submenu_standby,
+        ui_submenu_compass_calib,
+        ui_menu_settings_rows,
+        ui_menu_reticle_rows,
+        ui_menu_distance_rows,
+        ui_menu_calibration_rows,
+    };
+    uint32_t i;
+
+    if(sizeof(parents) / sizeof(parents[0]) != SUB_GROUP_COUNT) {
+        return;
+    }
+    for(i = 0; i < SUB_GROUP_COUNT; i++) {
+        s_sub_groups[i].parent = parents[i];
+        s_sub_groups[i].rows = s_sub_group_src[i].rows;
+        s_sub_groups[i].count = s_sub_group_src[i].count;
+    }
+}
+
 void menu_sub_build_all(void)
 {
-    const sm_group_t groups[] = {
-        { ui_submenu_lrf, kRfRows, (uint16_t)ARRAY_LEN(kRfRows) },
-        { ui_submenu_image_mode, kModeRows, (uint16_t)ARRAY_LEN(kModeRows) },
-        { ui_submenu_standby, kStandbyRows, (uint16_t)ARRAY_LEN(kStandbyRows) },
-        { ui_submenu_compass_calib, kCompassCalibRows, (uint16_t)ARRAY_LEN(kCompassCalibRows) },
-        { ui_menu_settings_rows, kSettingRows, (uint16_t)ARRAY_LEN(kSettingRows) },
-        { ui_menu_reticle_rows, kReticleRows, (uint16_t)ARRAY_LEN(kReticleRows) },
-        { ui_menu_distance_rows, kDistanceRows, (uint16_t)ARRAY_LEN(kDistanceRows) },
-        { ui_menu_calibration_rows, kCalibrationRows, (uint16_t)ARRAY_LEN(kCalibrationRows) },
-    };
+    sub_groups_init();
+    menu_sub_build(s_sub_groups, SUB_GROUP_COUNT);
+    menu_sub_apply_initial_state();
+}
 
-    menu_sub_build(groups, (uint32_t)ARRAY_LEN(groups));
+/*
+ * 语言切换后重新写入子菜单文字：
+ *   1) 数据表里的英文原文交给 LanguageManager 翻译后写回行标签；
+ *   2) 再跑一次初始状态，刷新语言名 / 单位 / 待机时间等动态文本。
+ */
+void menu_sub_relocalize(void)
+{
+    if(s_sub_groups[0].parent == NULL) {
+        return; /* 尚未构建 */
+    }
+    menu_sub_apply_text(s_sub_groups, SUB_GROUP_COUNT);
     menu_sub_apply_initial_state();
 }

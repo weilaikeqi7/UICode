@@ -8,6 +8,8 @@
 #include "reticle_model.h"
 #include "event_bind.h"
 
+#include "ui/core/language_manager.h"
+
 void ui_event_number_input_ok(lv_event_t * e)
 {
     UiRequestSetCompassDeclination set_compass_declination;
@@ -203,6 +205,10 @@ void ui_event_settings_language(lv_event_t * e)
                                   UI_STATE_LANGUAGE.labels[UI_STATE_LANGUAGE.index]);
                 save_language_config.langType = UI_STATE_LANGUAGE.index;
                 UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &save_language_config);
+                /* 载入新语言包并立刻重译界面（LVGL 不会自动热更新标签）。 */
+                if(LanguageManager_Load(UI_STATE_LANGUAGE.index) == 0) {
+                    LanguageManager_Relocalize();
+                }
             }
             break;
         case LV_KEY_DOWN:
@@ -214,6 +220,10 @@ void ui_event_settings_language(lv_event_t * e)
                                   UI_STATE_LANGUAGE.labels[UI_STATE_LANGUAGE.index]);
                 save_language_config.langType = UI_STATE_LANGUAGE.index;
                 UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &save_language_config);
+                /* 载入新语言包并立刻重译界面（LVGL 不会自动热更新标签）。 */
+                if(LanguageManager_Load(UI_STATE_LANGUAGE.index) == 0) {
+                    LanguageManager_Relocalize();
+                }
             }
             break;
         case LV_KEY_ENTER:

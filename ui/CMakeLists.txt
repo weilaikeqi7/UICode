@@ -27,6 +27,7 @@ endif()
 # ---------------- 共享层：core / ipc / runtime ----------------
 set(UI_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/app_state.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/language_manager.c
         ${CMAKE_CURRENT_SOURCE_DIR}/core/popup_stack.c
         ${CMAKE_CURRENT_SOURCE_DIR}/core/ui_focus_manager.c
         ${CMAKE_CURRENT_SOURCE_DIR}/ipc/product_port.c
@@ -119,6 +120,7 @@ endif()
 
 set(UI_CORE_HEADERS
         ${CMAKE_CURRENT_SOURCE_DIR}/core/app_state.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/language_manager.h
         ${CMAKE_CURRENT_SOURCE_DIR}/core/popup_stack.h
         ${CMAKE_CURRENT_SOURCE_DIR}/core/roe_types.h
         ${CMAKE_CURRENT_SOURCE_DIR}/core/types.h

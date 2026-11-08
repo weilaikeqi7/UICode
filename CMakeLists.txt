@@ -174,6 +174,7 @@ if(WIN32)
             PRIVATE
             UI_SIMULATOR_FONT_PATH="${UI_SIM_FONT_DIR}/"
             UI_SIMULATOR_IMAGE_PATH="${UI_SIM_IMAGE_DIR}/"
+            UI_SIMULATOR_LANG_PATH="${PRODUCT_DIR}/lang/"
     )
     if(EXISTS ${PRODUCT_DIR}/mock_thumbs)
         # --mock 使用的预置假缩略图目录（随产品代码提交）。

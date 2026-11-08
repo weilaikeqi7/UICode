@@ -29,6 +29,7 @@ typedef struct {
     int set_h_res;
     const char * fonts_path;
     const char * images_path;   /* --imagepath：运行期图片目录，NULL = 编译期默认 */
+    const char * lang_path;     /* --langpath：运行期语言包目录，NULL = 默认 ./assets/lang/ */
     PlaybackViewMode playback_view; /* --playview 0|1 */
 } AppArgs;
 

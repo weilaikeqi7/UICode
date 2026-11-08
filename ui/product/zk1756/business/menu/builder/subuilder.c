@@ -4,6 +4,7 @@
 
 #include "submodel.h"
 #include "ui.h"
+#include "ui/core/language_manager.h"
 
 #include <stddef.h>
 
@@ -94,6 +95,39 @@ void menu_sub_build(const sm_group_t * groups, uint32_t group_count)
         if(grp->parent == NULL || grp->rows == NULL) continue;
         for(uint16_t i = 0; i < grp->count; i++) {
             build_one(grp->parent, &grp->rows[i]);
+        }
+    }
+}
+
+/* 取行内用于显示 item 文字的标签（与 build_one 里的组件子索引一致）。 */
+static lv_obj_t * row_item_label(lv_obj_t * row, sm_kind_t kind)
+{
+    switch(kind) {
+    case SM_LABEL:
+        return ui_comp_get_child(row, ROWLABEL_ITEM);
+    case SM_ITEM:
+        return ui_comp_get_child(row, ROWITEM_LABEL);
+    case SM_ITEM1:
+        return ui_comp_get_child(row, ROWITEM1_LABEL);
+    default:
+        return NULL;
+    }
+}
+
+void menu_sub_apply_text(const sm_group_t * groups, uint32_t group_count)
+{
+    for(uint32_t group_idx = 0; group_idx < group_count; group_idx++) {
+        const sm_group_t * grp = &groups[group_idx];
+        if(grp->rows == NULL) continue;
+        for(uint16_t i = 0; i < grp->count; i++) {
+            const sm_row_t * row_desc = &grp->rows[i];
+            lv_obj_t * row = (row_desc->pglobal != NULL) ? *row_desc->pglobal : NULL;
+            if(row == NULL || row_desc->item == NULL) continue;
+
+            const char * text = LanguageManager_TranslateUi(row_desc->item);
+            if(text == row_desc->item) continue; /* 语言包里没有该词条，保持原文 */
+            lv_obj_t * lbl = row_item_label(row, row_desc->kind);
+            if(lbl != NULL) lv_label_set_text(lbl, text);
         }
     }
 }

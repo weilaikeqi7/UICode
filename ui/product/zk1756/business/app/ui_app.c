@@ -9,6 +9,7 @@
 #include "ui_keymap.h"
 #include "ui.h"
 #include "ui/core/app_state.h"
+#include "ui/core/language_manager.h"
 
 #include "business/reticle/reticle_distance_mgr.h"
 #include "business/menu/navigation/event_registry.h"
@@ -79,6 +80,49 @@ static void ui_app_apply_initial_state(void)
     }
 }
 
+/*--------------------------------------------------------------------------
+ * 多语言
+ *------------------------------------------------------------------------*/
+
+/*
+ * 语言切换后的界面重译（LVGL 不会自动热更新标签文字，必须显式重跑一遍）：
+ *   1) 六个页面标题：业务处理函数写的是英文原文，这里按语言表重译；
+ *   2) 顶层列表与子菜单的行文字。
+ * 语言包里缺词条时保持原文，因此不会出现空白或原始 key。
+ */
+static void ui_relocalize_ui(void)
+{
+    lv_obj_t * titles[] = {
+        ui_menu_page1_title,
+        ui_menu_page2_title,
+        ui_menu_settings_title,
+        ui_menu_reticle_title,
+        ui_menu_distance_title,
+        ui_menu_calibration_title,
+    };
+    size_t i;
+
+    for(i = 0; i < sizeof(titles) / sizeof(titles[0]); i++) {
+        const char * cur;
+        const char * text;
+
+        if(titles[i] == NULL) {
+            continue;
+        }
+        cur = lv_label_get_text(titles[i]);
+        if(cur == NULL || cur[0] == '\0') {
+            continue;
+        }
+        text = LanguageManager_TranslateUi(cur);
+        if(text != cur) {
+            lv_label_set_text(titles[i], text);
+        }
+    }
+
+    menu_top_relocalize();
+    menu_sub_relocalize();
+}
+
 void ui_init(void)
 {
     LV_EVENT_GET_COMP_CHILD = lv_event_register_id();
@@ -100,11 +144,28 @@ void ui_init(void)
      * normal startup, so it must exist regardless of the boot argument. */
     ui_self_check_page_screen_init();
     ui_main_page_screen_init();
+
+    /* 多语言：扫描语言包目录（-L/--langpath 优先），载入 -l 指定的语言。
+     * 语言包缺失或无效时保持英文原文，不影响启动。 */
+    if(LanguageManager_Init(app_args.lang_path) == 0) {
+        int lang_index = app_args.language_index;
+        int lang_count = g_app.ui.language_item.count;
+
+        /* -l 指定越界时回落到第一项，避免后续按 index 取语言名时越界。 */
+        if(lang_count > 0 && (lang_index < 0 || lang_index >= lang_count)) {
+            lang_index = 0;
+        }
+        g_app.ui.language_item.index = (lang_index < 0) ? 0 : lang_index;
+        (void)LanguageManager_Load(g_app.ui.language_item.index);
+    }
+
     /* 顶层菜单由数据表构建（三页=同一列表的三个窗口）。 */
     menu_top_build();
     /* 子菜单行统一构建（必须在 add_event_of_menu 之前：分划板距离条目要排在
      * reticlerow8 之后，且业务初始化会引用这些行控件）。 */
     menu_sub_build_all();
+    /* 语言切换后的重译回调（设置菜单切换语言时由 LanguageManager 触发）。 */
+    LanguageManager_SetRelocalize(ui_relocalize_ui);
     /* 弹窗焦点组/描述符（原先写在生成屏幕创建函数里）。 */
     ui_app_link_popups();
     /* 依赖业务数据的控件初值（原先写在生成代码里）。 */
@@ -140,6 +201,7 @@ void ui_init(void)
 void ui_destroy(void)
 {
     timer_deinit();
+    LanguageManager_Deinit();
     popup_stack_deinit(&g_popup_stack);
 
     /* Groups own no widgets, but widgets keep group links. Delete the groups

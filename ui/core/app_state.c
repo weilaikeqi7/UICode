@@ -49,7 +49,8 @@ static const app_state_t g_app_default_state = {
         .language_item = {
             .labels = {"Chinese", "English", "Russian"},
             .count = 3,
-            .index = 0,
+            /* 默认 1 = English，与界面源文本一致，避免启动即载入中文包 */
+            .index = 1,
         },
     },
     .bad_point = {

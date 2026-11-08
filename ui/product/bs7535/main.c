@@ -20,7 +20,7 @@ AppArgs app_args;
 
 static void app_args_init(AppArgs * args)
 {
-    args->language_index = 0;
+    args->language_index = 1; /* 默认英文（与界面源文本一致） */
     args->self_pass_index = 0;
     args->send_key = 2027;
     args->recv_key = 2026;
@@ -28,6 +28,7 @@ static void app_args_init(AppArgs * args)
     args->set_h_res = 1024;
     args->fonts_path = "./assets/fonts/";
     args->images_path = NULL;
+    args->lang_path = NULL;
     args->playback_view = PLAYBACK_VIEW_THUMBNAIL;
 }
 
@@ -43,6 +44,7 @@ static void usage(void)
                 "   -H,--height     NUM      set screen height resolution\n"
                 "   -f,--fontpath   NUM      font assets directory path\n"
                 "   -i,--imagepath  PATH     image assets directory path\n"
+                "   -L,--langpath   PATH     language pack directory path\n"
                 "   -v,--playview   NUM      playback list style: 0=table (default), 1=thumbnail\n"
                 "   -h,--help       NUM      show this help\n\n"
                 "Examples:\n"
@@ -111,10 +113,11 @@ int main(int argc, char * argv[])
         {"height", required_argument, NULL, 'H'},
         {"fontpath", required_argument, NULL, 'f'},
         {"imagepath", required_argument, NULL, 'i'},
+        {"langpath", required_argument, NULL, 'L'},
         {"playview", required_argument, NULL, 'v'},
         {"help", no_argument, NULL, 'h'},
     };
-    while((opt = getopt_long(argc, argv, "l:p:s:r:W:H:f:i:v:h", long_opts, NULL)) != -1) {
+    while((opt = getopt_long(argc, argv, "l:p:s:r:W:H:f:i:L:v:h", long_opts, NULL)) != -1) {
         switch(opt) {
         case 'l':
             if(parse_init(optarg, &app_args.language_index)) {
@@ -157,6 +160,9 @@ int main(int argc, char * argv[])
             break;
         case 'i':
             app_args.images_path = optarg;
+            break;
+        case 'L':
+            app_args.lang_path = optarg;
             break;
         case 'v': {
             int view = 0;

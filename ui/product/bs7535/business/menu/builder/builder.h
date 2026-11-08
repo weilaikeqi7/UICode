@@ -59,6 +59,12 @@ bool menu_row_get_checked(uint8_t id);
 /* 刷新开关行（等价于设置勾选并发 VALUE_CHANGED 事件，保持既有视觉刷新）。 */
 void menu_row_refresh_switch(uint8_t id, bool checked);
 
+/*
+ * 语言切换后重新写入顶层列表的行文字：把数据表里的英文原文交给
+ * LanguageManager 翻译后再写回标签（词条缺失时保持原文）。
+ */
+void menu_top_relocalize(void);
+
 #ifdef __cplusplus
 } /*extern "C"*/
 #endif

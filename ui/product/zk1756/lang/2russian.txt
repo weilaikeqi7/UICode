@@ -1,0 +1,168 @@
+
+language = Язык
+langType = Русский
+
+yes         = быть
+no          = не
+confirm     = Подтверждать
+cancel      = Отменить
+exit        = Возвращать
+information = информация
+warning     = Предупреждение
+
+audio    = Аудио
+video    = видео
+daytime  = День
+night    = Ночь
+camera    = камера
+visible   = видимый свет
+infrared  = Инфракрасный
+all       = Все
+on        = На
+off       = Прочь
+start     = Начать
+stop      = Начать
+duration  = Продолжительность
+normal    = Обычный
+abnormal  = Ненормальный
+
+adjust    = Настройка
+extend    = Расширение
+save      = Сохранить
+mode      = режим
+status    = Статус
+type      = Тип
+color     = Цвет
+threshold = порог
+strength  = Интенсивность
+
+frequency = Частота
+always    = Всегда
+once      = Одиночный выстрел
+satellite = Спутниковое
+distance  = Расстояние
+altitude  = Высота
+
+setup            = Настройки
+reticlePara      = Прицельная сетка
+display          = Дисплей
+playBack         = Воспроизведение
+imageMode        = Режим изображения
+imagePara        = Параметры изображения
+infraredPolarity = Полярность
+pseudoColor      = Псевдоцветный
+gnss             = Спутниковое позиционирование
+compass          = Электронный компас
+rangefinder      = Дальномер
+
+storageCard           = SD-карта
+restoreFactorySetting = Восстановить заводские настройки
+formatDisk            = Формат
+dateTime              = даты и времени 
+version               = Версия
+wifi                  = Wi-Fi
+wifiHotspotName       = Имя точки доступа
+password              = пароль
+
+year   = Y
+month  = M
+day    = d
+hour   = H
+minute = m
+second = s
+
+weaponMark          = Модель оружия
+shootPos            = Позиция сТрепьбы
+reticleStyle        = сТипь прицельной сетки
+reticleColor        = Цвет прицельной сетки
+reticleRotate       = Вращение прицельной сетки
+reticleCoordAdjust  = Настройка координат
+
+weaponMarkAbbr      = G
+shootPosAbbr        = D
+reticleStyleAbbr    = S
+reticleColorAbbr    = C
+
+firstObjectDistatce = Первое расстояние до цели
+lastObjectDistance  = Последнее расстояние до цели
+objectDistance      = Расстояние до цели
+objectInfo          = Целевая информация
+
+weaponMark1   = 5.8
+weaponMark2   = 12.7
+
+shootPos1     = 100M
+shootPos2     = 200M
+shootPos3     = 300M
+
+reticleStyle1 = Перекрестие
+reticleStyle2 = короткая крестовая точка
+
+reticleColor1 = Белый
+reticleColor2 = Черный
+reticleColor3 = Красный
+
+first    = Первый
+last     = Последний
+
+page     = страница
+pageUp   = Предыдущая
+pageDown = Следующая
+search   = поиск
+delete   = Удалить
+play     = Играть
+
+pip       = Картинка в картинке
+objDetect = Распознавание цели
+fusion    = Слияние
+
+zoom         = Увеличение
+augment      = Яркость
+luma         = Яркость
+contrast     = Контраст
+dehaze       = Проникновение тумана
+
+pseudoColor1 = Белый свет
+pseudoColor2 = Черный свет
+pseudoColor3 = Железо красное
+pseudoColor4 = Пустыня желтая
+pseudoColor5 = Раскаленная до зелени
+pseudoColor6 = Раскаленная докрасна
+pseudoColor7 = Небо
+pseudoColor8 = Контур
+
+remove       = Удаление
+restore      = восстановление
+calibration  = Калибровка
+
+badPixelRemoval     = Удаление дефектных пикселей
+hotPixelRepair      = Ремонт горячих пикселей
+
+magneticDeclination = Компенсация магнитного склонения
+
+tipSelfTesting   = Выполняется самоконтроль
+warningSaveOrNot = Подтвердите сохранение результата?
+tipSaveSuccess   = Сохранение выполнено успешно!!!
+
+confirmShutDown     = Подтверждаете завершение работы?
+warningShuttingDown = Завершая работу, не выполняйте никаких операций!!!
+
+confirmRestoreFactory    = Подтвердите восстановление заводских настроек?
+warningRestoringFactory  = Восстановление заводских настроек, пожалуйста, не выполняйте никаких действий!!!
+tipRestoreFactorySuccess = Заводские настройки восстановлены успешно!!!
+tipRestoreFactoryFail    = Не удалось восстановить заводские настройки!!!
+
+confirmFormat     = Подтвердите форматирование SD-карты?
+warningFormatting = Выполняется форматирование, никаких операций не выполняется!!!
+tipFormatSuccess  = SD-карта успешно отформатирована!!!
+tipFormatFailure  = Не удалось отформатировать SD-карту!!!
+
+tipTurnOnRangefinder = Пожалуйста, сначала включите дальномер!!!
+
+confirmCalibrationCompass = Подтвердите калибровку электронного компаса?
+tipSampledCount           = Количество точек выборки:
+tipCalibrationComplete    = Калибровка завершена, оценка:
+tipCalibrationOperate1    = Пожалуйста, сначала поверните устройство на 360 градусов по горизонтали;
+tipCalibrationOperate2    = Затем поверните устройство на 360 градусов с наклоном вверх на 45°;
+tipCalibrationOperate3    = Наконец, поверните устройство на 360 градусов с наклоном вниз на 45°;
+tipCalibrationOperate4    = Пожалуйста, поверните устройство на 360 градусов вверх, вниз, влево и вправо соответственно.

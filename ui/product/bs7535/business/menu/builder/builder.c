@@ -20,6 +20,7 @@
 #include "ui.h"
 #include "ui/core/ui_focus_manager.h"
 #include "ui/core/app_state.h"
+#include "ui/core/language_manager.h"
 #include "lvgl.h"
 
 #include <stdint.h>
@@ -292,4 +293,18 @@ void menu_row_refresh_switch(uint8_t id, bool checked)
     if(switch_obj == NULL) return;
     lv_obj_set_state(switch_obj, LV_STATE_CHECKED, checked);
     lv_obj_send_event(switch_obj, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+/*---- 多语言：按当前语言重写数据表里的行文字 ----*/
+void menu_top_relocalize(void)
+{
+    for(uint16_t i = 0; i < s_row_count; i++) {
+        const menu_row_desc_t * desc = s_rows[i].row_desc;
+        if(desc == NULL || desc->item == NULL) continue;
+
+        const char * text = LanguageManager_TranslateUi(desc->item);
+        if(text == desc->item) continue; /* 语言包里没有该词条，保持原文 */
+        lv_obj_t * lbl = row_item_label(s_rows[i].row, desc->kind);
+        if(lbl != NULL) lv_label_set_text(lbl, text);
+    }
 }

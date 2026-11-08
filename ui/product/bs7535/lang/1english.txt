@@ -1,0 +1,170 @@
+
+language = Language
+langType = English
+
+yes         = Yes
+no          = No
+confirm     = Confirm
+cancel      = Cancel
+exit        = Return
+information = Information
+warning     = Warning
+
+audio     = Audio
+video     = Video
+daytime   = Day
+night     = Night
+camera    = Camera
+visible   = Visible Light
+infrared  = Infrared
+all       = All
+on        = On
+off       = Off
+start     = Start
+stop      = Stop
+duration  = Duration
+normal    = Normal
+abnormal  = Abnormal
+
+adjust    = Adjustment
+extend    = Extend
+save      = Save
+mode      = Mode
+status    = Status
+type      = Type
+color     = Color
+threshold = Threshold
+strength  = Intensity
+
+frequency = Frequency
+always    = Always
+once      = Single Shot
+satellite = Satellite
+distance  = Distance
+altitude  = Altitude
+
+setup            = Settings
+reticlePara      = Reticle
+display          = Display
+playBack         = Playback
+imageMode        = Image Mode
+imagePara        = Image Parameters
+infraredPolarity = Polarity
+pseudoColor      = Pseudocolor
+gnss             = Satellite Positioning
+compass          = Electronic Compass
+rangefinder      = Range Finder
+
+storageCard           = SD card
+restoreFactorySetting = Restore Factory Settings
+formatDisk            = Format
+dateTime              = Date and Time
+version               = Version
+wifi                  = WIFI
+wifiHotspotName       = Hotspot name
+password              = Password
+
+year   = Y
+month  = M
+day    = d
+hour   = H
+minute = m
+second = s
+
+weaponMark          = Weapon Model
+shootPos            = shoot pos
+reticleStyle        = Reticle Style
+reticleColor        = Reticle Color
+reticleRotate       = Reticle Rotation
+reticleCoordAdjust  = Coordinate Adjustment
+
+weaponMarkAbbr      = G
+shootPosAbbr        = D
+reticleStyleAbbr    = S
+reticleColorAbbr    = C
+
+firstObjectDistatce = First Target Distance
+lastObjectDistance  = Last Target Distance
+objectDistance      = Target Distance
+objectInfo          = Target Information
+
+weaponMark1   = 5.8
+weaponMark2   = 12.7
+
+shootPos1     = 100M
+shootPos2     = 200M
+shootPos3     = 300M
+
+reticleStyle1 = Crosshair
+reticleStyle2 = Short Cross Point
+
+reticleColor1 = White
+reticleColor2 = Black
+reticleColor3 = Red
+reticleColor2 = Green
+reticleColor3 = Yellow
+
+first    = First
+last     = Last
+
+page     = Page
+pageUp   = Previous
+pageDown = Next
+search   = Search
+delete   = Delete
+play     = Play
+
+pip       = Picture-in-Picture
+objDetect = Target Recognition
+fusion    = Fusion
+
+zoom         = Magnification
+augment      = Augment
+luma         = Brightness
+contrast     = Contrast
+dehaze       = Fog Penetration
+
+pseudoColor1 = White Hot
+pseudoColor2 = Black Hot
+pseudoColor3 = Iron Red
+pseudoColor4 = Desert Yellow
+pseudoColor5 = Green Hot
+pseudoColor6 = Red Hot
+pseudoColor7 = Sky
+pseudoColor8 = Contour
+
+remove       = Remove
+restore      = Restore
+calibration  = Calibration
+
+badPixelRemoval     = Bad Pixel Removal
+hotPixelRepair      = Hot Pixel Repair
+
+magneticDeclination = Magnetic Declination Compensation
+
+tipSelfTesting   = Self-check in progress
+warningSaveOrNot = Confirm saving the result?
+tipSaveSuccess   = Save successful!!!
+
+confirmShutDown     = Confirm shutdown?
+warningShuttingDown = Shutting down, do not perform any operations!!!
+
+confirmRestoreFactory    = Confirm restoring factory settings?
+warningRestoringFactory  = Restoring factory settings，do not perform any operationsg!!!
+tipRestoreFactorySuccess = Factory settings restored successfully!!!
+tipRestoreFactoryFail    = Failed to restore factory setting!!!
+
+confirmFormat     = Confirm formatting the SD card?
+warningFormatting = Formatting in progress, do not perform any operations!!!
+tipFormatSuccess  = SD card formatted successfully!!!
+tipFormatFailure  = Failed to format SD card!!!
+
+tipTurnOnRangefinder = Please turn on the range finder first!!!
+
+confirmCalibrationCompass = Confirm electronic compass calibration?
+tipSampledCount           = Number of sampled points:
+tipCalibrationComplete    = Calibration completed, Score:
+tipCalibrationOperate1    = Please first rotate the device 360 degrees horizontally;
+tipCalibrationOperate2    = Then rotate the device 360 degrees with a 45° upward tilt;
+tipCalibrationOperate3    = Finally turn the device down 45 degrees and rotate it 360 degrees;
+tipCalibrationOperate4    = Rotate 360° around the three axes(X, Y, Z) for three times each.

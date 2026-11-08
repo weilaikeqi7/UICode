@@ -7,6 +7,7 @@
 
 #include "ui.h"
 #include "ui/core/app_state.h"
+#include "ui/core/language_manager.h"
 #include "ui/ipc/product_port.h"
 
 #include "business/menu/navigation/event_registry.h"
@@ -516,6 +517,15 @@ static ui_ipc_product_action_t product_event_handler(ui_ipc_product_event_t even
         break;
     case UI_IPC_PRODUCT_EVENT_APP_VERSION:
         on_app_version((const char *)payload);
+        break;
+    case UI_IPC_PRODUCT_EVENT_RESOURCE_PATH:
+    case UI_IPC_PRODUCT_EVENT_DEVICE_INIT_CONFIG:
+        /* 主控可能在资源路径 / 初始化配置里下发翻译目录与语言号：
+         * 这里补做一次多语言同步，并重译界面（幂等）。 */
+        if(LanguageManager_SyncFromResources() == 0 &&
+           LanguageManager_Load(g_app.ui.language_item.index) == 0) {
+            LanguageManager_Relocalize();
+        }
         break;
     case UI_IPC_PRODUCT_EVENT_USER_COMMON_CONFIG:
         ui_apply_user_common_config();

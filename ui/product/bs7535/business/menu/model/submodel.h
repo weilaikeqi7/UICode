@@ -55,6 +55,12 @@ typedef struct {
 /* 构建若干组子菜单行（创建 + 图标/文字/染色 + 绑处理器 + 回写全局变量）。 */
 void menu_sub_build(const sm_group_t * groups, uint32_t group_count);
 
+/*
+ * 语言切换后重新写入各组行文字：把数据表里的英文原文交给 LanguageManager
+ * 翻译后写回标签（词条缺失时保持原文）。
+ */
+void menu_sub_apply_text(const sm_group_t * groups, uint32_t group_count);
+
 #ifdef __cplusplus
 } /*extern "C"*/
 #endif
