@@ -2,7 +2,9 @@
 /cmake-build*/
 /.svn/
 /bin/
-/docs/
+/docs/*
+# 只有方案文档入库，其余本地文档/截图忽略
+!/docs/多语言方案.md
 /.dsh-tmp/
 
 # tools/ 里的脚本要入库（README 的验证流程引用了它们），
