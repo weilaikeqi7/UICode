@@ -27,7 +27,11 @@
 #define LM_FILE_NAME_MAX 64
 
 /* 未指定目录时的默认值，与 ./assets/fonts/ 同级 */
+#ifdef UI_SIMULATOR_LANG_PATH
+#define LM_DEFAULT_DIR UI_SIMULATOR_LANG_PATH
+#else
 #define LM_DEFAULT_DIR "./assets/lang/"
+#endif
 
 typedef struct {
     char key[LM_KEY_MAX];
@@ -100,8 +104,8 @@ static const lm_ui_map_t s_ui_map[] = {
     { "Playback",            "playBack" },
     { "Setting",             "setup" },
     { "Settings",            "setup" },
-    { "Language",            "language" },
-    { "Langauge",            "language" }, /* 现有界面里的拼写错误，一并映射 */
+    { "Language",            "languageMenu" },
+    { "Langauge",            "languageMenu" },
     { "Factory Reset",       "restoreFactorySetting" },
     { "System Info",         "version" },
     { "Format SD",           "formatDisk" },
@@ -111,14 +115,69 @@ static const lm_ui_map_t s_ui_map[] = {
     { "Wi-Fi",               "wifi" },
     { "WIFI",                "wifi" },
     { "GNSS",                "gnss" },
+    { "Highlight", "highlight" },
+    { "Sharpness", "sharpness" },
+    { "Bluetooth", "bluetooth" },
+    { "Tilt", "tilt" },
+    { "Add Distance", "addDistance" },
+    { "Ballistic", "ballistic" },
+    { "Continuous Measure", "continuousMeasure" },
+    { "Delete Distance", "deleteDistance" },
+    { "Digtal Zoom", "digitalZoom" },
+    { "Display switch", "displaySwitch" },
+    { "Freeze", "freeze" },
+    { "Microphone", "microphone" },
+    { "Modify Distance", "modifyDistance" },
+    { "Profile", "profile" },
+    { "RAV Recording", "ravRecording" },
+    { "Reticle Reset", "reticleReset" },
+    { "Rotary switch", "rotarySwitch" },
+    { "Set Primacy Distance", "primaryDistance" },
+    { "Single Measure", "singleMeasure" },
+    { "Standby Timer", "standbyTimer" },
+    { "Status Bar", "statusBar" },
+    { "Switch", "switch" },
+    { "Unit", "unit" },
+    { "Zero Clear/Reset", "zeroClearReset" },
+    { "Zero Modify(X)", "zeroModifyX" },
+    { "Zero Modify(Y)", "zeroModifyY" },
+    { "Zeroing profile", "zeroingProfile" },
+    { "Clear or Reset zero?", "zeroClearQuestion" },
+    { "Clear", "clear" },
+    { "Reset", "reset" },
+    { "Confirm saving the result?", "saveCalibrationQuestion" },
+    { "Are you sure you want to restore\nfactory settings ?", "factoryResetQuestion" },
+    { "Save all the modifications related \nto the dividing lines ?", "saveReticleQuestion" },
+    { "It has been detected that there \nare modification prompts to ask\nthe user whether to save ?", "saveChangesQuestion" },
+    { "Is the device powered off?", "powerOffQuestion" },
+    { "When performing Hot Pixel Repair, \nplease close objective lens cap", "pixelRepairInstruction" },
+    { "Confirm formatting the SD card?", "formatQuestion" },
+    { "Device name", "deviceName" },
+    { "Password", "password" },
+    { "Video URL", "videoUrl" },
+    { "Version", "appVersion" },
+    { "Outline", "pseudoColor8" },
+    { "Declination", "magneticDeclination" },
+    { "Start", "start" },
+    { "Stop", "stop" },
+    { "OK", "confirm" },
+    { "Ok", "confirm" },
+    { "Rotate 360° around the three \naxes(X, Y, Z) for three times each.", "tipCalibrationOperate4" },
 };
 
 static lm_pack_t s_packs[LANGUAGE_MANAGER_MAX_PACKS];
 static int s_pack_count;
 static char s_dir[LM_PATH_MAX];
+static int s_explicit_dir;
 static lm_entry_t * s_entries;
 static int s_entry_count;
 static int s_current = -1;
+/*
+ * 当前加载的语言包是否为“源语言”（英文）包：英文包里的词条值就是界面代码
+ * 写死的英文原文，TranslateUi 必须原样返回，不能再被内置映射表改写
+ * （否则 OFF→Off、Outline→Contour、Setting→Settings 这类英文漂移）。
+ */
+static int s_source_lang;
 static language_manager_relocalize_cb_t s_relocalize_cb;
 
 /*--------------------------------------------------------------------------
@@ -145,6 +204,53 @@ static void lm_copy(char * dst, size_t dst_size, const char * src)
         memcpy(dst, src, n);
     }
     dst[n] = '\0';
+}
+
+/* ASCII 大小写无关比较：语言包名/文件名与 "english" 的比对不需要 locale。 */
+static int lm_char_lower(int c)
+{
+    return (c >= 'A' && c <= 'Z') ? (c - 'A' + 'a') : c;
+}
+
+static int lm_name_equals(const char * a, const char * b)
+{
+    if(a == NULL || b == NULL) {
+        return 0;
+    }
+    while(*a != '\0' && *b != '\0') {
+        if(lm_char_lower((unsigned char)*a) != lm_char_lower((unsigned char)*b)) {
+            return 0;
+        }
+        a++;
+        b++;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
+/* haystack 里是否包含 needle（ASCII 大小写无关） */
+static int lm_name_contains(const char * haystack, const char * needle)
+{
+    size_t n;
+
+    if(haystack == NULL || needle == NULL) {
+        return 0;
+    }
+    n = strlen(needle);
+    if(n == 0) {
+        return 1;
+    }
+    while(*haystack != '\0') {
+        size_t i = 0;
+        while(i < n && haystack[i] != '\0' &&
+              lm_char_lower((unsigned char)haystack[i]) == lm_char_lower((unsigned char)needle[i])) {
+            i++;
+        }
+        if(i == n) {
+            return 1;
+        }
+        haystack++;
+    }
+    return 0;
 }
 
 /* 去掉首尾空白（空格 / TAB / \r），返回新的起始位置 */
@@ -517,33 +623,41 @@ void LanguageManager_Deinit(void)
     }
     s_entry_count = 0;
     s_current = -1;
+    s_source_lang = 0;
     s_pack_count = 0;
     s_dir[0] = '\0';
+    s_explicit_dir = 0;
 }
 
-int LanguageManager_Init(const char * lang_dir)
+static int lm_init_directory(const char * lang_dir)
 {
-    if(lang_dir != NULL && lang_dir[0] != '\0') {
-        lm_copy(s_dir, sizeof(s_dir), lang_dir);
-    } else {
-        lm_copy(s_dir, sizeof(s_dir), LM_DEFAULT_DIR);
-    }
-
+    lm_copy(s_dir, sizeof(s_dir), lang_dir);
     s_entry_count = 0;
     s_current = -1;
+    s_source_lang = 0;
 
     return lm_scan();
 }
 
+int LanguageManager_Init(const char * lang_dir)
+{
+    s_explicit_dir = lang_dir != NULL && lang_dir[0] != '\0';
+    return lm_init_directory(s_explicit_dir ? lang_dir : LM_DEFAULT_DIR);
+}
+
 int LanguageManager_SyncFromResources(void)
 {
-    if(s_pack_count > 0) {
+    char dir[LM_PATH_MAX];
+
+    if(s_explicit_dir) {
+        return s_pack_count > 0 ? 0 : -1;
+    }
+    lm_copy(dir, sizeof(dir), g_app.resources.translate[0] != '\0' ?
+            g_app.resources.translate : LM_DEFAULT_DIR);
+    if(strcmp(s_dir, dir) == 0 && s_pack_count > 0) {
         return 0;
     }
-    if(g_app.resources.translate[0] == '\0') {
-        return -1;
-    }
-    return LanguageManager_Init(g_app.resources.translate);
+    return lm_init_directory(dir);
 }
 
 int LanguageManager_Reload(void)
@@ -553,6 +667,7 @@ int LanguageManager_Reload(void)
 
     s_entry_count = 0;
     s_current = -1;
+    s_source_lang = 0;
 
     ret = lm_scan();
     if(ret != 0) {
@@ -606,6 +721,19 @@ const char * LanguageManager_PackFile(int index)
     return s_packs[index].file;
 }
 
+/* 语言包是否为源语言（英文）包：langType 为 English，或文件名带 english
+ * （如部署用的 1english.txt），语言包被改名时仍能识别。 */
+static int lm_pack_is_source(const lm_pack_t * pack)
+{
+    if(pack == NULL) {
+        return 0;
+    }
+    if(lm_name_equals(pack->pack_name, "english") || lm_name_equals(pack->lang_name, "english")) {
+        return 1;
+    }
+    return lm_name_contains(pack->file, "english");
+}
+
 int LanguageManager_Load(int index)
 {
     int count = 0;
@@ -637,6 +765,7 @@ int LanguageManager_Load(int index)
 
     s_entry_count = count;
     s_current = index;
+    s_source_lang = lm_pack_is_source(&s_packs[index]);
     if(s_pack_count > 0) {
         g_app.ui.language_item.index = index;
     }
@@ -745,12 +874,20 @@ static void lm_cache_clear(void)
 
 /*----对外：界面文字就地翻译 ----*/
 
-const char * LanguageManager_TranslateUi(const char * text)
+/*
+ * 翻译实现。literal = 1：入参是界面代码里写死的原文（对话框、ON/OFF、
+ * 子菜单行文字等），源语言（英文）包下必须原样返回，不能被内置映射表改写
+ * （否则 OFF→Off、Outline→Contour 这类英文漂移会回到界面上）。
+ * literal = 0：走语言包词条语义（标题、顶层列表行的显示文本以语言包为准）。
+ * 两种模式都保留“反向查到的旧译文”的还原，保证切回英文时界面不会停在译文上。
+ */
+static const char * lm_translate(const char * text, int literal)
 {
     size_t i;
     int j;
     const char * key = NULL;
     const char * translated = NULL;
+    int known_translation = 0;
 
     if(text == NULL || text[0] == '\0' || s_entry_count <= 0) {
         return text;
@@ -760,6 +897,7 @@ const char * LanguageManager_TranslateUi(const char * text)
     for(j = 0; j < s_entry_count; j++) {
         if(strcmp(s_entries[j].text, text) == 0) {
             key = s_entries[j].key;
+            known_translation = 1;
             break;
         }
     }
@@ -767,6 +905,9 @@ const char * LanguageManager_TranslateUi(const char * text)
     /* 2) 命中译文缓存：上一次本模块输出过的译文可以还原成 key */
     if(key == NULL) {
         key = lm_cache_lookup(text);
+        if(key != NULL) {
+            known_translation = 1;
+        }
     }
 
     /* 3) 按内置英文映射表反查（界面里大量是英文字面量） */
@@ -783,6 +924,16 @@ const char * LanguageManager_TranslateUi(const char * text)
         return text; /* 未命中：原样返回，调用方据此跳过重设文本 */
     }
 
+    /*
+     * 源语言（英文）包 + 原文模式：经内置映射表命中的都是界面代码写死的英文原文，
+     * 原文本就是该语言的显示文字，直接原样返回（含换行的对话框原文同样保留）；
+     * 只有“反向查到的旧译文”（语言包值命中 / 译文缓存命中）才需要换回英文词条值，
+     * 否则从其它语言切回英文时界面会停在译文上。
+     */
+    if(literal && s_source_lang && !known_translation) {
+        return text;
+    }
+
     translated = lm_entry_text(key);
     if(translated == NULL || translated == text) {
         return text; /* 当前语言包缺该词条：保持原文 */
@@ -790,6 +941,16 @@ const char * LanguageManager_TranslateUi(const char * text)
 
     lm_cache_store(translated, key);
     return translated;
+}
+
+const char * LanguageManager_TranslateUi(const char * text)
+{
+    return lm_translate(text, 0);
+}
+
+const char * LanguageManager_TranslateLiteral(const char * text)
+{
+    return lm_translate(text, 1);
 }
 
 void LanguageManager_SetRelocalize(language_manager_relocalize_cb_t cb)

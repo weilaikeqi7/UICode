@@ -56,6 +56,7 @@ static lv_obj_t * build_one(lv_obj_t * parent, const sm_row_t * row_desc)
     }
     case SM_SWITCH: {
         row = ui_rowswitch_create(parent);
+        ui_app_bind_switch(row);
         set_icon(ui_comp_get_child(row, ROWSWITCH_ICON), row_desc);
         set_spacer(ui_comp_get_child(row, ROWSWITCH_SPACER));
         break;
@@ -122,12 +123,20 @@ void menu_sub_apply_text(const sm_group_t * groups, uint32_t group_count)
         for(uint16_t i = 0; i < grp->count; i++) {
             const sm_row_t * row_desc = &grp->rows[i];
             lv_obj_t * row = (row_desc->pglobal != NULL) ? *row_desc->pglobal : NULL;
-            if(row == NULL || row_desc->item == NULL) continue;
+            if(row == NULL) continue;
+            if(row_desc->kind == SM_SWITCH) {
+                ui_app_refresh_switch(row);
+                continue;
+            }
+            if(row_desc->item == NULL || row_desc->kind == SM_LABEL) continue;
 
-            const char * text = LanguageManager_TranslateUi(row_desc->item);
-            if(text == row_desc->item) continue; /* 语言包里没有该词条，保持原文 */
+            /*
+             * 子菜单文字同样是界面代码里的原文：源语言（英文）下原样显示，
+             * 其它语言按语言包翻译。
+             */
+            const char * text = LanguageManager_TranslateLiteral(row_desc->item);
             lv_obj_t * lbl = row_item_label(row, row_desc->kind);
-            if(lbl != NULL) lv_label_set_text(lbl, text);
+            ui_app_apply_label_text(lbl, text);
         }
     }
 }

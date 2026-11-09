@@ -1,0 +1,101 @@
+import argparse
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[3]
+TEST_DIR = Path(__file__).resolve().parent
+METADATA = {"language", "langType"}
+
+
+def entries(path, allow_duplicates=False):
+    result = {}
+    duplicates = []
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith(("#", ";", "/")):
+            continue
+        assert "=" in line, f"{path}:{number}: missing separator"
+        key, value = (part.strip() for part in line.split("=", 1))
+        assert key and value, f"{path}:{number}: empty key/value"
+        if key in result:
+            duplicates.append(key)
+            assert allow_duplicates, f"{path}:{number}: duplicate {key}"
+        result[key] = value
+    assert METADATA <= result.keys(), f"{path}: missing metadata"
+    print(f"{path.parent.parent.name} {path.name}: {len(result)} unique keys, {len(result) - 2} body keys, "
+          f"duplicates last-wins={duplicates}", flush=True)
+    return result
+
+
+def literal(value):
+    return '"' + "".join(f"\\{byte:03o}" for byte in value.encode("utf-8")) + '"'
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cc", default=os.environ.get("CC", "gcc"))
+    args = parser.parse_args()
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location("product_fonts", ROOT / "tools/tests/product_fonts/run.py")
+    font_tools = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(font_tools)
+    previous = {}
+    for product in ("bs7535", "zk1756"):
+        base = ROOT / "ui/product" / product
+        english = entries(base / "lang/1english.txt", allow_duplicates=True)
+        canonical = [key for key in english if key not in METADATA]
+        coverage = set.intersection(*(font_tools.codepoints(path) for path in (base / "fonts").glob("Webnar-*.ttf")))
+        coverage |= font_tools.codepoints(base / "fonts/MiSans-Regular.ttf")
+        packs = {}
+        for path in sorted((base / "lang").glob("*.txt")):
+            values = entries(path, allow_duplicates=True)
+            unknown = sorted(key for key in values if key not in english)
+            assert not unknown, f"{path}: keys absent from the English manifest {unknown[:5]}"
+            fallback = sorted(key for key in canonical if key not in values)
+            print(f"{product} {path.name}: {len(values) - len(METADATA)} body keys, "
+                  f"{len(fallback)} fall back to English", flush=True)
+            if path.name.startswith("1"):
+                assert not fallback, f"{path}: source pack must be complete"
+            if path.name in previous:
+                assert path.read_bytes() == previous[path.name], f"{path}: product copies differ"
+            previous[path.name] = path.read_bytes()
+            packs[path.name] = values
+            if path.name.startswith("1"):
+                continue
+            unchanged = sorted(key for key in values.keys() - METADATA if values[key] == english[key])
+            print(f"{product} {path.name}: English-identical body values {unchanged}", flush=True)
+            needed = {ord(letter) for value in values.values() for letter in value if not letter.isspace()}
+            missing = needed - coverage
+            assert not missing, f"{path}: unsupported glyphs " + " ".join(f"U+{point:04X}" for point in sorted(missing))
+            print(f"{product} {path.name}: {len(needed)} codepoints, all covered by Webnar+MiSans", flush=True)
+        generated = ""
+        for index, (filename, values) in enumerate(packs.items()):
+            generated += f"static const expected_entry_t entries_{index}[] = {{\n"
+            for key, value in values.items():
+                if key not in METADATA:
+                    generated += "{" + literal(key) + ", " + literal(value) + "},\n"
+            generated += "};\n"
+            longest = max(len(value.encode("utf-8")) for key, value in values.items() if key not in METADATA)
+            print(f"{product} {filename}: longest expected body value {longest} UTF-8 bytes", flush=True)
+        generated += "static const expected_pack_t packs[] = {\n"
+        for index, (filename, values) in enumerate(packs.items()):
+            generated += "{" + ", ".join((literal(filename), literal(values["language"]),
+                literal(values["langType"]), f"entries_{index}", str(len(values) - len(METADATA)))) + "},\n"
+        generated += "};\n"
+        with tempfile.TemporaryDirectory(prefix=f"{product}_packs_") as directory:
+            scratch = Path(directory)
+            (scratch / "pack_expectations.h").write_text(generated, encoding="utf-8")
+            executable = scratch / "language_packs.exe"
+            subprocess.run([args.cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", str(scratch),
+                "-I", str(ROOT / "tools/tests/language_manager/stubs"), "-I", str(ROOT),
+                str(TEST_DIR / "test.c"), str(ROOT / "ui/core/language_manager.c"), "-o", str(executable)], check=True)
+            subprocess.run([str(executable), str(base / "lang")], check=True)
+
+
+if __name__ == "__main__":
+    main()

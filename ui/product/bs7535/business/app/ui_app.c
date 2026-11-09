@@ -10,6 +10,7 @@
 #include "ui.h"
 #include "ui/core/app_state.h"
 #include "ui/core/language_manager.h"
+#include <string.h>
 
 #include "business/reticle/reticle_distance_mgr.h"
 #include "business/menu/navigation/event_registry.h"
@@ -29,26 +30,50 @@ lv_obj_t * ui_initial_actions;
 popup_stack_t g_popup_stack;
 popup_desc_t g_popup_poweroff;
 popup_desc_t g_popup_self;
+static char * s_info_values[4];
+static bool s_info_wifi;
+
+static void ui_app_refresh_info(void)
+{
+    if(ui_dialog_info_label == NULL) return;
+    if(s_info_wifi) {
+        lv_label_set_text_fmt(ui_dialog_info_label, "%s : %s\n%s : %s\n%s : %s\n%s : %s",
+                              LanguageManager_TranslateUi("Device name"), s_info_values[0],
+                              LanguageManager_TranslateUi("Password"), s_info_values[1],
+                              LanguageManager_TranslateUi("Video URL"), s_info_values[2],
+                              LanguageManager_TranslateUi("Version"), s_info_values[3] ? s_info_values[3] : "");
+    } else if(s_info_values[3] != NULL) {
+        lv_label_set_text(ui_dialog_info_label, s_info_values[3]);
+    }
+    lv_obj_set_style_base_dir(ui_dialog_info_label, LV_BASE_DIR_LTR, LV_PART_MAIN);
+    lv_label_set_long_mode(ui_dialog_info_label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_height(ui_dialog_info_label, LV_SIZE_CONTENT);
+}
 
 void ui_show_wifi_info_dialog(const char * ssid, const char * password, const char * video_url)
 {
     if(ui_dialog_info_label == NULL) return;
-
-    char version[512] = {0};
-    lv_snprintf(version, sizeof(version), "%s", lv_label_get_text(ui_dialog_info_label));
-    lv_label_set_text_fmt(ui_dialog_info_label,
-                          "   Device name :  %s\n"
-                          "   Password :         %s\n"
-                          "   Video URL :        %s\n"
-                          "   Version :              %s",
-                          ssid, password, video_url, version);
+    const char * values[] = { ssid, password, video_url };
+    for(size_t index = 0; index < 3; index++) {
+        char * copy = lv_strdup(values[index] ? values[index] : "");
+        if(copy == NULL) return;
+        lv_free(s_info_values[index]);
+        s_info_values[index] = copy;
+    }
+    s_info_wifi = true;
+    ui_app_refresh_info();
     menu_show_info_dialog();
 }
 
 void ui_show_app_version(const char * version)
 {
     if(ui_dialog_info_label == NULL || version == NULL) return;
-    lv_label_set_text(ui_dialog_info_label, version);
+    char * copy = lv_strdup(version);
+    if(copy == NULL) return;
+    lv_free(s_info_values[3]);
+    s_info_values[3] = copy;
+    s_info_wifi = false;
+    ui_app_refresh_info();
 }
 
 void ui_app_link_popups(void)
@@ -84,39 +109,134 @@ static void ui_app_apply_initial_state(void)
  * 多语言
  *------------------------------------------------------------------------*/
 
+/* 业务层统一入口：写文字（调用方已按语义选好 TranslateUi / TranslateLiteral）。 */
+void ui_app_apply_label_text(lv_obj_t * label, const char * text)
+{
+    if(label == NULL || text == NULL) return;
+    lv_label_set_text(label, text);
+}
+
 /*
- * 语言切换后的界面重译（LVGL 不会自动热更新标签文字，必须显式重跑一遍）：
- *   1) 六个页面标题：业务处理函数写的是英文原文，这里按语言表重译；
- *   2) 顶层列表与子菜单的行文字。
- * 语言包里缺词条时保持原文，因此不会出现空白或原始 key。
+ * 对话框文字：界面代码写死的原文（含手工换行）。源语言（英文）下必须原样显示，
+ * 其它语言才按语言包翻译，因此用 TranslateLiteral 而不是 TranslateUi。
  */
+static struct {
+    lv_obj_t * label;
+    const char * source;
+} s_dialog_text[32];
+static size_t s_dialog_text_count;
+
+void ui_app_set_text(lv_obj_t * label, const char * source)
+{
+    size_t index;
+
+    if(label == NULL || source == NULL) return;
+    for(index = 0; index < s_dialog_text_count; index++) {
+        if(s_dialog_text[index].label == label) break;
+    }
+    if(index == s_dialog_text_count) {
+        if(index == sizeof(s_dialog_text) / sizeof(s_dialog_text[0])) return;
+        s_dialog_text_count++;
+        s_dialog_text[index].label = label;
+    }
+    s_dialog_text[index].source = source;
+    ui_app_apply_label_text(label, LanguageManager_TranslateLiteral(source));
+}
+
+static void ui_app_relocalize_dialogs(void)
+{
+    for(size_t index = 0; index < s_dialog_text_count; index++) {
+        ui_app_apply_label_text(s_dialog_text[index].label,
+                                LanguageManager_TranslateLiteral(s_dialog_text[index].source));
+    }
+}
+
+/* 开关文字是生成代码写死的 OFF/ON：源语言下原样显示，其它语言按语言包翻译。 */
+void ui_app_refresh_switch(lv_obj_t * row)
+{
+    lv_obj_t * control = ui_comp_get_child(row, UI_COMP_ROWSWITCH_CONTPILL_SWITCH);
+    lv_obj_t * label = ui_comp_get_child(row, UI_COMP_ROWSWITCH_CONTPILL_SWITCHLABEL);
+    if(control == NULL || label == NULL) return;
+    bool checked = lv_obj_has_state(control, LV_STATE_CHECKED);
+    lv_label_set_text(label, LanguageManager_TranslateLiteral(checked ? "ON" : "OFF"));
+}
+
+static void ui_app_switch_changed(lv_event_t * event)
+{
+    ui_app_refresh_switch(lv_event_get_user_data(event));
+}
+
+void ui_app_bind_switch(lv_obj_t * row)
+{
+    lv_obj_t * control = ui_comp_get_child(row, UI_COMP_ROWSWITCH_CONTPILL_SWITCH);
+    if(control == NULL) return;
+    lv_obj_add_event_cb(control, ui_app_switch_changed, LV_EVENT_VALUE_CHANGED, row);
+    ui_app_refresh_switch(row);
+}
+
+static void ui_app_bind_dialogs(void)
+{
+    lv_obj_t * dialogs[] = { ui_dialog_save_reticle, ui_dialog_save_changes, ui_dialog_power_off,
+                            ui_dialog_compass_calib, ui_dialog_pixel_clear, ui_dialog_format_sd };
+    const char * messages[] = {
+        "Save all the modifications related \nto the dividing lines ?",
+        "It has been detected that there \nare modification prompts to ask\nthe user whether to save ?",
+        "Is the device powered off?",
+        "Rotate 360° around the three \naxes(X, Y, Z) for three times each.",
+        "When performing Hot Pixel Repair, \nplease close objective lens cap",
+        "Confirm formatting the SD card?"
+    };
+    for(size_t index = 0; index < sizeof(dialogs) / sizeof(dialogs[0]); index++) {
+        ui_app_set_text(ui_comp_get_child(dialogs[index], UI_COMP_DIALOGEG_DIALOGTEXT_LABEL), messages[index]);
+        ui_app_set_text(ui_comp_get_child(dialogs[index], UI_COMP_DIALOGEG_DIALOGOK_LABEL),
+                        index == 3 ? "Start" : "OK");
+        ui_app_set_text(ui_comp_get_child(dialogs[index], UI_COMP_DIALOGEG_DIALOGCANCEL_LABEL), "Cancel");
+    }
+    ui_app_set_text(ui_dialog_factory_reset_label, "Are you sure you want to restore\nfactory settings ?");
+    ui_app_set_text(ui_comp_get_child(ui_dialog_factory_reset_ok, UI_COMP_ROWITEM_LABEL), "OK");
+    ui_app_set_text(ui_comp_get_child(ui_dialog_factory_reset_cancel, UI_COMP_ROWITEM_LABEL), "Cancel");
+    ui_app_set_text(ui_comp_get_child(ui_dialog_info_ok, UI_COMP_ROWITEM_LABEL), "Confirm");
+    ui_app_set_text(ui_comp_get_child(ui_date_editor_confirm, UI_COMP_ROWITEM_LABEL), "Confirm");
+    ui_app_set_text(ui_comp_get_child(ui_time_editor_confirm, UI_COMP_ROWITEM_LABEL), "Confirm");
+    ui_app_set_text(ui_self_check_confirm_label, "Confirm");
+}
+
+static struct {
+    lv_obj_t ** label;
+    char source[64];
+} s_titles[] = {
+    { &ui_menu_page1_title, "" },
+    { &ui_menu_page2_title, "" },
+    { &ui_menu_settings_title, "" },
+    { &ui_menu_reticle_title, "" },
+    { &ui_menu_distance_title, "" },
+    { &ui_menu_calibration_title, "" },
+};
+
+/*
+ * 页面标题：业务处理函数写的是英文原文，标题沿用语言包词条（如 Date → Date and Time、
+ * Setting → Settings），再按当前语言排版。语言包缺失词条时 TranslateUi 原样返回。
+ */
+void ui_app_set_title(lv_obj_t * title, const char * source)
+{
+    if(title == NULL || source == NULL || source[0] == '\0') return;
+    for(size_t index = 0; index < sizeof(s_titles) / sizeof(s_titles[0]); index++) {
+        if(*s_titles[index].label == title) {
+            lv_snprintf(s_titles[index].source, sizeof(s_titles[index].source), "%s", source);
+            ui_app_apply_label_text(title, LanguageManager_TranslateUi(s_titles[index].source));
+            return;
+        }
+    }
+}
+
 static void ui_relocalize_ui(void)
 {
-    lv_obj_t * titles[] = {
-        ui_menu_page1_title,
-        ui_menu_page2_title,
-        ui_menu_settings_title,
-        ui_menu_reticle_title,
-        ui_menu_distance_title,
-        ui_menu_calibration_title,
-    };
-    size_t i;
-
-    for(i = 0; i < sizeof(titles) / sizeof(titles[0]); i++) {
-        const char * cur;
-        const char * text;
-
-        if(titles[i] == NULL) {
-            continue;
-        }
-        cur = lv_label_get_text(titles[i]);
-        if(cur == NULL || cur[0] == '\0') {
-            continue;
-        }
-        text = LanguageManager_TranslateUi(cur);
-        if(text != cur) {
-            lv_label_set_text(titles[i], text);
-        }
+    ui_app_relocalize_dialogs();
+    ui_app_refresh_info();
+    for(size_t index = 0; index < sizeof(s_titles) / sizeof(s_titles[0]); index++) {
+        lv_obj_t * title = *s_titles[index].label;
+        if(title == NULL || s_titles[index].source[0] == '\0') continue;
+        ui_app_apply_label_text(title, LanguageManager_TranslateUi(s_titles[index].source));
     }
 
     menu_top_relocalize();
@@ -144,6 +264,11 @@ void ui_init(void)
      * normal startup, so it must exist regardless of the boot argument. */
     ui_self_check_page_screen_init();
     ui_main_page_screen_init();
+    ui_app_bind_dialogs();
+    for(size_t index = 0; index < sizeof(s_titles) / sizeof(s_titles[0]); index++) {
+        lv_obj_t * title = *s_titles[index].label;
+        if(title != NULL) ui_app_set_title(title, lv_label_get_text(title));
+    }
 
     /* 多语言：扫描语言包目录（-L/--langpath 优先），载入 -l 指定的语言。
      * 语言包缺失或无效时保持英文原文，不影响启动。 */
@@ -166,6 +291,7 @@ void ui_init(void)
     menu_sub_build_all();
     /* 语言切换后的重译回调（设置菜单切换语言时由 LanguageManager 触发）。 */
     LanguageManager_SetRelocalize(ui_relocalize_ui);
+    LanguageManager_Relocalize();
     /* 弹窗焦点组/描述符（原先写在生成屏幕创建函数里）。 */
     ui_app_link_popups();
     /* 依赖业务数据的控件初值（原先写在生成代码里）。 */
@@ -202,6 +328,12 @@ void ui_destroy(void)
 {
     timer_deinit();
     LanguageManager_Deinit();
+    s_dialog_text_count = 0;
+    for(size_t index = 0; index < sizeof(s_info_values) / sizeof(s_info_values[0]); index++) {
+        lv_free(s_info_values[index]);
+        s_info_values[index] = NULL;
+    }
+    s_info_wifi = false;
     popup_stack_deinit(&g_popup_stack);
 
     /* Groups own no widgets, but widgets keep group links. Delete the groups

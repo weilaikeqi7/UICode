@@ -1,0 +1,167 @@
+language = Langue
+langType = Français
+
+yes = Oui
+no = Non
+confirm = Confirmer
+cancel = Annuler
+exit = Retour
+information = Informations
+warning = Avertissement
+
+audio = Audio
+video = Vidéo
+daytime = Jour
+night = Nuit
+camera = Caméra
+visible = Lumière visible
+infrared = Infrarouge
+all = Tout
+on = Activé
+off = Désactivé
+start = Démarrer
+stop = Arrêter
+duration = Durée
+normal = Normal
+abnormal = Anormal
+
+adjust = Réglage
+extend = Étendre
+save = Enregistrer
+mode = Mode
+status = État
+type = Type
+color = Couleur
+threshold = Seuil
+strength = Intensité
+
+frequency = Fréquence
+always = En continu
+once = Mesure unique
+satellite = Satellite
+distance = Distance
+altitude = Altitude
+
+setup = Paramètres
+reticlePara = Réticule
+display = Affichage
+playBack = Lecture
+imageMode = Mode d'image
+imagePara = Paramètres d'image
+infraredPolarity = Polarité
+pseudoColor = Fausses couleurs
+gnss = Positionnement par satellite
+compass = Boussole électronique
+rangefinder = Télémètre
+
+storageCard = Carte SD
+restoreFactorySetting = Rétablir les paramètres d'usine
+formatDisk = Formater
+dateTime = Date et heure
+version = Version
+wifi = Wi-Fi
+wifiHotspotName = Nom du point d'accès
+password = Mot de passe
+
+year = An
+month = Mois
+day = Jour
+hour = h
+minute = min
+second = s
+
+weaponMark = Modèle d'arme
+shootPos = Position de tir
+reticleStyle = Style du réticule
+reticleColor = Couleur du réticule
+reticleRotate = Rotation du réticule
+reticleCoordAdjust = Réglage des coordonnées
+
+weaponMarkAbbr = Arme
+shootPosAbbr = Pos.
+reticleStyleAbbr = Style
+reticleColorAbbr = Coul.
+
+firstObjectDistatce = Distance de la première cible
+lastObjectDistance = Distance de la dernière cible
+objectDistance = Distance de la cible
+objectInfo = Informations sur la cible
+
+weaponMark1 = 5.8
+weaponMark2 = 12.7
+
+shootPos1 = 100M
+shootPos2 = 200M
+shootPos3 = 300M
+
+reticleStyle1 = Croix cerclée
+reticleStyle2 = Croix courte à point
+
+reticleColor1 = Blanc
+reticleColor2 = Vert
+reticleColor3 = Jaune
+
+first = Premier
+last = Dernier
+
+page = Page
+pageUp = Précédent
+pageDown = Suivant
+search = Rechercher
+delete = Supprimer
+play = Lire
+
+pip = Image dans l'image
+objDetect = Reconnaissance de cible
+fusion = Fusion
+
+zoom = Grossissement
+augment = Amélioration
+luma = Luminosité
+contrast = Contraste
+dehaze = Réduction du brouillard
+
+pseudoColor1 = Blanc chaud
+pseudoColor2 = Noir chaud
+pseudoColor3 = Rouge fer
+pseudoColor4 = Jaune désert
+pseudoColor5 = Vert chaud
+pseudoColor6 = Rouge chaud
+pseudoColor7 = Ciel
+pseudoColor8 = Contours
+
+remove = Effacer
+restore = Restaurer
+calibration = Étalonnage
+
+badPixelRemoval = Suppression des pixels défectueux
+hotPixelRepair = Correction des pixels chauds
+
+magneticDeclination = Compensation de déclinaison magnétique
+
+tipSelfTesting = Autotest en cours
+warningSaveOrNot = Enregistrer le résultat ?
+tipSaveSuccess = Enregistrement réussi !!!
+
+confirmShutDown = Éteindre l'appareil ?
+warningShuttingDown = Arrêt en cours, n'effectuez aucune opération !!!
+
+confirmRestoreFactory = Rétablir les paramètres d'usine ?
+warningRestoringFactory = Restauration en cours, n'effectuez aucune opération !!!
+tipRestoreFactorySuccess = Paramètres d'usine rétablis !!!
+tipRestoreFactoryFail = Échec de la restauration des paramètres d'usine !!!
+
+confirmFormat = Formater la carte SD ?
+warningFormatting = Formatage en cours, n'effectuez aucune opération !!!
+tipFormatSuccess = Carte SD formatée !!!
+tipFormatFailure = Échec du formatage de la carte SD !!!
+
+tipTurnOnRangefinder = Activez d'abord le télémètre !!!
+
+confirmCalibrationCompass = Étalonner la boussole électronique ?
+tipSampledCount = Nombre de points échantillonnés :
+tipCalibrationComplete = Étalonnage terminé, score :
+tipCalibrationOperate1 = Faites d'abord pivoter l'appareil de 360 degrés à l'horizontale ;
+tipCalibrationOperate2 = Puis pivotez-le de 360 degrés avec une inclinaison de 45° vers le haut ;
+tipCalibrationOperate3 = Enfin, pivotez-le de 360 degrés avec une inclinaison de 45° vers le bas ;
+tipCalibrationOperate4 = Effectuez trois tours de 360° autour de chacun des axes (X, Y, Z).

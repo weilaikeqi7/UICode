@@ -11,16 +11,16 @@ void ev_level3(lv_event_t * e)
 
     if(event_code == LV_EVENT_FOCUSED) {
         if(obj == ui_distance_row_calibration) {
-            lv_label_set_text(ui_menu_distance_title, "Zeroing profile");
+            ui_app_set_title(ui_menu_distance_title, "Zeroing profile");
         }
         if(obj == ui_distance_row_set_primary) {
-            lv_label_set_text(ui_menu_distance_title, "Set Primacy Distance");
+            ui_app_set_title(ui_menu_distance_title, "Set Primacy Distance");
         }
         if(obj == ui_distance_row_modify) {
-            lv_label_set_text(ui_menu_distance_title, "Modify Distance");
+            ui_app_set_title(ui_menu_distance_title, "Modify Distance");
         }
         if(obj == ui_distance_row_delete) {
-            lv_label_set_text(ui_menu_distance_title, "Delete Distance");
+            ui_app_set_title(ui_menu_distance_title, "Delete Distance");
         }
     }
 
@@ -130,19 +130,19 @@ void ev_level4(lv_event_t * e)
 
     if(event_code == LV_EVENT_FOCUSED) {
         if(obj == ui_calibration_row_zero_x) {
-            lv_label_set_text(ui_menu_calibration_title, "Zero Modify(X)");
+            ui_app_set_title(ui_menu_calibration_title, "Zero Modify(X)");
         }
         if(obj == ui_calibration_row_zero_y) {
-            lv_label_set_text(ui_menu_calibration_title, "Zero Modify(Y)");
+            ui_app_set_title(ui_menu_calibration_title, "Zero Modify(Y)");
         }
         if(obj == ui_calibration_row_zero_clear) {
-            lv_label_set_text(ui_menu_calibration_title, "Zero Clear/Reset");
+            ui_app_set_title(ui_menu_calibration_title, "Zero Clear/Reset");
         }
         if(obj == ui_calibration_row_digital_zoom) {
-            lv_label_set_text(ui_menu_calibration_title, "Digtal Zoom");
+            ui_app_set_title(ui_menu_calibration_title, "Digtal Zoom");
         }
         if(obj == ui_calibration_row_freeze) {
-            lv_label_set_text(ui_menu_calibration_title, "Freeze");
+            ui_app_set_title(ui_menu_calibration_title, "Freeze");
         }
     }
 
@@ -201,9 +201,9 @@ void ev_level4(lv_event_t * e)
         if(obj == ui_calibration_row_zero_clear) {
             ensure_zero_dialog();
             // 文案可改为中文
-            lv_label_set_text(dialog_text_label(s_dlg_zero), "Clear or Reset zero?");
-            lv_label_set_text(dialog_ok_label(s_dlg_zero), "Clear");
-            lv_label_set_text(dialog_cancel_label(s_dlg_zero), "Reset");
+            ui_app_set_text(dialog_text_label(s_dlg_zero), "Clear or Reset zero?");
+            ui_app_set_text(dialog_ok_label(s_dlg_zero), "Clear");
+            ui_app_set_text(dialog_cancel_label(s_dlg_zero), "Reset");
             dialog_open(s_dlg_zero, DLG_ZERO_ACTION, ui_calibration_row_zero_clear);
             return;
         }

@@ -126,9 +126,9 @@ void ensure_zero_dialog(void)
     lv_obj_t * text_label = dialog_text_label(s_dlg_zero);
     lv_obj_t * ok_label = dialog_ok_label(s_dlg_zero);
     lv_obj_t * cancel_label = dialog_cancel_label(s_dlg_zero);
-    if(text_label != NULL) lv_label_set_text(text_label, "Zero Action?");
-    if(ok_label != NULL) lv_label_set_text(ok_label, "Clear");
-    if(cancel_label != NULL) lv_label_set_text(cancel_label, "Reset");
+    ui_app_set_text(text_label, "Zero Clear/Reset");
+    ui_app_set_text(ok_label, "Clear");
+    ui_app_set_text(cancel_label, "Reset");
 }
 
 void show_level2(void)

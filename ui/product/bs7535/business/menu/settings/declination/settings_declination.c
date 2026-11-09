@@ -469,9 +469,9 @@ void ui_event_compass_start(lv_event_t * e)
                 UiRequestStopCompassCalibration compass_calibration;
                 compass_calibration.saveFlag = 0;
                 UiIpcSendStopCompassCalibrationRequest(global_parameters.send_msg_queue_id, &compass_calibration);
-                lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
+                ui_app_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
                                   "Confirm saving the result?");
-                lv_label_set_text(ui_comp_get_child(obj, UI_COMP_ROWITEM_LABEL), "Ok");
+                ui_app_set_text(ui_comp_get_child(obj, UI_COMP_ROWITEM_LABEL), "Ok");
                 state2 = 1;
             } else if(state1 == 0 && state2 == 0) {
                 state1 = 1;
@@ -479,15 +479,15 @@ void ui_event_compass_start(lv_event_t * e)
                 compass_calibration.method = 0;
                 compass_calibration.number = -1;
                 UiIpcSendStartCompassCalibrationRequest(global_parameters.send_msg_queue_id, &compass_calibration);
-                lv_label_set_text(ui_comp_get_child(obj, UI_COMP_ROWITEM_LABEL), "Stop");
+                ui_app_set_text(ui_comp_get_child(obj, UI_COMP_ROWITEM_LABEL), "Stop");
             } else if(state1 == 0 && state2 == 1) {
                 state2 = 0;
                 UiRequestStopCompassCalibration compass_calibration;
                 compass_calibration.saveFlag = 1;
                 UiIpcSendStopCompassCalibrationRequest(global_parameters.send_msg_queue_id, &compass_calibration);
-                lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGOK_LABEL),
+                ui_app_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGOK_LABEL),
                                   "Start");
-                lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
+                ui_app_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
                                   "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
                 menu_hide_compass_calib_dialog();
             }
@@ -526,9 +526,9 @@ void ui_event_compass_cancel(lv_event_t * e)
                 compass_calibration.saveFlag = 0;
                 UiIpcSendStopCompassCalibrationRequest(global_parameters.send_msg_queue_id, &compass_calibration);
             }
-            lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGOK_LABEL),
+            ui_app_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGOK_LABEL),
                               "Start");
-            lv_label_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
+            ui_app_set_text(ui_comp_get_child(ui_dialog_compass_calib, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
                               "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
             menu_hide_compass_calib_dialog();
             state1 = 0;

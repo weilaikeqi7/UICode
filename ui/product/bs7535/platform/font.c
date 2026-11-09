@@ -23,7 +23,7 @@ lv_font_t * ui_font_WebnarSemiBold24;
 
 static int g_fonts_initialized;
 
-static lv_font_t * create_font(const char * path, const char * file_name, uint16_t size)
+static lv_font_t * load_font(const char * path, const char * file_name, uint16_t size)
 {
     char font_path[1024];
 
@@ -46,6 +46,18 @@ static lv_font_t * create_font(const char * path, const char * file_name, uint16
         LV_LOG_WARN("[FONT][DROP] failed to load: %s", font_path);
     }
     return font;
+}
+
+static lv_font_t * create_font(const char * path, const char * file_name, uint16_t size)
+{
+    lv_font_t * primary = load_font(path, file_name, size);
+    lv_font_t * fallback = load_font(path, "MiSans-Regular.ttf", size);
+    if(primary != NULL) {
+        primary->fallback = fallback;
+        return primary;
+    }
+    if(fallback != NULL) return fallback;
+    return (lv_font_t *)LV_FONT_DEFAULT;
 }
 
 void ui_font_init(void)
@@ -76,10 +88,14 @@ void ui_font_deinit(void)
 {
 #define DELETE_FONT(font) \
     do { \
-        if((font) != NULL) { \
-            lv_freetype_font_delete(font); \
-            (font) = NULL; \
+        lv_font_t * current = (font); \
+        while(current != NULL && current != LV_FONT_DEFAULT) { \
+            lv_font_t * fallback = (lv_font_t *)current->fallback; \
+            current->fallback = NULL; \
+            lv_freetype_font_delete(current); \
+            current = fallback; \
         } \
+        (font) = NULL; \
     } while(0)
 
     DELETE_FONT(ui_font_WebnarItalic24);

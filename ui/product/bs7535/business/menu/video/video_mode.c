@@ -15,7 +15,7 @@ void ui_event_lrf_return(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page2_title, "Return");
+        ui_app_set_title(ui_menu_page2_title, "Return");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }

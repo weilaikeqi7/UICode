@@ -14,7 +14,7 @@ void ui_event_top_row_lrf(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "LRF");
+        ui_app_set_title(ui_menu_page1_title, "LRF");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -45,7 +45,7 @@ void ui_event_top_row_reticle(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Reticle");
+        ui_app_set_title(ui_menu_page1_title, "Reticle");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -77,7 +77,7 @@ void ui_event_top_row_ballistic(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Ballistic");
+        ui_app_set_title(ui_menu_page1_title, "Ballistic");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -123,7 +123,7 @@ void ui_event_top_row_standby(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Standby Timer");
+        ui_app_set_title(ui_menu_page1_title, "Standby Timer");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }

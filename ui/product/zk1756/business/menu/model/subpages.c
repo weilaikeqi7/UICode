@@ -31,7 +31,7 @@ static const sm_row_t kRfRows[] = {
 
 /* ============================ 图像模式 (ui_submenu_image_mode) ============================ */
 static const sm_row_t kModeRows[] = {
-    { .kind = SM_ITEM, .handler = ui_event_image_mode_white_hot, .pglobal = &ui_image_mode_row_white_hot },
+    { .kind = SM_ITEM, .item = "White Hot", .handler = ui_event_image_mode_white_hot, .pglobal = &ui_image_mode_row_white_hot },
     { .kind = SM_ITEM, .item = "Black Hot",     .handler = ui_event_image_mode_black_hot, .pglobal = &ui_image_mode_row_black_hot },
     { .kind = SM_ITEM, .item = "Iron Red",      .handler = ui_event_image_mode_iron_red, .pglobal = &ui_image_mode_row_iron_red },
     { .kind = SM_ITEM, .item = "Desert Yellow", .handler = ui_event_image_mode_desert_yellow, .pglobal = &ui_image_mode_row_desert_yellow },

@@ -17,7 +17,7 @@ void ui_event_top_row_wifi(lv_event_t * e)
     UiRequestAdjustWifiSwitch wifi_switch;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Wi-Fi");
+        ui_app_set_title(ui_menu_page1_title, "Wi-Fi");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -52,7 +52,7 @@ void ui_event_top_row_bluetooth(lv_event_t * e)
     UiRequestAdjustBluetoothSwitch bluetooth_switch;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Bluetooth");
+        ui_app_set_title(ui_menu_page1_title, "Bluetooth");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -86,7 +86,7 @@ void ui_event_top_row_tilt(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Tilt");
+        ui_app_set_title(ui_menu_page1_title, "Tilt");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -134,7 +134,7 @@ void ui_event_top_row_compass(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Compass");
+        ui_app_set_title(ui_menu_page1_title, "Compass");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }

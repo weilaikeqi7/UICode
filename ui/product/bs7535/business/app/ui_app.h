@@ -28,6 +28,12 @@ extern popup_desc_t g_popup_self;
 /* 整体 UI 生命周期。等价于原 ui/generated/core/ui.c 里的同名函数。 */
 void ui_init(void);
 void ui_destroy(void);
+void ui_app_set_title(lv_obj_t * title, const char * source);
+/* 写文字（排版沿用生成代码给出的值，调用方已按语义选好 TranslateUi / TranslateLiteral）。 */
+void ui_app_apply_label_text(lv_obj_t * label, const char * text);
+void ui_app_set_text(lv_obj_t * label, const char * source);
+void ui_app_refresh_switch(lv_obj_t * row);
+void ui_app_bind_switch(lv_obj_t * row);
 
 /*
  * 把已创建的 poweroff/self 弹窗挂上焦点组并写入描述符。

@@ -15,7 +15,7 @@ void ui_event_top_row_compass_calib(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Compass Calibration");
+        ui_app_set_title(ui_menu_page1_title, "Compass Calibration");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -46,7 +46,7 @@ void ui_event_top_row_bad_pixel(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Dead Pixel Repair");
+        ui_app_set_title(ui_menu_page1_title, "Dead Pixel Repair");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -78,7 +78,7 @@ void ui_event_top_row_status_bar(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Status Bar");
+        ui_app_set_title(ui_menu_page1_title, "Status Bar");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -118,7 +118,7 @@ void ui_event_top_row_playback(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Playback");
+        ui_app_set_title(ui_menu_page1_title, "Playback");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -144,7 +144,7 @@ void ui_event_top_row_settings(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Setting");
+        ui_app_set_title(ui_menu_page1_title, "Setting");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }

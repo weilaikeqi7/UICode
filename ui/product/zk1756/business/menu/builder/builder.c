@@ -32,6 +32,7 @@ typedef struct {
     lv_obj_t * row;
     const menu_row_desc_t * row_desc;
     uint8_t window;
+    char item_source[32];
 } menu_row_rec_t;
 
 static menu_row_rec_t s_rows[MENU_TOP_MAX_ROWS];
@@ -94,6 +95,7 @@ static lv_obj_t * build_row(lv_obj_t * parent, const menu_row_desc_t * row_desc)
     case MENU_ROW_SWITCH:
     case MENU_ROW_ENTER_SWITCH: {
         row = ui_rowswitch_create(parent);
+        ui_app_bind_switch(row);
         lv_obj_t * icon = ui_comp_get_child(row, UI_COMP_ROWSWITCH_IMGICON);
         lv_image_set_src(icon, row_desc->icon);
         /* 蓝牙图标设置 60% 不透明度 */
@@ -193,6 +195,8 @@ void menu_top_build(void)
         s_rows[i].row = row;
         s_rows[i].row_desc = row_desc;
         s_rows[i].window = window_idx;
+        lv_snprintf(s_rows[i].item_source, sizeof(s_rows[i].item_source), "%s",
+                    row_desc->item != NULL ? row_desc->item : "");
 
         /* 回填到既有 ui_row* 全局变量（业务代码仍在引用）。 */
         menu_bind_row_global(row_desc->id, row);
@@ -266,7 +270,11 @@ void menu_row_set_item(uint8_t id, const char * item)
     menu_row_rec_t * rec = find_rec(id);
     if(!rec || item == NULL || rec->row_desc == NULL) return;
     lv_obj_t * lbl = row_item_label(rec->row, rec->row_desc->kind);
-    if(lbl) lv_label_set_text(lbl, item);
+    if(rec->row_desc->item != NULL) {
+        lv_snprintf(rec->item_source, sizeof(rec->item_source), "%s", item);
+        item = LanguageManager_TranslateUi(rec->item_source);
+    }
+    ui_app_apply_label_text(lbl, item);
 }
 
 void menu_row_set_checked(uint8_t id, bool checked)
@@ -275,6 +283,7 @@ void menu_row_set_checked(uint8_t id, bool checked)
     if(!rec || rec->row_desc == NULL) return;
     lv_obj_t * switch_obj = row_switch(rec->row, rec->row_desc->kind);
     if(switch_obj) lv_obj_set_state(switch_obj, LV_STATE_CHECKED, checked);
+    if(switch_obj) ui_app_refresh_switch(rec->row);
 }
 
 bool menu_row_get_checked(uint8_t id)
@@ -300,11 +309,13 @@ void menu_top_relocalize(void)
 {
     for(uint16_t i = 0; i < s_row_count; i++) {
         const menu_row_desc_t * desc = s_rows[i].row_desc;
+        if(desc != NULL && (desc->kind == MENU_ROW_SWITCH || desc->kind == MENU_ROW_ENTER_SWITCH)) {
+            ui_app_refresh_switch(s_rows[i].row);
+            continue;
+        }
         if(desc == NULL || desc->item == NULL) continue;
 
-        const char * text = LanguageManager_TranslateUi(desc->item);
-        if(text == desc->item) continue; /* 语言包里没有该词条，保持原文 */
-        lv_obj_t * lbl = row_item_label(s_rows[i].row, desc->kind);
-        if(lbl != NULL) lv_label_set_text(lbl, text);
+        const char * text = LanguageManager_TranslateUi(s_rows[i].item_source);
+        ui_app_apply_label_text(row_item_label(s_rows[i].row, desc->kind), text);
     }
 }

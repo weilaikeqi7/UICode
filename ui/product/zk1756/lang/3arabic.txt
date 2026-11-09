@@ -1,3 +1,0 @@
-
-language = اللغة
-langType = العربية

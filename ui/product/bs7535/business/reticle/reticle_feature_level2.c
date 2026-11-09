@@ -15,7 +15,7 @@ void ev_distance_item(lv_event_t * e)
 
     if(code == LV_EVENT_FOCUSED) {
         reticle_distance_mgr_set_selected((uint8_t)idx);
-        lv_label_set_text(ui_menu_reticle_title, "Distance");
+        ui_app_set_title(ui_menu_reticle_title, "Distance");
         return;
     }
 
@@ -200,7 +200,7 @@ void ev_visible(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_reticle_title, "Display switch");
+        ui_app_set_title(ui_menu_reticle_title, "Display switch");
     }
 
     if(event_code != LV_EVENT_KEY) return;
@@ -219,7 +219,7 @@ void ev_rotate(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_reticle_title, "Rotary switch");
+        ui_app_set_title(ui_menu_reticle_title, "Rotary switch");
     }
 
     if(event_code != LV_EVENT_KEY) return;
@@ -238,7 +238,7 @@ void ev_gun_type(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_reticle_title, "Profile");
+        ui_app_set_title(ui_menu_reticle_title, "Profile");
     }
 
     if(event_code != LV_EVENT_KEY) return;
@@ -281,7 +281,7 @@ void ev_style(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_reticle_title, "Reticle Style");
+        ui_app_set_title(ui_menu_reticle_title, "Reticle Style");
     }
     if(event_code != LV_EVENT_KEY) return;
 
@@ -322,7 +322,7 @@ void ev_color(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_reticle_title, "Reticle Color");
+        ui_app_set_title(ui_menu_reticle_title, "Reticle Color");
     }
     if(event_code != LV_EVENT_KEY) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
@@ -375,7 +375,7 @@ void ev_reset(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_reticle_title, "Reticle Reset");
+        ui_app_set_title(ui_menu_reticle_title, "Reticle Reset");
     }
     if(event_code != LV_EVENT_KEY) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
@@ -391,7 +391,7 @@ void ev_add_distance(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_reticle_title, "Add Distance");
+        ui_app_set_title(ui_menu_reticle_title, "Add Distance");
     }
     if(event_code != LV_EVENT_KEY) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
@@ -417,7 +417,7 @@ void ev_save(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_reticle_title, "Save");
+        ui_app_set_title(ui_menu_reticle_title, "Save");
     }
     if(event_code != LV_EVENT_KEY) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());

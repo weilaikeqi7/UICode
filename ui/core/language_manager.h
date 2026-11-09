@@ -18,11 +18,17 @@
 //   4. 词条缺失时回退：LanguageManager_Text() 返回 key 本身，
 //      LanguageManager_TranslateUi() 返回传入的原文指针，因此未翻译的界面文本
 //      仍然可用（例如后续新增、语言包里还没有的条目）。
+//   5. 源语言（英文）包特殊处理：英文包（langType=English，或文件名带 english
+//      的包，如 1english.txt）里的词条值就是界面代码里写死的英文原文。若英文也走
+//      “英文原文 → key → 词条值”的映射，界面会出现 OFF→Off、Outline→Contour、
+//      Setting→Settings 这类英文漂移，还会丢掉原文里的换行。因此加载英文包时
+//      TranslateUi 对原文一律原样返回；只有反向查到的旧译文（其他语言的显示文本）
+//      才换回英文词条值，保证“其它语言 → 英文”切换仍然有效。
 //
 // 语言包目录的优先级（由高到低）：
 //   a) 命令行 -L / --langpath 指定的目录；
 //   b) 主控通过 IPC 下发的资源路径中的 translate 目录（g_app.resources.translate）；
-//   c) 默认目录 ./assets/lang/（与 ./assets/fonts/ 同级）。
+//   c) 默认目录 ./assets/lang/（模拟器使用 UI_SIMULATOR_LANG_PATH）。
 //
 
 #ifndef UI_CORE_LANGUAGE_MANAGER_H
@@ -44,15 +50,18 @@ typedef void (* language_manager_relocalize_cb_t)(void);
 
 /*
  * 初始化：扫描 lang_dir 下的 *.txt 语言包并建立索引。
- * lang_dir 为 NULL 或空串时使用默认目录 ./assets/lang/。
+ * lang_dir 为非空串时作为显式目录，优先于后续 IPC 路径（即使命令行目录无效）。
+ * lang_dir 为 NULL 或空串时使用默认目录，允许后续 IPC 路径替换。
  * 返回值：0 = 至少找到一个可用语言包；-1 = 目录无效或没有可用语言包。
  * 注意：初始化成功时会把语言名同步到 g_app.ui.language_item（供菜单显示）。
  */
 int LanguageManager_Init(const char * lang_dir);
 
 /*
- * 用 IPC 下发的翻译资源目录再尝试初始化一次（仅在当前还没有可用语言包时生效）。
- * 返回值：0 = 已有/已成功加载；-1 = 仍然没有可用语言包。
+ * 未指定显式目录时，同步 IPC 翻译资源目录；IPC 路径为空时使用默认目录。
+ * 路径改变时重建索引，调用方随后按 language_item.index 加载语言包。
+ * 同一有效路径的重复通知保留已加载语言；上次扫描失败时允许重试。
+ * 返回值：0 = 已有/已成功建立索引；-1 = 当前选定目录没有可用语言包。
  */
 int LanguageManager_SyncFromResources(void);
 
@@ -101,8 +110,17 @@ const char * LanguageManager_TextOr(const char * key, const char * fallback);
  *   1) 先按“当前语言包中某条词条的译文”反查（支持连续切换语言时替换上一次的译文）；
  *   2) 再按内置英文映射表反查（界面代码里存在大量英文字面量）；
  *   3) 都没有命中时原样返回入参指针 —— 调用方可以据此判断“无需重设文本”。
+ * 当前语言包是源语言（英文）包时，只有 1)/2) 反查到的旧译文会被换成英文词条值，
+ * 3) 命中的界面原文原样返回（见 language_manager.c 里的 s_source_lang）。
  */
 const char * LanguageManager_TranslateUi(const char * text);
+
+/*
+ * 把界面代码里写死的原文翻译成当前语言（对话框、开关 ON/OFF、子菜单行等）。
+ * 当前语言包是源语言（英文）时原文一律原样返回（保留手工换行与
+ * 原有大小写）；其它语言下行为与 TranslateUi 一致。
+ */
+const char * LanguageManager_TranslateLiteral(const char * text);
 
 /* 注册语言切换后的界面刷新回调（可为 NULL，表示不刷新） */
 void LanguageManager_SetRelocalize(language_manager_relocalize_cb_t cb);

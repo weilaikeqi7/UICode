@@ -11,6 +11,7 @@
 #include "ui/ipc/product_port.h"
 
 #include "business/menu/navigation/event_registry.h"
+#include "business/menu/builder/builder.h"
 #include "business/menu/navigation/visibility.h"
 #include "business/reticle/reticle_feature.h"
 #include "business/reticle/reticle_model.h"
@@ -339,13 +340,13 @@ static void on_rangefinder(const UiNotificationRangeFinderStatus * status)
         lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
         lv_obj_set_state(menu_sw, LV_STATE_CHECKED, false);
         lv_obj_send_event(menu_sw, LV_EVENT_VALUE_CHANGED, NULL);
-        lv_label_set_text(label, "OFF");
+        menu_row_set_item(MENU_ID_LRF, "OFF");
         lv_obj_set_hidden(ui_range_readout, true);
         lv_obj_set_hidden(ui_temp_distance_box, true);
     } else if(status->state == 1) {
         lv_obj_set_state(sw, LV_STATE_CHECKED, true);
         lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, NULL);
-        lv_label_set_text(label, "ON");
+        menu_row_set_item(MENU_ID_LRF, "ON");
         lv_label_set_text_fmt(ui_range_readout_label, "----%s", suffix);
         lv_label_set_text_fmt(ui_temp_distance_label, "----%s", suffix);
         lv_obj_set_hidden(ui_range_readout, false);
@@ -409,7 +410,7 @@ static void on_pseudo_color(void)
     uint8_t mode = g_app.video.mode;
     if(mode >= sizeof(names) / sizeof(names[0])) return;
 
-    lv_label_set_text(label, names[mode]);
+    menu_row_set_item(MENU_ID_IMGMODE, names[mode]);
     lv_image_set_src(ui_status_polarity_icon, icons[mode]);
 }
 

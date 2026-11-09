@@ -106,7 +106,7 @@ void ui_event_settings_date(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_settings_title, "Date");
+        ui_app_set_title(ui_menu_settings_title, "Date");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -147,7 +147,7 @@ void ui_event_settings_time(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_settings_title, "Time");
+        ui_app_set_title(ui_menu_settings_title, "Time");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -189,7 +189,7 @@ void ui_event_settings_language(lv_event_t * e)
     UiRequestSaveLanguageConfig save_language_config;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_settings_title, "Langauge");
+        ui_app_set_title(ui_menu_settings_title, "Langauge");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -249,7 +249,7 @@ void ui_event_settings_factory_reset(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_settings_title, "Factory Reset");
+        ui_app_set_title(ui_menu_settings_title, "Factory Reset");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -290,7 +290,7 @@ void ui_event_settings_system_info(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_settings_title, "System Info");
+        ui_app_set_title(ui_menu_settings_title, "System Info");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -332,7 +332,7 @@ void ui_event_settings_format_sd(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_settings_title, "Formatting SD");
+        ui_app_set_title(ui_menu_settings_title, "Formatting SD");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }

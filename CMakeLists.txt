@@ -176,6 +176,9 @@ if(WIN32)
             UI_SIMULATOR_IMAGE_PATH="${UI_SIM_IMAGE_DIR}/"
             UI_SIMULATOR_LANG_PATH="${PRODUCT_DIR}/lang/"
     )
+    if(PRODUCT STREQUAL "bs7535" OR PRODUCT STREQUAL "zk1756")
+        target_compile_definitions(ui_app PRIVATE UI_SIMULATOR_LANG_PATH="${PRODUCT_DIR}/lang/")
+    endif()
     if(EXISTS ${PRODUCT_DIR}/mock_thumbs)
         # --mock 使用的预置假缩略图目录（随产品代码提交）。
         target_compile_definitions(${PROJECT_NAME}

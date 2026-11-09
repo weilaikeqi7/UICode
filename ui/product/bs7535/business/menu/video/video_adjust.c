@@ -18,7 +18,7 @@ void ui_event_top_row_brightness(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
     UiRequestAdjustInfraredBrightness infrared_brightness;
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Brightness");
+        ui_app_set_title(ui_menu_page1_title, "Brightness");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -75,7 +75,7 @@ void ui_event_top_row_contrast(lv_event_t * e)
     UiRequestAdjustInfraredContrast infrared_contrast;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Contrast");
+        ui_app_set_title(ui_menu_page1_title, "Contrast");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -132,7 +132,7 @@ void ui_event_top_row_sharpness(lv_event_t * e)
     UiRequestInfraredEnhanceImage infrared_enhance_image;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Sharpness");
+        ui_app_set_title(ui_menu_page1_title, "Sharpness");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -188,7 +188,7 @@ void ui_event_top_row_extend(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Extend");
+        ui_app_set_title(ui_menu_page1_title, "Extend");
     }
 
     if(event_code == LV_EVENT_KEY) {
@@ -220,7 +220,7 @@ void ui_event_top_row_pip(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
     UiRequestAdjustPipSwitch pip_switch;
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "PIP");
+        ui_app_set_title(ui_menu_page1_title, "PIP");
     }
     if(event_code == LV_EVENT_KEY) {
         uint32_t key = lv_indev_get_key(lv_indev_active());

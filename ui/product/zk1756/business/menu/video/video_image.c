@@ -15,7 +15,7 @@ void ui_event_top_row_image_mode(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Image Mode");
+        ui_app_set_title(ui_menu_page1_title, "Image Mode");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -49,7 +49,7 @@ void ui_event_lrf_switch(lv_event_t * e)
     UiRequestRangeFinderOperate range_finder_operation;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page2_title, "Switch");
+        ui_app_set_title(ui_menu_page2_title, "Switch");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -94,7 +94,7 @@ void ui_event_lrf_single_measure(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page2_title, "Single Measure");
+        ui_app_set_title(ui_menu_page2_title, "Single Measure");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -144,7 +144,7 @@ void ui_event_lrf_continuous_measure(lv_event_t * e)
     UiRequestRangeFinderOperate range_finder_operation;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page2_title, "Continuous Measure");
+        ui_app_set_title(ui_menu_page2_title, "Continuous Measure");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }

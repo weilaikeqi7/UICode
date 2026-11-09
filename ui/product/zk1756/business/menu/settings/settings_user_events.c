@@ -15,7 +15,7 @@ void ui_event_lrf_unit(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page2_title, "Unit");
+        ui_app_set_title(ui_menu_page2_title, "Unit");
     }
 
     if(event_code == LV_EVENT_KEY) {
@@ -69,7 +69,7 @@ void ui_event_top_row_microphone(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "Microphone");
+        ui_app_set_title(ui_menu_page1_title, "Microphone");
     }
 
     if(event_code == LV_EVENT_KEY) {
@@ -98,7 +98,7 @@ void ui_event_top_row_rav(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(ui_menu_page1_title, "RAV Recording");
+        ui_app_set_title(ui_menu_page1_title, "RAV Recording");
     }
 
     if(event_code == LV_EVENT_KEY) {

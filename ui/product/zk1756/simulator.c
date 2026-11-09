@@ -30,7 +30,7 @@ AppArgs app_args = {
     .set_h_res = SIMULATOR_HEIGHT,
     .fonts_path = UI_SIMULATOR_FONT_PATH,
     .images_path = UI_SIMULATOR_IMAGE_PATH,
-    .lang_path = UI_SIMULATOR_LANG_PATH,
+    .lang_path = NULL,
     .playback_view = PLAYBACK_VIEW_THUMBNAIL,
 };
 
@@ -39,7 +39,7 @@ static int s_view_explicit;
 
 /*
  * 模拟器参数解析。
- *   --langpath/-L DIR   语言包目录（默认编译期 UI_SIMULATOR_LANG_PATH = 产品 lang/ 目录）
+ *   --langpath/-L DIR   显式语言包目录（未指定时优先主控路径，再用产品 lang/）
  *   --lang/-l N         启动时载入的语言包序号（默认 1 = English）
  *   --mock              生成假缩略图并直接打开播放页（仅模拟器）
  */
