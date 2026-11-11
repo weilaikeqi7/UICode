@@ -3,26 +3,27 @@
 //
 // 语言包读写统一走 LVGL 的 lv_fs 接口（LV_FS_STDIO 驱动，盘符 'A'），这样
 // Linux 设备与 Windows 模拟器共用同一套目录/文件访问代码，不必在本模块里写
-// dirent / FindFirstFile 的平台分支（rg26a 用的是 scandir，不可移植）。
+// dirent / FindFirstFile 的平台分支。
 //
 
 #include "ui/core/language_manager.h"
-
+#include "ui/core/language_catalog.h"
 #include "ui/core/app_state.h"
 #include "lvgl.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 /* 语言包目录原生路径最大长度 */
-#define LM_PATH_MAX   256
+#define LM_PATH_MAX      256
 /* 单个词条 key / value 的最大长度（含结尾 0） */
-#define LM_KEY_MAX    48
-#define LM_TEXT_MAX   192
-/* 单个语言包文件最大字节数（rg26a 的包约 7KB，留足余量） */
-#define LM_FILE_MAX   32768
+#define LM_KEY_MAX       64
+#define LM_TEXT_MAX      256
+/* 单个语言包文件最大字节数（64KB，留足扩容余量） */
+#define LM_FILE_MAX      65536
 /* 一次扫描最多记录的文件名个数（仅用于排序后逐个校验） */
-#define LM_SCAN_MAX   64
+#define LM_SCAN_MAX      64
 /* 文件名最大长度 */
 #define LM_FILE_NAME_MAX 64
 
@@ -34,136 +35,19 @@
 #endif
 
 typedef struct {
-    char key[LM_KEY_MAX];
-    char text[LM_TEXT_MAX];
+    uint32_t key_hash;
+    uint8_t  customized; /* 源语言（英文）包下该词条是否相对默认内置值发生过客户修改 */
+    char     key[LM_KEY_MAX];
+    char     text[LM_TEXT_MAX];
 } lm_entry_t;
 
 typedef struct {
-    char path[LM_PATH_MAX];               /* lv_fs 可用的完整路径，如 A:./assets/lang/1english.txt */
-    char file[LM_FILE_NAME_MAX];          /* 文件名 */
+    char path[LM_PATH_MAX];                    /* lv_fs 可用的完整路径，如 A:./assets/lang/1english.txt */
+    char file[LM_FILE_NAME_MAX];               /* 文件名 */
     char lang_name[LANGUAGE_MANAGER_NAME_MAX]; /* language 值：菜单显示名 */
     char pack_name[LANGUAGE_MANAGER_NAME_MAX]; /* langType 值：语言包名 */
+    int  lang_id;                              /* langId 值：持久化语言 ID */
 } lm_pack_t;
-
-/* 英文界面文本 -> 词条 key 的内置映射表。
- * 新 UI 里有大量写死的英文字面量（菜单标题、对话框标题等），语言包用的是
- * rg26a 的 key 命名，这里把两者对应起来。语言包里没有对应 key 的条目
- * （如 Sharpness / Bluetooth / Tilt 等新 UI 才有的词）不做映射，保持英文。 */
-typedef struct {
-    const char * en;
-    const char * key;
-} lm_ui_map_t;
-
-static const lm_ui_map_t s_ui_map[] = {
-    { "Yes",                 "yes" },
-    { "No",                  "no" },
-    { "Confirm",             "confirm" },
-    { "Cancel",              "cancel" },
-    { "Return",              "exit" },
-    { "Information",         "information" },
-    { "Warning",             "warning" },
-    { "On",                  "on" },
-    { "ON",                  "on" },
-    { "Off",                 "off" },
-    { "OFF",                 "off" },
-    { "Save",                "save" },
-    { "Mode",                "mode" },
-    { "Status",              "status" },
-    { "Type",                "type" },
-    { "Color",               "color" },
-    { "Threshold",           "threshold" },
-    { "Duration",            "duration" },
-    { "Distance",            "distance" },
-    { "Altitude",            "altitude" },
-    { "Adjustment",          "adjust" },
-    { "Extend",              "extend" },
-    { "PIP",                 "pip" },
-    { "Image Mode",          "imageMode" },
-    { "Brightness",          "luma" },
-    { "Contrast",            "contrast" },
-    { "Zoom",                "zoom" },
-    { "Pseudocolor",         "pseudoColor" },
-    { "White Hot",           "pseudoColor1" },
-    { "Black Hot",           "pseudoColor2" },
-    { "Iron Red",            "pseudoColor3" },
-    { "Desert Yellow",       "pseudoColor4" },
-    { "Green Hot",           "pseudoColor5" },
-    { "Red Hot",             "pseudoColor6" },
-    { "Sky",                 "pseudoColor7" },
-    { "Contour",             "pseudoColor8" },
-    { "Reticle",             "reticlePara" },
-    { "Reticle Style",       "reticleStyle" },
-    { "Reticle Color",       "reticleColor" },
-    { "Reticle Rotation",    "reticleRotate" },
-    { "LRF",                 "rangefinder" },
-    { "Compass",             "compass" },
-    { "Compass Calibration", "calibration" },
-    { "Calibration",         "calibration" },
-    { "Magnetic Declination","magneticDeclination" },
-    { "Dead Pixel Repair",   "badPixelRemoval" },
-    { "Playback",            "playBack" },
-    { "Setting",             "setup" },
-    { "Settings",            "setup" },
-    { "Language",            "languageMenu" },
-    { "Langauge",            "languageMenu" },
-    { "Factory Reset",       "restoreFactorySetting" },
-    { "System Info",         "version" },
-    { "Format SD",           "formatDisk" },
-    { "Formatting SD",       "formatDisk" },
-    { "Date",                "dateTime" },
-    { "Time",                "dateTime" },
-    { "Wi-Fi",               "wifi" },
-    { "WIFI",                "wifi" },
-    { "GNSS",                "gnss" },
-    { "Highlight", "highlight" },
-    { "Sharpness", "sharpness" },
-    { "Bluetooth", "bluetooth" },
-    { "Tilt", "tilt" },
-    { "Add Distance", "addDistance" },
-    { "Ballistic", "ballistic" },
-    { "Continuous Measure", "continuousMeasure" },
-    { "Delete Distance", "deleteDistance" },
-    { "Digtal Zoom", "digitalZoom" },
-    { "Display switch", "displaySwitch" },
-    { "Freeze", "freeze" },
-    { "Microphone", "microphone" },
-    { "Modify Distance", "modifyDistance" },
-    { "Profile", "profile" },
-    { "RAV Recording", "ravRecording" },
-    { "Reticle Reset", "reticleReset" },
-    { "Rotary switch", "rotarySwitch" },
-    { "Set Primacy Distance", "primaryDistance" },
-    { "Single Measure", "singleMeasure" },
-    { "Standby Timer", "standbyTimer" },
-    { "Status Bar", "statusBar" },
-    { "Switch", "switch" },
-    { "Unit", "unit" },
-    { "Zero Clear/Reset", "zeroClearReset" },
-    { "Zero Modify(X)", "zeroModifyX" },
-    { "Zero Modify(Y)", "zeroModifyY" },
-    { "Zeroing profile", "zeroingProfile" },
-    { "Clear or Reset zero?", "zeroClearQuestion" },
-    { "Clear", "clear" },
-    { "Reset", "reset" },
-    { "Confirm saving the result?", "saveCalibrationQuestion" },
-    { "Are you sure you want to restore\nfactory settings ?", "factoryResetQuestion" },
-    { "Save all the modifications related \nto the dividing lines ?", "saveReticleQuestion" },
-    { "It has been detected that there \nare modification prompts to ask\nthe user whether to save ?", "saveChangesQuestion" },
-    { "Is the device powered off?", "powerOffQuestion" },
-    { "When performing Hot Pixel Repair, \nplease close objective lens cap", "pixelRepairInstruction" },
-    { "Confirm formatting the SD card?", "formatQuestion" },
-    { "Device name", "deviceName" },
-    { "Password", "password" },
-    { "Video URL", "videoUrl" },
-    { "Version", "appVersion" },
-    { "Outline", "pseudoColor8" },
-    { "Declination", "magneticDeclination" },
-    { "Start", "start" },
-    { "Stop", "stop" },
-    { "OK", "confirm" },
-    { "Ok", "confirm" },
-    { "Rotate 360° around the three \naxes(X, Y, Z) for three times each.", "tipCalibrationOperate4" },
-};
 
 static lm_pack_t s_packs[LANGUAGE_MANAGER_MAX_PACKS];
 static int s_pack_count;
@@ -173,9 +57,9 @@ static lm_entry_t * s_entries;
 static int s_entry_count;
 static int s_current = -1;
 /*
- * 当前加载的语言包是否为“源语言”（英文）包：英文包里的词条值就是界面代码
- * 写死的英文原文，TranslateUi 必须原样返回，不能再被内置映射表改写
- * （否则 OFF→Off、Outline→Contour、Setting→Settings 这类英文漂移）。
+ * 当前加载的语言包是否为“源语言”（英文）包：英文包里的默认词条值对应界面代码
+ * 写死的英文原文，未定制时 TranslateLiteral 原样返回，避免 OFF->Off、Outline->Contour
+ * 等大小写或同义词漂移；若客户在英文包中主动修改了词条值，则 marked customized=1 并生效。
  */
 static int s_source_lang;
 static language_manager_relocalize_cb_t s_relocalize_cb;
@@ -253,7 +137,7 @@ static int lm_name_contains(const char * haystack, const char * needle)
     return 0;
 }
 
-/* 去掉首尾空白（空格 / TAB / \r），返回新的起始位置 */
+/* 去掉首尾空白（空格 / TAB / \r / \n），返回新的起始位置 */
 static char * lm_trim(char * s)
 {
     size_t n;
@@ -272,6 +156,70 @@ static char * lm_trim(char * s)
         }
     }
     return s;
+}
+
+/*
+ * 处理可选的双引号包裹与转义序列（\n, \r, \t, \\, \"）：
+ *   1. 若首尾均为 '"'，剥离外层双引号（保留引号内部的首尾空格）；
+ *   2. 原地将 \n -> LF, \r -> CR, \t -> TAB, \\ -> \, \" -> "。
+ */
+static void lm_unescape_value(char * val)
+{
+    size_t len;
+    char * src;
+    char * dst;
+
+    if(val == NULL || val[0] == '\0') {
+        return;
+    }
+
+    len = strlen(val);
+    if(len >= 2 && val[0] == '"' && val[len - 1] == '"') {
+        val[len - 1] = '\0';
+        memmove(val, val + 1, len - 1);
+    }
+
+    src = val;
+    dst = val;
+    while(*src != '\0') {
+        if(*src == '\\' && src[1] != '\0') {
+            char next = src[1];
+            if(next == 'n') {
+                *dst++ = '\n';
+                src += 2;
+                continue;
+            }
+            if(next == 'r') {
+                *dst++ = '\r';
+                src += 2;
+                continue;
+            }
+            if(next == 't') {
+                *dst++ = '\t';
+                src += 2;
+                continue;
+            }
+            if(next == '\\' || next == '"' || next == '\'') {
+                *dst++ = next;
+                src += 2;
+                continue;
+            }
+        }
+        *dst++ = *src++;
+    }
+    *dst = '\0';
+}
+
+/* 判断是否为 [section] 段落头行（如 [meta]、[menu.top]） */
+static int lm_is_section_header(const char * line)
+{
+    size_t len;
+
+    if(line == NULL || line[0] != '[') {
+        return 0;
+    }
+    len = strlen(line);
+    return (len >= 2 && line[len - 1] == ']') ? 1 : 0;
 }
 
 static int lm_is_txt(const char * name)
@@ -295,6 +243,22 @@ static int lm_is_txt(const char * name)
 static int lm_name_cmp(const void * a, const void * b)
 {
     return strcmp((const char *)a, (const char *)b);
+}
+
+/* 从文件名起始数字推断默认 langId（如 "0chinese.txt" -> 0），无数字前缀时返回 fallback_id */
+static int lm_infer_file_id(const char * file, int fallback_id)
+{
+    int id = 0;
+    int has_digit = 0;
+
+    if(file != NULL) {
+        while(*file >= '0' && *file <= '9') {
+            id = id * 10 + (*file - '0');
+            has_digit = 1;
+            file++;
+        }
+    }
+    return has_digit ? id : fallback_id;
 }
 
 /*
@@ -385,16 +349,27 @@ static int lm_read_all(const char * fs_path, char ** out_buf, size_t * out_len)
     return 0;
 }
 
+static uint8_t lm_check_customized(const char * key, const char * val)
+{
+    const char * def_en = LanguageCatalog_DefaultText(key);
+    if(def_en == NULL) {
+        return 1; /* 不在默认字典中的新词条视为客户自定义词条 */
+    }
+    return (strcmp(def_en, val) != 0) ? 1 : 0;
+}
+
 /*
  * 解析一份语言包。
  *   entries / cap / out_count：为 NULL 时只做校验（扫描阶段用）；
- *   lang_name / pack_name：language / langType 的值，任一缺失则认为文件不合法。
+ *   lang_name / pack_name：language / langType 的值，任一缺失则认为文件不合法；
+ *   out_lang_id：可选输出 langId（未配置时保持为 -1）。
  * 返回 0 表示解析成功且具备 language 与 langType 两个关键字。
  */
 static int lm_parse_pack(const char * fs_path,
                          lm_entry_t * entries, int cap, int * out_count,
                          char * lang_name, size_t lang_size,
-                         char * pack_name, size_t pack_size)
+                         char * pack_name, size_t pack_size,
+                         int * out_lang_id)
 {
     char * buf = NULL;
     size_t len = 0;
@@ -409,6 +384,9 @@ static int lm_parse_pack(const char * fs_path,
     }
     if(pack_name != NULL && pack_size > 0) {
         pack_name[0] = '\0';
+    }
+    if(out_lang_id != NULL) {
+        *out_lang_id = -1;
     }
 
     if(lm_read_all(fs_path, &buf, &len) != 0) {
@@ -430,8 +408,9 @@ static int lm_parse_pack(const char * fs_path,
         char * line = cur;
         char * nl = strchr(cur, '\n');
         char * eq;
-        const char * key;
-        const char * val;
+        char * key;
+        char * val;
+        uint32_t khash;
         int found = -1;
         int i;
 
@@ -443,8 +422,9 @@ static int lm_parse_pack(const char * fs_path,
         }
 
         line = lm_trim(line);
-        /* 空行与注释行跳过 */
-        if(line[0] == '\0' || line[0] == ';' || line[0] == '#' || line[0] == '/') {
+        /* 空行、注释行与 [section] 标题行跳过 */
+        if(line[0] == '\0' || line[0] == ';' || line[0] == '#' || line[0] == '/' ||
+           lm_is_section_header(line)) {
             continue;
         }
 
@@ -459,6 +439,8 @@ static int lm_parse_pack(const char * fs_path,
             continue;
         }
 
+        lm_unescape_value(val);
+
         if(strcmp(key, "language") == 0) {
             lm_copy(lang_name, lang_size, val);
             continue;
@@ -467,25 +449,40 @@ static int lm_parse_pack(const char * fs_path,
             lm_copy(pack_name, pack_size, val);
             continue;
         }
+        if(strcmp(key, "langId") == 0) {
+            if(out_lang_id != NULL && val[0] != '\0') {
+                char * endp = NULL;
+                long parsed_id = strtol(val, &endp, 10);
+                if(endp != val && *endp == '\0' && parsed_id >= 0 && parsed_id <= 255) {
+                    *out_lang_id = (int)parsed_id;
+                }
+            }
+            continue;
+        }
 
         if(entries == NULL) {
             continue;
         }
 
+        khash = LanguageCatalog_Hash(key);
+
         /* 重复 key 以最后一次出现为准（与 iniparser 的行为一致） */
         for(i = 0; i < count; i++) {
-            if(strcmp(entries[i].key, key) == 0) {
+            if(entries[i].key_hash == khash && strcmp(entries[i].key, key) == 0) {
                 found = i;
                 break;
             }
         }
         if(found >= 0) {
             lm_copy(entries[found].text, LM_TEXT_MAX, val);
+            entries[found].customized = lm_check_customized(key, val);
             continue;
         }
         if(count >= cap) {
             continue;
         }
+        entries[count].key_hash = khash;
+        entries[count].customized = lm_check_customized(key, val);
         lm_copy(entries[count].key, LM_KEY_MAX, key);
         lm_copy(entries[count].text, LM_TEXT_MAX, val);
         count++;
@@ -580,14 +577,16 @@ static int lm_scan(void)
         char path[LM_PATH_MAX];
         char lang_name[LANGUAGE_MANAGER_NAME_MAX];
         char pack_name[LANGUAGE_MANAGER_NAME_MAX];
+        int lang_id = -1;
         lm_pack_t * pack;
 
         lm_fs_path(path, sizeof(path), s_dir, names[i]);
 
-        /* 只为校验：language / langType 缺一不可 */
+        /* 校验：language / langType 缺一不可，同时提取可选的 langId */
         if(lm_parse_pack(path, NULL, 0, NULL,
                          lang_name, sizeof(lang_name),
-                         pack_name, sizeof(pack_name)) != 0) {
+                         pack_name, sizeof(pack_name),
+                         &lang_id) != 0) {
             LV_LOG_WARN("[LANG] skip invalid language pack %s", path);
             continue;
         }
@@ -597,6 +596,7 @@ static int lm_scan(void)
         lm_copy(pack->file, sizeof(pack->file), names[i]);
         lm_copy(pack->lang_name, sizeof(pack->lang_name), lang_name);
         lm_copy(pack->pack_name, sizeof(pack->pack_name), pack_name);
+        pack->lang_id = (lang_id >= 0) ? lang_id : lm_infer_file_id(names[i], s_pack_count);
         s_pack_count++;
     }
 
@@ -721,6 +721,32 @@ const char * LanguageManager_PackFile(int index)
     return s_packs[index].file;
 }
 
+int LanguageManager_PackId(int index)
+{
+    if(index < 0 || index >= s_pack_count) {
+        return -1;
+    }
+    return s_packs[index].lang_id;
+}
+
+int LanguageManager_FindById(int lang_id)
+{
+    int i;
+
+    if(s_pack_count <= 0) {
+        return -1;
+    }
+    for(i = 0; i < s_pack_count; i++) {
+        if(s_packs[i].lang_id == lang_id) {
+            return i;
+        }
+    }
+    if(lang_id >= 0 && lang_id < s_pack_count) {
+        return lang_id;
+    }
+    return -1;
+}
+
 /* 语言包是否为源语言（英文）包：langType 为 English，或文件名带 english
  * （如部署用的 1english.txt），语言包被改名时仍能识别。 */
 static int lm_pack_is_source(const lm_pack_t * pack)
@@ -732,6 +758,17 @@ static int lm_pack_is_source(const lm_pack_t * pack)
         return 1;
     }
     return lm_name_contains(pack->file, "english");
+}
+
+static int lm_pack_is_slavic(const lm_pack_t * pack)
+{
+    if(pack == NULL) {
+        return 0;
+    }
+    if(lm_name_equals(pack->pack_name, "russian") || lm_name_contains(pack->file, "russian")) {
+        return 1;
+    }
+    return 0;
 }
 
 int LanguageManager_Load(int index)
@@ -758,7 +795,7 @@ int LanguageManager_Load(int index)
 
     s_entry_count = 0;
     if(lm_parse_pack(s_packs[index].path, s_entries, LANGUAGE_MANAGER_MAX_ENTRIES, &count,
-                     NULL, 0, NULL, 0) != 0) {
+                     NULL, 0, NULL, 0, NULL) != 0) {
         LV_LOG_ERROR("[LANG] load %s failed", s_packs[index].path);
         return -1;
     }
@@ -774,52 +811,99 @@ int LanguageManager_Load(int index)
     return 0;
 }
 
-const char * LanguageManager_Text(const char * key)
-{
-    int i;
-
-    if(key == NULL) {
-        return "";
-    }
-    for(i = 0; i < s_entry_count; i++) {
-        if(strcmp(s_entries[i].key, key) == 0) {
-            return s_entries[i].text;
-        }
-    }
-    return key;
-}
-
-const char * LanguageManager_TextOr(const char * key, const char * fallback)
-{
-    int i;
-
-    if(key != NULL) {
-        for(i = 0; i < s_entry_count; i++) {
-            if(strcmp(s_entries[i].key, key) == 0) {
-                return s_entries[i].text;
-            }
-        }
-    }
-    return (fallback != NULL) ? fallback : LanguageManager_Text(key);
-}
-
 /*----词条 / 译文缓存查询 ----*/
+
+static const lm_entry_t * lm_find_entry(const char * key)
+{
+    uint32_t khash;
+    int i;
+
+    if(key == NULL || key[0] == '\0' || s_entry_count <= 0) {
+        return NULL;
+    }
+    khash = LanguageCatalog_Hash(key);
+    for(i = 0; i < s_entry_count; i++) {
+        if(s_entries[i].key_hash == khash && strcmp(s_entries[i].key, key) == 0) {
+            return &s_entries[i];
+        }
+    }
+    return NULL;
+}
 
 /* 按 key 查当前语言包的译文，查不到返回 NULL（与 LanguageManager_Text 不同：
  * 后者查不到会把 key 原样返回，直接写进标签会出现 "setup" 这种原始词条）。 */
 static const char * lm_entry_text(const char * key)
 {
-    int i;
+    const lm_entry_t * entry = lm_find_entry(key);
+    return (entry != NULL) ? entry->text : NULL;
+}
+
+const char * LanguageManager_Text(const char * key)
+{
+    const lm_entry_t * entry;
 
     if(key == NULL) {
-        return NULL;
+        return "";
     }
-    for(i = 0; i < s_entry_count; i++) {
-        if(strcmp(s_entries[i].key, key) == 0) {
-            return s_entries[i].text;
+    entry = lm_find_entry(key);
+    return (entry != NULL) ? entry->text : key;
+}
+
+const char * LanguageManager_TextOr(const char * key, const char * fallback)
+{
+    const lm_entry_t * entry = lm_find_entry(key);
+
+    if(entry != NULL) {
+        return entry->text;
+    }
+    return (fallback != NULL) ? fallback : LanguageManager_Text(key);
+}
+
+void LanguageManager_FormatCount(char * buf, size_t buf_size,
+                                 const char * base_key, int count,
+                                 const char * default_fmt)
+{
+    const char * fmt = NULL;
+    int abs_n = (count < 0) ? -count : count;
+
+    if(buf == NULL || buf_size == 0) {
+        return;
+    }
+
+    if(base_key != NULL && base_key[0] != '\0') {
+        const char * suffix = NULL;
+        char plural_key[LM_KEY_MAX];
+
+        if(s_current >= 0 && s_current < s_pack_count && lm_pack_is_slavic(&s_packs[s_current])) {
+            int mod10 = abs_n % 10;
+            int mod100 = abs_n % 100;
+            if(mod10 == 1 && mod100 != 11) {
+                suffix = "_one";
+            } else if(mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+                suffix = "_few";
+            } else {
+                suffix = "_many";
+            }
+        } else if(s_source_lang) {
+            suffix = (abs_n == 1) ? "_one" : "_other";
+        }
+
+        if(suffix != NULL) {
+            lv_snprintf(plural_key, sizeof(plural_key), "%s%s", base_key, suffix);
+            fmt = lm_entry_text(plural_key);
+        }
+        if(fmt == NULL) {
+            fmt = lm_entry_text(base_key);
+        }
+        if(fmt == NULL) {
+            fmt = LanguageCatalog_DefaultText(base_key);
         }
     }
-    return NULL;
+
+    if(fmt == NULL) {
+        fmt = (default_fmt != NULL) ? default_fmt : "%d";
+    }
+    lv_snprintf(buf, buf_size, fmt, count);
 }
 
 /*
@@ -827,7 +911,7 @@ static const char * lm_entry_text(const char * key)
  * 语言包只覆盖当前语言，界面上的旧译文无法反查回 key，
  * 靠这张表保证「中文 → 俄文」这类连续切换也能正确翻译。
  */
-#define LM_CACHE_MAX 48
+#define LM_CACHE_MAX 64
 
 typedef struct {
     char text[LM_TEXT_MAX];
@@ -876,17 +960,17 @@ static void lm_cache_clear(void)
 
 /*
  * 翻译实现。literal = 1：入参是界面代码里写死的原文（对话框、ON/OFF、
- * 子菜单行文字等），源语言（英文）包下必须原样返回，不能被内置映射表改写
- * （否则 OFF→Off、Outline→Contour 这类英文漂移会回到界面上）。
+ * 子菜单行文字等），源语言（英文）包下若客户未定制该词条则原样返回，不能被内置映射表改写
+ * （否则 OFF→Off、Outline→Contour 这类英文漂移会回到界面上）；若客户在英文包中主动修改了
+ * 词条值（entry->customized == 1），则返回客户修改后的值。
  * literal = 0：走语言包词条语义（标题、顶层列表行的显示文本以语言包为准）。
  * 两种模式都保留“反向查到的旧译文”的还原，保证切回英文时界面不会停在译文上。
  */
 static const char * lm_translate(const char * text, int literal)
 {
-    size_t i;
     int j;
     const char * key = NULL;
-    const char * translated = NULL;
+    const lm_entry_t * entry = NULL;
     int known_translation = 0;
 
     if(text == NULL || text[0] == '\0' || s_entry_count <= 0) {
@@ -910,37 +994,32 @@ static const char * lm_translate(const char * text, int literal)
         }
     }
 
-    /* 3) 按内置英文映射表反查（界面里大量是英文字面量） */
+    /* 3) 按统一内置英文映射表反查（界面里大量是英文字面量） */
     if(key == NULL) {
-        for(i = 0; i < sizeof(s_ui_map) / sizeof(s_ui_map[0]); i++) {
-            if(strcmp(s_ui_map[i].en, text) == 0) {
-                key = s_ui_map[i].key;
-                break;
-            }
-        }
+        key = LanguageCatalog_KeyFromSource(text);
     }
 
     if(key == NULL) {
         return text; /* 未命中：原样返回，调用方据此跳过重设文本 */
     }
 
-    /*
-     * 源语言（英文）包 + 原文模式：经内置映射表命中的都是界面代码写死的英文原文，
-     * 原文本就是该语言的显示文字，直接原样返回（含换行的对话框原文同样保留）；
-     * 只有“反向查到的旧译文”（语言包值命中 / 译文缓存命中）才需要换回英文词条值，
-     * 否则从其它语言切回英文时界面会停在译文上。
-     */
-    if(literal && s_source_lang && !known_translation) {
-        return text;
-    }
-
-    translated = lm_entry_text(key);
-    if(translated == NULL || translated == text) {
+    entry = lm_find_entry(key);
+    if(entry == NULL || entry->text == text) {
         return text; /* 当前语言包缺该词条：保持原文 */
     }
 
-    lm_cache_store(translated, key);
-    return translated;
+    /*
+     * 源语言（英文）包 + 原文模式：经内置映射表命中的都是界面代码写死的英文原文，
+     * 若客户未在 1english.txt 中专门修改该词条（!entry->customized），直接原样返回
+     * （含换行的对话框原文和 OFF/Outline 原样保留）；若客户主动定制了该英文词条，
+     * 或当前入参是反向查到的旧译文（known_translation），则返回语言包中的词条值。
+     */
+    if(literal && s_source_lang && !known_translation && !entry->customized) {
+        return text;
+    }
+
+    lm_cache_store(entry->text, key);
+    return entry->text;
 }
 
 const char * LanguageManager_TranslateUi(const char * text)

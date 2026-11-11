@@ -1,7 +1,19 @@
+# =============================================================================
+# 多语言配置文件 / Language Pack Configuration File (UTF-8)
+# 客户编辑说明 / Customer Editing Guide:
+#   1. 每行格式为 `键名 = 译文`，等号左边为系统键名（请勿修改），右边为显示文本。
+#   2. 以 `#`、`;` 或 `//` 开头的行为注释，以 `[...]` 包裹的行为分组标题，解析器会自动忽略。
+#   3. 支持转义字符：`\n` 表示换行，`\t` 表示制表符，`\"` 表示双引号。
+#   4. 如某词条被删除或留空，系统将自动回退显示内置英文默认文案，不会导致程序异常。
+# =============================================================================
 
+[meta]
+langId   = 2
 language = Русский
 langType = Русский
 
+# 通用操作与状态 / Common Actions & States
+[common]
 yes         = быть
 no          = не
 confirm     = Подтверждать
@@ -9,104 +21,154 @@ cancel      = Отменить
 exit        = Возвращать
 information = информация
 warning     = Предупреждение
+audio       = Аудио
+video       = видео
+daytime     = День
+night       = Ночь
+camera      = камера
+visible     = видимый свет
+infrared    = Инфракрасный
+all         = Все
+on          = Вкл
+off         = Выкл
+start       = Начать
+stop        = Стоп
+duration    = Продолжительность
+normal      = Обычный
+abnormal    = Ненормальный
+adjust      = Настройка
+extend      = Расширение
+save        = Сохранить
+mode        = режим
+status      = Статус
+type        = Тип
+color       = Цвет
+threshold   = порог
+strength    = Интенсивность
+frequency   = Частота
+always      = Всегда
+once        = Одиночный выстрел
+satellite   = Спутниковое
+distance    = Расстояние
+altitude    = Высота
+first       = Первый
+last        = Последний
+remove      = Удаление
+restore     = восстановление
+calibration = Калибровка
+clear       = Очистить
+reset       = Сбросить
 
-audio    = Аудио
-video    = видео
-daytime  = День
-night    = Ночь
-camera    = камера
-visible   = видимый свет
-infrared  = Инфракрасный
-all       = Все
-on        = Вкл
-off       = Выкл
-start     = Начать
-stop      = Стоп
-duration  = Продолжительность
-normal    = Обычный
-abnormal  = Ненормальный
+# 一级与二级菜单项 / Primary & Secondary Menu Items
+[menu]
+setup                     = Настройки
+reticlePara               = Прицельная сетка
+display                   = Дисплей
+playBack                  = Воспроизведение
+imageMode                 = Режим изображения
+imagePara                 = Параметры изображения
+infraredPolarity          = Полярность
+pseudoColor               = Псевдоцветный
+gnss                      = Спутниковое позиционирование
+compass                   = Электронный компас
+rangefinder               = Дальномер
+storageCard               = SD-карта
+restoreFactorySetting     = Восстановить заводские настройки
+formatDisk                = Формат
+dateTime                  = даты и времени
+version                   = Версия
+wifi                      = Wi-Fi
+wifiHotspotName           = Имя точки доступа
+password                  = пароль
+year                      = Y
+month                     = M
+day                       = d
+hour                      = H
+minute                    = m
+second                    = s
+pip                       = Картинка в картинке
+objDetect                 = Распознавание цели
+fusion                    = Слияние
+zoom                      = Увеличение
+augment                   = Яркость
+luma                      = Яркость
+contrast                  = Контраст
+dehaze                    = Проникновение тумана
+badPixelRemoval           = Удаление дефектных пикселей
+hotPixelRepair            = Ремонт горячих пикселей
+magneticDeclination       = Компенсация магнитного склонения
+highlight                 = Яркость
+sharpness                 = Резкость
+bluetooth                 = Bluetooth
+tilt                      = Наклон
+addDistance               = Добавить расстояние
+ballistic                 = Баллистический
+continuousMeasure         = Непрерывное измерение
+deleteDistance            = Удалить расстояние
+digitalZoom               = Цифровое увеличение
+displaySwitch             = Переключатель дисплея
+freeze                    = Заморозить
+microphone                = Микрофон
+modifyDistance            = Изменить расстояние
+profile                   = Профиль
+ravRecording              = RAV запись
+reticleReset              = Сброс прицельной сетки
+rotarySwitch              = Поворотный переключатель
+primaryDistance           = Установить основное расстояние
+singleMeasure             = Одиночное измерение
+standbyTimer              = Таймер ожидания
+statusBar                 = Строка состояния
+switch                    = Переключатель
+unit                      = Единица измерения
+zeroClearReset            = Очистка/сброс нуля
+zeroModifyX               = Изменение нуля(X)
+zeroModifyY               = Изменение нуля(Y)
+zeroingProfile            = Профиль обнуления
+languageMenu              = Язык
+standbyMinutesFormat      = %d мин
+standbyMinutesFormat_one  = %d мин
+standbyMinutesFormat_few  = %d мин
+standbyMinutesFormat_many = %d мин
 
-adjust    = Настройка
-extend    = Расширение
-save      = Сохранить
-mode      = режим
-status    = Статус
-type      = Тип
-color     = Цвет
-threshold = порог
-strength  = Интенсивность
-
-frequency = Частота
-always    = Всегда
-once      = Одиночный выстрел
-satellite = Спутниковое
-distance  = Расстояние
-altitude  = Высота
-
-setup            = Настройки
-reticlePara      = Прицельная сетка
-display          = Дисплей
-playBack         = Воспроизведение
-imageMode        = Режим изображения
-imagePara        = Параметры изображения
-infraredPolarity = Полярность
-pseudoColor      = Псевдоцветный
-gnss             = Спутниковое позиционирование
-compass          = Электронный компас
-rangefinder      = Дальномер
-
-storageCard           = SD-карта
-restoreFactorySetting = Восстановить заводские настройки
-formatDisk            = Формат
-dateTime              = даты и времени 
-version               = Версия
-wifi                  = Wi-Fi
-wifiHotspotName       = Имя точки доступа
-password              = пароль
-
-year   = Y
-month  = M
-day    = d
-hour   = H
-minute = m
-second = s
-
+# 分划板、测距与伪彩参数 / Reticle, LRF & Pseudo-Color Options
+[reticle]
 weaponMark          = Модель оружия
 shootPos            = Позиция сТрепьбы
 reticleStyle        = сТипь прицельной сетки
 reticleColor        = Цвет прицельной сетки
 reticleRotate       = Вращение прицельной сетки
 reticleCoordAdjust  = Настройка координат
-
 weaponMarkAbbr      = G
 shootPosAbbr        = D
 reticleStyleAbbr    = S
 reticleColorAbbr    = C
-
 firstObjectDistatce = Первое расстояние до цели
 lastObjectDistance  = Последнее расстояние до цели
 objectDistance      = Расстояние до цели
 objectInfo          = Целевая информация
+weaponMark1         = 5.8
+weaponMark2         = 12.7
+shootPos1           = 100M
+shootPos2           = 200M
+shootPos3           = 300M
+reticleStyle1       = Перекрестие
+reticleStyle2       = короткая крестовая точка
+reticleColor1       = Белый
+reticleColor2       = Черный
+reticleColor3       = Красный
+reticleColor4       = Зеленый
+reticleColor5       = Желтый
+pseudoColor1        = Белый свет
+pseudoColor2        = Черный свет
+pseudoColor3        = Железо красное
+pseudoColor4        = Пустыня желтая
+pseudoColor5        = Раскаленная до зелени
+pseudoColor6        = Раскаленная докрасна
+pseudoColor7        = Небо
+pseudoColor8        = Контур
 
-weaponMark1   = 5.8
-weaponMark2   = 12.7
-
-shootPos1     = 100M
-shootPos2     = 200M
-shootPos3     = 300M
-
-reticleStyle1 = Перекрестие
-reticleStyle2 = короткая крестовая точка
-
-reticleColor1 = Белый
-reticleColor2 = Черный
-reticleColor3 = Красный
-reticleColor4 = Зеленый
-reticleColor5 = Желтый
-
-first    = Первый
-last     = Последний
-
+# 回放与文件管理 / Playback & Media Management
+[playback]
 page     = страница
 pageUp   = Предыдущая
 pageDown = Следующая
@@ -114,102 +176,71 @@ search   = поиск
 delete   = Удалить
 play     = Играть
 
-pip       = Картинка в картинке
-objDetect = Распознавание цели
-fusion    = Слияние
-
-zoom         = Увеличение
-augment      = Яркость
-luma         = Яркость
-contrast     = Контраст
-dehaze       = Проникновение тумана
-
-pseudoColor1 = Белый свет
-pseudoColor2 = Черный свет
-pseudoColor3 = Железо красное
-pseudoColor4 = Пустыня желтая
-pseudoColor5 = Раскаленная до зелени
-pseudoColor6 = Раскаленная докрасна
-pseudoColor7 = Небо
-pseudoColor8 = Контур
-
-remove       = Удаление
-restore      = восстановление
-calibration  = Калибровка
-
-badPixelRemoval     = Удаление дефектных пикселей
-hotPixelRepair      = Ремонт горячих пикселей
-
-magneticDeclination = Компенсация магнитного склонения
-
-White Hot     = Белый свет
-Black Hot     = Черный свет
-Iron Red      = Железо красное
-Desert Yellow = Пустыня желтая
-Green Hot     = Раскаленная до зелени
-Red Hot       = Раскаленная докрасна
-Highlight     = Яркость
-Outline       = Контур
-Return        = Возвращать
-Calibration   = Калибровка
-Declination   = Магнитное склонение
-
-Status Bar    = Строка состояния
-Storage Files = Файлы хранилища
-Preview Mode  = Просмотр
-Delete Mode   = Удаление
-Search        = Поиск
-ALL           = ВСЕ
-Back          = Назад
-Previous      = Пред.
-Next          = Далее
-UP            = ВВЕРХ
-DOWN          = ВНИЗ
-ENTER         = ВВОД
-ESC           = ВЫХОД
-
-Save          = Сохранить
-Cancel        = Отменить
-OK            = ОК
-Confirm       = Подтвердить
-Information   = Информация
-Display       = Дисплей
+# 界面直出词条别名（兼容直接按英文文案查找） / Direct UI Literal Aliases
+[ui_literals]
+White Hot           = Белый свет
+Black Hot           = Черный свет
+Iron Red            = Железо красное
+Desert Yellow       = Пустыня желтая
+Green Hot           = Раскаленная до зелени
+Red Hot             = Раскаленная докрасна
+Highlight           = Яркость
+Outline             = Контур
+Return              = Возвращать
+Calibration         = Калибровка
+Declination         = Магнитное склонение
+Status Bar          = Строка состояния
+Storage Files       = Файлы хранилища
+Preview Mode        = Просмотр
+Delete Mode         = Удаление
+Search              = Поиск
+ALL                 = ВСЕ
+Back                = Назад
+Previous            = Пред.
+Next                = Далее
+UP                  = ВВЕРХ
+DOWN                = ВНИЗ
+ENTER               = ВВОД
+ESC                 = ВЫХОД
+Save                = Сохранить
+Cancel              = Отменить
+OK                  = ОК
+Confirm             = Подтвердить
+Information         = Информация
+Display             = Дисплей
 Calibration Setting = Настройка калибровки
-Zero Modify X = Изменение нуля X
-Bad Pixel Repair = Ремонт дефектных пикселей
-Hot Pixel Repair = Ремонт горячих пикселей
-Number        = Количество
-Threshold     = Порог
-Clear         = Очистить
-Restore       = Восстановить
-Correction    = Коррекция
-File Name     = Имя файла
-File Size     = Размер файла
-Type          = Тип
-Date Created  = Дата создания
-Photo         = Фото
-Text          = Текст
-OFF           = Выкл
+Zero Modify X       = Изменение нуля X
+Bad Pixel Repair    = Ремонт дефектных пикселей
+Hot Pixel Repair    = Ремонт горячих пикселей
+Number              = Количество
+Threshold           = Порог
+Clear               = Очистить
+Restore             = Восстановить
+Correction          = Коррекция
+File Name           = Имя файла
+File Size           = Размер файла
+Type                = Тип
+Date Created        = Дата создания
+Photo               = Фото
+Text                = Текст
+OFF                 = Выкл
 
-tipSelfTesting   = Выполняется самоконтроль
-warningSaveOrNot = Подтвердите сохранение результата?
-tipSaveSuccess   = Сохранение выполнено успешно!!!
-
-confirmShutDown     = Подтверждаете завершение работы?
-warningShuttingDown = Завершая работу, не выполняйте никаких операций!!!
-
-confirmRestoreFactory    = Подтвердите восстановление заводских настроек?
-warningRestoringFactory  = Восстановление заводских настроек, пожалуйста, не выполняйте никаких действий!!!
-tipRestoreFactorySuccess = Заводские настройки восстановлены успешно!!!
-tipRestoreFactoryFail    = Не удалось восстановить заводские настройки!!!
-
-confirmFormat     = Подтвердите форматирование SD-карты?
-warningFormatting = Выполняется форматирование, никаких операций не выполняется!!!
-tipFormatSuccess  = SD-карта успешно отформатирована!!!
-tipFormatFailure  = Не удалось отформатировать SD-карту!!!
-
-tipTurnOnRangefinder = Пожалуйста, сначала включите дальномер!!!
-
+# 弹窗、提示与设备信息（支持 \n 换行转义） / Dialogs, Prompts & Device Info
+[dialog]
+tipSelfTesting            = Выполняется самоконтроль
+warningSaveOrNot          = Подтвердите сохранение результата?
+tipSaveSuccess            = Сохранение выполнено успешно!!!
+confirmShutDown           = Подтверждаете завершение работы?
+warningShuttingDown       = Завершая работу, не выполняйте никаких операций!!!
+confirmRestoreFactory     = Подтвердите восстановление заводских настроек?
+warningRestoringFactory   = Восстановление заводских настроек, пожалуйста, не выполняйте никаких действий!!!
+tipRestoreFactorySuccess  = Заводские настройки восстановлены успешно!!!
+tipRestoreFactoryFail     = Не удалось восстановить заводские настройки!!!
+confirmFormat             = Подтвердите форматирование SD-карты?
+warningFormatting         = Выполняется форматирование, никаких операций не выполняется!!!
+tipFormatSuccess          = SD-карта успешно отформатирована!!!
+tipFormatFailure          = Не удалось отформатировать SD-карту!!!
+tipTurnOnRangefinder      = Пожалуйста, сначала включите дальномер!!!
 confirmCalibrationCompass = Подтвердите калибровку электронного компаса?
 tipSampledCount           = Количество точек выборки:
 tipCalibrationComplete    = Калибровка завершена, оценка:
@@ -217,49 +248,14 @@ tipCalibrationOperate1    = Пожалуйста, сначала поверни�
 tipCalibrationOperate2    = Затем поверните устройство на 360 градусов с наклоном вверх на 45°;
 tipCalibrationOperate3    = Наконец, поверните устройство на 360 градусов с наклоном вниз на 45°;
 tipCalibrationOperate4    = Пожалуйста, поверните устройство на 360 градусов вверх, вниз, влево и вправо соответственно.
-
-highlight = Яркость
-sharpness = Резкость
-bluetooth = Bluetooth
-tilt = Наклон
-addDistance = Добавить расстояние
-ballistic = Баллистический
-continuousMeasure = Непрерывное измерение
-deleteDistance = Удалить расстояние
-digitalZoom = Цифровое увеличение
-displaySwitch = Переключатель дисплея
-freeze = Заморозить
-microphone = Микрофон
-modifyDistance = Изменить расстояние
-profile = Профиль
-ravRecording = RAV запись
-reticleReset = Сброс прицельной сетки
-rotarySwitch = Поворотный переключатель
-primaryDistance = Установить основное расстояние
-singleMeasure = Одиночное измерение
-standbyTimer = Таймер ожидания
-statusBar = Строка состояния
-switch = Переключатель
-unit = Единица измерения
-zeroClearReset = Очистка/сброс нуля
-zeroModifyX = Изменение нуля(X)
-zeroModifyY = Изменение нуля(Y)
-zeroingProfile = Профиль обнуления
-zeroClearQuestion = Очистить или сбросить ноль?
-clear = Очистить
-reset = Сбросить
-saveCalibrationQuestion = Подтвердите сохранение результата?
-factoryResetQuestion = Вы уверены, что хотите восстановить заводские настройки?
-saveReticleQuestion = Сохранить все изменения, связанные с разделительными линиями?
-saveChangesQuestion = Обнаружены изменения, сохранить?
-powerOffQuestion = Устройство выключено?
-pixelRepairInstruction = При выполнении ремонта горячих пикселей закройте крышку объектива
-formatQuestion = Подтвердите форматирование SD-карты?
-deviceName = Имя устройства
-videoUrl = URL видео
-appVersion = Версия
-
-
-languageMenu = Язык
-
-standbyMinutesFormat = %d мин
+zeroClearQuestion         = Очистить или сбросить ноль?
+saveCalibrationQuestion   = Подтвердите сохранение результата?
+factoryResetQuestion      = Вы уверены, что хотите восстановить заводские настройки?
+saveReticleQuestion       = Сохранить все изменения, связанные с разделительными линиями?
+saveChangesQuestion       = Обнаружены изменения, сохранить?
+powerOffQuestion          = Устройство выключено?
+pixelRepairInstruction    = При выполнении ремонта горячих пикселей закройте крышку объектива
+formatQuestion            = Подтвердите форматирование SD-карты?
+deviceName                = Имя устройства
+videoUrl                  = URL видео
+appVersion                = Версия

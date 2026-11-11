@@ -189,11 +189,11 @@ static void ui_app_bind_dialogs(void)
     lv_obj_t * dialogs[] = { ui_dialog_save_reticle, ui_dialog_save_changes, ui_dialog_power_off,
                             ui_dialog_compass_calib, ui_dialog_pixel_clear, ui_dialog_format_sd };
     const char * messages[] = {
-        "Save all the modifications related \nto the dividing lines ?",
-        "It has been detected that there \nare modification prompts to ask\nthe user whether to save ?",
+        "Save all changes related to \ndividing lines?",
+        "Detected changes, do you \nwant to save them?",
         "Is the device powered off?",
         "Rotate 360° around the three \naxes(X, Y, Z) for three times each.",
-        "When performing Hot Pixel Repair, \nplease close objective lens cap",
+        "When performing hot pixel \nrepair, please close the \nobjective lens cover",
         "Confirm formatting the SD card?"
     };
     for(size_t index = 0; index < sizeof(dialogs) / sizeof(dialogs[0]); index++) {

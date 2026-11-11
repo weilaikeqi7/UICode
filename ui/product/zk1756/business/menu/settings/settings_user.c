@@ -10,6 +10,7 @@
 #include "notification_handler.h"
 #include "request_sender.h"
 #include "reticle_model.h"
+#include "ui/core/language_manager.h"
 
 void ui_rowswitch_set_checked(lv_obj_t * row, ROE_U8 checked)
 {
@@ -119,7 +120,7 @@ void ui_apply_user_common_config(void)
 
     if(ui_standby_row_time) {
         lv_label_set_text_fmt(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                              "%d minutes",
+                              LanguageManager_TextOr("standbyMinutesFormat", "%d minutes"),
                               UI_STATE_STANDBY_MINUTES);
     }
 }

@@ -1,29 +1,26 @@
 //
 // 多语言管理器（LanguageManager）
 //
-// 把 rg26a 老工程里“ini/txt 语言包 + 索引目录”的多语言机制搬到了新 UI
-// （zk1756 / bs7535）。本模块只负责：扫描语言包目录、加载语言包、按 key 取词、
-// 以及在语言切换后触发产品层的界面文本刷新；它不依赖任何产品层代码，也不关心
-// 具体界面上有多少控件。
+// 把 rg26a 老工程里“ini/txt 语言包 + 索引目录”的多语言机制升级为增强型
+// 架构（zk1756 / bs7535 共享）。本模块负责：扫描语言包目录、解析结构化语言包、
+// 按 key（FNV-1a 哈希加速）取词、复数规则格式化、持久化 langId 映射，以及在
+// 语言切换后触发产品层的界面文本刷新；它不依赖任何产品层代码。
 //
 // 设计要点：
-//   1. 语言包是运行期资源（和 fonts / images 一样部署在文件系统上），不做编译期
-//      代码生成；新增或修改语言只需替换 txt 文件，不必重新编译 UI。
-//   2. 语言包格式沿用 rg26a：纯 UTF-8 文本，一行一个 "key = value"；
-//      其中 language 是该语言的显示名（菜单里显示的名字），langType 是语言包名，
-//      其余全部是界面词条。空行、以 ; # / 开头的行会被忽略。
-//   3. LVGL 没有“文本热更新”机制：切换语言后必须由产品层把界面上已有的 label
-//      重新写一遍（见 LanguageManager_SetRelocalize / LanguageManager_Relocalize），
-//      这与 rg26a 的 setupMenuLanguage() 重建菜单是同一思路。
-//   4. 词条缺失时回退：LanguageManager_Text() 返回 key 本身，
-//      LanguageManager_TranslateUi() 返回传入的原文指针，因此未翻译的界面文本
-//      仍然可用（例如后续新增、语言包里还没有的条目）。
-//   5. 源语言（英文）包特殊处理：英文包（langType=English，或文件名带 english
-//      的包，如 1english.txt）里的词条值就是界面代码里写死的英文原文。若英文也走
-//      “英文原文 → key → 词条值”的映射，界面会出现 OFF→Off、Outline→Contour、
-//      Setting→Settings 这类英文漂移，还会丢掉原文里的换行。因此加载英文包时
-//      TranslateUi 对原文一律原样返回；只有反向查到的旧译文（其他语言的显示文本）
-//      才换回英文词条值，保证“其它语言 → 英文”切换仍然有效。
+//   1. 客户友好型纯文本语言包：UTF-8 编码，一行一个 "key = value"；
+//      支持 [section] 分组标题（如 [meta]、[common]、[menu.top]）、
+//      转义序列（\n、\r、\t、\\、\"）、可选双引号包裹值（保留首尾空格），
+//      以及固定持久化 ID（langId = 0/1/2）。客户用记事本即可直接编辑或新增语言。
+//   2. 单一权威词条目录（LanguageCatalog）：UI 英文字面量 -> 规范 key 的映射表
+//      与编译期默认英文兜底表统一收敛在 language_catalog.{h,c}，避免多处重复维护。
+//   3. LVGL 界面热更新：切换语言后由产品层注册的回调刷新现有 label
+//      （见 LanguageManager_SetRelocalize / LanguageManager_Relocalize）。
+//   4. 词条缺失时安全回退：LanguageManager_Text() 返回 key 本身，
+//      LanguageManager_TextOr() 返回显式 fallback，LanguageManager_TranslateUi()
+//      返回原文字面量，保证稀疏语言包或未翻译词条永远可用。
+//   5. 源语言（英文）包智能定制：英文包下未定制词条保持 UI 原文（防止 OFF->Off 等
+//      大小写漂移并保留多行换行），但若客户在 1english.txt 中主动修改了某条英文文案，
+//      TranslateUi 与 TranslateLiteral 均会优先应用客户定制文案。
 //
 // 语言包目录的优先级（由高到低）：
 //   a) 命令行 -L / --langpath 指定的目录；
@@ -34,16 +31,18 @@
 #ifndef UI_CORE_LANGUAGE_MANAGER_H
 #define UI_CORE_LANGUAGE_MANAGER_H
 
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* 语言包数量上限（目录里超过该数量的包不会被索引） */
-#define LANGUAGE_MANAGER_MAX_PACKS 16
-/* 单个语言包可加载的词条数量上限 */
-#define LANGUAGE_MANAGER_MAX_ENTRIES 256
+#define LANGUAGE_MANAGER_MAX_PACKS   16
+/* 单个语言包可加载的词条数量上限（从 256 扩容至 512） */
+#define LANGUAGE_MANAGER_MAX_ENTRIES 512
 /* 语言显示名 / 语言包名的最大字节数（含结尾 0） */
-#define LANGUAGE_MANAGER_NAME_MAX  24
+#define LANGUAGE_MANAGER_NAME_MAX    24
 
 /* 语言切换后的界面刷新回调（由产品层注册） */
 typedef void (* language_manager_relocalize_cb_t)(void);
@@ -89,6 +88,20 @@ const char * LanguageManager_PackName(int index);
 /* 第 index 个语言包的文件名（不含目录），越界返回 NULL */
 const char * LanguageManager_PackFile(int index);
 
+/* 第 index 个语言包的持久化 ID（langId 值，未指定时等于扫描下标），越界返回 -1 */
+int LanguageManager_PackId(int index);
+
+/* 按持久化 lang_id 查找对应的语言包下标；未命中时若 lang_id 为有效下标则返回之，否则返回 -1 */
+int LanguageManager_FindById(int lang_id);
+
+/*
+ * 按数量复数规则格式化文本（支持俄语 _one / _few / _many 后缀词条，未配置复数后缀时
+ * 自动回退到 base_key 或 default_fmt）。
+ */
+void LanguageManager_FormatCount(char * buf, size_t buf_size,
+                                 const char * base_key, int count,
+                                 const char * default_fmt);
+
 /*
  * 加载第 index 个语言包。index 越界时自动收敛到有效范围。
  * 返回值：0 = 成功；-1 = 没有可用语言包或读取失败。
@@ -108,17 +121,15 @@ const char * LanguageManager_TextOr(const char * key, const char * fallback);
 /*
  * 把界面上已有的文本翻译成当前语言：
  *   1) 先按“当前语言包中某条词条的译文”反查（支持连续切换语言时替换上一次的译文）；
- *   2) 再按内置英文映射表反查（界面代码里存在大量英文字面量）；
+ *   2) 再按译文缓存与内置英文映射表反查；
  *   3) 都没有命中时原样返回入参指针 —— 调用方可以据此判断“无需重设文本”。
- * 当前语言包是源语言（英文）包时，只有 1)/2) 反查到的旧译文会被换成英文词条值，
- * 3) 命中的界面原文原样返回（见 language_manager.c 里的 s_source_lang）。
  */
 const char * LanguageManager_TranslateUi(const char * text);
 
 /*
  * 把界面代码里写死的原文翻译成当前语言（对话框、开关 ON/OFF、子菜单行等）。
- * 当前语言包是源语言（英文）时原文一律原样返回（保留手工换行与
- * 原有大小写）；其它语言下行为与 TranslateUi 一致。
+ * 当前语言包是源语言（英文）时，未在 1english.txt 中专门定制的词条保持原文返回
+ * （保留手工换行与原有大小写）；若客户在 1english.txt 中定制了该词条，则返回定制值。
  */
 const char * LanguageManager_TranslateLiteral(const char * text);
 

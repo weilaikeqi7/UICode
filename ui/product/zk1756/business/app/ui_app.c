@@ -114,6 +114,17 @@ void ui_app_apply_label_text(lv_obj_t * label, const char * text)
 {
     if(label == NULL || text == NULL) return;
     lv_label_set_text(label, text);
+    const char * pack_name = LanguageManager_PackName(LanguageManager_Current());
+    bool is_english = (pack_name != NULL && (strcmp(pack_name, "English") == 0 || strcmp(pack_name, "english") == 0));
+    lv_obj_t * dialogs[] = { ui_dialog_save_reticle, ui_dialog_save_changes, ui_dialog_power_off,
+                            ui_dialog_compass_calib, ui_dialog_pixel_clear, ui_dialog_format_sd };
+    for(size_t i = 0; i < sizeof(dialogs) / sizeof(dialogs[0]); i++) {
+        if(dialogs[i] != NULL && label == ui_comp_get_child(dialogs[i], UI_COMP_DIALOGEG_DIALOGTEXT_LABEL)) {
+            lv_obj_set_width(label, is_english ? LV_SIZE_CONTENT : lv_pct(100));
+            lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+            break;
+        }
+    }
 }
 
 /*
@@ -179,11 +190,11 @@ static void ui_app_bind_dialogs(void)
     lv_obj_t * dialogs[] = { ui_dialog_save_reticle, ui_dialog_save_changes, ui_dialog_power_off,
                             ui_dialog_compass_calib, ui_dialog_pixel_clear, ui_dialog_format_sd };
     const char * messages[] = {
-        "Save all the modifications related \nto the dividing lines ?",
-        "It has been detected that there \nare modification prompts to ask\nthe user whether to save ?",
+        "Save all changes related to \ndividing lines?",
+        "Detected changes, do you \nwant to save them?",
         "Is the device powered off?",
         "Rotate 360° around the three \naxes(X, Y, Z) for three times each.",
-        "When performing Hot Pixel Repair, \nplease close objective lens cap",
+        "When performing hot pixel \nrepair, please close the \nobjective lens cover",
         "Confirm formatting the SD card?"
     };
     for(size_t index = 0; index < sizeof(dialogs) / sizeof(dialogs[0]); index++) {

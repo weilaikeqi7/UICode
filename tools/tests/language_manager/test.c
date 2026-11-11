@@ -176,6 +176,7 @@ static void refresh_callback(void)
 
 static int test_parser(void)
 {
+    char fmt_buf[64];
     reset_manager();
     CHECK(LanguageManager_Init("parser") == 0);
     CHECK(LanguageManager_Count() == 2);
@@ -186,7 +187,15 @@ static int test_parser(void)
     CHECK(LanguageManager_Load(-99) == 0);
     CHECK(LanguageManager_Current() == 0);
     CHECK(g_app.ui.language_item.index == 0);
+    CHECK(LanguageManager_PackId(0) == 10);
+    CHECK(LanguageManager_FindById(10) == 0);
     CHECK(strcmp(LanguageManager_Text("setup"), "New=Value") == 0);
+    CHECK(strcmp(LanguageManager_Text("multiline"), "Line1\nLine2") == 0);
+    CHECK(strcmp(LanguageManager_Text("quoted"), "Quoted\tText") == 0);
+    LanguageManager_FormatCount(fmt_buf, sizeof(fmt_buf), "standbyMinutesFormat", 1, "%d min");
+    CHECK(strcmp(fmt_buf, "1 min_one") == 0);
+    LanguageManager_FormatCount(fmt_buf, sizeof(fmt_buf), "standbyMinutesFormat", 5, "%d min");
+    CHECK(strcmp(fmt_buf, "5 min_many") == 0);
     CHECK(strcmp(LanguageManager_Text("final"), "Last Line") == 0);
     CHECK(strcmp(LanguageManager_Text("ignored"), "ignored") == 0);
     CHECK(strcmp(LanguageManager_Text("missing"), "missing") == 0);

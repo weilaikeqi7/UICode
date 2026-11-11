@@ -40,7 +40,7 @@ for pack_dir in assets/lang ipc changed; do
             "$index" "$index" "$pack_dir" "$index" > "$SCRATCH/$pack_dir/$index.txt"
     done
 done
-printf '\357\273\277language = First\r\nlangType = Parser\r\n; ignored = bad\r\n# ignored = bad\r\n/ ignored = bad\r\nsetup = Old\r\nsetup = New=Value\r\nfinal = Last Line' > "$SCRATCH/parser/0valid.txt"
+printf '\357\273\277[meta]\r\nlangId = 10\r\nlanguage = russian\r\nlangType = Russian\r\n; ignored = bad\r\n# ignored = bad\r\n/ ignored = bad\r\n[common]\r\nsetup = Old\r\nsetup = New=Value\r\nmultiline = Line1\\nLine2\r\nquoted = "Quoted\\tText"\r\nstandbyMinutesFormat = %%d min\r\nstandbyMinutesFormat_one = %%d min_one\r\nstandbyMinutesFormat_few = %%d min_few\r\nstandbyMinutesFormat_many = %%d min_many\r\nfinal = Last Line' > "$SCRATCH/parser/0valid.txt"
 printf 'language = Second\nlangType = Second\nsetup = Second Settings\n' > "$SCRATCH/parser/1second.txt"
 printf 'language = Invalid\nsetup = Invalid\n' > "$SCRATCH/parser/2invalid.txt"
 printf 'language = English\nlangType = English\non = On\noff = Off\npseudoColor1 = White Hot\npseudoColor8 = Contour\nsetup = Settings\n' > "$SCRATCH/source/0english.txt"
@@ -52,8 +52,8 @@ if test -n "${SIMULATOR_LANG_PATH:-}"; then
     COMPILE_FLAGS+=("-DUI_SIMULATOR_LANG_PATH=\"$SIMULATOR_LANG_PATH\"")
 fi
 "${CC:-gcc}" -std=c11 -Wall -Wextra -Werror "${COMPILE_FLAGS[@]}" \
-    -I"$TEST_DIR/stubs" -I"$ROOT" \
-    "${LANGUAGE_MANAGER_SOURCE:-$ROOT/ui/core/language_manager.c}" "$TEST_DIR/test.c" \
+    -I "$TEST_DIR/stubs" -I "$ROOT" \
+    "${LANGUAGE_MANAGER_SOURCE:-$ROOT/ui/core/language_manager.c}" "$ROOT/ui/core/language_catalog.c" "$TEST_DIR/test.c" \
     -o "$SCRATCH/language_manager_test"
 cd "$SCRATCH"
 ./language_manager_test "${1:-all}"

@@ -1,8 +1,19 @@
+# =============================================================================
+# 多语言配置文件 / Language Pack Configuration File (UTF-8)
+# 客户编辑说明 / Customer Editing Guide:
+#   1. 每行格式为 `键名 = 译文`，等号左边为系统键名（请勿修改），右边为显示文本。
+#   2. 以 `#`、`;` 或 `//` 开头的行为注释，以 `[...]` 包裹的行为分组标题，解析器会自动忽略。
+#   3. 支持转义字符：`\n` 表示换行，`\t` 表示制表符，`\"` 表示双引号。
+#   4. 如某词条被删除或留空，系统将自动回退显示内置英文默认文案，不会导致程序异常。
+# =============================================================================
 
-languageMenu = Language
-language = Language
+[meta]
+langId   = 1
+language = English
 langType = English
 
+# 通用操作与状态 / Common Actions & States
+[common]
 yes         = Yes
 no          = No
 confirm     = Confirm
@@ -10,104 +21,154 @@ cancel      = Cancel
 exit        = Return
 information = Information
 warning     = Warning
+audio       = Audio
+video       = Video
+daytime     = Day
+night       = Night
+camera      = Camera
+visible     = Visible Light
+infrared    = Infrared
+all         = All
+on          = On
+off         = Off
+start       = Start
+stop        = Stop
+duration    = Duration
+normal      = Normal
+abnormal    = Abnormal
+adjust      = Adjustment
+extend      = Extend
+save        = Save
+mode        = Mode
+status      = Status
+type        = Type
+color       = Color
+threshold   = Threshold
+strength    = Intensity
+frequency   = Frequency
+always      = Always
+once        = Single Shot
+satellite   = Satellite
+distance    = Distance
+altitude    = Altitude
+first       = First
+last        = Last
+remove      = Remove
+restore     = Restore
+calibration = Calibration
+clear       = Clear
+reset       = Reset
 
-audio     = Audio
-video     = Video
-daytime   = Day
-night     = Night
-camera    = Camera
-visible   = Visible Light
-infrared  = Infrared
-all       = All
-on        = On
-off       = Off
-start     = Start
-stop      = Stop
-duration  = Duration
-normal    = Normal
-abnormal  = Abnormal
+# 一级与二级菜单项 / Primary & Secondary Menu Items
+[menu]
+setup                     = Settings
+reticlePara               = Reticle
+display                   = Display
+playBack                  = Playback
+imageMode                 = Image Mode
+imagePara                 = Image Parameters
+infraredPolarity          = Polarity
+pseudoColor               = Pseudocolor
+gnss                      = Satellite Positioning
+compass                   = Electronic Compass
+rangefinder               = Range Finder
+storageCard               = SD card
+restoreFactorySetting     = Restore Factory Settings
+formatDisk                = Format
+dateTime                  = Date and Time
+version                   = Version
+wifi                      = WIFI
+wifiHotspotName           = Hotspot name
+password                  = Password
+year                      = Y
+month                     = M
+day                       = d
+hour                      = H
+minute                    = m
+second                    = s
+pip                       = Picture-in-Picture
+objDetect                 = Target Recognition
+fusion                    = Fusion
+zoom                      = Magnification
+augment                   = Augment
+luma                      = Brightness
+contrast                  = Contrast
+dehaze                    = Fog Penetration
+badPixelRemoval           = Bad Pixel Removal
+hotPixelRepair            = Hot Pixel Repair
+magneticDeclination       = Magnetic Declination Compensation
+highlight                 = Highlight
+sharpness                 = Sharpness
+bluetooth                 = Bluetooth
+tilt                      = Tilt
+addDistance               = Add Distance
+ballistic                 = Ballistic
+continuousMeasure         = Continuous Measure
+deleteDistance            = Delete Distance
+digitalZoom               = Digtal Zoom
+displaySwitch             = Display switch
+freeze                    = Freeze
+microphone                = Microphone
+modifyDistance            = Modify Distance
+profile                   = Profile
+ravRecording              = RAV Recording
+reticleReset              = Reticle Reset
+rotarySwitch              = Rotary switch
+primaryDistance           = Set Primacy Distance
+singleMeasure             = Single Measure
+standbyTimer              = Standby Timer
+statusBar                 = Status Bar
+switch                    = Switch
+unit                      = Unit
+zeroClearReset            = Zero Clear/Reset
+zeroModifyX               = Zero Modify(X)
+zeroModifyY               = Zero Modify(Y)
+zeroingProfile            = Zeroing profile
+languageMenu              = Language
+standbyMinutesFormat      = %d minutes
+standbyMinutesFormat_one  = %d minute
+standbyMinutesFormat_few  = %d minutes
+standbyMinutesFormat_many = %d minutes
 
-adjust    = Adjustment
-extend    = Extend
-save      = Save
-mode      = Mode
-status    = Status
-type      = Type
-color     = Color
-threshold = Threshold
-strength  = Intensity
-
-frequency = Frequency
-always    = Always
-once      = Single Shot
-satellite = Satellite
-distance  = Distance
-altitude  = Altitude
-
-setup            = Settings
-reticlePara      = Reticle
-display          = Display
-playBack         = Playback
-imageMode        = Image Mode
-imagePara        = Image Parameters
-infraredPolarity = Polarity
-pseudoColor      = Pseudocolor
-gnss             = Satellite Positioning
-compass          = Electronic Compass
-rangefinder      = Range Finder
-
-storageCard           = SD card
-restoreFactorySetting = Restore Factory Settings
-formatDisk            = Format
-dateTime              = Date and Time
-version               = Version
-wifi                  = WIFI
-wifiHotspotName       = Hotspot name
-password              = Password
-
-year   = Y
-month  = M
-day    = d
-hour   = H
-minute = m
-second = s
-
+# 分划板、测距与伪彩参数 / Reticle, LRF & Pseudo-Color Options
+[reticle]
 weaponMark          = Weapon Model
 shootPos            = shoot pos
 reticleStyle        = Reticle Style
 reticleColor        = Reticle Color
 reticleRotate       = Reticle Rotation
 reticleCoordAdjust  = Coordinate Adjustment
-
 weaponMarkAbbr      = G
 shootPosAbbr        = D
 reticleStyleAbbr    = S
 reticleColorAbbr    = C
-
 firstObjectDistatce = First Target Distance
 lastObjectDistance  = Last Target Distance
 objectDistance      = Target Distance
 objectInfo          = Target Information
+weaponMark1         = 5.8
+weaponMark2         = 12.7
+shootPos1           = 100M
+shootPos2           = 200M
+shootPos3           = 300M
+reticleStyle1       = Crosshair
+reticleStyle2       = Short Cross Point
+reticleColor1       = White
+reticleColor2       = Black
+reticleColor3       = Red
+reticleColor4       = Green
+reticleColor5       = Yellow
+pseudoColor1        = White Hot
+pseudoColor2        = Black Hot
+pseudoColor3        = Iron Red
+pseudoColor4        = Desert Yellow
+pseudoColor5        = Green Hot
+pseudoColor6        = Red Hot
+pseudoColor7        = Sky
+pseudoColor8        = Contour
 
-weaponMark1   = 5.8
-weaponMark2   = 12.7
-
-shootPos1     = 100M
-shootPos2     = 200M
-shootPos3     = 300M
-
-reticleStyle1 = Crosshair
-reticleStyle2 = Short Cross Point
-
-reticleColor1 = White
-reticleColor2 = Black
-reticleColor3 = Red
-reticleColor2 = Green
-reticleColor3 = Yellow
-
-first    = First
-last     = Last
-
+# 回放与文件管理 / Playback & Media Management
+[playback]
 page     = Page
 pageUp   = Previous
 pageDown = Next
@@ -115,53 +176,71 @@ search   = Search
 delete   = Delete
 play     = Play
 
-pip       = Picture-in-Picture
-objDetect = Target Recognition
-fusion    = Fusion
+# 界面直出词条别名（兼容直接按英文文案查找） / Direct UI Literal Aliases
+[ui_literals]
+White Hot           = White Hot
+Black Hot           = Black Hot
+Iron Red            = Iron Red
+Desert Yellow       = Desert Yellow
+Green Hot           = Green Hot
+Red Hot             = Red Hot
+Highlight           = Highlight
+Outline             = Outline
+Return              = Return
+Calibration         = Calibration
+Declination         = Declination
+Status Bar          = Status Bar
+Storage Files       = Storage Files
+Preview Mode        = Preview Mode
+Delete Mode         = Delete Mode
+Search              = Search
+ALL                 = ALL
+Back                = Back
+Previous            = Previous
+Next                = Next
+UP                  = UP
+DOWN                = DOWN
+ENTER               = ENTER
+ESC                 = ESC
+Save                = Save
+Cancel              = Cancel
+OK                  = OK
+Confirm             = Confirm
+Information         = Information
+Display             = Display
+Calibration Setting = Calibration Setting
+Zero Modify X       = Zero Modify X
+Bad Pixel Repair    = Bad Pixel Repair
+Hot Pixel Repair    = Hot Pixel Repair
+Number              = Number
+Threshold           = Threshold
+Clear               = Clear
+Restore             = Restore
+Correction          = Correction
+File Name           = File Name
+File Size           = File Size
+Type                = Type
+Date Created        = Date Created
+Photo               = Photo
+Text                = Text
+OFF                 = OFF
 
-zoom         = Magnification
-augment      = Augment
-luma         = Brightness
-contrast     = Contrast
-dehaze       = Fog Penetration
-
-pseudoColor1 = White Hot
-pseudoColor2 = Black Hot
-pseudoColor3 = Iron Red
-pseudoColor4 = Desert Yellow
-pseudoColor5 = Green Hot
-pseudoColor6 = Red Hot
-pseudoColor7 = Sky
-pseudoColor8 = Contour
-
-remove       = Remove
-restore      = Restore
-calibration  = Calibration
-
-badPixelRemoval     = Bad Pixel Removal
-hotPixelRepair      = Hot Pixel Repair
-
-magneticDeclination = Magnetic Declination Compensation
-
-tipSelfTesting   = Self-check in progress
-warningSaveOrNot = Confirm saving the result?
-tipSaveSuccess   = Save successful!!!
-
-confirmShutDown     = Confirm shutdown?
-warningShuttingDown = Shutting down, do not perform any operations!!!
-
-confirmRestoreFactory    = Confirm restoring factory settings?
-warningRestoringFactory  = Restoring factory settings，do not perform any operationsg!!!
-tipRestoreFactorySuccess = Factory settings restored successfully!!!
-tipRestoreFactoryFail    = Failed to restore factory setting!!!
-
-confirmFormat     = Confirm formatting the SD card?
-warningFormatting = Formatting in progress, do not perform any operations!!!
-tipFormatSuccess  = SD card formatted successfully!!!
-tipFormatFailure  = Failed to format SD card!!!
-
-tipTurnOnRangefinder = Please turn on the range finder first!!!
-
+# 弹窗、提示与设备信息（支持 \n 换行转义） / Dialogs, Prompts & Device Info
+[dialog]
+tipSelfTesting            = Self-check in progress
+warningSaveOrNot          = Confirm saving the result?
+tipSaveSuccess            = Save successful!!!
+confirmShutDown           = Confirm shutdown?
+warningShuttingDown       = Shutting down, do not perform any operations!!!
+confirmRestoreFactory     = Confirm restoring factory settings?
+warningRestoringFactory   = Restoring factory settings，do not perform any operationsg!!!
+tipRestoreFactorySuccess  = Factory settings restored successfully!!!
+tipRestoreFactoryFail     = Failed to restore factory setting!!!
+confirmFormat             = Confirm formatting the SD card?
+warningFormatting         = Formatting in progress, do not perform any operations!!!
+tipFormatSuccess          = SD card formatted successfully!!!
+tipFormatFailure          = Failed to format SD card!!!
+tipTurnOnRangefinder      = Please turn on the range finder first!!!
 confirmCalibrationCompass = Confirm electronic compass calibration?
 tipSampledCount           = Number of sampled points:
 tipCalibrationComplete    = Calibration completed, Score:
@@ -169,43 +248,14 @@ tipCalibrationOperate1    = Please first rotate the device 360 degrees horizonta
 tipCalibrationOperate2    = Then rotate the device 360 degrees with a 45° upward tilt;
 tipCalibrationOperate3    = Finally turn the device down 45 degrees and rotate it 360 degrees;
 tipCalibrationOperate4    = Rotate 360° around the three axes(X, Y, Z) for three times each.
-highlight = Highlight
-sharpness = Sharpness
-bluetooth = Bluetooth
-tilt = Tilt
-addDistance = Add Distance
-ballistic = Ballistic
-continuousMeasure = Continuous Measure
-deleteDistance = Delete Distance
-digitalZoom = Digtal Zoom
-displaySwitch = Display switch
-freeze = Freeze
-microphone = Microphone
-modifyDistance = Modify Distance
-profile = Profile
-ravRecording = RAV Recording
-reticleReset = Reticle Reset
-rotarySwitch = Rotary switch
-primaryDistance = Set Primacy Distance
-singleMeasure = Single Measure
-standbyTimer = Standby Timer
-statusBar = Status Bar
-switch = Switch
-unit = Unit
-zeroClearReset = Zero Clear/Reset
-zeroModifyX = Zero Modify(X)
-zeroModifyY = Zero Modify(Y)
-zeroingProfile = Zeroing profile
-zeroClearQuestion = Clear or Reset zero?
-clear = Clear
-reset = Reset
-saveCalibrationQuestion = Confirm saving the result?
-factoryResetQuestion = Are you sure you want to restore factory settings ?
-saveReticleQuestion = Save all the modifications related  to the dividing lines ?
-saveChangesQuestion = It has been detected that there  are modification prompts to ask the user whether to save ?
-powerOffQuestion = Is the device powered off?
-pixelRepairInstruction = When performing Hot Pixel Repair,  please close objective lens cap
-formatQuestion = Confirm formatting the SD card?
-deviceName = Device name
-videoUrl = Video URL
-appVersion = Version
+zeroClearQuestion         = Clear or Reset zero?
+saveCalibrationQuestion   = Confirm saving the result?
+factoryResetQuestion      = Are you sure you want to restore factory settings ?
+saveReticleQuestion       = Save all changes related to \ndividing lines?
+saveChangesQuestion       = Detected changes, do you \nwant to save them?
+powerOffQuestion          = Is the device powered off?
+pixelRepairInstruction    = When performing hot pixel \nrepair, please close the \nobjective lens cover
+formatQuestion            = Confirm formatting the SD card?
+deviceName                = Device name
+videoUrl                  = Video URL
+appVersion                = Version

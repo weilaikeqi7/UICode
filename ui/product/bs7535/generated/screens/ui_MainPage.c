@@ -1398,7 +1398,7 @@ void ui_main_page_screen_init(void)
     lv_obj_set_hidden(ui_dialog_save_reticle, true); /// Flags
 
     lv_label_set_text(ui_comp_get_child(ui_dialog_save_reticle, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
-                      "Save all the modifications related \nto the dividing lines ?");
+                      "Save all changes related to \ndividing lines?");
 
     ui_dialog_save_changes = ui_dialog_create(ui_main_page);
     lv_obj_set_x(ui_dialog_save_changes, 500);
@@ -1406,7 +1406,7 @@ void ui_main_page_screen_init(void)
     lv_obj_set_hidden(ui_dialog_save_changes, true); /// Flags
 
     lv_label_set_text(ui_comp_get_child(ui_dialog_save_changes, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
-                      "It has been detected that there \nare modification prompts to ask\nthe user whether to save ?");
+                      "Detected changes, do you \nwant to save them?");
 
     ui_menu_distance = ui_panel_create(ui_main_page);
     lv_obj_set_width(ui_menu_distance, 288);
@@ -1662,7 +1662,7 @@ void ui_main_page_screen_init(void)
     lv_obj_set_y(ui_dialog_pixel_clear, 163);
     lv_obj_set_hidden(ui_dialog_pixel_clear, true); /// Flags
     lv_label_set_text(ui_comp_get_child(ui_dialog_pixel_clear, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL),
-                      "When performing Hot Pixel Repair, \nplease close objective lens cap");
+                      "When performing hot pixel \nrepair, please close the \nobjective lens cover");
 
     ui_dialog_format_sd = ui_dialog_create(ui_main_page);
     lv_obj_set_x(ui_dialog_format_sd, 488);

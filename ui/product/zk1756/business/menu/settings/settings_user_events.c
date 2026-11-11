@@ -8,6 +8,7 @@
 #include "reticle_model.h"
 
 #include "user_settings_internal.h"
+#include "ui/core/language_manager.h"
 
 void ui_event_lrf_unit(lv_event_t * e)
 {
@@ -190,7 +191,7 @@ void ui_event_standby_time(lv_event_t * e)
                 }
                 lv_label_set_text_fmt(
                     ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                    "%d minutes",
+                    LanguageManager_TextOr("standbyMinutesFormat", "%d minutes"),
                     UI_STATE_STANDBY_MINUTES);
                 if(UI_STATE_STANDBY_SWITCH == ON) {
                     UI_STATE_USER_COMMON.standbyTimeout = ui_min_to_standby_timeout_sec(UI_STATE_STANDBY_MINUTES);
@@ -220,7 +221,7 @@ void ui_event_standby_time(lv_event_t * e)
                 }
                 lv_label_set_text_fmt(
                     ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                    "%d minutes",
+                    LanguageManager_TextOr("standbyMinutesFormat", "%d minutes"),
                     UI_STATE_STANDBY_MINUTES);
                 if(UI_STATE_STANDBY_SWITCH == ON) {
                     UI_STATE_USER_COMMON.standbyTimeout = ui_min_to_standby_timeout_sec(UI_STATE_STANDBY_MINUTES);

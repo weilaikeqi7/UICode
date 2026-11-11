@@ -150,7 +150,8 @@ def main():
             subprocess.run([args.cc, "-std=c11", "-Wall", "-Wextra", "-Werror",
                             f"-I{scratch}", f"-I{ROOT / 'tools/tests/language_manager/stubs'}",
                             f"-I{ROOT}", str(TEST_DIR / "test.c"),
-                            str(ROOT / "ui/core/language_manager.c"), "-o", str(executable)], check=True)
+                            str(ROOT / "ui/core/language_manager.c"),
+                            str(ROOT / "ui/core/language_catalog.c"), "-o", str(executable)], check=True)
             subprocess.run([str(executable), str(ROOT / base / "lang"), str(sparse)], check=True)
 
 

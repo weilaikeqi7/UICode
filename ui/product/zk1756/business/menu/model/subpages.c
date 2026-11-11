@@ -8,6 +8,7 @@
 #include "subpages.h"
 #include "submodel.h"
 #include "ui.h"
+#include "ui/core/language_manager.h"
 #include "event_internal.h"
 #include "reticle_feature_internal.h"
 
@@ -139,7 +140,7 @@ static void menu_sub_apply_initial_state(void)
     }
     if(ui_standby_row_time) {
         lv_label_set_text_fmt(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                              "%d minutes",
+                              LanguageManager_TextOr("standbyMinutesFormat", "%d minutes"),
                               UI_STATE_STANDBY_MINUTES);
     }
 }

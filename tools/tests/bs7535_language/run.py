@@ -33,7 +33,8 @@ def main():
         exe = Path(directory) / 'test.exe'
         (Path(directory) / 'english_literals.inc').write_text(audit.literal_table(literals), encoding='utf-8')
         command = [args.cc, '-std=gnu11', '-DLV_CONF_INCLUDE_SIMPLE', '-DLV_LVGL_H_INCLUDE_SIMPLE', '-DLV_KCONFIG_IGNORE',
-                   *flags, "-I" + directory, str(Path(__file__).with_name('test.c')), '-Wl,--start-group',
+                   *flags, "-I" + directory, str(Path(__file__).with_name('test.c')),
+                   str(ROOT / 'ui/core/language_catalog.c'), '-Wl,--start-group',
                    str(build / 'ui/libui_app.a'), str(build / 'lvgl/liblvgl.a'), str(build / 'freetype/libfreetype.a'),
                    '-Wl,--end-group', '-lSDL2', '-lwinmm', '-lws2_32', '-lgdi32', '-o', str(exe)]
         subprocess.run(command, check=True)
