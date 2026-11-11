@@ -18,7 +18,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/d/gt/BS7535/UiCode")
+ROOT = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode")
 NOTIFY_C = ROOT / "ui/product/rg26c/business/app/msgNotify.c"
 NOTIFY_H = ROOT / "ui/product/rg26c/business/app/msgNotify.h"
 SYS_HANDLER = ROOT / "ui/ipc/notifications/notification_system_device_handler.c"

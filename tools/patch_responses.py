@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-RESPONSES = Path("/mnt/d/gt/BS7535/UiCode/ui/ipc/responses")
+RESPONSES = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode/ui/ipc/responses")
 
 TARGETS = [
     ("UiIpcHandleResponseRestoreFactory", "UiResponseRestoreFactory", "UI_IPC_PRODUCT_EVENT_RESET_RESULT"),

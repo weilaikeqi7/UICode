@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/d/gt/BS7535/UiCode")
+ROOT = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode")
 SHARED = ROOT / "ui/ipc/protocol/protocol.h"
 RG = ROOT / "ui/product/rg26c/protocol/ipcMsgQue4UiTypeCommon.h"
 

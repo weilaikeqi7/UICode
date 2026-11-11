@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/d/gt/BS7535/UiCode/ui/product/rg26c")
+ROOT = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode/ui/product/rg26c")
 COMMON = ROOT / "protocol/ipcMsgQue4UiTypeCommon.h"
 PL_HEAD = ROOT / "business/app/ui_playlist.h"
 

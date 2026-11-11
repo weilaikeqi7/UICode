@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/d/gt/BS7535/UiCode")
+ROOT = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode")
 RECV = ROOT / "ui/product/rg26c/ipc/recv.c"
 INTEROP = ROOT / "ui/product/rg26c/ipc/interop.c"
 

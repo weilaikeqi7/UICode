@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-SRC = Path("/mnt/d/gt/BS7535/UiCode/ui/ipc/protocol/request_types.h")
+SRC = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode/ui/ipc/protocol/request_types.h")
 
 
 def main():

@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/d/gt/BS7535/UiCode")
+ROOT = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode")
 HINT = ROOT / "ui/product/rg26c/business/app/ui_Hint.c"
 REQ = ROOT / "ui/product/rg26c/ipc/requests.c"
 REQ_H = ROOT / "ui/product/rg26c/ipc/rg26c_requests.h"

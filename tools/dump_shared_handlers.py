@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-IPC = Path("/mnt/d/gt/BS7535/UiCode/ui/ipc")
+IPC = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode/ui/ipc")
 
 TARGETS = [
     "UiIpcHandleNotificationObserveMode",

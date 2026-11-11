@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-SRC = Path("/mnt/d/gt/BS7535/UiCode/ui/product/rg26c/ipc/recv.c")
+SRC = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode/ui/product/rg26c/ipc/recv.c")
 
 IGNORED = {"return", "if", "for", "while", "switch", "sizeof", "memset", "memcpy", "strcpy", "snprintf", "sprintf"}
 

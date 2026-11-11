@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-MENU = Path("/mnt/d/gt/BS7535/UiCode/ui/product/rg26c/business/app/ui_MenuContent.c")
+MENU = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode/ui/product/rg26c/business/app/ui_MenuContent.c")
 Q = "global_parameters.send_msg_queue_id"
 
 # (起始行, 结束行, 新类型, 新字段, 旧调用, 新调用)

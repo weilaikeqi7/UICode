@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/d/gt/BS7535/UiCode")
+ROOT = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode")
 ADAPTER = ROOT / "ui/product/rg26c/business/app/ui_ipc_adapter.c"
 IPC = ROOT / "ui/ipc"
 PORT_H = ROOT / "ui/ipc/product_port.h"

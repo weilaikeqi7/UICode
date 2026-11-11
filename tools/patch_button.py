@@ -9,8 +9,8 @@ import re
 import sys
 from pathlib import Path
 
-SRC = Path("/mnt/d/gt/BS7535/UiCode/ui/product/rg26c/business/app/msgNotify.c")
-HDR = Path("/mnt/d/gt/BS7535/UiCode/ui/product/rg26c/business/app/msgNotify.h")
+SRC = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode/ui/product/rg26c/business/app/msgNotify.c")
+HDR = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode/ui/product/rg26c/business/app/msgNotify.h")
 
 FUNC = "set_button_status"
 OLD_T = "NotifyButton_st*"

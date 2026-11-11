@@ -11,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/d/gt/BS7535/UiCode")
+ROOT = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode")
 SRC = ROOT / "ui/product/rg26c/business/app/msgNotify.c"
 HDR = ROOT / "ui/product/rg26c/business/app/msgNotify.h"
 SIM = ROOT / "ui/product/rg26c/simulator.c"

@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/d/gt/BS7535/UiCode")
+ROOT = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode")
 RG_RECV = ROOT / "ui/product/rg26c/ipc/recv.c"
 DISPATCH = ROOT / "ui/ipc/dispatch/notification_dispatch.c"
 IPC = ROOT / "ui/ipc"

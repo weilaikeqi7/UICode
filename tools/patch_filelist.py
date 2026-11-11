@@ -11,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/d/gt/BS7535/UiCode")
+ROOT = Path("/mnt/d/gt/BS7535/07_工程代码/UiCode")
 FILES = [
     ROOT / "ui/product/rg26c/business/app/ui_playlist.c",
     ROOT / "ui/product/rg26c/business/app/msgRes.c",

@@ -9,7 +9,7 @@
 set -u
 cd /home/gaotao/code/uicode || exit 1
 B=cmake-build-release-hi3519dv500-rg26c/build.ninja
-SIM=/mnt/d/gt/BS7535/UiCode/cmake-build-debug-mingw-rg26c/build.ninja
+SIM=/mnt/d/gt/BS7535/07_工程代码/UiCode/cmake-build-debug-mingw-rg26c/build.ninja
 
 if [ ! -f "$B" ]; then
     echo "找不到 $B"

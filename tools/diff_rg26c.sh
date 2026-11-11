@@ -1,7 +1,7 @@
 #!/bin/bash
 # 对比 Windows 仓与 WSL 镜像里 rg26c 的关键文件，确认同步到位。
 set -u
-A=/mnt/d/gt/BS7535/UiCode/ui/product/rg26c
+A=/mnt/d/gt/BS7535/07_工程代码/UiCode/ui/product/rg26c
 B=/home/gaotao/code/uicode/ui/product/rg26c
 
 # 相对路径：必须用数组，避免 basename 判断把层级关系丢掉

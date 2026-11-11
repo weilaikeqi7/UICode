@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 自测 tools/decode_probe.py：用模拟器探针打出的真实载荷 + 三种边界长度各跑一次。
 set -u
-cd /mnt/d/gt/BS7535/UiCode || exit 1
+cd /mnt/d/gt/BS7535/07_工程代码/UiCode || exit 1
 
 echo "########## 1) GNSS_DATA：共享层顺序（模拟器实际发出的字节） ##########"
 python3 tools/decode_probe.py GNSS_DATA \
