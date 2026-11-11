@@ -1,5 +1,5 @@
 
-language = 语言
+language = 中文
 langType = 中文
 
 yes         = 是
@@ -101,9 +101,8 @@ reticleStyle2 = 短十字点
 reticleColor1 = 白色
 reticleColor2 = 黑色
 reticleColor3 = 红色
-reticleColor1 = 白色
-reticleColor2 = 绿色
-reticleColor3 = 黄色
+reticleColor4 = 绿色
+reticleColor5 = 黄色
 
 first    = 首
 last     = 末
@@ -143,6 +142,55 @@ hotPixelRepair        = 热像素修复
 
 magneticDeclination   = 磁偏角补偿
 
+White Hot     = 白热
+Black Hot     = 黑热
+Iron Red      = 铁红
+Desert Yellow = 沙漠黄
+Green Hot     = 绿热
+Red Hot       = 红热
+Highlight     = 高亮
+Outline       = 轮廓
+Return        = 返回
+Calibration   = 校准
+Declination   = 磁偏角
+
+Status Bar    = 状态栏
+Storage Files = 存储文件
+Preview Mode  = 预览模式
+Delete Mode   = 删除模式
+Search        = 搜索
+ALL           = 全部
+Back          = 返回
+Previous      = 上一页
+Next          = 下一页
+UP            = 上
+DOWN          = 下
+ENTER         = 确认
+ESC           = 退出
+
+Save          = 保存
+Cancel        = 取消
+OK            = 确定
+Confirm       = 确定
+Information   = 信息
+Display       = 显示
+Calibration Setting = 校准设置
+Zero Modify X = 零点修正X
+Bad Pixel Repair = 坏点修复
+Hot Pixel Repair = 热像素修复
+Number        = 数量
+Threshold     = 阈值
+Clear         = 清除
+Restore       = 恢复
+Correction    = 校正
+File Name     = 文件名
+File Size     = 文件大小
+Type          = 类型
+Date Created  = 创建日期
+Photo         = 照片
+Text          = 文本
+OFF           = 关
+
 tipSelfTesting   = 正在自检
 warningSaveOrNot = 是否保存结果？
 tipSaveSuccess   = 保存成功!!!
@@ -169,3 +217,49 @@ tipCalibrationOperate1    = 请先将设备水平旋转360度；
 tipCalibrationOperate2    = 再将设备抬头45°旋转360度；
 tipCalibrationOperate3    = 最后将设备低头45°旋转360度；
 tipCalibrationOperate4    = 请将设备围绕3个轴(X, Y, Z)各旋转3圈。
+
+highlight = 高亮
+sharpness = 锐度
+bluetooth = 蓝牙
+tilt = 倾斜
+addDistance = 添加距离
+ballistic = 弹道
+continuousMeasure = 连续测量
+deleteDistance = 删除距离
+digitalZoom = 数字变焦
+displaySwitch = 显示开关
+freeze = 冻结
+microphone = 麦克风
+modifyDistance = 修改距离
+profile = 配置文件
+ravRecording = RAV录制
+reticleReset = 分划板重置
+rotarySwitch = 旋转开关
+primaryDistance = 设置主要距离
+singleMeasure = 单次测量
+standbyTimer = 待机定时器
+statusBar = 状态栏
+switch = 开关
+unit = 单位
+zeroClearReset = 零点清除/重置
+zeroModifyX = 零点修正(X)
+zeroModifyY = 零点修正(Y)
+zeroingProfile = 归零配置
+zeroClearQuestion = 清除还是重置零点？
+clear = 清除
+reset = 重置
+saveCalibrationQuestion = 确认保存结果？
+factoryResetQuestion = 确定要恢复出厂设置吗？
+saveReticleQuestion = 保存所有分划线相关的修改？
+saveChangesQuestion = 检测到有修改，是否保存？
+powerOffQuestion = 设备是否关机？
+pixelRepairInstruction = 执行热像素修复时，请关闭物镜盖
+formatQuestion = 确认格式化SD卡？
+deviceName = 设备名称
+videoUrl = 视频地址
+appVersion = 版本
+
+
+languageMenu = 语言
+
+standbyMinutesFormat = %d 分钟

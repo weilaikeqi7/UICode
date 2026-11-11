@@ -5,6 +5,7 @@
 #include "submodel.h"
 #include "ui.h"
 #include "ui/core/language_manager.h"
+#include "business/app/ui_language.h"
 
 #include <stddef.h>
 
@@ -134,7 +135,7 @@ void menu_sub_apply_text(const sm_group_t * groups, uint32_t group_count)
              * 子菜单文字同样是界面代码里的原文：源语言（英文）下原样显示，
              * 其它语言按语言包翻译。
              */
-            const char * text = LanguageManager_TranslateLiteral(row_desc->item);
+            const char * text = bs7535_translate_literal(row_desc->item);
             lv_obj_t * lbl = row_item_label(row, row_desc->kind);
             ui_app_apply_label_text(lbl, text);
         }

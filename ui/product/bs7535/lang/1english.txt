@@ -1,6 +1,6 @@
 
 languageMenu = Language
-language = Language
+language = English
 langType = English
 
 yes         = Yes
@@ -102,8 +102,8 @@ reticleStyle2 = Short Cross Point
 reticleColor1 = White
 reticleColor2 = Black
 reticleColor3 = Red
-reticleColor2 = Green
-reticleColor3 = Yellow
+reticleColor4 = Green
+reticleColor5 = Yellow
 
 first    = First
 last     = Last
@@ -142,6 +142,55 @@ badPixelRemoval     = Bad Pixel Removal
 hotPixelRepair      = Hot Pixel Repair
 
 magneticDeclination = Magnetic Declination Compensation
+
+White Hot     = White Hot
+Black Hot     = Black Hot
+Iron Red      = Iron Red
+Desert Yellow = Desert Yellow
+Green Hot     = Green Hot
+Red Hot       = Red Hot
+Highlight     = Highlight
+Outline       = Outline
+Return        = Return
+Calibration   = Calibration
+Declination   = Declination
+
+Status Bar    = Status Bar
+Storage Files = Storage Files
+Preview Mode  = Preview Mode
+Delete Mode   = Delete Mode
+Search        = Search
+ALL           = ALL
+Back          = Back
+Previous      = Previous
+Next          = Next
+UP            = UP
+DOWN          = DOWN
+ENTER         = ENTER
+ESC           = ESC
+
+Save          = Save
+Cancel        = Cancel
+OK            = OK
+Confirm       = Confirm
+Information   = Information
+Display       = Display
+Calibration Setting = Calibration Setting
+Zero Modify X = Zero Modify X
+Bad Pixel Repair = Bad Pixel Repair
+Hot Pixel Repair = Hot Pixel Repair
+Number        = Number
+Threshold     = Threshold
+Clear         = Clear
+Restore       = Restore
+Correction    = Correction
+File Name     = File Name
+File Size     = File Size
+Type          = Type
+Date Created  = Date Created
+Photo         = Photo
+Text          = Text
+OFF           = OFF
 
 tipSelfTesting   = Self-check in progress
 warningSaveOrNot = Confirm saving the result?
@@ -209,3 +258,5 @@ formatQuestion = Confirm formatting the SD card?
 deviceName = Device name
 videoUrl = Video URL
 appVersion = Version
+
+standbyMinutesFormat = %d minutes

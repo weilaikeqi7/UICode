@@ -15,12 +15,17 @@
 #include "ui.h"
 #include "ui/core/ui_focus_manager.h"
 #include "ui/platform/lv_port_indev.h"
+#include "ui/core/language_manager.h"
+#include "business/app/ui_language.h"
 
 #include <string.h>
 
 static lv_obj_t * s_page;
 static lv_obj_t * s_list_container;
 static lv_obj_t * s_storage_label;
+static lv_obj_t * s_header;
+static const char * s_button_sources[PB_MAX_SLOTS];
+static uint32_t s_total_files;
 
 static pb_button_t * s_buttons[PB_MAX_SLOTS];
 static pb_spin_t * s_spins[6]; /* 按 pb_field_t 索引 */
@@ -70,9 +75,15 @@ static void bind_row_events(void)
 
 static pb_button_t * create_button_row(lv_obj_t * parent, const pb_row_desc_t * desc, uint8_t slot)
 {
-    pb_button_t * btn = pb_button_create(parent, desc->text, desc->width, desc->height);
+    const char * text = desc->text;
+    /* 翻译按钮文本 */
+    if(text != NULL) {
+        text = bs7535_translate_literal(text);
+    }
+    pb_button_t * btn = pb_button_create(parent, text, desc->width, desc->height);
     if(btn != NULL && slot < PB_MAX_SLOTS) {
         s_buttons[slot] = btn;
+        s_button_sources[slot] = desc->text;
     }
     return btn;
 }
@@ -169,7 +180,7 @@ static void build_pager_bar(lv_obj_t * parent)
 
     for(uint16_t i = 0; i < group->count; i++) {
         const pb_row_desc_t * desc = &group->rows[i];
-        pb_button_t * btn = pb_button_create(bar, desc->text, desc->width, desc->height);
+        pb_button_t * btn = pb_button_create(bar, bs7535_translate_literal(desc->text), desc->width, desc->height);
         if(btn == NULL) continue;
 
         switch(i) {
@@ -237,7 +248,7 @@ static void build_list(lv_obj_t * parent)
         lv_obj_set_flex_flow(s_list_container, LV_FLEX_FLOW_COLUMN);
         lv_obj_set_flex_align(s_list_container, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         lv_obj_set_style_pad_row(s_list_container, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-        pb_list_header_create(s_list_container);
+        s_header = pb_list_header_create(s_list_container);
     }
 }
 
@@ -256,7 +267,8 @@ void playback_page_init(void)
 
     s_storage_label = lv_label_create(s_page);
     lv_obj_set_pos(s_storage_label, PB_STORAGE_X, PB_STORAGE_Y);
-    lv_label_set_text(s_storage_label, "0 Storage Files.");
+    s_total_files = pb_state()->paging.total_files;
+    playback_page_update_storage(s_total_files);
     lv_obj_set_style_text_font(s_storage_label, ui_font_WebnarRegular20, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_color(s_storage_label, lv_color_hex(PB_COLOR_TEXT), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(s_storage_label, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -278,6 +290,7 @@ void playback_page_init(void)
 
     s_row_count = 0;
     s_ready = true;
+    playback_page_relocalize();
 }
 
 void playback_page_destroy(void)
@@ -322,6 +335,8 @@ void playback_page_destroy(void)
         lv_obj_del(s_page);
         s_page = NULL;
     }
+    s_header = NULL;
+    memset(s_button_sources, 0, sizeof(s_button_sources));
     s_list_container = NULL;
     s_storage_label = NULL;
     s_ready = false;
@@ -529,8 +544,12 @@ lv_obj_t * playback_page_item_obj(uint16_t index)
 
 void playback_page_update_storage(uint32_t total_files)
 {
+    s_total_files = total_files;
     if(s_storage_label == NULL) return;
-    lv_label_set_text_fmt(s_storage_label, "%u Storage Files.", (unsigned)total_files);
+    char buf[64];
+    lv_snprintf(buf, sizeof(buf), "%u %s", (unsigned)total_files,
+                bs7535_translate_literal("Storage Files"));
+    lv_label_set_text(s_storage_label, buf);
 }
 
 void playback_page_update_pager(void)
@@ -627,4 +646,35 @@ void playback_page_hide(void)
     }
 
     lv_screen_load(ui_main_page);
+}
+
+/* ------------------------------------------------------------------ */
+/* 语言切换支持                                                        */
+/* ------------------------------------------------------------------ */
+
+void playback_page_relocalize(void)
+{
+    if(!s_ready) return;
+    for(uint16_t i = 0; i < PB_MAX_SLOTS; i++) {
+        if(s_buttons[i] != NULL && s_button_sources[i] != NULL) {
+            pb_button_set_text(s_buttons[i], bs7535_translate_literal(s_button_sources[i]));
+        }
+    }
+    pb_button_set_text(s_btn_back, bs7535_translate_literal("Back"));
+    pb_button_set_text(s_btn_prev, bs7535_translate_literal("Previous"));
+    pb_button_set_text(s_btn_next, bs7535_translate_literal("Next"));
+    playback_page_update_storage(s_total_files);
+    if(s_header != NULL) {
+        uint16_t count;
+        const pb_column_desc_t * columns = pb_model_columns(&count);
+        for(uint16_t i = 0; i < count && i < lv_obj_get_child_count(s_header); i++) {
+            const char * text = columns[i].title;
+            if(strcmp(text, "Time") == 0 && !bs7535_language_is_english()) {
+                text = LanguageManager_TextOr("Date Created", text);
+            } else {
+                text = bs7535_translate_literal(text);
+            }
+            lv_label_set_text(lv_obj_get_child(s_header, i), text);
+        }
+    }
 }

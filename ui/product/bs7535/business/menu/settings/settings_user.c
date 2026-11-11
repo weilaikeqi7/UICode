@@ -2,6 +2,7 @@
 // Created by jinxing on 2026/1/8.
 //
 
+#include "business/app/ui_language.h"
 #include "reticle_feature.h"
 #include "event_registry.h"
 #include "event_internal.h"
@@ -119,7 +120,7 @@ void ui_apply_user_common_config(void)
 
     if(ui_standby_row_time) {
         lv_label_set_text_fmt(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                              "%d minutes",
+                              bs7535_minutes_format(),
                               UI_STATE_STANDBY_MINUTES);
     }
 }

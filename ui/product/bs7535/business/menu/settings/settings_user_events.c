@@ -2,6 +2,7 @@
 // Created by jinxing on 2026/1/8.
 //
 
+#include "business/app/ui_language.h"
 #include "event_registry.h"
 #include "event_internal.h"
 #include "request_sender.h"
@@ -190,7 +191,7 @@ void ui_event_standby_time(lv_event_t * e)
                 }
                 lv_label_set_text_fmt(
                     ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                    "%d minutes",
+                    bs7535_minutes_format(),
                     UI_STATE_STANDBY_MINUTES);
                 if(UI_STATE_STANDBY_SWITCH == ON) {
                     UI_STATE_USER_COMMON.standbyTimeout = ui_min_to_standby_timeout_sec(UI_STATE_STANDBY_MINUTES);
@@ -220,7 +221,7 @@ void ui_event_standby_time(lv_event_t * e)
                 }
                 lv_label_set_text_fmt(
                     ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                    "%d minutes",
+                    bs7535_minutes_format(),
                     UI_STATE_STANDBY_MINUTES);
                 if(UI_STATE_STANDBY_SWITCH == ON) {
                     UI_STATE_USER_COMMON.standbyTimeout = ui_min_to_standby_timeout_sec(UI_STATE_STANDBY_MINUTES);

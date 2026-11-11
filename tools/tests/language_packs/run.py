@@ -39,13 +39,13 @@ def literal(value):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--cc", default=os.environ.get("CC", "gcc"))
+    parser.add_argument("--product", choices=("bs7535", "zk1756"))
     args = parser.parse_args()
     sys.dont_write_bytecode = True
     spec = importlib.util.spec_from_file_location("product_fonts", ROOT / "tools/tests/product_fonts/run.py")
     font_tools = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(font_tools)
-    previous = {}
-    for product in ("bs7535", "zk1756"):
+    for product in ((args.product,) if args.product else ("bs7535", "zk1756")):
         base = ROOT / "ui/product" / product
         english = entries(base / "lang/1english.txt", allow_duplicates=True)
         canonical = [key for key in english if key not in METADATA]
@@ -61,9 +61,6 @@ def main():
                   f"{len(fallback)} fall back to English", flush=True)
             if path.name.startswith("1"):
                 assert not fallback, f"{path}: source pack must be complete"
-            if path.name in previous:
-                assert path.read_bytes() == previous[path.name], f"{path}: product copies differ"
-            previous[path.name] = path.read_bytes()
             packs[path.name] = values
             if path.name.startswith("1"):
                 continue

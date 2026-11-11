@@ -189,7 +189,7 @@ void ui_event_settings_language(lv_event_t * e)
     UiRequestSaveLanguageConfig save_language_config;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        ui_app_set_title(ui_menu_settings_title, "Langauge");
+        ui_app_set_title(ui_menu_settings_title, "Language");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }

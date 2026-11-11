@@ -1,5 +1,5 @@
 
-language = Язык
+language = Русский
 langType = Русский
 
 yes         = быть
@@ -18,10 +18,10 @@ camera    = камера
 visible   = видимый свет
 infrared  = Инфракрасный
 all       = Все
-on        = На
-off       = Прочь
+on        = Вкл
+off       = Выкл
 start     = Начать
-stop      = Начать
+stop      = Стоп
 duration  = Продолжительность
 normal    = Обычный
 abnormal  = Ненормальный
@@ -101,6 +101,8 @@ reticleStyle2 = короткая крестовая точка
 reticleColor1 = Белый
 reticleColor2 = Черный
 reticleColor3 = Красный
+reticleColor4 = Зеленый
+reticleColor5 = Желтый
 
 first    = Первый
 last     = Последний
@@ -140,6 +142,55 @@ hotPixelRepair      = Ремонт горячих пикселей
 
 magneticDeclination = Компенсация магнитного склонения
 
+White Hot     = Белый свет
+Black Hot     = Черный свет
+Iron Red      = Железо красное
+Desert Yellow = Пустыня желтая
+Green Hot     = Раскаленная до зелени
+Red Hot       = Раскаленная докрасна
+Highlight     = Яркость
+Outline       = Контур
+Return        = Возвращать
+Calibration   = Калибровка
+Declination   = Магнитное склонение
+
+Status Bar    = Строка состояния
+Storage Files = Файлы хранилища
+Preview Mode  = Просмотр
+Delete Mode   = Удаление
+Search        = Поиск
+ALL           = ВСЕ
+Back          = Назад
+Previous      = Пред.
+Next          = Далее
+UP            = ВВЕРХ
+DOWN          = ВНИЗ
+ENTER         = ВВОД
+ESC           = ВЫХОД
+
+Save          = Сохранить
+Cancel        = Отменить
+OK            = ОК
+Confirm       = Подтвердить
+Information   = Информация
+Display       = Дисплей
+Calibration Setting = Настройка калибровки
+Zero Modify X = Изменение нуля X
+Bad Pixel Repair = Ремонт дефектных пикселей
+Hot Pixel Repair = Ремонт горячих пикселей
+Number        = Количество
+Threshold     = Порог
+Clear         = Очистить
+Restore       = Восстановить
+Correction    = Коррекция
+File Name     = Имя файла
+File Size     = Размер файла
+Type          = Тип
+Date Created  = Дата создания
+Photo         = Фото
+Text          = Текст
+OFF           = Выкл
+
 tipSelfTesting   = Выполняется самоконтроль
 warningSaveOrNot = Подтвердите сохранение результата?
 tipSaveSuccess   = Сохранение выполнено успешно!!!
@@ -166,3 +217,49 @@ tipCalibrationOperate1    = Пожалуйста, сначала поверни�
 tipCalibrationOperate2    = Затем поверните устройство на 360 градусов с наклоном вверх на 45°;
 tipCalibrationOperate3    = Наконец, поверните устройство на 360 градусов с наклоном вниз на 45°;
 tipCalibrationOperate4    = Пожалуйста, поверните устройство на 360 градусов вверх, вниз, влево и вправо соответственно.
+
+highlight = Яркость
+sharpness = Резкость
+bluetooth = Bluetooth
+tilt = Наклон
+addDistance = Добавить расстояние
+ballistic = Баллистический
+continuousMeasure = Непрерывное измерение
+deleteDistance = Удалить расстояние
+digitalZoom = Цифровое увеличение
+displaySwitch = Переключатель дисплея
+freeze = Заморозить
+microphone = Микрофон
+modifyDistance = Изменить расстояние
+profile = Профиль
+ravRecording = RAV запись
+reticleReset = Сброс прицельной сетки
+rotarySwitch = Поворотный переключатель
+primaryDistance = Установить основное расстояние
+singleMeasure = Одиночное измерение
+standbyTimer = Таймер ожидания
+statusBar = Строка состояния
+switch = Переключатель
+unit = Единица измерения
+zeroClearReset = Очистка/сброс нуля
+zeroModifyX = Изменение нуля(X)
+zeroModifyY = Изменение нуля(Y)
+zeroingProfile = Профиль обнуления
+zeroClearQuestion = Очистить или сбросить ноль?
+clear = Очистить
+reset = Сбросить
+saveCalibrationQuestion = Подтвердите сохранение результата?
+factoryResetQuestion = Вы уверены, что хотите восстановить заводские настройки?
+saveReticleQuestion = Сохранить все изменения, связанные с разделительными линиями?
+saveChangesQuestion = Обнаружены изменения, сохранить?
+powerOffQuestion = Устройство выключено?
+pixelRepairInstruction = При выполнении ремонта горячих пикселей закройте крышку объектива
+formatQuestion = Подтвердите форматирование SD-карты?
+deviceName = Имя устройства
+videoUrl = URL видео
+appVersion = Версия
+
+
+languageMenu = Язык
+
+standbyMinutesFormat = %d мин

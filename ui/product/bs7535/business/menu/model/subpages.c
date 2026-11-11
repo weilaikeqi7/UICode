@@ -5,6 +5,7 @@
 // 即为容器内 flex 排列顺序（settingrow 的 4/6/5 顺序与生成代码一致）。
 //
 
+#include "business/app/ui_language.h"
 #include "subpages.h"
 #include "submodel.h"
 #include "ui.h"
@@ -67,6 +68,8 @@ static const sm_row_t kSettingRows[] = {
       .handler = ui_event_settings_date, .pglobal = &ui_settings_row_date },
     { .kind = SM_LABEL, .icon = IMAGES_PATH "setitem2.png",
       .handler = ui_event_settings_time, .pglobal = &ui_settings_row_time },
+    { .kind = SM_LABEL, .icon = IMAGES_PATH "setitem3.png",
+      .handler = ui_event_settings_language, .pglobal = &ui_settings_row_language },
     { .kind = SM_ENTER, .icon = IMAGES_PATH "setitem4.png",
       .handler = ui_event_settings_factory_reset, .pglobal = &ui_settings_row_factory_reset },
     { .kind = SM_ENTER, .icon = IMAGES_PATH "setitem6.png",
@@ -139,7 +142,7 @@ static void menu_sub_apply_initial_state(void)
     }
     if(ui_standby_row_time) {
         lv_label_set_text_fmt(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                              "%d minutes",
+                              bs7535_minutes_format(),
                               UI_STATE_STANDBY_MINUTES);
     }
 }

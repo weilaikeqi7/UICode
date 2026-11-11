@@ -22,6 +22,7 @@ def function(text, signature):
 
 
 LITERAL_PATTERNS = (
+    r'bs7535_translate_(?:ui|literal)\(("(?:[^"\\]|\\.)*")',
     r",\s*(\"(?:[^\"\\]|\\.)*\")\s*,\s*MENU_ROW_",
     r"\.item\s*=\s*(\"(?:[^\"\\]|\\.)*\")",
     r"ui_app_set_title\([^,]+,\s*(\"(?:[^\"\\]|\\.)*\")",
@@ -70,6 +71,7 @@ def main():
     parser.add_argument("--cc", default=os.environ.get("CC", "gcc"))
     parser.add_argument("--baseline-ref")
     parser.add_argument("--skip-source-checks", action="store_true")
+    parser.add_argument("--product", choices=("bs7535", "zk1756"))
     args = parser.parse_args()
 
     def source(path):
@@ -79,12 +81,14 @@ def main():
             ).decode("utf-8-sig")
         return (ROOT / path).read_text(encoding="utf-8-sig")
 
-    for product in ("bs7535", "zk1756"):
+    for product in ((args.product,) if args.product else ("bs7535", "zk1756")):
         base = f"ui/product/{product}"
         builder = source(f"{base}/business/menu/builder/builder.c")
         subuilder = source(f"{base}/business/menu/builder/subuilder.c")
         app = source(f"{base}/business/app/ui_app.c")
         title_files = list((ROOT / base / "business").rglob("*.c"))
+        translate_ui = "bs7535_translate_ui" if product == "bs7535" else "LanguageManager_TranslateUi"
+        translate_literal = "bs7535_translate_literal" if product == "bs7535" else "LanguageManager_TranslateLiteral"
         if not args.skip_source_checks:
             init = function(app, "void ui_init(void)")
             assert init.index("LanguageManager_Load(") < init.index("menu_top_build();")
@@ -100,11 +104,11 @@ def main():
                 if path.name != "ui_app.c":
                     assert not re.search(r"lv_label_set_text\(ui_menu_\w+_title,", source(path.relative_to(ROOT).as_posix()))
             set_title = function(app, "void ui_app_set_title(")
-            assert "LanguageManager_TranslateUi(s_titles[" in set_title, "titles must use pack semantics"
+            assert f"{translate_ui}(s_titles[" in set_title, "titles must use pack semantics"
             refresh = function(app, "void ui_app_refresh_switch(")
-            assert 'LanguageManager_TranslateLiteral(checked ? "ON" : "OFF")' in refresh
-            assert "LanguageManager_TranslateLiteral(row_desc->item)" in subuilder, "submenu rows must keep the source literal"
-            assert "LanguageManager_TranslateLiteral(source)" in function(app, "void ui_app_set_text(")
+            assert f'{translate_literal}(checked ? "ON" : "OFF")' in refresh
+            assert f"{translate_literal}(row_desc->item)" in subuilder, "submenu rows must keep the source literal"
+            assert f"{translate_literal}(source)" in function(app, "void ui_app_set_text(")
             print(f"{product}: startup, IPC writers, simulator default and all focus-writer source checks passed", flush=True)
 
         record_start = builder.index("typedef struct {")
@@ -119,6 +123,10 @@ def main():
         else:
             generated += "void ui_app_set_title(lv_obj_t * title, const char * text) { lv_label_set_text(title, text); }\n"
             generated += function(app, "static void ui_relocalize_ui(void)")
+        if product == "bs7535":
+            generated = '#include "ui/product/bs7535/business/app/ui_language.h"\n' + generated
+        # The lightweight menu harness excludes playback; the real LVGL suite covers it.
+        generated = generated.replace("    playback_page_relocalize();", "")
         generated += "\nstatic void check_focus_writers(void) {\n"
         writer_count = 0
         for path in title_files:
