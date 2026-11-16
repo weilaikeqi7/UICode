@@ -1,0 +1,14 @@
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR aarch64)
+
+set(TOOLCHAIN_BIN /opt/toolchain/bin)
+set(CMAKE_C_COMPILER   ${TOOLCHAIN_BIN}/aarch64-v01c01-linux-gnu-gcc)
+set(CMAKE_CXX_COMPILER ${TOOLCHAIN_BIN}/aarch64-v01c01-linux-gnu-g++)
+
+# Cortex-A55 架构指令集（海思 Hi3519DV500 必选）
+set(CMAKE_C_FLAGS_INIT   "-mcpu=cortex-a55")
+set(CMAKE_CXX_FLAGS_INIT "-mcpu=cortex-a55")
+
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)

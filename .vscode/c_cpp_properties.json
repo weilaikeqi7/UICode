@@ -1,0 +1,76 @@
+{
+  "configurations": [
+    {
+      "name": "ZK1756-Hi3519DV500-Linux",
+      "compilerPath": "",
+      "cStandard": "gnu11",
+      "cppStandard": "gnu++11",
+      "intelliSenseMode": "linux-gcc-arm64",
+      "defines": [
+        "__aarch64__",
+        "__linux__",
+        "__GNUC__=10",
+        "_DEFAULT_SOURCE",
+        "FT2_BUILD_LIBRARY"
+      ],
+      "includePath": [
+        "${workspaceFolder}",
+        "${workspaceFolder}/lvgl",
+        "${workspaceFolder}/lvgl/include",
+        "${workspaceFolder}/lvgl/src",
+        "${workspaceFolder}/lvgl/src/libs/tjpgd",
+        "${workspaceFolder}/freetype/include",
+        "${workspaceFolder}/ui",
+        "${workspaceFolder}/ui/core",
+        "${workspaceFolder}/ui/platform",
+        "${workspaceFolder}/ui/runtime",
+        "${workspaceFolder}/ui/ipc",
+        "${workspaceFolder}/ui/ipc/protocol",
+        "${workspaceFolder}/ui/ipc/transport",
+        "${workspaceFolder}/ui/ipc/validation",
+        "${workspaceFolder}/ui/ipc/dispatch",
+        "${workspaceFolder}/ui/ipc/requests",
+        "${workspaceFolder}/ui/ipc/notifications",
+        "${workspaceFolder}/ui/ipc/responses",
+        "${workspaceFolder}/ui/product/zk1756",
+        "${workspaceFolder}/ui/product/zk1756/generated/core",
+        "${workspaceFolder}/ui/product/zk1756/generated/components",
+        "${workspaceFolder}/ui/product/zk1756/generated/screens",
+        "${workspaceFolder}/ui/product/zk1756/business/menu",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/model",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/builder",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/navigation",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/video",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/settings",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/settings/declination",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/settings/datetime",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/dialogs",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/internal",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/layout",
+        "${workspaceFolder}/ui/product/zk1756/business/menu/events",
+        "${workspaceFolder}/ui/product/zk1756/business/playback",
+        "${workspaceFolder}/ui/product/zk1756/business/playback/model",
+        "${workspaceFolder}/ui/product/zk1756/business/playback/widgets",
+        "${workspaceFolder}/ui/product/zk1756/business/reticle",
+        "E:/Hi3519DV500/sdk-headers/mpp",
+        "E:/Hi3519DV500/sdk-headers/sysroot/include",
+        "E:/Hi3519DV500/sdk-headers/cpp/include/c++/10.3.0",
+        "E:/Hi3519DV500/sdk-headers/cpp/include/c++/10.3.0/aarch64-linux-gnu",
+        "E:/Hi3519DV500/sdk-headers/gcc/include"
+      ]
+    },
+    {
+      "name": "ZK1756-Windows-Simulator",
+      "compilerPath": "C:/Program Files/JetBrains/CLion 2026.3.0.1/bin/mingw/bin/gcc.exe",
+      "cStandard": "gnu11",
+      "cppStandard": "gnu++11",
+      "intelliSenseMode": "windows-gcc-x64",
+      "compileCommands": "${workspaceFolder}/cmake-build-win-zk1756/compile_commands.json",
+      "includePath": [
+        "${workspaceFolder}/**",
+        "D:/libs/SDL2/x86_64-w64-mingw32/include"
+      ]
+    }
+  ],
+  "version": 4
+}
