@@ -139,7 +139,7 @@ Write-Host "容器 $Container | 产品 $($Products -join ',') | $BuildType | -j$
 if ($Clean -or $CleanOnly) {
     foreach ($P in $Products) {
         Write-Host "[Clean] Linux $P ($BuildType) ..." -ForegroundColor Cyan
-        Invoke-InContainer "rm -rf $RemoteRoot/build-$P-$BuildType $RemoteRoot/build-$P $RemoteRoot/bin/$P /workspace/out/$P" -AllowFail | Out-Null
+        Invoke-InContainer "rm -rf $RemoteRoot/build-$P-$BuildType $RemoteRoot/build-$P $RemoteRoot/bin/$P" -AllowFail | Out-Null
 
         $LocalBinDir = Join-Path $LocalBinRoot $P
         if (Test-Path $LocalBinDir) { Remove-Item -Recurse -Force $LocalBinDir }
@@ -164,9 +164,6 @@ if ($FullSync -or ("$HasLvgl").Trim() -ne "YES") {
 }
 if (Test-Path $TmpTar) { Remove-Item $TmpTar -Force }
 
-# /workspace/out 是否可用（可用则 CMakeLists 会把产物写到宿主机可见目录）
-$wsOut = docker exec -u developer $Container bash -c "test -d /workspace/out && echo YES || echo NO"
-$UseWorkspaceOut = ("$wsOut").Trim() -eq "YES"
 
 # ---------- 逐产品编译 ----------
 foreach ($P in $Products) {
@@ -187,7 +184,7 @@ foreach ($P in $Products) {
 
     # ---------- 回传产物 ----------
     Write-Host "[3/3] 回传产物 -> bin\$P\ ..." -ForegroundColor Cyan
-    $RemoteOut = if ($UseWorkspaceOut) { "/workspace/out/$P" } else { "$RemoteRoot/bin/$P" }
+    $RemoteOut = "$RemoteRoot/bin/$P"
     $LocalBinDir = Join-Path $LocalBinRoot $P
     Receive-Tree -RemoteDir $RemoteOut -LocalDir $LocalBinDir
 

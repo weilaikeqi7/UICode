@@ -220,11 +220,6 @@ target_include_directories(${PROJECT_NAME}
         ${PROJECT_SOURCE_DIR}/lvgl/src
 )
 
-# 每个产品输出到自己的子目录，避免两个产品互相覆盖。
-if(NOT WIN32 AND EXISTS "/workspace/out")
-    # 容器内编译时直接输出到 /workspace/out/<product>，对应 Windows 的 E:\Hi3519DV500\docker\out\<product>
-    set(EXECUTABLE_OUTPUT_PATH "/workspace/out/${PRODUCT}")
-else()
-    set(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin/${PRODUCT})
-endif()
+# 每个产品输出到自己的子目录，避免不同产品互相覆盖。
+set(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin/${PRODUCT})
 add_custom_target(run COMMAND $<TARGET_FILE:${PROJECT_NAME}> DEPENDS ${PROJECT_NAME})
