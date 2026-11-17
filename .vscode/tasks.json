@@ -2,16 +2,312 @@
   "version": "2.0.0",
   "inputs": [
     {
+      "id": "product",
+      "type": "pickString",
+      "description": "选择产品",
+      "options": [
+        "bs7535",
+        "zk1756",
+        "rg26c"
+      ],
+      "default": "bs7535"
+    },
+    {
       "id": "buildType",
       "type": "pickString",
-      "description": "选择构建配置：Release（发布优化版）或 Debug（带调试符号）",
-      "options": ["Release", "Debug"],
+      "description": "选择构建类型",
+      "options": [
+        "Release",
+        "Debug"
+      ],
       "default": "Release"
     }
   ],
   "tasks": [
     {
-      "label": "【全部 6 个】全部编译 (选 Debug/Release)",
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/docker_build.ps1",
+        "-Product",
+        "bs7535",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "① 编译：bs7535 (Linux 交叉, Release)",
+      "detail": "默认构建任务：容器内交叉编译 bs7535 真机程序",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/docker_build.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}"
+      ],
+      "label": "② 编译：当前产品 (Linux 交叉, 可选产品/类型)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/win_sim.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}"
+      ],
+      "label": "③ 编译：当前产品 (Windows 模拟器, 可选产品/类型)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/docker_build.ps1",
+        "-Product",
+        "bs7535",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "编译：Linux bs7535 (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/docker_build.ps1",
+        "-Product",
+        "zk1756",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "编译：Linux zk1756 (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/docker_build.ps1",
+        "-Product",
+        "rg26c",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "编译：Linux rg26c (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/win_sim.ps1",
+        "-Product",
+        "bs7535",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "编译：Windows 模拟器 bs7535 (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/win_sim.ps1",
+        "-Product",
+        "zk1756",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "编译：Windows 模拟器 zk1756 (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/win_sim.ps1",
+        "-Product",
+        "rg26c",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "编译：Windows 模拟器 rg26c (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "label": "运行：模拟器 bs7535",
+      "type": "process",
+      "command": "${workspaceFolder}/bin/bs7535/bs7535UiAarch64V01c01Glibc.exe",
+      "options": {
+        "cwd": "${workspaceFolder}/bin/bs7535"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "运行：模拟器 zk1756",
+      "type": "process",
+      "command": "${workspaceFolder}/bin/zk1756/zk1756lcUiAarch64V01c01Glibc.exe",
+      "options": {
+        "cwd": "${workspaceFolder}/bin/zk1756"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "运行：模拟器 rg26c",
+      "type": "process",
+      "command": "${workspaceFolder}/bin/rg26c/rg26cUiAarch64V01c01Glibc.exe",
+      "options": {
+        "cwd": "${workspaceFolder}/bin/rg26c"
+      },
+      "problemMatcher": []
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/docker_build.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}",
+        "-CleanOnly"
+      ],
+      "label": "清理：当前产品 (Linux)",
+      "problemMatcher": []
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/win_sim.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}",
+        "-CleanOnly"
+      ],
+      "label": "清理：当前产品 (Windows 模拟器)",
+      "problemMatcher": []
+    },
+    {
       "type": "process",
       "command": "powershell",
       "args": [
@@ -25,14 +321,17 @@
         "-BuildType",
         "${input:buildType}"
       ],
-      "group": { "kind": "build", "isDefault": true },
+      "label": "全部 6 个：全部编译 (3 Linux + 3 Windows)",
+      "group": "build",
       "problemMatcher": {
         "base": "$gcc",
-        "fileLocation": ["relative", "${workspaceFolder}"]
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
       }
     },
     {
-      "label": "【全部 6 个】全部清理 (选 Debug/Release)",
       "type": "process",
       "command": "powershell",
       "args": [
@@ -46,243 +345,7 @@
         "-BuildType",
         "${input:buildType}"
       ],
-      "problemMatcher": []
-    },
-    {
-      "label": "【Linux 1/3】编译 zk1756 (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
-        "-Product",
-        "zk1756",
-        "-BuildType",
-        "${input:buildType}"
-      ],
-      "group": "build",
-      "problemMatcher": {
-        "base": "$gcc",
-        "fileLocation": ["relative", "${workspaceFolder}"]
-      }
-    },
-    {
-      "label": "【Linux 2/3】编译 bs7535 (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
-        "-Product",
-        "bs7535",
-        "-BuildType",
-        "${input:buildType}"
-      ],
-      "group": "build",
-      "problemMatcher": {
-        "base": "$gcc",
-        "fileLocation": ["relative", "${workspaceFolder}"]
-      }
-    },
-    {
-      "label": "【Linux 3/3】编译 rg26c (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
-        "-Product",
-        "rg26c",
-        "-BuildType",
-        "${input:buildType}"
-      ],
-      "group": "build",
-      "problemMatcher": {
-        "base": "$gcc",
-        "fileLocation": ["relative", "${workspaceFolder}"]
-      }
-    },
-    {
-      "label": "【Win模拟 1/3】编译并运行 zk1756 (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
-        "-Product",
-        "zk1756",
-        "-BuildType",
-        "${input:buildType}",
-        "-Run"
-      ],
-      "group": "build",
-      "problemMatcher": {
-        "base": "$gcc",
-        "fileLocation": ["relative", "${workspaceFolder}"]
-      }
-    },
-    {
-      "label": "【Win模拟 2/3】编译并运行 bs7535 (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
-        "-Product",
-        "bs7535",
-        "-BuildType",
-        "${input:buildType}",
-        "-Run"
-      ],
-      "group": "build",
-      "problemMatcher": {
-        "base": "$gcc",
-        "fileLocation": ["relative", "${workspaceFolder}"]
-      }
-    },
-    {
-      "label": "【Win模拟 3/3】编译并运行 rg26c (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
-        "-Product",
-        "rg26c",
-        "-BuildType",
-        "${input:buildType}",
-        "-Run"
-      ],
-      "group": "build",
-      "problemMatcher": {
-        "base": "$gcc",
-        "fileLocation": ["relative", "${workspaceFolder}"]
-      }
-    },
-    {
-      "label": "【Linux 1/3】清理 zk1756 (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
-        "-Product",
-        "zk1756",
-        "-BuildType",
-        "${input:buildType}",
-        "-CleanOnly"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "【Linux 2/3】清理 bs7535 (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
-        "-Product",
-        "bs7535",
-        "-BuildType",
-        "${input:buildType}",
-        "-CleanOnly"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "【Linux 3/3】清理 rg26c (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
-        "-Product",
-        "rg26c",
-        "-BuildType",
-        "${input:buildType}",
-        "-CleanOnly"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "【Win模拟 1/3】清理 zk1756 (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
-        "-Product",
-        "zk1756",
-        "-BuildType",
-        "${input:buildType}",
-        "-CleanOnly"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "【Win模拟 2/3】清理 bs7535 (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
-        "-Product",
-        "bs7535",
-        "-BuildType",
-        "${input:buildType}",
-        "-CleanOnly"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "【Win模拟 3/3】清理 rg26c (选 Debug/Release)",
-      "type": "process",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
-        "-Product",
-        "rg26c",
-        "-BuildType",
-        "${input:buildType}",
-        "-CleanOnly"
-      ],
+      "label": "全部 6 个：全部清理",
       "problemMatcher": []
     }
   ]

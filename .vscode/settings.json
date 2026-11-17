@@ -1,0 +1,27 @@
+{
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "cmake.configureOnOpen": false,
+  "clangd.enable": true,
+  "search.exclude": {
+    "**/cmake-build*": true,
+    "**/bin": true,
+    "**/build": true,
+    "**/lvgl": true,
+    "**/freetype": true,
+    "**/tools/__pycache__": true
+  },
+  "files.watcherExclude": {
+    "**/cmake-build*/**": true,
+    "**/bin/**": true,
+    "**/build/**": true
+  },
+  "terminal.integrated.defaultProfile.windows": "PowerShell",
+  "clangd.path": "D:/msys64/ucrt64/bin/clangd.exe",
+  "clangd.arguments": [
+    "--background-index",
+    "--header-insertion=never",
+    "--query-driver=D:/msys64/ucrt64/bin/gcc.exe"
+  ]
+}

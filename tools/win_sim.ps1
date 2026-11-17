@@ -1,102 +1,191 @@
+﻿<#
+.SYNOPSIS
+    在 Windows 上用 MinGW-w64 构建 LVGL 模拟器（SDL2 窗口），可直接运行调试。
+
+.DESCRIPTION
+    · 不再硬编码工具链路径：按 -ToolchainRoot > D:\msys64\ucrt64 > C:\msys64\ucrt64 >
+      D:\msys64\mingw64 > CLion 自带 mingw > PATH 的顺序自动探测，找不到时给出安装指引。
+    · SDL2 按 -SdlRoot > 工具链根 > D:\libs\SDL2\x86_64-w64-mingw32 探测，要求存在
+      lib\cmake\SDL2\SDL2Config.cmake（顶层 CMakeLists 用的是 find_package(SDL2 CONFIG)）。
+    · 构建目录 cmake-build-win-<产品>-<BuildType>，产物在 bin\<产品>\，SDL2.dll 自动拷到旁边。
+
+.EXAMPLE
+    .\tools\win_sim.ps1 -Product bs7535
+    .\tools\win_sim.ps1 -Product bs7535 -Run
+    .\tools\win_sim.ps1 -Product rg26c -BuildType Debug
+#>
 param(
     [ValidateSet("zk1756", "bs7535", "rg26c", "all")]
-    [string]$Product = "zk1756",
+    [string]$Product = "bs7535",
+
     [ValidateSet("Debug", "Release")]
-    [string]$BuildType = "Debug",
+    [string]$BuildType = "Release",
+
     [switch]$Clean,
     [switch]$CleanOnly,
+    [switch]$ConfigureOnly,
     [switch]$Run,
-    [string]$SimArgs = ""
+
+    [string]$ToolchainRoot = "",
+    [string]$SdlRoot = "",
+    [int]$Jobs = 0
 )
 
 $ErrorActionPreference = "Stop"
+$NL = [Environment]::NewLine
 $ProjRoot = (Resolve-Path "$PSScriptRoot\..").Path
-$SdlPrefix = "D:\libs\SDL2\x86_64-w64-mingw32"
 
 $TargetMap = @{
-    "zk1756" = "zk1756lcUiAarch64V01c01Glibc.exe"
-    "bs7535" = "bs7535UiAarch64V01c01Glibc.exe"
-    "rg26c"  = "rg26cUiAarch64V01c01Glibc.exe"
+    "zk1756" = "zk1756lcUiAarch64V01c01Glibc"
+    "bs7535" = "bs7535UiAarch64V01c01Glibc"
+    "rg26c"  = "rg26cUiAarch64V01c01Glibc"
 }
+
+function Find-Exe {
+    param([string]$Name, [string[]]$Dirs)
+
+    foreach ($d in $Dirs) {
+        if ([string]::IsNullOrWhiteSpace($d)) { continue }
+        $p = Join-Path $d "$Name.exe"
+        if (Test-Path $p) { return $p }
+    }
+    $cmd = Get-Command $Name -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    return $null
+}
+
+# ---------- 1. 找 MinGW-w64 工具链 ----------
+$cands = @()
+if (-not [string]::IsNullOrWhiteSpace($ToolchainRoot)) { $cands += $ToolchainRoot }
+$cands += @(
+    "D:\msys64\ucrt64",
+    "C:\msys64\ucrt64",
+    "D:\msys64\mingw64",
+    "C:\msys64\mingw64"
+)
+foreach ($jetbrains in @("C:\Program Files\JetBrains", "D:\Program Files\JetBrains")) {
+    if (Test-Path $jetbrains) {
+        $cands += @(Get-ChildItem (Join-Path $jetbrains "CLion*") -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName "bin\mingw" })
+    }
+}
+
+$TC = ""
+foreach ($c in $cands) {
+    if ($c -and (Test-Path (Join-Path $c "bin\gcc.exe"))) { $TC = $c; break }
+}
+
+if ($TC -eq "") {
+    throw ("找不到 MinGW-w64 工具链。请任选一种方式装好再重跑：" + $NL +
+        "  1) winget install MSYS2.MSYS2" + $NL +
+        "     然后 pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-gdb" + $NL +
+        "  2) 已有 msys2：用 -ToolchainRoot D:\msys64\ucrt64 显式指定" + $NL +
+        "  3) 装 CLion（自带 mingw）" + $NL +
+        "已尝试：{0}" -f ($cands -join " | "))
+}
+
+$Gcc   = Join-Path $TC "bin\gcc.exe"
+$Gxx   = Join-Path $TC "bin\g++.exe"
+$Gdb   = Join-Path $TC "bin\gdb.exe"
+$TcBin = Join-Path $TC "bin"
+
+# ---------- 2. 找 cmake / ninja ----------
+$cmakeDirs = @($TcBin)
+foreach ($msys in @("D:\msys64", "C:\msys64")) {
+    $cmakeDirs += @((Join-Path $msys "ucrt64\bin"), (Join-Path $msys "usr\bin"))
+}
+foreach ($jetbrains in @("C:\Program Files\JetBrains", "D:\Program Files\JetBrains")) {
+    if (Test-Path $jetbrains) {
+        $cmakeDirs += @(Get-ChildItem (Join-Path $jetbrains "CLion*") -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName "bin\cmake\win\x64\bin" })
+    }
+}
+$Cmake = Find-Exe -Name "cmake" -Dirs $cmakeDirs
+$Ninja = Find-Exe -Name "ninja" -Dirs $cmakeDirs
+
+if (-not $Cmake) { throw "找不到 cmake.exe。msys2 下执行：pacman -S --needed mingw-w64-ucrt-x86_64-cmake" }
+if (-not $Ninja) { throw "找不到 ninja.exe。msys2 下执行：pacman -S --needed mingw-w64-ucrt-x86_64-ninja" }
+
+# ---------- 3. 找 SDL2（必须带 CMake config）----------
+$sdlCands = @()
+if (-not [string]::IsNullOrWhiteSpace($SdlRoot)) { $sdlCands += $SdlRoot }
+$sdlCands += @($TC, "D:\libs\SDL2\x86_64-w64-mingw32")
+
+$SDL = ""
+foreach ($c in $sdlCands) {
+    if ($c -and (Test-Path (Join-Path $c "lib\cmake\SDL2\SDL2Config.cmake"))) { $SDL = $c; break }
+}
+if ($SDL -eq "") {
+    throw ("找不到带 CMake 配置的 SDL2（需要 <root>\lib\cmake\SDL2\SDL2Config.cmake）。" + $NL +
+        "  msys2 下执行：pacman -S --needed mingw-w64-ucrt-x86_64-SDL2" + $NL +
+        "  或用 -SdlRoot 指定 SDL2 根目录。已尝试：{0}" -f ($sdlCands -join " | "))
+}
+
+if ($Jobs -le 0) { $Jobs = [Math]::Max(1, [Environment]::ProcessorCount) }
+
+Write-Host ""
+Write-Host "工具链 : $TC" -ForegroundColor Cyan
+Write-Host "SDL2   : $SDL" -ForegroundColor Cyan
+Write-Host "cmake  : $Cmake" -ForegroundColor DarkGray
+Write-Host "ninja  : $Ninja" -ForegroundColor DarkGray
 
 $Products = if ($Product -eq "all") { @("zk1756", "bs7535", "rg26c") } else { @($Product) }
-
-if ($Clean -or $CleanOnly) {
-    foreach ($P in $Products) {
-        $BuildDir = Join-Path $ProjRoot "cmake-build-win-$P-$BuildType"
-        $LegacyBuildDir = Join-Path $ProjRoot "cmake-build-win-$P"
-        $BinDir = Join-Path $ProjRoot "bin\$P"
-        $ExePath = Join-Path $BinDir $TargetMap[$P]
-        $DllPath = Join-Path $BinDir "SDL2.dll"
-
-        Write-Host "[Clean] Windows simulator $P ($BuildType) ..." -ForegroundColor Cyan
-        foreach ($d in @($BuildDir, $LegacyBuildDir)) {
-            if (Test-Path $d) { Remove-Item -Recurse -Force $d }
-        }
-        foreach ($f in @($ExePath, $DllPath)) {
-            if (Test-Path $f) { Remove-Item -Force $f }
-        }
-    }
-    if ($CleanOnly) {
-        Write-Host "Windows simulator clean finished ($Product, $BuildType)." -ForegroundColor Green
-        exit 0
-    }
-}
-
-if (-not (Test-Path "$SdlPrefix\lib\cmake\SDL2\sdl2-config.cmake")) {
-    throw "SDL2 not found at $SdlPrefix"
-}
-
-$ClionDir = Get-ChildItem "C:\Program Files\JetBrains\CLion*" -Directory -ErrorAction SilentlyContinue |
-    Sort-Object Name -Descending | Select-Object -First 1
-if (-not $ClionDir) {
-    throw "CLion bundled toolchain not found under C:\Program Files\JetBrains"
-}
-
-$ClionBin = Join-Path $ClionDir.FullName "bin"
-$CmakeExe = Join-Path $ClionBin "cmake\win\x64\bin\cmake.exe"
-$NinjaExe = Join-Path $ClionBin "ninja\win\x64\ninja.exe"
-$GccExe   = (Join-Path $ClionBin "mingw\bin\gcc.exe") -replace "\\", "/"
-$GxxExe   = (Join-Path $ClionBin "mingw\bin\g++.exe") -replace "\\", "/"
-$NinjaFwd = $NinjaExe -replace "\\", "/"
-$SdlFwd   = $SdlPrefix -replace "\\", "/"
-
-$env:Path = "$ClionBin\mingw\bin;$ClionBin\cmake\win\x64\bin;$ClionBin\ninja\win\x64;$SdlPrefix\bin;$env:Path"
+$BinRoot = Join-Path $ProjRoot "bin"
+$sdlDll  = Join-Path $SDL "bin\SDL2.dll"
+if (-not (Test-Path $sdlDll)) { $sdlDll = Join-Path $TcBin "SDL2.dll" }
 
 foreach ($P in $Products) {
     $BuildDir = Join-Path $ProjRoot "cmake-build-win-$P-$BuildType"
+    $binDir   = Join-Path $BinRoot $P
+    $exe      = Join-Path $binDir ($TargetMap[$P] + ".exe")
 
+    if ($Clean -or $CleanOnly) {
+        Write-Host "[Clean] Windows 模拟器 $P ($BuildType) ..." -ForegroundColor Cyan
+        if (Test-Path $BuildDir) { Remove-Item -Recurse -Force $BuildDir }
+        if (Test-Path $exe) { Remove-Item -Force $exe }
+    }
+    if ($CleanOnly) { continue }
+
+    Write-Host "[1/3] configure $P ($BuildType, Ninja) ..." -ForegroundColor Cyan
     if (-not (Test-Path (Join-Path $BuildDir "build.ninja"))) {
-        Write-Host "[1/3] Configuring Windows simulator ($P, $BuildType) ..." -ForegroundColor Cyan
-        & $CmakeExe -G Ninja -S $ProjRoot -B $BuildDir `
-            "-DCMAKE_BUILD_TYPE=$BuildType" `
-            "-DCMAKE_C_COMPILER=$GccExe" `
-            "-DCMAKE_CXX_COMPILER=$GxxExe" `
-            "-DCMAKE_MAKE_PROGRAM=$NinjaFwd" `
-            "-DCMAKE_PREFIX_PATH=$SdlFwd" `
-            "-DCMAKE_C_FLAGS=-isystem $SdlFwd/include" `
-            "-DCMAKE_CXX_FLAGS=-isystem $SdlFwd/include" `
-            "-DPRODUCT=$P"
-        if ($LASTEXITCODE -ne 0) { throw "CMake configure failed ($P)" }
+        $cfgArgs = @(
+            "-G", "Ninja",
+            "-S", $ProjRoot,
+            "-B", $BuildDir,
+            "-DCMAKE_BUILD_TYPE=$BuildType",
+            "-DCMAKE_C_COMPILER=$Gcc",
+            "-DCMAKE_CXX_COMPILER=$Gxx",
+            "-DCMAKE_MAKE_PROGRAM=$Ninja",
+            "-DCMAKE_PREFIX_PATH=$SDL;$TC",
+            "-DPRODUCT=$P",
+            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
+        )
+        & $Cmake @cfgArgs
+        if ($LASTEXITCODE -ne 0) { throw "cmake 配置失败 ($P)" }
     }
 
-    Write-Host "[2/3] Building Windows simulator ($P, $BuildType) ..." -ForegroundColor Cyan
-    & $CmakeExe --build $BuildDir -j8
-    if ($LASTEXITCODE -ne 0) { throw "CMake build failed ($P)" }
+    if (-not $ConfigureOnly) {
+        Write-Host "[2/3] build $P ..." -ForegroundColor Cyan
+        & $Cmake --build $BuildDir -j $Jobs
+        if ($LASTEXITCODE -ne 0) { throw "编译失败 ($P)" }
 
-    $BinDir = Join-Path $ProjRoot "bin\$P"
-    mkdir -Force $BinDir | Out-Null
-    $ExePath = Join-Path $BinDir $TargetMap[$P]
-    Copy-Item -Force "$SdlPrefix\bin\SDL2.dll" (Join-Path $BinDir "SDL2.dll")
-    Write-Host "[3/3] Ready: $ExePath" -ForegroundColor Green
-}
+        Write-Host "[3/3] 收尾：拷贝 SDL2.dll -> bin\$P\ ..." -ForegroundColor Cyan
+        New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+        if (Test-Path $sdlDll) { Copy-Item $sdlDll $binDir -Force }
 
-if ($Run -and $Product -ne "all") {
-    $ExePath = Join-Path $ProjRoot "bin\$Product\$($TargetMap[$Product])"
-    Write-Host "Launching $Product simulator ($BuildType) ..." -ForegroundColor Cyan
-    if ($SimArgs) {
-        Start-Process -FilePath $ExePath -ArgumentList $SimArgs -WorkingDirectory $ProjRoot -Wait
-    } else {
-        Start-Process -FilePath $ExePath -WorkingDirectory $ProjRoot -Wait
+        if (Test-Path $exe) {
+            $mb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
+            Write-Host ("    OK {0}  ({1} MB)" -f $exe, $mb) -ForegroundColor Green
+        } else {
+            Write-Warning "没找到产物 $exe"
+        }
+
+        if ($Run -and (Test-Path $exe)) {
+            Write-Host "启动模拟器 $exe ..." -ForegroundColor Yellow
+            Start-Process -FilePath $exe -WorkingDirectory $binDir
+        }
     }
 }
+
+Write-Host ""
+Write-Host "Windows 模拟器构建完成：$($Products -join ', ') / $BuildType" -ForegroundColor Green

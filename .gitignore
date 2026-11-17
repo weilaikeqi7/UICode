@@ -13,3 +13,5 @@
 /tools/__pycache__/
 /tools/*.png
 /tools/*.pyc
+
+build/

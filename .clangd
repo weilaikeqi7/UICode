@@ -1,0 +1,58 @@
+# 1) 默认按 bs7535 Linux 交叉数据库（所有共享模块：ui/core, ui/ipc, ui/runtime 等）
+CompileFlags:
+  CompilationDatabase: build/bs7535
+
+---
+# 2) 按产品目录自动切换 Linux 交叉编译数据库
+If:
+  PathMatch: ui/product/zk1756/.*
+CompileFlags:
+  CompilationDatabase: build/zk1756
+
+---
+If:
+  PathMatch: ui/product/rg26c/.*
+CompileFlags:
+  CompilationDatabase: build/rg26c
+
+---
+# 3) 所有 Linux 文件：补充 aarch64 目标与本地 SDK sysroot 头文件（排除 Windows 模拟器与 Windows 桩目录）
+If:
+  PathExclude:
+    - ui/platform/windows/.*
+    - ui/product/[^/]+/simulator\.c
+CompileFlags:
+  Add:
+    - --target=aarch64-linux-gnu
+    - -nostdlibinc
+    - -D__aarch64__
+    - -D__linux__
+    - -isystemE:/hi3519-dv500/sdk-headers/gcc/include-fixed
+    - -isystemE:/hi3519-dv500/sdk-headers/sysroot/include
+  Remove:
+    - -mcpu=cortex-a55
+
+---
+# 4) Windows 模拟器与 Windows 平台代码：自动切换到 MinGW-w64 编译数据库
+If:
+  PathMatch: ui/platform/windows/.*
+CompileFlags:
+  CompilationDatabase: cmake-build-win-bs7535-Release
+
+---
+If:
+  PathMatch: ui/product/bs7535/simulator\.c
+CompileFlags:
+  CompilationDatabase: cmake-build-win-bs7535-Release
+
+---
+If:
+  PathMatch: ui/product/zk1756/simulator\.c
+CompileFlags:
+  CompilationDatabase: cmake-build-win-zk1756-Release
+
+---
+If:
+  PathMatch: ui/product/rg26c/simulator\.c
+CompileFlags:
+  CompilationDatabase: cmake-build-win-rg26c-Release

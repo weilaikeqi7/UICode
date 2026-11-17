@@ -1,0 +1,29 @@
+# 文本文件默认入库用 LF，检出行为按类型决定，避免 CRLF<->LF 假修改
+* text=auto
+
+# Windows 脚本必须 CRLF（PS 5.1 / cmd 对纯 LF 兼容性差）
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# 源码统一 LF
+*.c text eol=lf
+*.h text eol=lf
+*.cmake text eol=lf
+CMakeLists.txt text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+
+# 二进制不走换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.bmp binary
+*.ttf binary
+*.otf binary
+*.bin binary
+*.a binary
+*.zip binary
+*.gz binary
