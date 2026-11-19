@@ -141,9 +141,9 @@ static void menu_sub_apply_initial_state(void)
                           UI_STATE_LANGUAGE.labels[UI_STATE_LANGUAGE.index]);
     }
     if(ui_standby_row_time) {
-        lv_label_set_text_fmt(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                              bs7535_minutes_format(),
-                              UI_STATE_STANDBY_MINUTES);
+        char standby_buf[32];
+        bs7535_format_minutes(standby_buf, sizeof(standby_buf), UI_STATE_STANDBY_MINUTES);
+        lv_label_set_text(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL), standby_buf);
     }
 }
 

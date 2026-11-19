@@ -273,6 +273,92 @@ static int test_source_language(void)
     return 0;
 }
 
+static int test_hardening(void)
+{
+    char fmt_buf[64];
+    FILE * f;
+
+    /* 1. Atomic LanguageManager_Load + empty value skip + direct key lookup + FormatCount safety */
+    reset_manager();
+    f = fopen("empty/0first.txt", "wb");
+    CHECK(f != NULL);
+    CHECK(fputs("language = First\nlangType = First\nlangId = 5\nsetup = First Setup\nstandby = First Standby\nemptyKey =   \n"
+                "badFmt = %s %n\nmultiFmt = %d %d\nsafeFmt = %d units\n", f) >= 0);
+    CHECK(fclose(f) == 0);
+
+    f = fopen("empty/1second.txt", "wb");
+    CHECK(f != NULL);
+    CHECK(fputs("language = Second\nlangType = Second\nlangId = 10\nsetup = Second Setup\n", f) >= 0);
+    CHECK(fclose(f) == 0);
+
+    CHECK(LanguageManager_Init("empty") == 0);
+    CHECK(LanguageManager_Count() == 2);
+    CHECK(LanguageManager_SelectById(10) == 1);
+    CHECK(LanguageManager_Load(0) == 0);
+    CHECK(strcmp(LanguageManager_Text("setup"), "First Setup") == 0);
+    CHECK(strcmp(LanguageManager_TextOr("emptyKey", "Fallback"), "Fallback") == 0);
+    CHECK(strcmp(LanguageManager_TranslateUi("standby"), "First Standby") == 0);
+    LanguageManager_FormatCount(fmt_buf, sizeof(fmt_buf), "badFmt", 7, "%d min");
+    CHECK(strcmp(fmt_buf, "7 min") == 0);
+    LanguageManager_FormatCount(fmt_buf, sizeof(fmt_buf), "multiFmt", 7, "%d min");
+    CHECK(strcmp(fmt_buf, "7 min") == 0);
+    LanguageManager_FormatCount(fmt_buf, sizeof(fmt_buf), "safeFmt", 1, "%d min");
+    CHECK(strcmp(fmt_buf, "1 units") == 0);
+    LanguageManager_FormatCount(fmt_buf, sizeof(fmt_buf), "safeFmt", -2147483647 - 1, "%d min");
+    CHECK(strstr(fmt_buf, "units") != NULL);
+
+    CHECK(remove("empty/1second.txt") == 0);
+    CHECK(LanguageManager_Load(1) == -1);
+    CHECK(LanguageManager_Current() == 0);
+    CHECK(strcmp(LanguageManager_Text("setup"), "First Setup") == 0);
+
+    /* 2. LanguageManager_Reload restores by langId even when a new lower-sorted pack appears */
+    f = fopen("empty/1second.txt", "wb");
+    CHECK(f != NULL);
+    CHECK(fputs("language = Second\nlangType = Second\nlangId = 10\nsetup = Second Setup\n", f) >= 0);
+    CHECK(fclose(f) == 0);
+    CHECK(LanguageManager_Reload() == 0);
+    CHECK(LanguageManager_Load(LanguageManager_FindById(10)) == 0);
+    CHECK(LanguageManager_Current() == 1);
+    CHECK(LanguageManager_PackId(LanguageManager_Current()) == 10);
+
+    f = fopen("empty/00inserted.txt", "wb");
+    CHECK(f != NULL);
+    CHECK(fputs("language = Inserted\nlangType = Inserted\nlangId = 99\nsetup = Inserted Setup\n", f) >= 0);
+    CHECK(fclose(f) == 0);
+    CHECK(LanguageManager_Reload() == 0);
+    CHECK(LanguageManager_Count() == 3);
+    CHECK(LanguageManager_Current() == 2);
+    CHECK(LanguageManager_PackId(LanguageManager_Current()) == 10);
+    CHECK(strcmp(LanguageManager_Text("setup"), "Second Setup") == 0);
+
+    /* 3. >10 language packs (12 packs) sync cleanly to g_app.ui.language_item.labels[16] */
+    char fname[64];
+    for(int i = 0; i < 9; i++) {
+        snprintf(fname, sizeof(fname), "empty/2extra%d.txt", i);
+        f = fopen(fname, "wb");
+        CHECK(f != NULL);
+        fprintf(f, "language = Extra%d\nlangType = Extra%d\nlangId = %d\nsetup = S%d\n", i, i, 20 + i, i);
+        CHECK(fclose(f) == 0);
+    }
+    CHECK(LanguageManager_Reload() == 0);
+    CHECK(LanguageManager_Count() == 12);
+    CHECK(g_app.ui.language_item.count == 12);
+    CHECK(strcmp(g_app.ui.language_item.labels[11], "Extra8") == 0);
+
+    /* 4. Cleanup temporary test packs */
+    CHECK(remove("empty/00inserted.txt") == 0);
+    CHECK(remove("empty/0first.txt") == 0);
+    CHECK(remove("empty/1second.txt") == 0);
+    for(int i = 0; i < 9; i++) {
+        snprintf(fname, sizeof(fname), "empty/2extra%d.txt", i);
+        CHECK(remove(fname) == 0);
+    }
+
+    LanguageManager_Deinit();
+    return 0;
+}
+
 int main(int argc, char ** argv)
 {
     int failures = 0;
@@ -285,6 +371,7 @@ int main(int argc, char ** argv)
     }
     failures += test_parser();
     failures += test_source_language();
+    failures += test_hardening();
     LanguageManager_Deinit();
     printf("LANGUAGE_MANAGER_CHECKS=%d FAILURES=%d\n", checks, failures);
     return failures != 0;

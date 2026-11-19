@@ -73,7 +73,7 @@ static void on_self_test(const UiNotificationPeripheralSelfTestInfo * self_check
         if(state >= 3U) state = 0;
         lv_obj_t * label = ui_self_check_item_labels[i];
         if(label == NULL) continue;
-        lv_label_set_text(label, self_info[state]);
+        ui_app_set_text(label, self_info[state]);
         lv_obj_set_style_text_color(label,
                                     lv_color_hex(state == 2 ? 0xFF3B30 : 0xFFFFFF),
                                     LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -522,10 +522,13 @@ static ui_ipc_product_action_t product_event_handler(ui_ipc_product_event_t even
     case UI_IPC_PRODUCT_EVENT_RESOURCE_PATH:
     case UI_IPC_PRODUCT_EVENT_DEVICE_INIT_CONFIG:
         /* 主控可能在资源路径 / 初始化配置里下发翻译目录与语言号：
-         * 这里补做一次多语言同步，并重译界面（幂等）。 */
-        if(LanguageManager_SyncFromResources() == 0 &&
-           LanguageManager_Load(g_app.ui.language_item.index) == 0) {
-            LanguageManager_Relocalize();
+         * 仅在目录变更导致当前语言失效，或目标语言索引与当前已加载语言不一致时
+         * 才重新加载并全量重译界面，避免重复通知引发无谓的磁盘 I/O 与全屏闪烁。 */
+        if(LanguageManager_SyncFromResources() == 0) {
+            int target = g_app.ui.language_item.index;
+            if(LanguageManager_Current() != target && LanguageManager_Load(target) == 0) {
+                LanguageManager_Relocalize();
+            }
         }
         break;
     case UI_IPC_PRODUCT_EVENT_USER_COMMON_CONFIG:

@@ -18,9 +18,12 @@ typedef struct {
     char translate[APP_PATH_MAX];
 } app_resource_paths_t;
 
-/* 带标签的取值项（如距离单位、语言）：labels[] 为各选项文案，index 为当前项。 */
+/* 带标签的取值项（如距离单位、语言）：labels[] 为各选项文案，index 为当前项。
+ * 容量与 LANGUAGE_MANAGER_MAX_PACKS(16) 对齐，避免扩展语言包超过 10 个时越界。 */
+#define APP_ITEM_MAX_LABELS 16
+
 typedef struct {
-    const char * labels[10];
+    const char * labels[APP_ITEM_MAX_LABELS];
     int count;
     int index;
 } app_item_t;

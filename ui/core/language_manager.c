@@ -26,6 +26,9 @@
 #define LM_SCAN_MAX      64
 /* 文件名最大长度 */
 #define LM_FILE_NAME_MAX 64
+/* 开放寻址哈希桶数量（2 的幂且 >= 2 * LANGUAGE_MANAGER_MAX_ENTRIES，保证 O(1) 查词） */
+#define LM_HASH_SIZE     1024
+#define LM_HASH_MASK     (LM_HASH_SIZE - 1)
 
 /* 未指定目录时的默认值，与 ./assets/fonts/ 同级 */
 #ifdef UI_SIMULATOR_LANG_PATH
@@ -55,7 +58,10 @@ static char s_dir[LM_PATH_MAX];
 static int s_explicit_dir;
 static lm_entry_t * s_entries;
 static int s_entry_count;
+static int16_t s_entry_hash[LM_HASH_SIZE];
+static int s_hash_ready;
 static int s_current = -1;
+static int s_target_lang_id = -1;
 /*
  * 当前加载的语言包是否为“源语言”（英文）包：英文包里的默认词条值对应界面代码
  * 写死的英文原文，未定制时 TranslateLiteral 原样返回，避免 OFF->Off、Outline->Contour
@@ -63,6 +69,33 @@ static int s_current = -1;
  */
 static int s_source_lang;
 static language_manager_relocalize_cb_t s_relocalize_cb;
+
+static void lm_hash_clear(void)
+{
+    int i;
+
+    for(i = 0; i < LM_HASH_SIZE; i++) {
+        s_entry_hash[i] = -1;
+    }
+    s_hash_ready = 1;
+}
+
+static void lm_hash_rebuild(const lm_entry_t * entries, int count)
+{
+    int i;
+
+    lm_hash_clear();
+    if(entries == NULL || count <= 0) {
+        return;
+    }
+    for(i = 0; i < count; i++) {
+        uint32_t slot = entries[i].key_hash & LM_HASH_MASK;
+        while(s_entry_hash[slot] >= 0) {
+            slot = (slot + 1U) & LM_HASH_MASK;
+        }
+        s_entry_hash[slot] = (int16_t)i;
+    }
+}
 
 /*--------------------------------------------------------------------------
  * 基础工具
@@ -285,7 +318,7 @@ static void lm_fs_path(char * out, size_t out_size, const char * dir, const char
         n = strlen(tmp);
         if(file == NULL) {
             lv_snprintf(out, out_size, "%s", tmp);
-        } else if(n > 0 && tmp[n - 1] == '/') {
+        } else if(n > 0 && (tmp[n - 1] == '/' || tmp[n - 1] == '\\')) {
             lv_snprintf(out, out_size, "%s%s", tmp, file);
         } else {
             lv_snprintf(out, out_size, "%s/%s", tmp, file);
@@ -294,7 +327,7 @@ static void lm_fs_path(char * out, size_t out_size, const char * dir, const char
     }
 
     n = strlen(tmp);
-    if(n > 0 && tmp[n - 1] != '/') {
+    if(n > 0 && tmp[n - 1] != '/' && tmp[n - 1] != '\\') {
         if(n + 1 < sizeof(tmp)) {
             tmp[n] = '/';
             tmp[n + 1] = '\0';
@@ -473,6 +506,16 @@ static int lm_parse_pack(const char * fs_path,
                 break;
             }
         }
+        /* 留空词条按语言包规范自动忽略（若先前定义过同名 key 则一并移除），走内置英文回退 */
+        if(val[0] == '\0') {
+            if(found >= 0) {
+                if(found < count - 1) {
+                    entries[found] = entries[count - 1];
+                }
+                count--;
+            }
+            continue;
+        }
         if(found >= 0) {
             lm_copy(entries[found].text, LM_TEXT_MAX, val);
             entries[found].customized = lm_check_customized(key, val);
@@ -520,6 +563,13 @@ static void lm_publish_names(void)
         item->labels[i] = s_packs[i].lang_name;
     }
     item->count = n;
+    if(s_target_lang_id >= 0) {
+        int resolved = LanguageManager_FindById(s_target_lang_id);
+        if(resolved >= 0 && resolved < n) {
+            item->index = resolved;
+            return;
+        }
+    }
     if(item->index < 0 || item->index >= n) {
         item->index = 0;
     }
@@ -622,7 +672,9 @@ void LanguageManager_Deinit(void)
         s_entries = NULL;
     }
     s_entry_count = 0;
+    lm_hash_clear();
     s_current = -1;
+    s_target_lang_id = -1;
     s_source_lang = 0;
     s_pack_count = 0;
     s_dir[0] = '\0';
@@ -633,6 +685,7 @@ static int lm_init_directory(const char * lang_dir)
 {
     lm_copy(s_dir, sizeof(s_dir), lang_dir);
     s_entry_count = 0;
+    lm_hash_clear();
     s_current = -1;
     s_source_lang = 0;
 
@@ -662,10 +715,12 @@ int LanguageManager_SyncFromResources(void)
 
 int LanguageManager_Reload(void)
 {
-    int previous = s_current;
+    int previous_index = s_current;
+    int previous_id = (s_current >= 0 && s_current < s_pack_count) ? s_packs[s_current].lang_id : -1;
     int ret;
 
     s_entry_count = 0;
+    lm_hash_clear();
     s_current = -1;
     s_source_lang = 0;
 
@@ -673,11 +728,12 @@ int LanguageManager_Reload(void)
     if(ret != 0) {
         return ret;
     }
-    if(previous >= 0) {
-        if(previous >= s_pack_count) {
-            previous = 0;
+    if(previous_index >= 0) {
+        int target = (previous_id >= 0) ? LanguageManager_FindById(previous_id) : -1;
+        if(target < 0) {
+            target = (previous_index < s_pack_count) ? previous_index : 0;
         }
-        return LanguageManager_Load(previous);
+        return LanguageManager_Load(target);
     }
     return 0;
 }
@@ -747,6 +803,38 @@ int LanguageManager_FindById(int lang_id)
     return -1;
 }
 
+int LanguageManager_SelectById(int lang_id)
+{
+    app_item_t * item = &g_app.ui.language_item;
+    int label_cap = (int)(sizeof(item->labels) / sizeof(item->labels[0]));
+
+    if(lang_id < 0) {
+        return -1;
+    }
+    s_target_lang_id = lang_id;
+
+    if(s_pack_count > 0) {
+        int resolved = LanguageManager_FindById(lang_id);
+        if(resolved >= 0 && resolved < item->count && resolved < label_cap) {
+            item->index = resolved;
+            return resolved;
+        }
+        return -1;
+    }
+
+    /* 兼容未启用 LanguageManager 的产品（如 RG26C） */
+    if(lang_id < item->count && lang_id < label_cap) {
+        item->index = lang_id;
+        return lang_id;
+    }
+    return -1;
+}
+
+int LanguageManager_IsSourceLanguage(void)
+{
+    return s_source_lang != 0 ? 1 : 0;
+}
+
 /* 语言包是否为源语言（英文）包：langType 为 English，或文件名带 english
  * （如部署用的 1english.txt），语言包被改名时仍能识别。 */
 static int lm_pack_is_source(const lm_pack_t * pack)
@@ -762,17 +850,40 @@ static int lm_pack_is_source(const lm_pack_t * pack)
 
 static int lm_pack_is_slavic(const lm_pack_t * pack)
 {
+    static const char * const kSlavicAscii[] = {
+        "russian", "ukrainian", "belarusian", "serbian", "croatian", "bosnian"
+    };
+    static const char * const kSlavicNative[] = {
+        "\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9", /* Русский */
+        "\xD0\xA3\xD0\xBA\xD1\x80\xD0\xB0\xD1\x97\xD0\xBD\xD1\x81\xD1\x8C\xD0\xBA\xD0\xB0", /* Українська */
+        "\xD0\x91\xD0\xB5\xD0\xBB\xD0\xB0\xD1\x80\xD1\x83\xD1\x81\xD0\xBA\xD0\xB0\xD1\x8F", /* Беларуская */
+        "\xD0\xA1\xD1\x80\xD0\xBF\xD1\x81\xD0\xBA\xD0\xB8" /* Српски */
+    };
+    size_t i;
+
     if(pack == NULL) {
         return 0;
     }
-    if(lm_name_equals(pack->pack_name, "russian") || lm_name_contains(pack->file, "russian")) {
-        return 1;
+    for(i = 0; i < sizeof(kSlavicAscii) / sizeof(kSlavicAscii[0]); i++) {
+        if(lm_name_equals(pack->pack_name, kSlavicAscii[i]) ||
+           lm_name_equals(pack->lang_name, kSlavicAscii[i]) ||
+           lm_name_contains(pack->file, kSlavicAscii[i])) {
+            return 1;
+        }
+    }
+    for(i = 0; i < sizeof(kSlavicNative) / sizeof(kSlavicNative[0]); i++) {
+        if(strcmp(pack->pack_name, kSlavicNative[i]) == 0 ||
+           strcmp(pack->lang_name, kSlavicNative[i]) == 0) {
+            return 1;
+        }
     }
     return 0;
 }
 
 int LanguageManager_Load(int index)
 {
+    lm_entry_t * next_entries;
+    int label_cap = (int)(sizeof(g_app.ui.language_item.labels) / sizeof(g_app.ui.language_item.labels[0]));
     int count = 0;
 
     if(s_pack_count <= 0) {
@@ -785,25 +896,29 @@ int LanguageManager_Load(int index)
         index = s_pack_count - 1;
     }
 
-    if(s_entries == NULL) {
-        s_entries = (lm_entry_t *)malloc(sizeof(lm_entry_t) * LANGUAGE_MANAGER_MAX_ENTRIES);
-        if(s_entries == NULL) {
-            LV_LOG_ERROR("[LANG] out of memory for language entries");
-            return -1;
-        }
+    /* 先在独立缓冲完成解析，失败时保持原有已加载语言表完好无损 */
+    next_entries = (lm_entry_t *)malloc(sizeof(lm_entry_t) * LANGUAGE_MANAGER_MAX_ENTRIES);
+    if(next_entries == NULL) {
+        LV_LOG_ERROR("[LANG] out of memory for language entries");
+        return -1;
     }
 
-    s_entry_count = 0;
-    if(lm_parse_pack(s_packs[index].path, s_entries, LANGUAGE_MANAGER_MAX_ENTRIES, &count,
+    if(lm_parse_pack(s_packs[index].path, next_entries, LANGUAGE_MANAGER_MAX_ENTRIES, &count,
                      NULL, 0, NULL, 0, NULL) != 0) {
+        free(next_entries);
         LV_LOG_ERROR("[LANG] load %s failed", s_packs[index].path);
         return -1;
     }
 
+    if(s_entries != NULL) {
+        free(s_entries);
+    }
+    s_entries = next_entries;
     s_entry_count = count;
+    lm_hash_rebuild(s_entries, s_entry_count);
     s_current = index;
     s_source_lang = lm_pack_is_source(&s_packs[index]);
-    if(s_pack_count > 0) {
+    if(index < label_cap && (g_app.ui.language_item.count <= 0 || index < g_app.ui.language_item.count)) {
         g_app.ui.language_item.index = index;
     }
 
@@ -816,16 +931,26 @@ int LanguageManager_Load(int index)
 static const lm_entry_t * lm_find_entry(const char * key)
 {
     uint32_t khash;
-    int i;
+    uint32_t slot;
+    int probes;
 
-    if(key == NULL || key[0] == '\0' || s_entry_count <= 0) {
+    if(key == NULL || key[0] == '\0' || s_entries == NULL || s_entry_count <= 0) {
         return NULL;
     }
+    if(!s_hash_ready) {
+        lm_hash_rebuild(s_entries, s_entry_count);
+    }
     khash = LanguageCatalog_Hash(key);
-    for(i = 0; i < s_entry_count; i++) {
-        if(s_entries[i].key_hash == khash && strcmp(s_entries[i].key, key) == 0) {
-            return &s_entries[i];
+    slot = khash & LM_HASH_MASK;
+    for(probes = 0; probes < LM_HASH_SIZE; probes++) {
+        int16_t idx = s_entry_hash[slot];
+        if(idx < 0) {
+            return NULL;
         }
+        if(s_entries[idx].key_hash == khash && strcmp(s_entries[idx].key, key) == 0) {
+            return &s_entries[idx];
+        }
+        slot = (slot + 1U) & LM_HASH_MASK;
     }
     return NULL;
 }
@@ -859,12 +984,49 @@ const char * LanguageManager_TextOr(const char * key, const char * fallback)
     return (fallback != NULL) ? fallback : LanguageManager_Text(key);
 }
 
+/* 校验外部语言包中的计数格式串：仅允许恰好 1 个整型占位符（%d/%i/%u）及 %% 转义，
+ * 防止客户误写 %s/%n 或多个占位符导致 lv_snprintf 越界读栈/崩溃。 */
+static int lm_is_safe_int_fmt(const char * fmt)
+{
+    int spec_count = 0;
+    const char * p;
+
+    if(fmt == NULL) {
+        return 0;
+    }
+    for(p = fmt; *p != '\0'; p++) {
+        if(*p != '%') {
+            continue;
+        }
+        p++;
+        if(*p == '%') {
+            continue;
+        }
+        /* 允许可选标志 */
+        while(*p == '-' || *p == '+' || *p == ' ' || *p == '0') {
+            p++;
+        }
+        /* 允许可选数字宽度（禁止 '*' 动态宽度） */
+        while(*p >= '0' && *p <= '9') {
+            p++;
+        }
+        if(*p != 'd' && *p != 'i' && *p != 'u') {
+            return 0;
+        }
+        spec_count++;
+        if(spec_count > 1) {
+            return 0;
+        }
+    }
+    return spec_count == 1 ? 1 : 0;
+}
+
 void LanguageManager_FormatCount(char * buf, size_t buf_size,
                                  const char * base_key, int count,
                                  const char * default_fmt)
 {
     const char * fmt = NULL;
-    int abs_n = (count < 0) ? -count : count;
+    unsigned int abs_n = (count < 0) ? ((unsigned int)(-(count + 1)) + 1U) : (unsigned int)count;
 
     if(buf == NULL || buf_size == 0) {
         return;
@@ -875,17 +1037,17 @@ void LanguageManager_FormatCount(char * buf, size_t buf_size,
         char plural_key[LM_KEY_MAX];
 
         if(s_current >= 0 && s_current < s_pack_count && lm_pack_is_slavic(&s_packs[s_current])) {
-            int mod10 = abs_n % 10;
-            int mod100 = abs_n % 100;
-            if(mod10 == 1 && mod100 != 11) {
+            unsigned int mod10 = abs_n % 10U;
+            unsigned int mod100 = abs_n % 100U;
+            if(mod10 == 1U && mod100 != 11U) {
                 suffix = "_one";
-            } else if(mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+            } else if(mod10 >= 2U && mod10 <= 4U && (mod100 < 12U || mod100 > 14U)) {
                 suffix = "_few";
             } else {
                 suffix = "_many";
             }
-        } else if(s_source_lang) {
-            suffix = (abs_n == 1) ? "_one" : "_other";
+        } else if(s_current >= 0 && s_current < s_pack_count) {
+            suffix = (abs_n == 1U) ? "_one" : "_other";
         }
 
         if(suffix != NULL) {
@@ -895,13 +1057,17 @@ void LanguageManager_FormatCount(char * buf, size_t buf_size,
         if(fmt == NULL) {
             fmt = lm_entry_text(base_key);
         }
+        if(fmt == NULL && suffix != NULL) {
+            lv_snprintf(plural_key, sizeof(plural_key), "%s%s", base_key, suffix);
+            fmt = LanguageCatalog_DefaultText(plural_key);
+        }
         if(fmt == NULL) {
             fmt = LanguageCatalog_DefaultText(base_key);
         }
     }
 
-    if(fmt == NULL) {
-        fmt = (default_fmt != NULL) ? default_fmt : "%d";
+    if(!lm_is_safe_int_fmt(fmt)) {
+        fmt = lm_is_safe_int_fmt(default_fmt) ? default_fmt : "%d";
     }
     lv_snprintf(buf, buf_size, fmt, count);
 }
@@ -973,7 +1139,7 @@ static const char * lm_translate(const char * text, int literal)
     const lm_entry_t * entry = NULL;
     int known_translation = 0;
 
-    if(text == NULL || text[0] == '\0' || s_entry_count <= 0) {
+    if(text == NULL || text[0] == '\0' || s_current < 0) {
         return text;
     }
 
@@ -999,13 +1165,28 @@ static const char * lm_translate(const char * text, int literal)
         key = LanguageCatalog_KeyFromSource(text);
     }
 
+    /* 4) 直接作为词条 key 查找（支持调用方直传规范 key） */
+    if(key == NULL && (lm_find_entry(text) != NULL || LanguageCatalog_DefaultText(text) != NULL)) {
+        key = text;
+    }
+
     if(key == NULL) {
         return text; /* 未命中：原样返回，调用方据此跳过重设文本 */
     }
 
     entry = lm_find_entry(key);
-    if(entry == NULL || entry->text == text) {
-        return text; /* 当前语言包缺该词条：保持原文 */
+    if(entry == NULL) {
+        /* 稀疏语言包缺该词条：若入参是上一语言的旧译文，则回退到内置英文默认表，避免残留旧译文 */
+        if(known_translation) {
+            const char * def_en = LanguageCatalog_DefaultText(key);
+            if(def_en != NULL) {
+                return def_en;
+            }
+        }
+        return text;
+    }
+    if(entry->text == text) {
+        return text;
     }
 
     /*

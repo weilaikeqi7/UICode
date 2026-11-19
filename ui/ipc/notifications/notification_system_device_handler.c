@@ -4,6 +4,7 @@
 #include "request_sender.h"
 #include "ui/core/types.h"
 #include "ui/core/app_state.h"
+#include "ui/core/language_manager.h"
 #include "lvgl/lvgl.h"
 
 #include <string.h>
@@ -202,12 +203,10 @@ ROE_S32 UiIpcHandleNotificationDeviceInitConfig(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
     const UiNotificationDeviceInitConfig * config = (const UiNotificationDeviceInitConfig *)msgData;
-    /* 语言索引只影响共享菜单层（zk1756/bs7535，3 种语言），越界时记默认值就够了，
-     * 不要把整条通知丢掉：payload 里还有卫星系统和目标识别开关，产品侧要靠它们。
-     * RG26C 自带 4 种语言（中文/英文/俄文/阿拉伯文），主控下发 language=3 是合法值。 */
-    if(config->language < (ROE_U8)g_app.ui.language_item.count) {
-        g_app.ui.language_item.index = config->language;
-    }
+    /* 按持久化 langId 映射语言包下标（尚未扫描语言包时会暂存，待 SyncFromResources 后生效）；
+     * 不要因越界把整条通知丢掉：payload 里还有卫星系统和目标识别开关，产品侧要靠它们。
+     * RG26C 未启用 LanguageManager 时会自动走 language_item.count 兼容分支。 */
+    (void)LanguageManager_SelectById((int)config->language);
     ui_ipc_product_port_emit(UI_IPC_PRODUCT_EVENT_DEVICE_INIT_CONFIG,
                              (const UiNotificationDeviceInitConfig *)msgData);
     return ROE_SUCCESS;

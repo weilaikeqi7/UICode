@@ -146,6 +146,12 @@ int main(int argc, char ** argv)
             CHECK(strcmp(lv_label_get_text(ui_menu_settings_title), LanguageManager_Text("languageMenu")) == 0);
             lv_obj_t * dialog = ui_comp_get_child(ui_dialog_power_off, UI_COMP_DIALOGEG_DIALOGTEXT_LABEL);
             CHECK(strcmp(lv_label_get_text(dialog), lang == 1 ? "Is the device powered off?" : LanguageManager_Text("powerOffQuestion")) == 0);
+            CHECK(strcmp(lv_label_get_text(ui_comp_get_child(ui_bad_pixel_repair_row, UI_COMP_ROWITEM_LABEL)), lang == 1 ? "Bad Pixel Repair" : LanguageManager_Text("Bad Pixel Repair")) == 0);
+            CHECK(strcmp(lv_label_get_text(ui_comp_get_child(ui_hot_pixel_repair_row, UI_COMP_ROWITEM_LABEL)), lang == 1 ? "Hot Pixel Repair" : LanguageManager_Text("Hot Pixel Repair")) == 0);
+            CHECK(strcmp(lv_label_get_text(ui_comp_get_child(ui_number_input_ok, UI_COMP_ROWITEM_LABEL)), lang == 1 ? "Save" : LanguageManager_Text("save")) == 0);
+            CHECK(strcmp(lv_label_get_text(ui_comp_get_child(ui_number_input_cancel, UI_COMP_ROWITEM_LABEL)), lang == 1 ? "Cancel" : LanguageManager_Text("cancel")) == 0);
+            CHECK(strcmp(lv_label_get_text(ui_self_check_title), lang == 1 ? "Information" : LanguageManager_Text("information")) == 0);
+            CHECK(strcmp(lv_label_get_text(ui_self_check_item_labels[0]), lang == 1 ? "Self-check in progress" : LanguageManager_Text("tipSelfTesting")) == 0);
             lv_obj_t * dialogs[] = { ui_dialog_save_reticle, ui_dialog_save_changes, ui_dialog_power_off,
                                      ui_dialog_compass_calib, ui_dialog_pixel_clear, ui_dialog_format_sd };
             for(unsigned d = 0; d < sizeof(dialogs)/sizeof(dialogs[0]); d++) {

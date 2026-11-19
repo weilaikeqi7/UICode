@@ -14,11 +14,11 @@ langType = Русский
 
 # 通用操作与状态 / Common Actions & States
 [common]
-yes         = быть
-no          = не
-confirm     = Подтверждать
+yes         = Да
+no          = Нет
+confirm     = Подтвердить
 cancel      = Отменить
-exit        = Возвращать
+exit        = Назад
 information = информация
 warning     = Предупреждение
 audio       = Аудио
@@ -75,7 +75,7 @@ rangefinder               = Дальномер
 storageCard               = SD-карта
 restoreFactorySetting     = Восстановить заводские настройки
 formatDisk                = Формат
-dateTime                  = даты и времени
+dateTime                  = Дата и время
 version                   = Версия
 wifi                      = Wi-Fi
 wifiHotspotName           = Имя точки доступа
@@ -129,6 +129,7 @@ standbyMinutesFormat      = %d мин
 standbyMinutesFormat_one  = %d мин
 standbyMinutesFormat_few  = %d мин
 standbyMinutesFormat_many = %d мин
+standbyMinutesFormat_other = %d мин
 
 # 分划板、测距与伪彩参数 / Reticle, LRF & Pseudo-Color Options
 [reticle]

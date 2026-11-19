@@ -101,6 +101,9 @@ void playback_page_refresh_mode_buttons(void);
 /* 过滤条件变化后，把内部状态渲染到 5 个步进控件上。 */
 void playback_page_sync_filter_ui(void);
 
+/* 语言切换支持：重新翻译页面上的所有文本 */
+void playback_page_relocalize(void);
+
 #ifdef __cplusplus
 } /*extern "C"*/
 #endif

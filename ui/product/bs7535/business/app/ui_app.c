@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "business/reticle/reticle_distance_mgr.h"
+#include "business/reticle/reticle_feature.h"
 #include "business/menu/navigation/event_registry.h"
 #include "business/menu/builder/builder.h"
 #include "business/menu/model/subpages.h"
@@ -116,24 +117,31 @@ void ui_app_apply_label_text(lv_obj_t * label, const char * text)
     if(label == NULL || text == NULL) return;
     lv_label_set_text(label, text);
     lv_obj_t * dialogs[] = { ui_dialog_save_reticle, ui_dialog_save_changes, ui_dialog_power_off,
-                            ui_dialog_compass_calib, ui_dialog_pixel_clear, ui_dialog_format_sd };
+                            ui_dialog_compass_calib, ui_dialog_pixel_clear, ui_dialog_format_sd,
+                            s_dlg_zero };
     for(size_t i = 0; i < sizeof(dialogs) / sizeof(dialogs[0]); i++) {
         if(dialogs[i] != NULL && label == ui_comp_get_child(dialogs[i], UI_COMP_DIALOGEG_DIALOGTEXT_LABEL)) {
             lv_obj_set_width(label, bs7535_language_is_english() ? LV_SIZE_CONTENT : lv_pct(100));
             lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-            break;
+            return;
         }
+    }
+    if(ui_dialog_factory_reset_label != NULL && label == ui_dialog_factory_reset_label) {
+        lv_obj_set_width(label, bs7535_language_is_english() ? LV_SIZE_CONTENT : lv_pct(100));
+        lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
     }
 }
 
 /*
- * 对话框文字：界面代码写死的原文（含手工换行）。源语言（英文）下必须原样显示，
+ * 对话框与静态面板文字：界面代码写死的原文（含手工换行）。源语言（英文）下必须原样显示，
  * 其它语言才按语言包翻译，因此用 TranslateLiteral 而不是 TranslateUi。
+ * 值拷贝保存 source 副本，避免动态字符串指针失效；容量预留 80 槽位。
  */
 static struct {
     lv_obj_t * label;
-    const char * source;
-} s_dialog_text[32];
+    char source[128];
+} s_dialog_text[80];
 static size_t s_dialog_text_count;
 
 void ui_app_set_text(lv_obj_t * label, const char * source)
@@ -145,11 +153,15 @@ void ui_app_set_text(lv_obj_t * label, const char * source)
         if(s_dialog_text[index].label == label) break;
     }
     if(index == s_dialog_text_count) {
-        if(index == sizeof(s_dialog_text) / sizeof(s_dialog_text[0])) return;
+        if(index == sizeof(s_dialog_text) / sizeof(s_dialog_text[0])) {
+            LV_LOG_WARN("[LANG] s_dialog_text capacity (%u) reached, dropping '%s'",
+                        (unsigned)(sizeof(s_dialog_text) / sizeof(s_dialog_text[0])), source);
+            return;
+        }
         s_dialog_text_count++;
         s_dialog_text[index].label = label;
     }
-    s_dialog_text[index].source = source;
+    lv_snprintf(s_dialog_text[index].source, sizeof(s_dialog_text[index].source), "%s", source);
     ui_app_apply_label_text(label, bs7535_translate_literal(source));
 }
 
@@ -209,6 +221,37 @@ static void ui_app_bind_dialogs(void)
     ui_app_set_text(ui_comp_get_child(ui_date_editor_confirm, UI_COMP_ROWITEM_LABEL), "Confirm");
     ui_app_set_text(ui_comp_get_child(ui_time_editor_confirm, UI_COMP_ROWITEM_LABEL), "Confirm");
     ui_app_set_text(ui_self_check_confirm_label, "Confirm");
+    ui_app_set_text(ui_comp_get_child(ui_number_input_ok, UI_COMP_ROWITEM_LABEL), "Save");
+    ui_app_set_text(ui_comp_get_child(ui_number_input_cancel, UI_COMP_ROWITEM_LABEL), "Cancel");
+    ui_app_set_text(ui_comp_get_child(ui_bad_pixel_repair_row, UI_COMP_ROWITEM_LABEL), "Bad Pixel Repair");
+    ui_app_set_text(ui_comp_get_child(ui_hot_pixel_repair_row, UI_COMP_ROWITEM_LABEL), "Hot Pixel Repair");
+    ui_app_set_text(ui_comp_get_child(ui_bad_pixel_menu_return, UI_COMP_ROWITEM_LABEL), "Return");
+    ui_app_set_text(ui_comp_get_child(ui_bad_pixel_count_row, UI_COMP_MCITEM_MCP2P1L1), "Number");
+    ui_app_set_text(ui_comp_get_child(ui_bad_pixel_threshold_row, UI_COMP_MCITEM_MCP2P1L1), "Threshold");
+    ui_app_set_text(ui_comp_get_child(ui_bad_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L1), "Clear");
+    ui_app_set_text(ui_comp_get_child(ui_bad_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L1), "Restore");
+    ui_app_set_text(ui_comp_get_child(ui_bad_pixel_save_row, UI_COMP_MCITEM_MCP2P1L1), "Save");
+    ui_app_set_text(ui_comp_get_child(ui_bad_pixel_return_row, UI_COMP_MCITEM_MCP2P1L1), "return");
+    ui_app_set_text(ui_comp_get_child(ui_hot_pixel_correction_row, UI_COMP_MCITEM_MCP2P1L1), "Correction");
+    ui_app_set_text(ui_comp_get_child(ui_hot_pixel_clear_row, UI_COMP_MCITEM_MCP2P1L1), "Clear");
+    ui_app_set_text(ui_comp_get_child(ui_hot_pixel_restore_row, UI_COMP_MCITEM_MCP2P1L1), "Restore");
+    ui_app_set_text(ui_comp_get_child(ui_hot_pixel_save_row, UI_COMP_MCITEM_MCP2P1L1), "Save");
+    ui_app_set_text(ui_comp_get_child(ui_hot_pixel_return_row, UI_COMP_MCITEM_MCP2P1L1), "return");
+    ui_app_set_text(ui_self_check_title, "Information");
+    {
+        static const char * const self_items[SELF_ITEM_NUM] = {
+            "Visible Light", "Infrared", "Memory Card", "WIFI",
+            "Range Finder", "Electronic Compass", "Satellite Positioning"
+        };
+        for(size_t i = 0; i < SELF_ITEM_NUM; i++) {
+            if(ui_self_check_item_rows[i] != NULL) {
+                ui_app_set_text(lv_obj_get_child(ui_self_check_item_rows[i], 1), self_items[i]);
+            }
+            if(ui_self_check_item_labels[i] != NULL) {
+                ui_app_set_text(ui_self_check_item_labels[i], "Self-check in progress");
+            }
+        }
+    }
 }
 
 static struct {
@@ -284,14 +327,14 @@ void ui_init(void)
     /* 多语言：扫描语言包目录（-L/--langpath 优先），载入 -l 指定的语言。
      * 语言包缺失或无效时保持英文原文，不影响启动。 */
     if(LanguageManager_Init(app_args.lang_path) == 0) {
-        int lang_index = app_args.language_index;
+        int lang_index = LanguageManager_FindById(app_args.language_index);
         int lang_count = g_app.ui.language_item.count;
 
         /* -l 指定越界时回落到第一项，避免后续按 index 取语言名时越界。 */
-        if(lang_count > 0 && (lang_index < 0 || lang_index >= lang_count)) {
+        if(lang_index < 0 || (lang_count > 0 && lang_index >= lang_count)) {
             lang_index = 0;
         }
-        g_app.ui.language_item.index = (lang_index < 0) ? 0 : lang_index;
+        g_app.ui.language_item.index = lang_index;
         (void)LanguageManager_Load(g_app.ui.language_item.index);
     }
 

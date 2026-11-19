@@ -68,6 +68,8 @@ static const sm_row_t kSettingRows[] = {
       .handler = ui_event_settings_date, .pglobal = &ui_settings_row_date },
     { .kind = SM_LABEL, .icon = IMAGES_PATH "setitem2.png",
       .handler = ui_event_settings_time, .pglobal = &ui_settings_row_time },
+    { .kind = SM_LABEL, .icon = IMAGES_PATH "setitem3.png",
+      .handler = ui_event_settings_language, .pglobal = &ui_settings_row_language },
     { .kind = SM_ENTER, .icon = IMAGES_PATH "setitem4.png",
       .handler = ui_event_settings_factory_reset, .pglobal = &ui_settings_row_factory_reset },
     { .kind = SM_ENTER, .icon = IMAGES_PATH "setitem6.png",
@@ -139,9 +141,10 @@ static void menu_sub_apply_initial_state(void)
                           UI_STATE_LANGUAGE.labels[UI_STATE_LANGUAGE.index]);
     }
     if(ui_standby_row_time) {
-        lv_label_set_text_fmt(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                              LanguageManager_TextOr("standbyMinutesFormat", "%d minutes"),
-                              UI_STATE_STANDBY_MINUTES);
+        char standby_buf[32];
+        LanguageManager_FormatCount(standby_buf, sizeof(standby_buf),
+                                    "standbyMinutesFormat", UI_STATE_STANDBY_MINUTES, "%d minutes");
+        lv_label_set_text(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL), standby_buf);
     }
 }
 

@@ -189,10 +189,12 @@ void ui_event_standby_time(lv_event_t * e)
                         UI_STATE_STANDBY_MINUTES = 1;
                     }
                 }
-                lv_label_set_text_fmt(
-                    ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                    LanguageManager_TextOr("standbyMinutesFormat", "%d minutes"),
-                    UI_STATE_STANDBY_MINUTES);
+                {
+                    char standby_buf[32];
+                    LanguageManager_FormatCount(standby_buf, sizeof(standby_buf),
+                                                "standbyMinutesFormat", UI_STATE_STANDBY_MINUTES, "%d minutes");
+                    lv_label_set_text(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL), standby_buf);
+                }
                 if(UI_STATE_STANDBY_SWITCH == ON) {
                     UI_STATE_USER_COMMON.standbyTimeout = ui_min_to_standby_timeout_sec(UI_STATE_STANDBY_MINUTES);
                     send_user_common_config_partial(-1, (ROE_S16)UI_STATE_USER_COMMON.standbyTimeout, -1, -1, 1);
@@ -219,10 +221,12 @@ void ui_event_standby_time(lv_event_t * e)
                 if(UI_STATE_STANDBY_MINUTES < 1) {
                     UI_STATE_STANDBY_MINUTES = 60;
                 }
-                lv_label_set_text_fmt(
-                    ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL),
-                    LanguageManager_TextOr("standbyMinutesFormat", "%d minutes"),
-                    UI_STATE_STANDBY_MINUTES);
+                {
+                    char standby_buf[32];
+                    LanguageManager_FormatCount(standby_buf, sizeof(standby_buf),
+                                                "standbyMinutesFormat", UI_STATE_STANDBY_MINUTES, "%d minutes");
+                    lv_label_set_text(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL), standby_buf);
+                }
                 if(UI_STATE_STANDBY_SWITCH == ON) {
                     UI_STATE_USER_COMMON.standbyTimeout = ui_min_to_standby_timeout_sec(UI_STATE_STANDBY_MINUTES);
                     send_user_common_config_partial(-1, (ROE_S16)UI_STATE_USER_COMMON.standbyTimeout, -1, -1, 1);

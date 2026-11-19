@@ -117,6 +117,21 @@ static const language_source_map_t s_source_map[] = {
     { "Rotate 360° around the three \naxes(X, Y, Z) for three times each.", "tipCalibrationOperate4" },
     { "Name", "File Name" },
     { "Size", "File Size" },
+    { "Bad Pixel Repair", "Bad Pixel Repair" },
+    { "Hot Pixel Repair", "Hot Pixel Repair" },
+    { "return", "exit" },
+    { "Number", "Number" },
+    { "Restore", "restore" },
+    { "Correction", "Correction" },
+    { "Visible Light", "visible" },
+    { "Infrared", "infrared" },
+    { "Memory Card", "storageCard" },
+    { "Range Finder", "rangefinder" },
+    { "Electronic Compass", "compass" },
+    { "Satellite Positioning", "gnss" },
+    { "Self-check in progress", "tipSelfTesting" },
+    { "Normal", "normal" },
+    { "Abnormal", "abnormal" },
 };
 
 static const language_default_entry_t s_default_entries[] = {
@@ -347,6 +362,8 @@ static const language_default_entry_t s_default_entries[] = {
     { "videoUrl", "Video URL" },
     { "appVersion", "Version" },
     { "standbyMinutesFormat", "%d minutes" },
+    { "standbyMinutesFormat_one", "%d minute" },
+    { "standbyMinutesFormat_other", "%d minutes" },
 };
 
 uint32_t LanguageCatalog_Hash(const char * str)

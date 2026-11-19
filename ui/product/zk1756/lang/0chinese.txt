@@ -129,6 +129,7 @@ standbyMinutesFormat      = %d 分钟
 standbyMinutesFormat_one  = %d 分钟
 standbyMinutesFormat_few  = %d 分钟
 standbyMinutesFormat_many = %d 分钟
+standbyMinutesFormat_other = %d 分钟
 
 # 分划板、测距与伪彩参数 / Reticle, LRF & Pseudo-Color Options
 [reticle]

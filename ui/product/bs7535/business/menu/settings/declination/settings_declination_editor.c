@@ -182,11 +182,37 @@ void ui_event_settings_time(lv_event_t * e)
     }
 }
 
+static void apply_language_switch(lv_obj_t * obj, int delta)
+{
+    UiRequestSaveLanguageConfig save_language_config;
+    int count = UI_STATE_LANGUAGE.count;
+    int next_index;
+    int pack_id;
+
+    if(count <= 1) {
+        return;
+    }
+    next_index = (UI_STATE_LANGUAGE.index + delta + count) % count;
+    /* 先尝试加载目标语言包；只有加载成功才更新界面、持久化状态并触发重译，防止失败时状态撕裂。 */
+    if(LanguageManager_Load(next_index) != 0) {
+        return;
+    }
+    UI_STATE_LANGUAGE.index = LanguageManager_Current();
+    if(UI_STATE_LANGUAGE.index < 0 || UI_STATE_LANGUAGE.index >= count) {
+        UI_STATE_LANGUAGE.index = next_index;
+    }
+    lv_label_set_text(ui_comp_get_child(obj, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1),
+                      UI_STATE_LANGUAGE.labels[UI_STATE_LANGUAGE.index]);
+    pack_id = LanguageManager_PackId(UI_STATE_LANGUAGE.index);
+    save_language_config.langType = (pack_id >= 0) ? (ROE_U8)pack_id : (ROE_U8)UI_STATE_LANGUAGE.index;
+    UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &save_language_config);
+    LanguageManager_Relocalize();
+}
+
 void ui_event_settings_language(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * obj = lv_event_get_user_data(e);
-    UiRequestSaveLanguageConfig save_language_config;
 
     if(event_code == LV_EVENT_FOCUSED) {
         ui_app_set_title(ui_menu_settings_title, "Language");
@@ -200,30 +226,14 @@ void ui_event_settings_language(lv_event_t * e)
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
                 lv_group_focus_next(keypad_group);
             } else {
-                UI_STATE_LANGUAGE.index = (UI_STATE_LANGUAGE.index + 1) % UI_STATE_LANGUAGE.count;
-                lv_label_set_text(ui_comp_get_child(obj, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1),
-                                  UI_STATE_LANGUAGE.labels[UI_STATE_LANGUAGE.index]);
-                save_language_config.langType = UI_STATE_LANGUAGE.index;
-                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &save_language_config);
-                /* 载入新语言包并立刻重译界面（LVGL 不会自动热更新标签）。 */
-                if(LanguageManager_Load(UI_STATE_LANGUAGE.index) == 0) {
-                    LanguageManager_Relocalize();
-                }
+                apply_language_switch(obj, 1);
             }
             break;
         case LV_KEY_DOWN:
             if(!lv_obj_has_state(obj, LV_STATE_USER_1)) {
                 lv_group_focus_prev(keypad_group);
             } else {
-                UI_STATE_LANGUAGE.index = (UI_STATE_LANGUAGE.index - 1 + UI_STATE_LANGUAGE.count) % UI_STATE_LANGUAGE.count;
-                lv_label_set_text(ui_comp_get_child(obj, UI_COMP_ROWLABEL_CONTPILL1_ITEMLABEL1),
-                                  UI_STATE_LANGUAGE.labels[UI_STATE_LANGUAGE.index]);
-                save_language_config.langType = UI_STATE_LANGUAGE.index;
-                UiIpcSendSaveLanguageConfigRequest(global_parameters.send_msg_queue_id, &save_language_config);
-                /* 载入新语言包并立刻重译界面（LVGL 不会自动热更新标签）。 */
-                if(LanguageManager_Load(UI_STATE_LANGUAGE.index) == 0) {
-                    LanguageManager_Relocalize();
-                }
+                apply_language_switch(obj, -1);
             }
             break;
         case LV_KEY_ENTER:

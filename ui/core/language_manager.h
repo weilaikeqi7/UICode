@@ -95,8 +95,18 @@ int LanguageManager_PackId(int index);
 int LanguageManager_FindById(int lang_id);
 
 /*
- * 按数量复数规则格式化文本（支持俄语 _one / _few / _many 后缀词条，未配置复数后缀时
- * 自动回退到 base_key 或 default_fmt）。
+ * 按持久化 lang_id 选中目标语言并同步到 g_app.ui.language_item.index。
+ * 若此时尚未完成目录扫描，会暂存该 lang_id，待后续扫描目录建立索引时自动映射。
+ * 返回映射后的语言包下标；尚未索引或未命中时返回 -1。
+ */
+int LanguageManager_SelectById(int lang_id);
+
+/* 当前已加载的语言包是否为源语言（英文）包（返回 1 表示是，0 表示否） */
+int LanguageManager_IsSourceLanguage(void);
+
+/*
+ * 按数量复数规则格式化文本（支持斯拉夫语 _one / _few / _many 与英语等 _one / _other
+ * 后缀词条，未配置复数后缀时自动回退到 base_key 或 default_fmt，并对格式串做安全校验）。
  */
 void LanguageManager_FormatCount(char * buf, size_t buf_size,
                                  const char * base_key, int count,

@@ -18,8 +18,12 @@ static inline const char * bs7535_language_key(const char * source)
 
 static inline int bs7535_language_is_english(void)
 {
-    const char * name = LanguageManager_PackName(LanguageManager_Current());
-    return name != NULL && (strcmp(name, "English") == 0 || strcmp(name, "english") == 0);
+    return LanguageManager_IsSourceLanguage();
+}
+
+static inline void bs7535_format_minutes(char * buf, size_t buf_size, int minutes)
+{
+    LanguageManager_FormatCount(buf, buf_size, "standbyMinutesFormat", minutes, "%d minutes");
 }
 
 static inline const char * bs7535_translate_ui(const char * source)
