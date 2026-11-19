@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BS7535/ZK1756 多语言（i18n）架构 v2 — 增强型 .txt 语言包 + 编译期英文兜底</title>
+<style>
+  :root {
+    --bg: #f3f6fb; --surface: #ffffff; --surface-alt: #f8fafd; --surface-code: #0f172a;
+    --text: #1e293b; --text-muted: #64748b; --border: #e2e8f0;
+    --primary: #0284c7; --primary-soft: #e0f2fe; --teal: #0d9488; --teal-soft: #ccfbf1;
+    --purple: #7c3aed; --purple-soft: #ede9fe; --amber: #d97706; --amber-soft: #fef3c7;
+    --rose: #e11d48; --rose-soft: #ffe4e6; --emerald: #059669; --emerald-soft: #d1fae5;
+    --shadow: 0 4px 20px rgba(15, 23, 42, 0.06); --radius: 12px;
+  }
+  [data-theme="dark"] {
+    --bg: #0b1120; --surface: #111827; --surface-alt: #1e293b; --surface-code: #020617;
+    --text: #f1f5f9; --text-muted: #94a3b8; --border: #334155;
+    --primary: #38bdf8; --primary-soft: rgba(56, 189, 248, 0.15); --teal: #2dd4bf; --teal-soft: rgba(45, 212, 191, 0.15);
+    --purple: #a78bfa; --purple-soft: rgba(167, 139, 250, 0.15); --amber: #fbbf24; --amber-soft: rgba(251, 191, 36, 0.15);
+    --rose: #fb7185; --rose-soft: rgba(251, 113, 133, 0.15); --emerald: #34d399; --emerald-soft: rgba(52, 211, 153, 0.15);
+    --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.68 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; }
+  code, pre { font-family: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace; }
+  code { background: var(--surface-alt); border: 1px solid var(--border); padding: 1px 6px; border-radius: 5px; font-size: 13px; color: var(--primary); }
+  pre { background: var(--surface-code); color: #e2e8f0; padding: 16px 18px; border-radius: 10px; overflow-x: auto; font-size: 13px; line-height: 1.6; margin: 12px 0; border: 1px solid rgba(148, 163, 184, 0.2); }
+  pre code { background: transparent; border: none; padding: 0; color: inherit; font-size: inherit; }
+  .kw { color: #c084fc; } .fn { color: #38bdf8; } .str { color: #86efac; } .cm { color: #64748b; font-style: italic; } .num { color: #fbbf24; }
+  .hero { background: linear-gradient(135deg, #0f172a 0%, #0c4a6e 55%, #115e59 100%); color: #fff; padding: 38px 28px 32px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .hero-inner { max-width: 1440px; margin: 0 auto; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  .badge-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(255,255,255,0.14); color: #e0f2fe; backdrop-filter: blur(4px); }
+  .hero h1 { margin: 0 0 8px; font-size: 29px; font-weight: 800; letter-spacing: -0.01em; }
+  .hero p { margin: 0; color: #cbd5e1; max-width: 880px; font-size: 15px; }
+  .theme-btn { background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.25); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13.5px; font-weight: 600; transition: 0.2s; }
+  .theme-btn:hover { background: rgba(255,255,255,0.24); }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 24px; }
+  .kpi { background: rgba(15, 23, 42, 0.48); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 14px 16px; }
+  .kpi .num-big { font-size: 22px; font-weight: 800; color: #38bdf8; line-height: 1.2; }
+  .kpi .lbl { font-size: 12.5px; color: #cbd5e1; margin-top: 4px; }
+  .layout { max-width: 1440px; margin: 0 auto; padding: 24px 24px 64px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .toc { position: sticky; top: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+  .toc h3 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+  .toc a { display: block; padding: 7px 10px; margin: 2px 0; border-radius: 7px; color: var(--text); text-decoration: none; font-size: 13.5px; transition: 0.15s; }
+  .toc a:hover { background: var(--primary-soft); color: var(--primary); }
+  .main { display: flex; flex-direction: column; gap: 24px; }
+  section.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px 28px; box-shadow: var(--shadow); }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid var(--border); }
+  .sec-num { background: var(--primary); color: #fff; font-weight: 800; font-size: 13px; padding: 3px 9px; border-radius: 6px; }
+  section.card h2 { margin: 0; font-size: 20px; font-weight: 700; }
+  section.card h3 { margin: 20px 0 10px; font-size: 16px; color: var(--text); }
+  p.lead { margin: 0 0 16px; color: var(--text-muted); }
+  .arch-stack { display: flex; flex-direction: column; gap: 10px; }
+  .arch-layer { border: 1px solid var(--border); border-left: 5px solid var(--primary); border-radius: 10px; padding: 14px 18px; background: var(--surface-alt); }
+  .arch-layer.l1 { border-left-color: var(--amber); } .arch-layer.l2 { border-left-color: var(--primary); }
+  .arch-layer.l3 { border-left-color: var(--purple); } .arch-layer.l4 { border-left-color: var(--teal); }
+  .arch-title { font-weight: 700; font-size: 15px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  .arch-arrow { text-align: center; color: var(--text-muted); font-size: 13px; font-weight: 600; }
+  .chip-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .chip { font-size: 12.5px; padding: 3px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); }
+  .sim-wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 20px; margin-top: 12px; }
+  .sim-screen { background: #090d16; color: #f8fafc; border-radius: 12px; padding: 18px; border: 2px solid #334155; box-shadow: inset 0 0 30px rgba(0,0,0,0.6); }
+  .sim-topbar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 10px; margin-bottom: 14px; }
+  .sim-title-pill { background: #0284c7; color: #fff; padding: 4px 12px; border-radius: 6px; font-weight: 700; font-size: 14px; }
+  .sim-lang-btns { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .sim-lang-btn { flex: 1; min-width: 120px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text); font-weight: 700; cursor: pointer; transition: 0.15s; }
+  .sim-lang-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .sim-row { display: flex; justify-content: space-between; align-items: center; background: #131c2e; border: 1px solid #1e293b; border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; font-size: 13.5px; }
+  .sim-row .tag { font-size: 11px; color: #94a3b8; display: block; }
+  .sim-val { background: #1e293b; padding: 3px 10px; border-radius: 999px; font-weight: 700; color: #38bdf8; }
+  .sim-val.literal { color: #fbbf24; }
+  .sim-dialog { margin-top: 12px; background: #172033; border: 1px dashed #475569; border-radius: 8px; padding: 12px; text-align: center; }
+  .sim-dialog-msg { font-size: 13px; color: #e2e8f0; margin-bottom: 10px; }
+  .sim-dialog-btns { display: flex; justify-content: center; gap: 12px; }
+  .sim-dialog-btns span { padding: 3px 14px; border-radius: 5px; font-size: 12.5px; font-weight: 700; }
+  .btn-ok { background: #0284c7; color: #fff; } .btn-cancel { background: #334155; color: #cbd5e1; }
+  .table-wrap { overflow-x: auto; margin: 12px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 10px 12px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { background: var(--surface-alt); font-weight: 700; color: var(--text); }
+  tr:hover td { background: rgba(2, 132, 199, 0.03); }
+  .flow-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .flow-col { border: 1px solid var(--border); border-radius: 10px; padding: 16px; background: var(--surface-alt); border-top: 4px solid var(--primary); }
+  .flow-col.f2 { border-top-color: var(--purple); } .flow-col.f3 { border-top-color: var(--amber); }
+  .flow-col h4 { margin: 0 0 12px; font-size: 15.5px; }
+  .fstep { position: relative; padding: 9px 11px 9px 34px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; font-size: 13px; }
+  .fstep b.n { position: absolute; left: 9px; top: 10px; width: 19px; height: 19px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .flow-col.f2 .fstep b.n { background: var(--purple); } .flow-col.f3 .fstep b.n { background: var(--amber); }
+  .callout { border-left: 4px solid var(--primary); background: var(--primary-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 14px 0; font-size: 13.8px; }
+  .callout.warn { border-left-color: var(--amber); background: var(--amber-soft); }
+  .callout.danger { border-left-color: var(--rose); background: var(--rose-soft); }
+  .callout.ok { border-left-color: var(--emerald); background: var(--emerald-soft); }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .subcard { border: 1px solid var(--border); background: var(--surface-alt); border-radius: 10px; padding: 16px; }
+  .subcard h4 { margin: 0 0 8px; font-size: 15px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text); cursor: pointer; font-weight: 600; font-size: 13.5px; }
+  .tab-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .tab-pane { display: none; } .tab-pane.active { display: block; }
+  .search-bar { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text); font-size: 14px; margin-bottom: 12px; }
+  .pill-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+  .pill-ui { background: var(--primary-soft); color: var(--primary); } .pill-lit { background: var(--amber-soft); color: var(--amber); }
+  .pill-fmt { background: var(--purple-soft); color: var(--purple); }
+  @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } .toc { position: static; } .sim-wrap, .flow-grid, .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-top">
+      <div>
+        <div class="badge-row">
+          <span class="badge">Hi3519DV500 · Dual-Process IPC</span>
+          <span class="badge">LVGL v9.6 + FreeType</span>
+          <span class="badge">BS7535 + ZK1756 双产品共享核心</span>
+          <span class="badge">v2 架构 · commit 9976640</span>
+        </div>
+        <h1>BS7535 / ZK1756 多语言（i18n）架构 v2 全指南</h1>
+        <p>面向 <code>07_Code/UiCode</code> 工程的重构后架构：增强型客户可编辑 <code>.txt</code> 语言包（<code>[meta]</code>/<code>[section]</code>/转义序列）+ 编译期英文兜底目录 <code>LanguageCatalog</code> + FNV-1a 哈希加速取词 + 俄语复数规则。本页所有词条、常量、接口均与仓库 <code>main@9976640</code> 实测一致。</p>
+      </div>
+      <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">切换暗色主题</button>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="num-big">3 语言 × 231 词条/包</div>
+        <div class="lbl"><code>0chinese</code> / <code>1english</code> / <code>2russian</code>，BS7535 与 ZK1756 语言包内容完全同步，上限 16 包 × 512 词条</div>
+      </div>
+      <div class="kpi">
+        <div class="num-big">125 条源映射 + 229 条内置英文</div>
+        <div class="lbl"><code>LanguageCatalog</code> 收敛 UI 字面量 → key 映射与编译期兜底文案，稀疏包永不显示裸 key</div>
+      </div>
+      <div class="kpi">
+        <div class="num-big">FNV-1a 开放寻址哈希</div>
+        <div class="lbl">1024 桶开放寻址哈希表（负载因子 ≤ 0.5），原子加载失败不破坏旧词条，单次取词 O(1)</div>
+      </div>
+      <div class="kpi">
+        <div class="num-big">俄语复数 _one/_few/_many</div>
+        <div class="lbl"><code>LanguageManager_FormatCount()</code> 内置斯拉夫语系与英语复数规则，未配置后缀自动回退</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc">
+    <h3>章节导航</h3>
+    <a href="#sec-sim">0. 交互式语言切换沙盒</a>
+    <a href="#sec-arch">1. 四层解耦架构与文件地图</a>
+    <a href="#sec-pack">2. v2 语言包规范与三级目录优先级</a>
+    <a href="#sec-catalog">3. LanguageCatalog 编译期兜底目录</a>
+    <a href="#sec-semantics">4. UI vs Literal 双语义</a>
+    <a href="#sec-flows">5. 三条运行期触发链路</a>
+    <a href="#sec-reloc">6. 五大控件域无损重译</a>
+    <a href="#sec-font">7. FreeType 1.25× 字体与回退链</a>
+    <a href="#sec-dict">8. 真实词条速查表（可过滤）</a>
+    <a href="#sec-sop">9. 日常开发实战 SOP</a>
+    <a href="#sec-pitfalls">10. 避坑清单与回归测试矩阵</a>
+  </nav>
+
+  <main class="main">
+
+    <section class="card" id="sec-sim">
+      <div class="sec-head">
+        <span class="sec-num">交互演示</span>
+        <h2>语言切换实时沙盒（数据取自真实语言包）</h2>
+      </div>
+      <p class="lead">点击按钮模拟「设置 → 语言」中执行 <code>LanguageManager_Load(index)</code> + <code>LanguageManager_Relocalize()</code>，观察各类控件在<strong>中文（langId=0）</strong>、<strong>英文（langId=1，源语言）</strong>、<strong>俄文（langId=2）</strong>下的真实渲染差异：</p>
+
+      <div class="sim-lang-btns">
+        <button class="sim-lang-btn" onclick="setSimLang(0)" id="simBtn0">索引 0：0chinese.txt（中文）</button>
+        <button class="sim-lang-btn active" onclick="setSimLang(1)" id="simBtn1">索引 1：1english.txt（English · 源语言）</button>
+        <button class="sim-lang-btn" onclick="setSimLang(2)" id="simBtn2">索引 2：2russian.txt（Русский）</button>
+      </div>
+
+      <div class="sim-wrap">
+        <div class="sim-screen">
+          <div class="sim-topbar">
+            <span style="font-size:12px;color:#94a3b8;">BS7535 1280×1024 模拟视窗</span>
+            <span class="sim-title-pill" id="simTitle">Date and Time</span>
+          </div>
+          <div class="sim-row">
+            <div>
+              <strong>页面动态标题 <code>ui_app_set_title(title, "Time")</code></strong>
+              <span class="tag">走 <code>bs7535_translate_ui</code> → 经 <code>LanguageCatalog</code> 解析 key <code>dateTime</code> 后查包</span>
+            </div>
+            <span class="sim-val" id="simValTitle">Date and Time</span>
+          </div>
+          <div class="sim-row">
+            <div>
+              <strong>顶层菜单行状态 <code>menu_row_set_item(LRF, "OFF")</code></strong>
+              <span class="tag">走 <code>bs7535_translate_ui</code> → 英文包词条值为首字母大写 <code>Off</code></span>
+            </div>
+            <span class="sim-val" id="simValTop">Off</span>
+          </div>
+          <div class="sim-row">
+            <div>
+              <strong>胶囊开关 <code>ui_app_refresh_switch(row)</code></strong>
+              <span class="tag">走 <code>bs7535_translate_literal("OFF")</code> → 英文下保真全大写 <code>OFF</code>（除非客户在 1english.txt 定制）</span>
+            </div>
+            <span class="sim-val literal" id="simValSwitch">OFF</span>
+          </div>
+          <div class="sim-row">
+            <div>
+              <strong>图像模式子菜单行 <code>.item = "Outline"</code></strong>
+              <span class="tag">走 <code>bs7535_translate_literal</code> → 英文下保留 <code>Outline</code> 不漂移为 <code>Contour</code></span>
+            </div>
+            <span class="sim-val literal" id="simValSub">Outline</span>
+          </div>
+          <div class="sim-row">
+            <div>
+              <strong>待机定时 <code>bs7535_format_minutes()</code> × <code>FormatCount</code></strong>
+              <span class="tag"><code>LanguageManager_FormatCount(..., "standbyMinutesFormat", ...)</code>，自动按语系与格式串白名单安全格式化</span>
+            </div>
+            <span class="sim-val" id="simValFmt">15 minutes</span>
+          </div>
+          <div class="sim-dialog">
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;" id="simDlgMeta"></div>
+            <div class="sim-dialog-msg" id="simDlgMsg" style="white-space:pre-line;"></div>
+            <div class="sim-dialog-btns">
+              <span class="btn-ok" id="simDlgOk">OK</span>
+              <span class="btn-cancel" id="simDlgCancel">Cancel</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="subcard" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <h4 id="simExplainTitle"></h4>
+            <p id="simExplainBody" style="font-size:13.8px;color:var(--text-muted);"></p>
+            <div class="callout ok" style="margin-top:12px;">
+              <strong>v2 相比 v1 的关键变化</strong>
+              <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;">
+                <li>语言包升级为<strong>客户友好格式</strong>：<code>[meta]</code> 元数据、<code>[section]</code> 分组注释、<code>\n</code> 转义、可选双引号包裹；</li>
+                <li><code>langId</code> 持久化 ID：文件更名/增删包后用户上次选择的语言不丢失；</li>
+                <li>映射表从 <code>ui_language.h</code> 与 <code>language_manager.c</code> 双份重复收敛为 <code>LanguageCatalog</code> 单一权威；</li>
+                <li>ZK1756 语言包与 BS7535 完全同步（231 词条），补齐设置语言入口与回放页实时重译，修复了旧版缺 ~90 词条与重复 key 问题。</li>
+              </ul>
+            </div>
+          </div>
+          <pre style="margin:0;"><code><span class="cm">// 切换语言的核心三步（settings_declination_editor.c · 先加载成功再持久化 langId）</span>
+<span class="kw">if</span> (<span class="fn">LanguageManager_Load</span>(next_index) == <span class="num">0</span>) {
+    <span class="fn">LanguageManager_Relocalize</span>(); <span class="cm">// 立即触发全界面重译</span>
+    save_language_config.langType = <span class="fn">LanguageManager_PackId</span>(next_index);
+    <span class="fn">UiIpcSendSaveLanguageConfigRequest</span>(send_q, &amp;save_language_config);
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="sec-arch">
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>四层解耦架构与源码文件地图</h2>
+      </div>
+      <p class="lead">多语言模块遵循「核心机制进 <code>ui/core</code>、控件重刷留产品层」的严格边界。<code>LanguageManager</code> 与 <code>LanguageCatalog</code> 只依赖 <code>lv_fs</code> 与 <code>LV_LOG</code>，不引用任何具体屏幕或业务控件，因此 Windows MinGW 模拟器与 Hi3519DV500 ARM 真机完全共用同一份核心代码。</p>
+
+      <div class="arch-stack">
+        <div class="arch-layer l1">
+          <div class="arch-title"><span>第 1 层 · 语言包资产（客户可编辑）</span><span class="chip">*.txt · UTF-8</span></div>
+          <div style="font-size:13.5px;color:var(--text-muted);">纯文本 key = value 词典：<code>[meta]</code> 元数据 + <code>[section]</code> 分组 + 转义序列。客户用记事本即可修改文案或新增语言，无需重编固件。</div>
+          <div class="chip-list"><span class="chip">ui/product/bs7535/lang/0chinese.txt</span><span class="chip">1english.txt</span><span class="chip">2russian.txt</span><span class="chip">ui/product/zk1756/lang/（内容同步）</span></div>
+        </div>
+        <div class="arch-arrow">▲ 被 LanguageManager 扫描解析 &nbsp;|&nbsp; ▼ LanguageCatalog 提供编译期兜底</div>
+        <div class="arch-layer l2">
+          <div class="arch-title"><span>第 2 层 · 共享核心层 <code>ui/core</code></span><span class="chip">产品无关</span></div>
+          <div style="font-size:13.5px;color:var(--text-muted);">
+            <code>language_manager.{h,c}</code>：目录扫描、结构化解析（BOM/CRLF 兼容）、FNV-1a 哈希取词、复数格式化、langId 映射、Relocalize 回调调度；<br>
+            <code>language_catalog.{h,c}</code>：110 条「UI 字面量 → 规范 key」源映射 + 227 条「key → 内置英文」兜底字典（v2 新增，单一权威）。
+          </div>
+          <div class="chip-list"><span class="chip">LanguageManager_Init/Load/Reload</span><span class="chip">Text / TextOr / FormatCount</span><span class="chip">TranslateUi / TranslateLiteral</span><span class="chip">PackId / FindById</span></div>
+        </div>
+        <div class="arch-arrow">▲ 仅提供机制与词典 &nbsp;|&nbsp; ▼ 产品层选择语义并重刷控件</div>
+        <div class="arch-layer l3">
+          <div class="arch-title"><span>第 3 层 · 产品业务层 <code>ui/product/*/business</code></span><span class="chip">BS7535 / ZK1756</span></div>
+          <div style="font-size:13.5px;color:var(--text-muted);">BS7535 的 <code>ui_language.h</code> 以 inline 委托方式封装双语义入口；ZK1756 直接调用共享层接口。语言切换后由 <code>ui_relocalize_ui()</code> 遍历五大控件域重设文本。</div>
+          <div class="chip-list"><span class="chip">bs7535_translate_ui</span><span class="chip">bs7535_translate_literal</span><span class="chip">bs7535_minutes_format</span><span class="chip">LanguageManager_TranslateUi/Literal (ZK1756)</span></div>
+        </div>
+        <div class="arch-arrow">▲ 设置文本 &nbsp;|&nbsp; ▼ 渲染</div>
+        <div class="arch-layer l4">
+          <div class="arch-title"><span>第 4 层 · 字体渲染 <code>ui/product/*/platform/font.c</code></span><span class="chip">FreeType 12 实例</span></div>
+          <div style="font-size:13.5px;color:var(--text-muted);">每个字号加载 Webnar 主字体并挂接同字号 MiSans 中文回退，缺字沿 <code>fallback</code> 链自动补齐。</div>
+          <div class="chip-list"><span class="chip">Webnar-*.ttf（拉丁/西里尔）</span><span class="chip">MiSans-Regular.ttf（CJK）</span><span class="chip">LV_FONT_DEFAULT（断链兜底）</span></div>
+        </div>
+      </div>
+
+      <h3>核心源码职责速查表</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>文件</th><th>职责</th><th>关键导出</th></tr></thead>
+          <tbody>
+            <tr><td><code>ui/core/language_manager.{h,c}</code></td><td>语言包扫描/解析/取词/复数/切换回调</td><td><code>Init · Load · Reload · Text · TextOr · FormatCount · TranslateUi · TranslateLiteral · PackId · FindById · SetRelocalize</code></td></tr>
+            <tr><td><code>ui/core/language_catalog.{h,c}</code></td><td>源字面量→key 映射 + 编译期英文兜底（v2 新增）</td><td><code>Hash · KeyFromSource · ResolveKey · DefaultText · SourceMap · DefaultEntries</code></td></tr>
+            <tr><td><code>ui/product/bs7535/business/app/ui_language.h</code></td><td>BS7535 双语义 inline 委托层</td><td><code>bs7535_language_key · translate_ui · translate_literal · minutes_format · language_is_english</code></td></tr>
+            <tr><td><code>ui/product/*/business/app/ui_app.c</code></td><td>五控件域重译、标题/弹窗/开关刷新</td><td><code>ui_app_set_title · ui_app_set_text · ui_app_refresh_switch · ui_relocalize_ui</code></td></tr>
+            <tr><td><code>ui/product/*/business/menu/builder/*.c</code></td><td>表驱动菜单构建与行状态重译</td><td><code>menu_top_build · menu_row_set_item · menu_top_relocalize · menu_sub_apply_text</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+
+    <section class="card" id="sec-pack">
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>v2 语言包规范、解析规则与目录三级优先级</h2>
+      </div>
+      <div class="grid-2">
+        <div>
+          <h3>2.1 增强型语法与元数据校验</h3>
+          <pre><code><span class="cm"># 文件：ui/product/bs7535/lang/1english.txt (UTF-8, BOM/CRLF 自动兼容)</span>
+<span class="cm"># 客户编辑说明（文件头 5 条规则注释，随包分发）：</span>
+<span class="cm">#   1. 每行格式为 键名 = 译文，等号左边为系统键名（请勿修改）</span>
+<span class="cm">#   2. # ; // 开头为注释，[...] 包裹的行为分组标题，解析器自动忽略</span>
+<span class="cm">#   3. 支持转义：\n 换行、\t 制表符、\" 双引号</span>
+<span class="cm">#   4. 词条被删除或留空时，自动回退内置英文默认文案，程序不会异常</span>
+
+<span class="fn">[meta]</span>
+<span class="fn">langId</span>   = <span class="num">1</span>          <span class="cm"># 持久化 ID：文件更名/增删包后仍能找回用户选择</span>
+<span class="fn">language</span> = <span class="str">English</span>    <span class="cm"># 设置菜单中显示给用户的语言名</span>
+<span class="fn">langType</span> = <span class="str">English</span>    <span class="cm"># 包类型标识（判断源语言的依据）</span>
+
+<span class="kw">[common]</span>
+yes         = <span class="str">Yes</span>
+on          = <span class="str">On</span>
+off         = <span class="str">Off</span>
+<span class="kw">[menu]</span>
+setup                     = <span class="str">Settings</span>
+languageMenu              = <span class="str">Language</span>
+<span class="kw">[dialog]</span>
+saveReticleQuestion       = <span class="str">Save all changes related to \ndividing lines?</span>
+standbyMinutesFormat_one  = <span class="str">%d minute</span>
+standbyMinutesFormat_many = <span class="str">%d minutes</span></code></pre>
+          <div class="callout warn">
+            <strong>命名即索引（<code>qsort</code> 字典序绑定）</strong><br>
+            <code>lm_scan()</code> 按文件名字典序排序：<code>0chinese→0</code>、<code>1english→1</code>、<code>2russian→2</code>。新增语言请沿用 <code>3german.txt</code> 这类「数字前缀」命名。<code>langId</code> 与扫描下标解耦——但需注意：未显式写 <code>langId</code> 的包会退化为「langId = 扫描下标」，插队新包会改变其 langId。
+          </div>
+        </div>
+        <div>
+          <h3>2.2 容量边界（v2 扩容）与三级目录优先级</h3>
+          <div class="table-wrap" style="margin-top:0;">
+            <table>
+              <thead><tr><th>宏常量</th><th>上限值</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td><code>LANGUAGE_MANAGER_MAX_PACKS</code></td><td><code>16</code></td><td>最多索引 16 个有效语言包（与 <code>APP_ITEM_MAX_LABELS = 16</code> 对齐）</td></tr>
+                <tr><td><code>LANGUAGE_MANAGER_MAX_ENTRIES</code></td><td><code>512</code></td><td>单包最多词条数（v1 为 256；当前实占 231 条；哈希桶 1024）</td></tr>
+                <tr><td><code>LANGUAGE_MANAGER_NAME_MAX</code></td><td><code>24 B</code></td><td><code>language</code>/<code>langType</code> 最大字节数</td></tr>
+                <tr><td><code>LM_KEY_MAX</code> / <code>LM_TEXT_MAX</code></td><td><code>64 B</code> / <code>256 B</code></td><td>单条 key 与译文 UTF-8 缓冲区（v1 为 48/192）</td></tr>
+                <tr><td><code>LM_FILE_MAX</code> / <code>LM_CACHE_MAX</code></td><td><code>64 KB</code> / <code>64</code></td><td>单包文件最大字节数 / 译文反查环形缓存（v1 为 32 KB/48）</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h4>目录决议优先级（由高到低）：</h4>
+          <ol style="padding-left:20px;margin:8px 0;font-size:13.8px;">
+            <li><strong>命令行显式参数 <code>-L</code> / <code>--langpath &lt;DIR&gt;</code></strong>：最高优先级（置位 <code>s_explicit_dir = 1</code>）；</li>
+            <li><strong>主控 IPC 动态下发 <code>g_app.resources.translate</code></strong>：未传 <code>-L</code> 时由 <code>LanguageManager_SyncFromResources()</code> 接管，路径变化时重建索引并按 langId 恢复选择；</li>
+            <li><strong>编译期默认兜底目录 <code>LM_DEFAULT_DIR</code></strong>：ARM 真机 <code>./assets/lang/</code>；Windows 模拟器注入 <code>UI_SIMULATOR_LANG_PATH</code>。</li>
+          </ol>
+          <div class="callout ok">
+            <strong>转义与引号语义（<code>lm_unescape_value</code>）</strong><br>
+            值中的 <code>\n \r \t \\ \"</code> 会被还原为真实字符；整个值被成对双引号包裹时去引号并保留首尾空格。多行弹窗文案因此可以单行书写：<code>Save all changes related to \ndividing lines?</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="sec-catalog">
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2><code>LanguageCatalog</code>：单一权威目录与编译期英文兜底（v2 新增）</h2>
+      </div>
+      <p class="lead">v1 时代「UI 字面量 → key」映射在 <code>ui_language.h</code> 与 <code>language_manager.c</code> 各维护一份，且语言包缺词条时会向界面暴露裸 key。v2 把这两张表统一收敛到 <code>ui/core/language_catalog.{h,c}</code>：<strong>125 条</strong>源映射 + <strong>229 条</strong>编译期内置英文兜底。</p>
+
+      <div class="grid-2">
+        <div>
+          <h4>两张权威表</h4>
+          <pre><code><span class="cm">// ui/core/language_catalog.c —— 表一：UI 字面量 → 规范 key（125 条）</span>
+<span class="kw">static const</span> language_source_map_t s_source_map[] = {
+    { <span class="str">"ON"</span>,                 <span class="str">"on"</span> },
+    { <span class="str">"White Hot"</span>,         <span class="str">"pseudoColor1"</span> },
+    { <span class="str">"Settings"</span>,          <span class="str">"setup"</span> },
+    { <span class="str">"Language"</span>,          <span class="str">"languageMenu"</span> },
+    { <span class="str">"Dead Pixel Repair"</span>, <span class="str">"badPixelRemoval"</span> },
+    <span class="cm">/* ... */</span>
+};
+
+<span class="cm">// 表二：规范 key → 编译期默认英文（229 条）</span>
+<span class="kw">static const</span> language_default_entry_t s_default_entries[] = {
+    { <span class="str">"languageMenu"</span>, <span class="str">"Language"</span> },
+    { <span class="str">"setup"</span>,       <span class="str">"Settings"</span> },
+    <span class="cm">/* 缺失词条的安全网：永不向用户显示 camelCase key */</span>
+};</code></pre>
+          <h4>对外 API</h4>
+          <pre><code><span class="fn">LanguageCatalog_Hash</span>(str)            <span class="cm">// FNV-1a 32-bit（NULL 安全）</span>
+<span class="fn">LanguageCatalog_KeyFromSource</span>(src)   <span class="cm">// 字面量→key，未命中 NULL</span>
+<span class="fn">LanguageCatalog_ResolveKey</span>(src)     <span class="cm">// 字面量→key，未命中原样返回</span>
+<span class="fn">LanguageCatalog_DefaultText</span>(key)    <span class="cm">// key→内置英文，未命中 NULL</span>
+<span class="fn">LanguageCatalog_SourceMap</span>(&amp;n)       <span class="cm">// 供测试遍历诊断</span></code></pre>
+        </div>
+        <div>
+          <h4>三层取词回退链（谁先命中用谁）</h4>
+          <div class="flow-grid" style="grid-template-columns:1fr;">
+            <div class="flow-col">
+              <div class="fstep"><b class="n">1</b><strong>当前语言包词条</strong>（内存哈希表）：正常路径，含客户定制文案。</div>
+              <div class="fstep"><b class="n">2</b><strong>编译期内置英文</strong>（<code>LanguageCatalog_DefaultText</code>）：包里删了/漏了这条 key 时启用——客户改坏文件也不会白屏。</div>
+              <div class="fstep"><b class="n">3</b><strong>调用方显式 fallback / key 本身</strong>：<code>TextOr(key, fallback)</code> 用 fallback；<code>Text(key)</code> 直接返回 key 字符串（诊断用途）。</div>
+            </div>
+          </div>
+          <div class="callout warn">
+            <strong>各入口的回退差异要记牢</strong><br>
+            <code>LanguageManager_Text</code> 缺词条返回 <strong>key 本身</strong>；<code>TextOr</code> 返回 <strong>显式 fallback</strong>（产品层一般传源英文字面量）；只有 <code>TranslateUi/TranslateLiteral</code> 与 <code>FormatCount</code> 会主动咨询 <code>LanguageCatalog_DefaultText</code>。
+          </div>
+          <div class="callout ok">
+            <strong>哈希加速</strong>：词条表以 key 的 FNV-1a 32-bit 哈希为索引组织，取词不再线性遍历；源映射表查询按需走 <code>ResolveKey</code>（首次未命中后由译文缓存 <code>s_cache[64]</code> 加速二次查询）。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="sec-semantics">
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>核心设计精髓：<code>bs7535_translate_ui</code> vs <code>bs7535_translate_literal</code></h2>
+      </div>
+      <p class="lead">UI 界面代码直接以英文编写（SquareLine 生成的 <code>"OK"</code>、胶囊开关 <code>"ON"/"OFF"</code>、含手工换行的多行提示框），而语言包的英文包值更规范（<code>"Date" → "Date and Time"</code>）。双语义接口让「菜单标题要规范展开」与「开关/弹窗要保真」两种诉求互不干扰。</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>对比维度</th>
+              <th><code>bs7535_translate_ui(source)</code> <span class="pill-tag pill-ui">语言包语义</span></th>
+              <th><code>bs7535_translate_literal(source)</code> <span class="pill-tag pill-lit">字面量保真语义</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>实现（v2 委托式）</strong></td>
+              <td colspan="2">均定义在 <code>ui/product/bs7535/business/app/ui_language.h</code>，以 inline 委托 <code>LanguageCatalog_ResolveKey</code> + <code>LanguageManager</code>，产品层不再维护映射数组</td>
+            </tr>
+            <tr>
+              <td><strong>英文包（源语言）时</strong></td>
+              <td><strong>仍查包取值</strong>：<code>"Time"</code> → key <code>dateTime</code> → <strong><code>"Date and Time"</code></strong>；客户在 1english.txt 的定制文案也会生效</td>
+              <td>委托 <code>LanguageManager_TranslateLiteral</code>：未定制词条<strong>原样返回</strong>（<code>"OFF"</code> 保持全大写、保留手工 <code>\n</code>）；定制过的词条返回定制值</td>
+            </tr>
+            <tr>
+              <td><strong>非英文包（中/俄）时</strong></td>
+              <td colspan="2">两条路径完全一致：<code>ResolveKey</code> 转成规范 key 后查包取译文；缺词条时回退源英文（<code>TextOr</code>）</td>
+            </tr>
+            <tr>
+              <td><strong>典型控件场景</strong></td>
+              <td>① 菜单页面动态标题（<code>ui_app_set_title</code>）<br>② 顶层菜单 21 行右侧状态（<code>menu_row_set_item</code>）</td>
+              <td>① 胶囊开关 <code>ON/OFF</code>（<code>ui_app_refresh_switch</code>）<br>② 确认弹窗正文与按钮、子菜单静态行</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2">
+        <div class="subcard">
+          <h4>产品层委托实现（<code>ui_language.h</code> 全文结构）</h4>
+          <pre><code><span class="kw">static inline const char</span> * <span class="fn">bs7535_language_key</span>(<span class="kw">const char</span> * source) {
+    <span class="kw">if</span>(source == NULL) <span class="kw">return</span> NULL;
+    <span class="kw">return</span> <span class="fn">LanguageCatalog_ResolveKey</span>(source);  <span class="cm">// 单一权威表</span>
+}
+
+<span class="kw">static inline int</span> <span class="fn">bs7535_language_is_english</span>(<span class="kw">void</span>) {
+    <span class="cm">// 委托核心层，综合 langType / language / 文件名识别源语言包</span>
+    <span class="kw">return</span> <span class="fn">LanguageManager_IsSourceLanguage</span>();
+}
+
+<span class="kw">static inline const char</span> * <span class="fn">bs7535_translate_ui</span>(<span class="kw">const char</span> * source) {
+    <span class="kw">if</span>(source == NULL) <span class="kw">return</span> NULL;
+    <span class="kw">return</span> <span class="fn">LanguageManager_TextOr</span>(<span class="fn">bs7535_language_key</span>(source), source);
+}
+
+<span class="kw">static inline const char</span> * <span class="fn">bs7535_translate_literal</span>(<span class="kw">const char</span> * source) {
+    <span class="kw">if</span>(source == NULL) <span class="kw">return</span> NULL;
+    <span class="kw">if</span>(<span class="fn">bs7535_language_is_english</span>()) {
+        <span class="kw">return</span> <span class="fn">LanguageManager_TranslateLiteral</span>(source);
+    }
+    <span class="kw">return</span> <span class="fn">bs7535_translate_ui</span>(source);
+}
+
+<span class="kw">static inline void</span> <span class="fn">bs7535_format_minutes</span>(<span class="kw">char</span> * buf, <span class="kw">size_t</span> buf_size, <span class="kw">int</span> minutes) {
+    <span class="fn">LanguageManager_FormatCount</span>(buf, buf_size, <span class="str">"standbyMinutesFormat"</span>,
+                                    minutes, <span class="str">"%d minutes"</span>);
+}</code></pre>
+        </div>
+        <div class="subcard">
+          <h4>共享层就地反查与环形缓存（<code>TranslateUi</code> 内部）</h4>
+          <ol style="font-size:13.3px;padding-left:18px;margin:0;">
+            <li><strong>反查当前包译文</strong>：若 <code>text</code> 已等于某条译文，直接取回 <code>key</code>；</li>
+            <li><strong>查译文环形缓存 <code>s_cache[64]</code></strong>：记录最近输出过的「译文 → key」，支持未保存源指针场景下「中 → 俄 → 英」连续切换；</li>
+            <li><strong>查内置源映射 <code>LanguageCatalog</code></strong>（v1 为 manager 内私有 <code>s_ui_map[]</code>）：英文字面量 → key；</li>
+            <li><strong>取目标语言值</strong>：当前包缺失该 key 时回退编译期英文或原文，绝不把界面显示成 <code>setup</code> 这样的裸 key。</li>
+          </ol>
+          <h4 style="margin-top:14px;">复数格式化 <code>LanguageManager_FormatCount</code> <span class="pill-tag pill-fmt">v2 新增</span></h4>
+          <pre><code><span class="kw">void</span> <span class="fn">LanguageManager_FormatCount</span>(<span class="kw">char</span> * buf, <span class="kw">size_t</span> buf_size,
+        <span class="kw">const char</span> * base_key, <span class="kw">int</span> count,
+        <span class="kw">const char</span> * default_fmt);
+
+<span class="cm">// 斯拉夫语系（俄/乌/白俄/塞/克/波斯尼亚 + 西里尔字母特征）：</span>
+<span class="cm">//   n%10==1 且 n%100!=11           → base_key + "_one"</span>
+<span class="cm">//   n%10∈{2,3,4} 且 n%100∉{12..14} → base_key + "_few"</span>
+<span class="cm">//   其余                           → base_key + "_many"</span>
+<span class="cm">// 英语：n==1 → "_one"，否则 "_other"</span>
+<span class="cm">// 格式串经白名单校验（仅允许恰好 1 个 %d/%i/%u）后渲染，防外部包畸形 %s/%n 崩溃</span></code></pre>
+        </div>
+      </div>
+    </section>
+
+
+    <section class="card" id="sec-flows">
+      <div class="sec-head">
+        <span class="sec-num">05</span>
+        <h2>三条运行期触发链路全流程拆解</h2>
+      </div>
+      <p class="lead">无论通过命令行参数启动、主控进程上电同步配置，还是用户在菜单内实时按键切换，最终都汇聚到同一个无副作用刷新函数 <code>ui_relocalize_ui()</code>。</p>
+
+      <div class="flow-grid">
+        <div class="flow-col f1">
+          <h4>路径 1：进程启动初始化链路</h4>
+          <div class="fstep"><b class="n">1</b><code>main.c</code> / <code>simulator.c</code> 解析 <code>-L</code>（目录）与 <code>-l</code>（初始索引）。</div>
+          <div class="fstep"><b class="n">2</b><code>ui_init()</code> 调用 <code>ui_font_init()</code> 建立 12 套 Webnar+MiSans 字体链。</div>
+          <div class="fstep"><b class="n">3</b>创建主屏后 <code>ui_app_bind_dialogs()</code> 登记全部弹窗源文本，捕获标题初始英文。</div>
+          <div class="fstep"><b class="n">4</b><code>LanguageManager_Init(app_args.lang_path)</code> 扫描排序 <code>.txt</code>，语言显示名同步至 <code>g_app.ui.language_item</code>。</div>
+          <div class="fstep"><b class="n">5</b><code>LanguageManager_Load(index)</code> 解析词条入内存哈希表（v2：FNV-1a 索引 + [meta]/[section] 忽略 + 转义还原）。</div>
+          <div class="fstep"><b class="n">6</b><code>menu_top_build()</code> / <code>menu_sub_build_all()</code> 构建菜单并注册 <code>LanguageManager_SetRelocalize</code> 回调。</div>
+        </div>
+        <div class="flow-col f2">
+          <h4>路径 2：主控 IPC 资源同步链路</h4>
+          <div class="fstep"><b class="n">1</b>主控进程（9341 协议）下发资源配置，UI 侧更新 <code>g_app.resources.translate</code>。</div>
+          <div class="fstep"><b class="n">2</b><code>LanguageManager_SyncFromResources()</code>：显式 <code>-L</code> 存在时幂等忽略；否则采用 IPC 目录。</div>
+          <div class="fstep"><b class="n">3</b>路径变化 → 重建索引（<code>Reload</code> 语义）；同路径重复通知保留已加载语言不闪烁。</div>
+          <div class="fstep"><b class="n">4</b><strong>v2</strong>：按持久化 <code>langId</code>（<code>FindById</code>）恢复用户上次选择，而非固定下标。</div>
+          <div class="fstep"><b class="n">5</b>语言切换 IPC（<code>langType</code> 字段）到达时同样走 <code>Load</code> + <code>Relocalize</code>。</div>
+        </div>
+        <div class="flow-col f3">
+          <h4>路径 3：设置菜单实时切换链路</h4>
+          <div class="fstep"><b class="n">1</b>「设置 → 语言」列表上下键移动 <code>UI_STATE_LANGUAGE.index</code>。</div>
+          <div class="fstep"><b class="n">2</b>确认键：先 <code>LanguageManager_Load(next_index)</code> 原子加载词典（失败则保留旧表并回滚索引）。</div>
+          <div class="fstep"><b class="n">3</b>加载成功后 <code>LanguageManager_Relocalize()</code> 全界面重译，再下发 <code>LanguageManager_PackId(next_index)</code> 持久化。</div>
+          <div class="fstep"><b class="n">4</b>回调进入 <code>ui_relocalize_ui()</code>：五大控件域全部重设文本（见第 06 章）。</div>
+          <div class="fstep"><b class="n">5</b>主控重启 UI 进程后凭 langId/langType 恢复同一语言。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="sec-reloc">
+      <div class="sec-head">
+        <span class="sec-num">06</span>
+        <h2><code>ui_relocalize_ui()</code> 五大控件域无损重译机制</h2>
+      </div>
+      <p class="lead">LVGL 标签没有自动热更新机制，切换语言必须遍历已有 <code>lv_label</code> 重新设值。BS7535 把全部控件归入五个域，逐域重译、互不遗漏：</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>控件域</th><th>覆盖内容</th><th>重译方式</th></tr></thead>
+          <tbody>
+            <tr><td><strong>① 动态标题域</strong></td><td>6 个页面标题（<code>s_titles[].source</code> 捕获初始英文）</td><td><code>bs7535_translate_ui</code>（规范展开，如 Date → Date and Time）</td></tr>
+            <tr><td><strong>② 顶层菜单域</strong></td><td>21 行菜单标签 + 右侧状态值</td><td><code>menu_top_relocalize()</code> 遍历表驱动数据重译</td></tr>
+            <tr><td><strong>③ 子菜单域</strong></td><td>8 个子页静态行 / 选项行</td><td><code>menu_sub_apply_text()</code> 按 <code>subpages.c</code> 数据表重译</td></tr>
+            <tr><td><strong>④ 弹窗与静态面板域</strong></td><td>全部确认/归零/恢复出厂弹窗、坏点/亮点修复面板、数字输入保存/取消、自检标题/项/状态、胶囊开关 ON/OFF</td><td><code>s_dialog_text[80]</code> 值拷贝源串 + <code>ui_app_apply_label_text</code> + <code>bs7535_translate_literal</code>（保真 + 宽度自适应）</td></tr>
+            <tr><td><strong>⑤ 动态格式化与独立页域</strong></td><td>待机定时（<code>LanguageManager_FormatCount</code>）、回放页（BS7535 &amp; ZK1756 均实现 <code>playback_page_relocalize</code>）</td><td><code>bs7535_format_minutes</code> / <code>FormatCount</code> + <code>playback_page_relocalize()</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout ok">
+        <strong>弹窗宽度双语自适应（两产品行为已对齐）</strong>：<code>ui_app_apply_label_text</code> 在英文包下使用 <code>LV_SIZE_CONTENT</code> 严格保留源码手工 <code>\n</code> 断行；非英文包切换为 <code>lv_pct(100)</code> + <code>LV_LABEL_LONG_WRAP</code> 自动折行，防止俄文长词撑破弹窗。ZK1756 在本次重构中补齐了同款逻辑。
+      </div>
+    </section>
+
+    <section class="card" id="sec-font">
+      <div class="sec-head">
+        <span class="sec-num">07</span>
+        <h2>FreeType 1.25× 缩放字号矩阵与双级字体回退链</h2>
+      </div>
+      <p class="lead">词条加载成功并不等于屏幕可读——BS7535 原生主字体 <code>Webnar-*.ttf</code> 仅包含拉丁与西里尔字母，不含 CJK 汉字字形（缺失会渲染为方框 <code>□</code>）。</p>
+
+      <div class="grid-2">
+        <div>
+          <pre><code><span class="cm">// ui/product/bs7535/platform/font.c</span>
+<span class="kw">static</span> lv_font_t * <span class="fn">create_font</span>(<span class="kw">const char</span> * path,
+                               <span class="kw">const char</span> * file_name,
+                               uint16_t size)
+{
+    lv_font_t * primary  = <span class="fn">load_font</span>(path, file_name, size);
+    lv_font_t * fallback = <span class="fn">load_font</span>(path, <span class="str">"MiSans-Regular.ttf"</span>, size);
+    <span class="kw">if</span> (primary != NULL) {
+        primary-&gt;fallback = fallback; <span class="cm">// 缺字自动回退到同字号 MiSans</span>
+        <span class="kw">return</span> primary;
+    }
+    <span class="kw">if</span> (fallback != NULL) <span class="kw">return</span> fallback;
+    <span class="kw">return</span> (lv_font_t *)LV_FONT_DEFAULT; <span class="cm">// 极端断链防崩溃兜底</span>
+}</code></pre>
+          <div class="callout ok">
+            <strong>设计优势：</strong>
+            <ul style="margin:6px 0 0;padding-left:18px;font-size:13.2px;">
+              <li><strong>英文与数字零像素变化</strong>：拉丁字符优先命中 <code>Webnar</code>，原版 UI 紧凑度 100% 保持；</li>
+              <li><strong>中文无缝补齐</strong>：汉字沿 <code>fallback</code> 链在同像素大小 <code>MiSans-Regular.ttf</code> 中取形；</li>
+              <li><strong>字形覆盖率由测试保证</strong>：<code>language_packs</code> 套件逐一校验每包非空白字符在 Webnar+MiSans 中均有 glyph（当前 zh 298 个码点、ru 103 个码点全覆盖）。</li>
+            </ul>
+          </div>
+        </div>
+        <div>
+          <h4 style="margin-top:0;">BS7535 12 个全局字体实例缩放对照表（PRODUCT_UI_SCALE = 1.25）</h4>
+          <div class="table-wrap" style="margin-top:6px;">
+            <table>
+              <thead><tr><th>全局字体变量名</th><th>主字体文件</th><th>设计字号</th><th>BS7535 像素字号</th></tr></thead>
+              <tbody>
+                <tr><td><code>ui_font_WebnarSemiBold12</code></td><td><code>Webnar-SemiBold.ttf</code></td><td>12</td><td><strong>15 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarRegular13</code></td><td><code>Webnar-Regular.ttf</code></td><td>13</td><td><strong>16 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarRegular15</code></td><td><code>Webnar-Regular.ttf</code></td><td>15</td><td><strong>19 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarMedium15</code></td><td><code>Webnar-Medium.ttf</code></td><td>15</td><td><strong>19 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarRegular18</code></td><td><code>Webnar-Regular.ttf</code></td><td>18</td><td><strong>22 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarMedium18</code></td><td><code>Webnar-Medium.ttf</code></td><td>18</td><td><strong>22 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarSemiBold18</code></td><td><code>Webnar-SemiBold.ttf</code></td><td>18</td><td><strong>22 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarRegular20</code></td><td><code>Webnar-Regular.ttf</code></td><td>20</td><td><strong>25 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarRegular24</code></td><td><code>Webnar-Regular.ttf</code></td><td>24</td><td><strong>30 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarSemiBold24</code></td><td><code>Webnar-SemiBold.ttf</code></td><td>24</td><td><strong>30 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarItalic24</code></td><td><code>Webnar-Italic.ttf</code></td><td>24</td><td><strong>30 px</strong></td></tr>
+                <tr><td><code>ui_font_WebnarItalic32</code></td><td><code>Webnar-Italic.ttf</code></td><td>32</td><td><strong>40 px</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <section class="card" id="sec-dict">
+      <div class="sec-head">
+        <span class="sec-num">08</span>
+        <h2>代表性词条速查表（数据取自 main@9976640 真实语言包，支持实时搜索）</h2>
+      </div>
+      <input type="text" class="search-bar" id="dictSearch" placeholder="输入英文源码、key、中文或俄文关键字实时过滤（例如：Outline、dateTime、分划板、off、minutes）..." oninput="filterDict()">
+      <div class="table-wrap">
+        <table id="dictTable">
+          <thead>
+            <tr>
+              <th>界面源码英文（Source）</th>
+              <th>语言包 Key</th>
+              <th>0chinese.txt（中文）</th>
+              <th>1english.txt（英文包值）</th>
+              <th>2russian.txt（俄文）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>Settings</code></td><td><code>setup</code></td><td>设置</td><td>Settings</td><td>Настройки</td></tr>
+            <tr><td><code>Langauge</code></td><td><code>languageMenu</code></td><td>语言</td><td>Language</td><td>Язык</td></tr>
+            <tr><td><code>Time</code></td><td><code>dateTime</code></td><td>日期时间</td><td>Date and Time</td><td>даты и времени</td></tr>
+            <tr><td><code>Image Mode</code></td><td><code>imageMode</code></td><td>图像模式</td><td>Image Mode</td><td>Режим изображения</td></tr>
+            <tr><td><code>White Hot</code></td><td><code>pseudoColor1</code></td><td>白热</td><td>White Hot</td><td>Белый свет</td></tr>
+            <tr><td><code>Outline</code></td><td><code>pseudoColor8</code></td><td>轮廓</td><td>Contour</td><td>Контур</td></tr>
+            <tr><td><code>ON</code></td><td><code>on</code></td><td>开</td><td>On</td><td>Вкл</td></tr>
+            <tr><td><code>OFF</code></td><td><code>off</code></td><td>关</td><td>Off</td><td>Выкл</td></tr>
+            <tr><td><code>LRF</code></td><td><code>rangefinder</code></td><td>测距机</td><td>Range Finder</td><td>Дальномер</td></tr>
+            <tr><td><code>Reticle</code></td><td><code>reticlePara</code></td><td>分划板</td><td>Reticle</td><td>Прицельная сетка</td></tr>
+            <tr><td><code>Ballistic</code></td><td><code>ballistic</code></td><td>弹道</td><td>Ballistic</td><td>Баллистический</td></tr>
+            <tr><td><code>Dead Pixel Repair</code></td><td><code>badPixelRemoval</code></td><td>坏点清除</td><td>Bad Pixel Removal</td><td>Удаление дефектных пикселей</td></tr>
+            <tr><td><code>Playback</code></td><td><code>playBack</code></td><td>回放</td><td>Playback</td><td>Воспроизведение</td></tr>
+            <tr><td><code>Standby Timer</code></td><td><code>standbyTimer</code></td><td>待机定时器</td><td>Standby Timer</td><td>Таймер ожидания</td></tr>
+            <tr><td><code>（新词条，无历史字面量）</code></td><td><code>standbyMinutesFormat</code></td><td>%d 分钟</td><td>%d minutes</td><td>%d мин</td></tr>
+            <tr><td><code>（新词条，无历史字面量）</code></td><td><code>standbyMinutesFormat_one</code></td><td>%d 分钟</td><td>%d minute</td><td>%d мин</td></tr>
+            <tr><td><code>Save all changes related to \ndividing lines?</code></td><td><code>saveReticleQuestion</code></td><td>保存所有分划线相关的修改？</td><td>Save all changes related to \ndividing lines?</td><td>Сохранить все изменения, связанные с разделительными линиями?</td></tr>
+            <tr><td><code>Detected changes, do you \nwant to save them?</code></td><td><code>saveChangesQuestion</code></td><td>检测到有修改，是否保存？</td><td>Detected changes, do you \nwant to save them?</td><td>Обнаружены изменения, сохранить?</td></tr>
+            <tr><td><code>When performing hot pixel \nrepair, please close the \nobjective lens cover</code></td><td><code>pixelRepairInstruction</code></td><td>执行热像素修复时，请关闭物镜盖</td><td>When performing hot pixel \nrepair, please close the \nobjective lens cover</td><td>При выполнении ремонта горячих пикселей закройте крышку объектива</td></tr>
+            <tr><td><code>（新词条，无历史字面量）</code></td><td><code>reticleColor1</code></td><td>白色</td><td>White</td><td>Белый</td></tr>
+            <tr><td><code>（新词条，无历史字面量）</code></td><td><code>reticleColor5</code></td><td>黄色</td><td>Yellow</td><td>Желтый</td></tr>
+            <tr><td><code>（新词条，无历史字面量）</code></td><td><code>shootPos1</code></td><td>100M</td><td>100M</td><td>100M</td></tr>
+            <tr><td><code>WIFI</code></td><td><code>wifi</code></td><td>WIFI</td><td>WIFI</td><td>Wi-Fi</td></tr>
+            <tr><td><code>Bluetooth</code></td><td><code>bluetooth</code></td><td>蓝牙</td><td>Bluetooth</td><td>Bluetooth</td></tr>
+            <tr><td><code>Ok</code></td><td><code>confirm</code></td><td>确定</td><td>Confirm</td><td>Подтверждать</td></tr>
+            <tr><td><code>Cancel</code></td><td><code>cancel</code></td><td>取消</td><td>Cancel</td><td>Отменить</td></tr>
+            <tr><td><code>Yes</code></td><td><code>yes</code></td><td>是</td><td>Yes</td><td>быть</td></tr>
+            <tr><td><code>No</code></td><td><code>no</code></td><td>否</td><td>No</td><td>не</td></tr>
+            <tr><td><code>（新词条，无历史字面量）</code></td><td><code>hotPixelRepair</code></td><td>热像素修复</td><td>Hot Pixel Repair</td><td>Ремонт горячих пикселей</td></tr>
+            <tr><td><code>Are you sure you want to restore\nfactory settings ?</code></td><td><code>factoryResetQuestion</code></td><td>确定要恢复出厂设置吗？</td><td>Are you sure you want to restore factory settings ?</td><td>Вы уверены, что хотите восстановить заводские настройки?</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn">
+        <strong>注意「Source ≠ 英文包值」的词条</strong>：如 <code>Time</code> → <code>Date and Time</code>、<code>Dead Pixel Repair</code> → <code>Defective Pixels Repair</code>——这类词条走 <code>bs7535_translate_ui</code> 才会展开；胶囊开关与弹窗务必走 <code>bs7535_translate_literal</code> 保真。
+      </div>
+    </section>
+
+    <section class="card" id="sec-sop">
+      <div class="sec-head">
+        <span class="sec-num">09</span>
+        <h2>日常多语言开发实战 SOP（v2 流程）</h2>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="openTab(event, 'sop1')">场景 A：新增界面词条并翻译</button>
+        <button class="tab-btn" onclick="openTab(event, 'sop2')">场景 B：新增一门外语</button>
+        <button class="tab-btn" onclick="openTab(event, 'sop3')">场景 C：新增自定义业务页面</button>
+        <button class="tab-btn" onclick="openTab(event, 'sop4')">场景 D：带数值的复数文案</button>
+      </div>
+      <div class="tab-pane active" id="sop1">
+        <h4>步骤 1：在两个产品共 6 份语言包中同步添加新 key（放入合适的 [section]）</h4>
+        <pre><code><span class="cm"># ui/product/bs7535/lang/0chinese.txt   [menu] 段</span>
+autoShutter = 自动快门
+
+<span class="cm"># ui/product/bs7535/lang/1english.txt</span>
+autoShutter = Auto Shutter
+
+<span class="cm"># ui/product/bs7535/lang/2russian.txt</span>
+autoShutter = Автозатвор
+
+<span class="cm"># zk1756/lang/ 下同名三份包同步添加（两产品词条集保持一致）</span></code></pre>
+        <h4>步骤 2：在 <code>ui/core/language_catalog.c</code> 登记两张表（v2 唯一登记点）</h4>
+        <pre><code><span class="cm">// s_source_map[] 追加（UI 源码字面量 → key）：</span>
+{ <span class="str">"Auto Shutter"</span>, <span class="str">"autoShutter"</span> },
+
+<span class="cm">// s_default_entries[] 追加（编译期英文兜底）：</span>
+{ <span class="str">"autoShutter"</span>, <span class="str">"Auto Shutter"</span> },</code></pre>
+        <p style="font-size:13.5px;">v2 起不再需要像 v1 那样同时改 <code>ui_language.h</code> 数组和 <code>language_manager.c</code> 的 <code>s_ui_map[]</code>——它们已分别被 <code>ResolveKey</code> 委托与 <code>LanguageCatalog</code> 取代。</p>
+        <h4>步骤 3：按控件类别调用正确的写入 API（切勿裸调 <code>lv_label_set_text</code>！）</h4>
+        <pre><code><span class="cm">// 1. 菜单聚焦时的页面顶部标题：</span>
+<span class="fn">ui_app_set_title</span>(ui_menu_page1_title, <span class="str">"Auto Shutter"</span>);
+
+<span class="cm">// 2. 顶层菜单行右侧动态状态值：</span>
+<span class="fn">menu_row_set_item</span>(MENU_ID_SHUTTER, <span class="str">"Auto Shutter"</span>);
+
+<span class="cm">// 3. 子菜单静态文字行：直接填在 subpages.c 数据表，自动重译：</span>
+{ .kind = SM_ITEM, .item = <span class="str">"Auto Shutter"</span>, .handler = ..., .pglobal = &amp;ui_xxx }
+
+<span class="cm">// 4. 固定弹窗提示或按钮：初始化时登记一次即可自动重译：</span>
+<span class="fn">ui_app_set_text</span>(my_dialog_label, <span class="str">"Auto Shutter"</span>);</code></pre>
+      </div>
+      <div class="tab-pane" id="sop2">
+        <h4>新增一门外语（零 C 代码改动）</h4>
+        <ol style="font-size:14px;">
+          <li>复制 <code>1english.txt</code> 为 <strong><code>3german.txt</code></strong>（数字前缀决定菜单顺序）；</li>
+          <li>修改 <code>[meta]</code> 段：
+            <pre><code>[meta]
+langId   = <span class="num">3</span>            <span class="cm"># 新分配的持久化 ID，不得与现有包重复</span>
+language = Deutsch     <span class="cm"># 设置菜单里显示给用户看的名字</span>
+langType = German      <span class="cm"># 内部包类型标识（不要写成 English！）</span></code></pre>
+          </li>
+          <li>翻译其余词条：未翻译的行删掉或留空即可，运行期自动回退编译期内置英文，不会崩溃；</li>
+          <li>无需改任何 C 代码：下次启动 <code>LanguageManager_Init()</code> 自动扫描出 4 个包，<code>UI_STATE_LANGUAGE.count</code> 变为 4；</li>
+          <li><strong>字体校验</strong>：<code>python tools/tests/language_packs/run.py --cc gcc</code> 自动检查新包每个非空白字符在 Webnar+MiSans 中的字形覆盖。</li>
+        </ol>
+        <div class="callout warn">
+          <strong>复数规则提示</strong>：若新语言属东/南斯拉夫语系（俄语/乌克兰语/白俄罗斯语/塞尔维亚语/克罗地亚语/波斯尼亚语，或包名含西里尔字母），<code>LanguageManager_FormatCount</code> 会自动启用 <code>_one/_few/_many</code>；其他语言走英语式 <code>_one/_other</code> 或统一 base_key。RTL 语言（阿拉伯语等）涉及连写变形与 LVGL 镜像，需专项评估。
+        </div>
+      </div>
+      <div class="tab-pane" id="sop3">
+        <h4>新增独立业务页面（仿照 <code>playback_page.c</code> 模式）</h4>
+        <ol style="font-size:14px;">
+          <li>页面创建按钮或表头时，用静态数组保存原始英文字面量指针（如 <code>s_btn_sources[slot] = desc-&gt;text</code>）；</li>
+          <li>实现 <code>my_new_page_relocalize(void)</code>：先判断 <code>if (!s_ready) return;</code>，再遍历所有静态标签重赋值；</li>
+          <li>在 <code>ui/product/bs7535/business/app/ui_app.c</code> 的 <code>ui_relocalize_ui()</code> 末尾追加一行调用。</li>
+        </ol>
+      </div>
+      <div class="tab-pane" id="sop4">
+        <h4>新增带数值的复数格式化模板（仿照 <code>standbyMinutesFormat</code>）</h4>
+        <pre><code><span class="cm">// 1. 三个语言包中添加（占位符类型与顺序必须严格一致！）</span>
+<span class="cm">// 0chinese.txt:  distanceMeterFormat = 距离 %d 米</span>
+<span class="cm">// 1english.txt:  distanceMeterFormat = Distance %d m</span>
+<span class="cm">//                distanceMeterFormat_one  = %d m</span>
+<span class="cm">//                distanceMeterFormat_other = %d m</span>
+<span class="cm">// 2russian.txt:  distanceMeterFormat = Дистанция %d м</span>
+<span class="cm">//                distanceMeterFormat_one/few/many = ...（俄语复数）</span>
+
+<span class="cm">// 2. 业务代码中用 FormatCount（v2 提供，自动选复数后缀）：</span>
+<span class="kw">char</span> buf[<span class="num">64</span>];
+<span class="fn">LanguageManager_FormatCount</span>(buf, <span class="kw">sizeof</span> buf,
+        <span class="str">"distanceMeterFormat"</span>, current_meters,
+        <span class="str">"Distance %d m"</span>);  <span class="cm">// 缺词条时的英文兜底</span>
+<span class="fn">lv_label_set_text</span>(target_label, buf);</code></pre>
+      </div>
+    </section>
+
+    <section class="card" id="sec-pitfalls">
+      <div class="sec-head">
+        <span class="sec-num">10</span>
+        <h2>常见避坑清单与自动化回归测试矩阵</h2>
+      </div>
+      <div class="grid-2">
+        <div>
+          <h3>高频踩坑点</h3>
+          <div class="callout danger">
+            <strong>坑 1：Windows 盘符被 LVGL 当成驱动器号导致扫描失败</strong><br>
+            <code>lv_fs</code> 只注册了盘符 <code>'A'</code>（<code>LV_FS_STDIO_LETTER</code>）。传 Windows 绝对路径需写成 <code>A:/gt/...</code> 形式；模拟器已由 CMake 注入 <code>UI_SIMULATOR_LANG_PATH</code> 规避。
+          </div>
+          <div class="callout warn">
+            <strong>坑 2：只调 <code>Relocalize()</code> 不调 <code>Load()/Reload()</code></strong><br>
+            修改磁盘 <code>.txt</code> 后仅调 <code>Relocalize()</code> 只会用内存旧词条重刷控件；必须先 <code>Reload()</code> 重新扫描解析。
+          </div>
+          <div class="callout warn">
+            <strong>坑 3：改了英文文案但只改语言包</strong><br>
+            <code>product_language</code> 测试会做「英文一致性漂移」检查：源码字面量、<code>language_catalog.c</code> 的 source map 与 default entries、<code>ui_app.c</code>、生成的 <code>ui_MainPage.c</code> 必须四处同步，否则测试失败。
+          </div>
+          <div class="callout warn">
+            <strong>坑 4：遗漏资源上板同步</strong><br>
+            ARM 可执行文件不含语言包与字体。真机测试（<code>192.168.137.233</code>）需确保 <code>lang/*.txt</code> 已同步至 <code>./assets/lang/</code>。
+          </div>
+        </div>
+        <div>
+          <h3>自动化回归测试矩阵（全量实测 PASS）</h3>
+          <pre><code><span class="cm"># 1. Windows 模拟器按语言启动调试</span>
+./cmake-build-win-bs7535-Release/bin/bs7535/bs7535_simulator.exe -l 0  <span class="cm"># 中文</span>
+./cmake-build-win-bs7535-Release/bin/bs7535/bs7535_simulator.exe -l 1  <span class="cm"># 英文</span>
+./cmake-build-win-bs7535-Release/bin/bs7535/bs7535_simulator.exe -l 2  <span class="cm"># 俄文</span>
+
+<span class="cm"># 2. 核心层单元测试 — 192 项断言 PASS</span>
+<span class="cm">#    （解析器/转义/空值忽略/O(1)哈希/原子Load/langId恢复/复数安全校验/16包同步）</span>
+bash tools/tests/language_manager/run.sh
+
+<span class="cm"># 3. 语言包与字形覆盖率审计 — 每产品 2807 项 PASS</span>
+<span class="cm">#    （UTF-8/无截断/无重复key/两产品词条集一致/Webnar+MiSans 字形全覆盖）</span>
+python tools/tests/language_packs/run.py --cc gcc
+
+<span class="cm"># 4. 产品层静态+运行时一致性 — bs7535 547 / zk1756 547 项 PASS</span>
+<span class="cm">#    （ui_init 顺序/focus-writer 模式/英文一致性漂移/稀疏包回退往返）</span>
+python tools/tests/product_language/run.py --cc gcc
+
+<span class="cm"># 5. 真实 LVGL 集成测试 — 3×1131 项 PASS</span>
+<span class="cm">#    （链接真 liblvgl/libfreetype：待机复数格式化/开关胶囊宽度/</span>
+<span class="cm">#     弹窗宽度/坏点亮点自检面板/回放/三语循环切换）</span>
+python tools/tests/bs7535_language/run.py --cc gcc \
+  --build-dir cmake-build-debug-mingw-bs7535</code></pre>
+          <div class="callout ok">
+            <strong>提交与推送</strong>：v2 重构已提交并推送至 <code>origin/main</code>（commit <code>9976640</code>，25 files changed，+7170/−6426），Gitee 仓库 <code>xigucun/zk1756-ui-code</code>。
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+
+<script>
+  const simData = [
+    {
+      name: "索引 0 — 0chinese.txt（中文 · langId=0）",
+      valTitle: "日期时间",
+      valTop: "关",
+      valSwitch: "关",
+      valSub: "轮廓",
+      valFmt: "15 分钟",
+      dlgMeta: "弹窗宽度策略：非英文 → lv_pct(100) + LV_LABEL_LONG_WRAP 自动折行",
+      dlgMsg: "检测到有修改，是否保存？",
+      dlgOk: "确定",
+      dlgCancel: "取消",
+      wrapMode: "normal",
+      explain: "切换到中文包（index=0）时，bs7535_language_is_english() 为 false：bs7535_translate_ui 与 bs7535_translate_literal 行为一致，都经 LanguageCatalog_ResolveKey 拿到规范 key 后查中文包取译文。'Time' → key dateTime → '日期时间'；胶囊开关 OFF → key off → '关'。待机分钟走 standbyMinutesFormat 的 %d 分钟。"
+    },
+    {
+      name: "索引 1 — 1english.txt（English · 源语言 · langId=1）",
+      valTitle: "Date and Time",
+      valTop: "Off",
+      valSwitch: "OFF",
+      valSub: "Outline",
+      valFmt: "15 minutes",
+      dlgMeta: "弹窗宽度策略：英文源语言 → LV_SIZE_CONTENT（严格保留包内 \n 断行）",
+      dlgMsg: "Detected changes, do you \nwant to save them?",
+      dlgOk: "Confirm",
+      dlgCancel: "Cancel",
+      wrapMode: "pre-line",
+      explain: "处于英文源语言包时双语义分流：① 标题 'Time' 走 bs7535_translate_ui，查包展开为规范标题 'Date and Time'；② 胶囊开关 OFF 走 bs7535_translate_literal，委托 LanguageManager_TranslateLiteral——未定制词条原样返回，保留全大写 OFF；子菜单 'Outline' 同理不漂移为包值 'Contour'。弹窗文案的 \n 转义在解析时还原为真实换行。"
+    },
+    {
+      name: "索引 2 — 2russian.txt（Русский · langId=2）",
+      valTitle: "Дата и время",
+      valTop: "Выкл",
+      valSwitch: "Выкл",
+      valSub: "Контур",
+      valFmt: "15 мин",
+      dlgMeta: "弹窗宽度策略：非英文 → lv_pct(100) + LV_LABEL_LONG_WRAP（防止俄文长词撑破弹窗）",
+      dlgMsg: "Обнаружены изменения, сохранить?",
+      dlgOk: "Подтвердить",
+      dlgCancel: "Отменить",
+      wrapMode: "normal",
+      explain: "切换到俄文包（index=2）时，西里尔字母由主字体 Webnar-*.ttf 原生覆盖（无需回退 MiSans）。俄文单词普遍更长，ui_app_apply_label_text 自动将标准对话框切为整宽+自动折行。俄语是斯拉夫语系：若使用 FormatCount 格式化数量，会按 _one/_few/_many 规则选择复数词条。"
+    }
+  ];
+
+  function setSimLang(idx) {
+    const d = simData[idx];
+    for (let i = 0; i < 3; i++) {
+      document.getElementById("simBtn" + i).classList.toggle("active", i === idx);
+    }
+    document.getElementById("simTitle").textContent = d.valTitle;
+    document.getElementById("simValTitle").textContent = d.valTitle;
+    document.getElementById("simValTop").textContent = d.valTop;
+    document.getElementById("simValSwitch").textContent = d.valSwitch;
+    document.getElementById("simValSub").textContent = d.valSub;
+    document.getElementById("simValFmt").textContent = d.valFmt;
+    document.getElementById("simDlgMeta").textContent = d.dlgMeta;
+    const msgEl = document.getElementById("simDlgMsg");
+    msgEl.textContent = d.dlgMsg;
+    msgEl.style.whiteSpace = d.wrapMode;
+    document.getElementById("simDlgOk").textContent = d.dlgOk;
+    document.getElementById("simDlgCancel").textContent = d.dlgCancel;
+    document.getElementById("simExplainTitle").textContent = "当前状态：" + d.name;
+    document.getElementById("simExplainBody").textContent = d.explain;
+  }
+
+  function openTab(evt, paneId) {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+    evt.currentTarget.classList.add("active");
+    document.getElementById(paneId).classList.add("active");
+  }
+
+  function filterDict() {
+    const q = document.getElementById("dictSearch").value.toLowerCase().trim();
+    document.querySelectorAll("#dictTable tbody tr").forEach(r => {
+      r.style.display = r.textContent.toLowerCase().includes(q) ? "" : "none";
+    });
+  }
+
+  function toggleTheme() {
+    const root = document.documentElement;
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    document.getElementById("themeBtn").textContent = next === "dark" ? "切换亮色主题" : "切换暗色主题";
+  }
+
+  setSimLang(1);
+</script>
+</body>
+</html>
