@@ -16,7 +16,6 @@
 #include "ui/core/ui_focus_manager.h"
 #include "ui/platform/lv_port_indev.h"
 #include "ui/core/language_manager.h"
-#include "business/app/ui_language.h"
 
 #include <string.h>
 
@@ -78,7 +77,7 @@ static pb_button_t * create_button_row(lv_obj_t * parent, const pb_row_desc_t * 
     const char * text = desc->text;
     /* 翻译按钮文本 */
     if(text != NULL) {
-        text = bs7535_translate_literal(text);
+        text = LanguageManager_TranslateLiteral(text);
     }
     pb_button_t * btn = pb_button_create(parent, text, desc->width, desc->height);
     if(btn != NULL && slot < PB_MAX_SLOTS) {
@@ -180,7 +179,7 @@ static void build_pager_bar(lv_obj_t * parent)
 
     for(uint16_t i = 0; i < group->count; i++) {
         const pb_row_desc_t * desc = &group->rows[i];
-        pb_button_t * btn = pb_button_create(bar, bs7535_translate_literal(desc->text), desc->width, desc->height);
+        pb_button_t * btn = pb_button_create(bar, LanguageManager_TranslateLiteral(desc->text), desc->width, desc->height);
         if(btn == NULL) continue;
 
         switch(i) {
@@ -548,7 +547,7 @@ void playback_page_update_storage(uint32_t total_files)
     if(s_storage_label == NULL) return;
     char buf[64];
     lv_snprintf(buf, sizeof(buf), "%u %s", (unsigned)total_files,
-                bs7535_translate_literal("Storage Files"));
+                LanguageManager_TranslateLiteral("Storage Files"));
     lv_label_set_text(s_storage_label, buf);
 }
 
@@ -657,22 +656,22 @@ void playback_page_relocalize(void)
     if(!s_ready) return;
     for(uint16_t i = 0; i < PB_MAX_SLOTS; i++) {
         if(s_buttons[i] != NULL && s_button_sources[i] != NULL) {
-            pb_button_set_text(s_buttons[i], bs7535_translate_literal(s_button_sources[i]));
+            pb_button_set_text(s_buttons[i], LanguageManager_TranslateLiteral(s_button_sources[i]));
         }
     }
-    pb_button_set_text(s_btn_back, bs7535_translate_literal("Back"));
-    pb_button_set_text(s_btn_prev, bs7535_translate_literal("Previous"));
-    pb_button_set_text(s_btn_next, bs7535_translate_literal("Next"));
+    pb_button_set_text(s_btn_back, LanguageManager_TranslateLiteral("Back"));
+    pb_button_set_text(s_btn_prev, LanguageManager_TranslateLiteral("Previous"));
+    pb_button_set_text(s_btn_next, LanguageManager_TranslateLiteral("Next"));
     playback_page_update_storage(s_total_files);
     if(s_header != NULL) {
         uint16_t count;
         const pb_column_desc_t * columns = pb_model_columns(&count);
         for(uint16_t i = 0; i < count && i < lv_obj_get_child_count(s_header); i++) {
             const char * text = columns[i].title;
-            if(strcmp(text, "Time") == 0 && !bs7535_language_is_english()) {
+            if(strcmp(text, "Time") == 0 && !LanguageManager_IsSourceLanguage()) {
                 text = LanguageManager_TextOr("Date Created", text);
             } else {
-                text = bs7535_translate_literal(text);
+                text = LanguageManager_TranslateLiteral(text);
             }
             lv_label_set_text(lv_obj_get_child(s_header, i), text);
         }

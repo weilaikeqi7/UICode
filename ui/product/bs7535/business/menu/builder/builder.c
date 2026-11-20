@@ -21,7 +21,6 @@
 #include "ui/core/ui_focus_manager.h"
 #include "ui/core/app_state.h"
 #include "ui/core/language_manager.h"
-#include "business/app/ui_language.h"
 #include "lvgl.h"
 
 #include <stdint.h>
@@ -273,7 +272,7 @@ void menu_row_set_item(uint8_t id, const char * item)
     lv_obj_t * lbl = row_item_label(rec->row, rec->row_desc->kind);
     if(rec->row_desc->item != NULL) {
         lv_snprintf(rec->item_source, sizeof(rec->item_source), "%s", item);
-        item = bs7535_translate_ui(rec->item_source);
+        item = LanguageManager_TranslateUi(rec->item_source);
     }
     ui_app_apply_label_text(lbl, item);
 }
@@ -316,7 +315,7 @@ void menu_top_relocalize(void)
         }
         if(desc == NULL || desc->item == NULL) continue;
 
-        const char * text = bs7535_translate_ui(s_rows[i].item_source);
+        const char * text = LanguageManager_TranslateUi(s_rows[i].item_source);
         ui_app_apply_label_text(row_item_label(s_rows[i].row, desc->kind), text);
     }
 }

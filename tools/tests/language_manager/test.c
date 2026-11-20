@@ -255,14 +255,16 @@ static int test_source_language(void)
     CHECK(strcmp(LanguageManager_TranslateLiteral("OFF"), "OffTranslated") == 0);
     CHECK(strcmp(LanguageManager_TranslateLiteral("Outline"), "ContourTranslated") == 0);
 
-    /* 切回英文：屏幕上的旧译文要回到英文包的值，两种语义都不能残留译文。 */
+    /* 切回英文：调用方传入英文原文，按双语义直查恢复；不再对旧译文做反查/缓存。 */
     CHECK(LanguageManager_Load(0) == 0);
-    CHECK(strcmp(LanguageManager_TranslateUi("OffTranslated"), "Off") == 0);
-    CHECK(strcmp(LanguageManager_TranslateUi("OnTranslated"), "On") == 0);
-    CHECK(strcmp(LanguageManager_TranslateUi("SettingsTranslated"), "Settings") == 0);
     CHECK(strcmp(LanguageManager_TranslateUi("OFF"), "Off") == 0);
-    CHECK(strcmp(LanguageManager_TranslateLiteral("OffTranslated"), "Off") == 0);
+    CHECK(strcmp(LanguageManager_TranslateUi("ON"), "On") == 0);
+    CHECK(strcmp(LanguageManager_TranslateUi("Setting"), "Settings") == 0);
     CHECK(strcmp(LanguageManager_TranslateLiteral("OFF"), "OFF") == 0);
+    CHECK(strcmp(LanguageManager_TranslateLiteral("Outline"), "Outline") == 0);
+    /* 旧译文不再被反查转换，未命中时原样返回。 */
+    CHECK(strcmp(LanguageManager_TranslateUi("OffTranslated"), "OffTranslated") == 0);
+    CHECK(strcmp(LanguageManager_TranslateLiteral("OffTranslated"), "OffTranslated") == 0);
 
     /* 文件名带 english 的包，即使 langType 被改过，也按源语言处理。 */
     CHECK(LanguageManager_Load(2) == 0);

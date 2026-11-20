@@ -660,12 +660,8 @@ static int lm_scan(void)
  * 对外接口
  *------------------------------------------------------------------------*/
 
-/* 译文缓存定义在文件末尾（TranslateUi 附近），这里先声明。 */
-static void lm_cache_clear(void);
-
 void LanguageManager_Deinit(void)
 {
-    lm_cache_clear();
     memset(s_packs, 0, sizeof(s_packs));
     if(s_entries != NULL) {
         free(s_entries);
@@ -1072,145 +1068,45 @@ void LanguageManager_FormatCount(char * buf, size_t buf_size,
     lv_snprintf(buf, buf_size, fmt, count);
 }
 
-/*
- * 译文缓存：记录本模块输出过的「译文 → 词条 key」。
- * 语言包只覆盖当前语言，界面上的旧译文无法反查回 key，
- * 靠这张表保证「中文 → 俄文」这类连续切换也能正确翻译。
- */
-#define LM_CACHE_MAX 64
-
-typedef struct {
-    char text[LM_TEXT_MAX];
-    char key[LM_KEY_MAX];
-} lm_cache_t;
-
-static lm_cache_t s_cache[LM_CACHE_MAX];
-static int s_cache_count;
-static int s_cache_next;
-
-static const char * lm_cache_lookup(const char * text)
-{
-    int i;
-
-    for(i = 0; i < s_cache_count; i++) {
-        if(strcmp(s_cache[i].text, text) == 0) {
-            return s_cache[i].key;
-        }
-    }
-    return NULL;
-}
-
-static void lm_cache_store(const char * text, const char * key)
-{
-    int slot;
-
-    if(text == NULL || key == NULL || text[0] == '\0') {
-        return;
-    }
-    if(lm_cache_lookup(text) != NULL) {
-        return; /* 已有该译文的 key，无需重复记录 */
-    }
-    slot = (s_cache_count < LM_CACHE_MAX) ? s_cache_count++ : (s_cache_next++ % LM_CACHE_MAX);
-    lm_copy(s_cache[slot].text, sizeof(s_cache[slot].text), text);
-    lm_copy(s_cache[slot].key, sizeof(s_cache[slot].key), key);
-}
-
-static void lm_cache_clear(void)
-{
-    s_cache_count = 0;
-    s_cache_next = 0;
-    memset(s_cache, 0, sizeof(s_cache));
-}
-
-/*----对外：界面文字就地翻译 ----*/
+/*----对外：按英文原文或规范 key 直查翻译 ----*/
 
 /*
- * 翻译实现。literal = 1：入参是界面代码里写死的原文（对话框、ON/OFF、
- * 子菜单行文字等），源语言（英文）包下若客户未定制该词条则原样返回，不能被内置映射表改写
- * （否则 OFF→Off、Outline→Contour 这类英文漂移会回到界面上）；若客户在英文包中主动修改了
- * 词条值（entry->customized == 1），则返回客户修改后的值。
- * literal = 0：走语言包词条语义（标题、顶层列表行的显示文本以语言包为准）。
- * 两种模式都保留“反向查到的旧译文”的还原，保证切回英文时界面不会停在译文上。
+ * 直查翻译实现：调用方保存并传入英文原文（或规范 key），不再对屏幕旧译文做反查与缓存。
+ *   literal = 0（TranslateUi）：走语言包词条语义（标题、顶层列表行以语言包为准）。
+ *   literal = 1（TranslateLiteral）：入参为界面代码写死的原文（对话框、ON/OFF、子菜单行等），
+ *     源语言（英文）包下若客户未定制该词条（!entry->customized）则原样返回（保留大小写与换行）；
+ *     若客户在英文包中主动修改了该词条（entry->customized == 1），则返回定制值。
  */
-static const char * lm_translate(const char * text, int literal)
+static const char * lm_translate(const char * source, int literal)
 {
-    int j;
-    const char * key = NULL;
-    const lm_entry_t * entry = NULL;
-    int known_translation = 0;
+    const char * key;
+    const lm_entry_t * entry;
 
-    if(text == NULL || text[0] == '\0' || s_current < 0) {
-        return text;
+    if(source == NULL || source[0] == '\0' || s_current < 0) {
+        return source;
     }
 
-    /* 1) 按当前语言包的译文反查：连续切换语言时，界面上的旧译文也能被替换 */
-    for(j = 0; j < s_entry_count; j++) {
-        if(strcmp(s_entries[j].text, text) == 0) {
-            key = s_entries[j].key;
-            known_translation = 1;
-            break;
-        }
-    }
-
-    /* 2) 命中译文缓存：上一次本模块输出过的译文可以还原成 key */
-    if(key == NULL) {
-        key = lm_cache_lookup(text);
-        if(key != NULL) {
-            known_translation = 1;
-        }
-    }
-
-    /* 3) 按统一内置英文映射表反查（界面里大量是英文字面量） */
-    if(key == NULL) {
-        key = LanguageCatalog_KeyFromSource(text);
-    }
-
-    /* 4) 直接作为词条 key 查找（支持调用方直传规范 key） */
-    if(key == NULL && (lm_find_entry(text) != NULL || LanguageCatalog_DefaultText(text) != NULL)) {
-        key = text;
-    }
-
-    if(key == NULL) {
-        return text; /* 未命中：原样返回，调用方据此跳过重设文本 */
-    }
-
+    key = LanguageCatalog_ResolveKey(source);
     entry = lm_find_entry(key);
     if(entry == NULL) {
-        /* 稀疏语言包缺该词条：若入参是上一语言的旧译文，则回退到内置英文默认表，避免残留旧译文 */
-        if(known_translation) {
-            const char * def_en = LanguageCatalog_DefaultText(key);
-            if(def_en != NULL) {
-                return def_en;
-            }
-        }
-        return text;
-    }
-    if(entry->text == text) {
-        return text;
+        return source;
     }
 
-    /*
-     * 源语言（英文）包 + 原文模式：经内置映射表命中的都是界面代码写死的英文原文，
-     * 若客户未在 1english.txt 中专门修改该词条（!entry->customized），直接原样返回
-     * （含换行的对话框原文和 OFF/Outline 原样保留）；若客户主动定制了该英文词条，
-     * 或当前入参是反向查到的旧译文（known_translation），则返回语言包中的词条值。
-     */
-    if(literal && s_source_lang && !known_translation && !entry->customized) {
-        return text;
+    if(literal && s_source_lang && !entry->customized) {
+        return source;
     }
 
-    lm_cache_store(entry->text, key);
     return entry->text;
 }
 
-const char * LanguageManager_TranslateUi(const char * text)
+const char * LanguageManager_TranslateUi(const char * source)
 {
-    return lm_translate(text, 0);
+    return lm_translate(source, 0);
 }
 
-const char * LanguageManager_TranslateLiteral(const char * text)
+const char * LanguageManager_TranslateLiteral(const char * source)
 {
-    return lm_translate(text, 1);
+    return lm_translate(source, 1);
 }
 
 void LanguageManager_SetRelocalize(language_manager_relocalize_cb_t cb)

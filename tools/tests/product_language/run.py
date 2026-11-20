@@ -22,7 +22,6 @@ def function(text, signature):
 
 
 LITERAL_PATTERNS = (
-    r'bs7535_translate_(?:ui|literal)\(("(?:[^"\\]|\\.)*")',
     r",\s*(\"(?:[^\"\\]|\\.)*\")\s*,\s*MENU_ROW_",
     r"\.item\s*=\s*(\"(?:[^\"\\]|\\.)*\")",
     r"ui_app_set_title\([^,]+,\s*(\"(?:[^\"\\]|\\.)*\")",
@@ -87,8 +86,8 @@ def main():
         subuilder = source(f"{base}/business/menu/builder/subuilder.c")
         app = source(f"{base}/business/app/ui_app.c")
         title_files = list((ROOT / base / "business").rglob("*.c"))
-        translate_ui = "bs7535_translate_ui" if product == "bs7535" else "LanguageManager_TranslateUi"
-        translate_literal = "bs7535_translate_literal" if product == "bs7535" else "LanguageManager_TranslateLiteral"
+        translate_ui = "LanguageManager_TranslateUi"
+        translate_literal = "LanguageManager_TranslateLiteral"
         if not args.skip_source_checks:
             init = function(app, "void ui_init(void)")
             assert init.index("LanguageManager_Load(") < init.index("menu_top_build();")
@@ -123,8 +122,6 @@ def main():
         else:
             generated += "void ui_app_set_title(lv_obj_t * title, const char * text) { lv_label_set_text(title, text); }\n"
             generated += function(app, "static void ui_relocalize_ui(void)")
-        if product == "bs7535":
-            generated = '#include "ui/product/bs7535/business/app/ui_language.h"\n' + generated
         # The lightweight menu harness excludes playback; the real LVGL suite covers it.
         generated = generated.replace("    playback_page_relocalize();", "")
         generated += "\nstatic void check_focus_writers(void) {\n"

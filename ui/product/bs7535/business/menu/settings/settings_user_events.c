@@ -2,7 +2,7 @@
 // Created by jinxing on 2026/1/8.
 //
 
-#include "business/app/ui_language.h"
+#include "ui/core/language_manager.h"
 #include "event_registry.h"
 #include "event_internal.h"
 #include "request_sender.h"
@@ -191,7 +191,7 @@ void ui_event_standby_time(lv_event_t * e)
                 }
                 {
                     char standby_buf[32];
-                    bs7535_format_minutes(standby_buf, sizeof(standby_buf), UI_STATE_STANDBY_MINUTES);
+                    LanguageManager_FormatCount(standby_buf, sizeof(standby_buf), "standbyMinutesFormat", UI_STATE_STANDBY_MINUTES, "%d minutes");
                     lv_label_set_text(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL), standby_buf);
                 }
                 if(UI_STATE_STANDBY_SWITCH == ON) {
@@ -222,7 +222,7 @@ void ui_event_standby_time(lv_event_t * e)
                 }
                 {
                     char standby_buf[32];
-                    bs7535_format_minutes(standby_buf, sizeof(standby_buf), UI_STATE_STANDBY_MINUTES);
+                    LanguageManager_FormatCount(standby_buf, sizeof(standby_buf), "standbyMinutesFormat", UI_STATE_STANDBY_MINUTES, "%d minutes");
                     lv_label_set_text(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL), standby_buf);
                 }
                 if(UI_STATE_STANDBY_SWITCH == ON) {

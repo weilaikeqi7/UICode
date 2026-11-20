@@ -1,6 +1,6 @@
 #include "ui.h"
 #include "business/app/ui_app.h"
-#include "business/app/ui_language.h"
+#include "ui/core/language_catalog.h"
 #include "english_literals.inc"
 #include "business/playback/playback_page.h"
 #include "business/menu/events/event_internal.h"
@@ -82,7 +82,7 @@ int main(int argc, char ** argv)
             if(strpbrk(source, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") == NULL ||
                (strlen(source) == 2 && source[1] >= '0' && source[1] <= '9') ||
                strcmp(source, "m") == 0 || strcmp(source, "Y") == 0) continue;
-            const char * key = bs7535_language_key(source);
+            const char * key = LanguageCatalog_ResolveKey(source);
             const char * value = LanguageManager_TextOr(key, NULL);
             if(strcmp(value, key) == 0) fprintf(stderr, "COVERAGE missing: %s => %s language %d\n", source, key, language);
             if(strcmp(value, key) == 0 && language != 1) missing++;

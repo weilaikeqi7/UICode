@@ -10,7 +10,6 @@
 #include "ui.h"
 #include "ui/core/app_state.h"
 #include "ui/core/language_manager.h"
-#include "business/app/ui_language.h"
 #include <string.h>
 
 #include "business/reticle/reticle_distance_mgr.h"
@@ -40,10 +39,10 @@ static void ui_app_refresh_info(void)
     if(ui_dialog_info_label == NULL) return;
     if(s_info_wifi) {
         lv_label_set_text_fmt(ui_dialog_info_label, "%s : %s\n%s : %s\n%s : %s\n%s : %s",
-                              bs7535_translate_ui("Device name"), s_info_values[0],
-                              bs7535_translate_ui("Password"), s_info_values[1],
-                              bs7535_translate_ui("Video URL"), s_info_values[2],
-                              bs7535_translate_ui("Version"), s_info_values[3] ? s_info_values[3] : "");
+                              LanguageManager_TranslateUi("Device name"), s_info_values[0],
+                              LanguageManager_TranslateUi("Password"), s_info_values[1],
+                              LanguageManager_TranslateUi("Video URL"), s_info_values[2],
+                              LanguageManager_TranslateUi("Version"), s_info_values[3] ? s_info_values[3] : "");
     } else if(s_info_values[3] != NULL) {
         lv_label_set_text(ui_dialog_info_label, s_info_values[3]);
     }
@@ -121,13 +120,13 @@ void ui_app_apply_label_text(lv_obj_t * label, const char * text)
                             s_dlg_zero };
     for(size_t i = 0; i < sizeof(dialogs) / sizeof(dialogs[0]); i++) {
         if(dialogs[i] != NULL && label == ui_comp_get_child(dialogs[i], UI_COMP_DIALOGEG_DIALOGTEXT_LABEL)) {
-            lv_obj_set_width(label, bs7535_language_is_english() ? LV_SIZE_CONTENT : lv_pct(100));
+            lv_obj_set_width(label, LanguageManager_IsSourceLanguage() ? LV_SIZE_CONTENT : lv_pct(100));
             lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
             return;
         }
     }
     if(ui_dialog_factory_reset_label != NULL && label == ui_dialog_factory_reset_label) {
-        lv_obj_set_width(label, bs7535_language_is_english() ? LV_SIZE_CONTENT : lv_pct(100));
+        lv_obj_set_width(label, LanguageManager_IsSourceLanguage() ? LV_SIZE_CONTENT : lv_pct(100));
         lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
     }
@@ -162,14 +161,14 @@ void ui_app_set_text(lv_obj_t * label, const char * source)
         s_dialog_text[index].label = label;
     }
     lv_snprintf(s_dialog_text[index].source, sizeof(s_dialog_text[index].source), "%s", source);
-    ui_app_apply_label_text(label, bs7535_translate_literal(source));
+    ui_app_apply_label_text(label, LanguageManager_TranslateLiteral(source));
 }
 
 static void ui_app_relocalize_dialogs(void)
 {
     for(size_t index = 0; index < s_dialog_text_count; index++) {
         ui_app_apply_label_text(s_dialog_text[index].label,
-                                bs7535_translate_literal(s_dialog_text[index].source));
+                                LanguageManager_TranslateLiteral(s_dialog_text[index].source));
     }
 }
 
@@ -180,7 +179,7 @@ void ui_app_refresh_switch(lv_obj_t * row)
     lv_obj_t * label = ui_comp_get_child(row, UI_COMP_ROWSWITCH_CONTPILL_SWITCHLABEL);
     if(control == NULL || label == NULL) return;
     bool checked = lv_obj_has_state(control, LV_STATE_CHECKED);
-    lv_label_set_text(label, bs7535_translate_literal(checked ? "ON" : "OFF"));
+    lv_label_set_text(label, LanguageManager_TranslateLiteral(checked ? "ON" : "OFF"));
 }
 
 static void ui_app_switch_changed(lv_event_t * event)
@@ -276,7 +275,7 @@ void ui_app_set_title(lv_obj_t * title, const char * source)
     for(size_t index = 0; index < sizeof(s_titles) / sizeof(s_titles[0]); index++) {
         if(*s_titles[index].label == title) {
             lv_snprintf(s_titles[index].source, sizeof(s_titles[index].source), "%s", source);
-            ui_app_apply_label_text(title, bs7535_translate_ui(s_titles[index].source));
+            ui_app_apply_label_text(title, LanguageManager_TranslateUi(s_titles[index].source));
             return;
         }
     }
@@ -289,7 +288,7 @@ static void ui_relocalize_ui(void)
     for(size_t index = 0; index < sizeof(s_titles) / sizeof(s_titles[0]); index++) {
         lv_obj_t * title = *s_titles[index].label;
         if(title == NULL || s_titles[index].source[0] == '\0') continue;
-        ui_app_apply_label_text(title, bs7535_translate_ui(s_titles[index].source));
+        ui_app_apply_label_text(title, LanguageManager_TranslateUi(s_titles[index].source));
     }
 
     menu_top_relocalize();

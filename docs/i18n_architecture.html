@@ -187,34 +187,34 @@
           <div class="sim-row">
             <div>
               <strong>页面动态标题 <code>ui_app_set_title(title, "Time")</code></strong>
-              <span class="tag">走 <code>bs7535_translate_ui</code> → 经 <code>LanguageCatalog</code> 解析 key <code>dateTime</code> 后查包</span>
+              <span class="tag">走 <code>LanguageManager_TranslateUi</code> → 经 <code>LanguageCatalog</code> 解析 key <code>dateTime</code> 后查包</span>
             </div>
             <span class="sim-val" id="simValTitle">Date and Time</span>
           </div>
           <div class="sim-row">
             <div>
               <strong>顶层菜单行状态 <code>menu_row_set_item(LRF, "OFF")</code></strong>
-              <span class="tag">走 <code>bs7535_translate_ui</code> → 英文包词条值为首字母大写 <code>Off</code></span>
+              <span class="tag">走 <code>LanguageManager_TranslateUi</code> → 英文包词条值为首字母大写 <code>Off</code></span>
             </div>
             <span class="sim-val" id="simValTop">Off</span>
           </div>
           <div class="sim-row">
             <div>
               <strong>胶囊开关 <code>ui_app_refresh_switch(row)</code></strong>
-              <span class="tag">走 <code>bs7535_translate_literal("OFF")</code> → 英文下保真全大写 <code>OFF</code>（除非客户在 1english.txt 定制）</span>
+              <span class="tag">走 <code>LanguageManager_TranslateLiteral("OFF")</code> → 英文下保真全大写 <code>OFF</code>（除非客户在 1english.txt 定制）</span>
             </div>
             <span class="sim-val literal" id="simValSwitch">OFF</span>
           </div>
           <div class="sim-row">
             <div>
               <strong>图像模式子菜单行 <code>.item = "Outline"</code></strong>
-              <span class="tag">走 <code>bs7535_translate_literal</code> → 英文下保留 <code>Outline</code> 不漂移为 <code>Contour</code></span>
+              <span class="tag">走 <code>LanguageManager_TranslateLiteral</code> → 英文下保留 <code>Outline</code> 不漂移为 <code>Contour</code></span>
             </div>
             <span class="sim-val literal" id="simValSub">Outline</span>
           </div>
           <div class="sim-row">
             <div>
-              <strong>待机定时 <code>bs7535_format_minutes()</code> × <code>FormatCount</code></strong>
+              <strong>待机定时 <code>LanguageManager_FormatCount()</code></strong>
               <span class="tag"><code>LanguageManager_FormatCount(..., "standbyMinutesFormat", ...)</code>，自动按语系与格式串白名单安全格式化</span>
             </div>
             <span class="sim-val" id="simValFmt">15 minutes</span>
@@ -238,7 +238,7 @@
               <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;">
                 <li>语言包升级为<strong>客户友好格式</strong>：<code>[meta]</code> 元数据、<code>[section]</code> 分组注释、<code>\n</code> 转义、可选双引号包裹；</li>
                 <li><code>langId</code> 持久化 ID：文件更名/增删包后用户上次选择的语言不丢失；</li>
-                <li>映射表从 <code>ui_language.h</code> 与 <code>language_manager.c</code> 双份重复收敛为 <code>LanguageCatalog</code> 单一权威；</li>
+                <li>映射表收敛为 <code>LanguageCatalog</code> 单一权威，BS7535 与 ZK1756 统一直调 <code>LanguageManager_TranslateUi/Literal/FormatCount</code>（彻底移除旧译文反查与缓存）；</li>
                 <li>ZK1756 语言包与 BS7535 完全同步（231 词条），补齐设置语言入口与回放页实时重译，修复了旧版缺 ~90 词条与重复 key 问题。</li>
               </ul>
             </div>
@@ -278,8 +278,8 @@
         <div class="arch-arrow">▲ 仅提供机制与词典 &nbsp;|&nbsp; ▼ 产品层选择语义并重刷控件</div>
         <div class="arch-layer l3">
           <div class="arch-title"><span>第 3 层 · 产品业务层 <code>ui/product/*/business</code></span><span class="chip">BS7535 / ZK1756</span></div>
-          <div style="font-size:13.5px;color:var(--text-muted);">BS7535 的 <code>ui_language.h</code> 以 inline 委托方式封装双语义入口；ZK1756 直接调用共享层接口。语言切换后由 <code>ui_relocalize_ui()</code> 遍历五大控件域重设文本。</div>
-          <div class="chip-list"><span class="chip">bs7535_translate_ui</span><span class="chip">bs7535_translate_literal</span><span class="chip">bs7535_minutes_format</span><span class="chip">LanguageManager_TranslateUi/Literal (ZK1756)</span></div>
+          <div style="font-size:13.5px;color:var(--text-muted);">BS7535 与 ZK1756 统一直接调用共享层双语义直查接口，控件侧保存英文原文，语言切换后由 <code>ui_relocalize_ui()</code> 遍历五大控件域重设文本。</div>
+          <div class="chip-list"><span class="chip">LanguageManager_TranslateUi</span><span class="chip">LanguageManager_TranslateLiteral</span><span class="chip">LanguageManager_FormatCount</span><span class="chip">LanguageManager_IsSourceLanguage</span></div>
         </div>
         <div class="arch-arrow">▲ 设置文本 &nbsp;|&nbsp; ▼ 渲染</div>
         <div class="arch-layer l4">
@@ -296,7 +296,6 @@
           <tbody>
             <tr><td><code>ui/core/language_manager.{h,c}</code></td><td>语言包扫描/解析/取词/复数/切换回调</td><td><code>Init · Load · Reload · Text · TextOr · FormatCount · TranslateUi · TranslateLiteral · PackId · FindById · SetRelocalize</code></td></tr>
             <tr><td><code>ui/core/language_catalog.{h,c}</code></td><td>源字面量→key 映射 + 编译期英文兜底（v2 新增）</td><td><code>Hash · KeyFromSource · ResolveKey · DefaultText · SourceMap · DefaultEntries</code></td></tr>
-            <tr><td><code>ui/product/bs7535/business/app/ui_language.h</code></td><td>BS7535 双语义 inline 委托层</td><td><code>bs7535_language_key · translate_ui · translate_literal · minutes_format · language_is_english</code></td></tr>
             <tr><td><code>ui/product/*/business/app/ui_app.c</code></td><td>五控件域重译、标题/弹窗/开关刷新</td><td><code>ui_app_set_title · ui_app_set_text · ui_app_refresh_switch · ui_relocalize_ui</code></td></tr>
             <tr><td><code>ui/product/*/business/menu/builder/*.c</code></td><td>表驱动菜单构建与行状态重译</td><td><code>menu_top_build · menu_row_set_item · menu_top_relocalize · menu_sub_apply_text</code></td></tr>
           </tbody>
@@ -351,7 +350,7 @@ standbyMinutesFormat_many = <span class="str">%d minutes</span></code></pre>
                 <tr><td><code>LANGUAGE_MANAGER_MAX_ENTRIES</code></td><td><code>512</code></td><td>单包最多词条数（v1 为 256；当前实占 231 条；哈希桶 1024）</td></tr>
                 <tr><td><code>LANGUAGE_MANAGER_NAME_MAX</code></td><td><code>24 B</code></td><td><code>language</code>/<code>langType</code> 最大字节数</td></tr>
                 <tr><td><code>LM_KEY_MAX</code> / <code>LM_TEXT_MAX</code></td><td><code>64 B</code> / <code>256 B</code></td><td>单条 key 与译文 UTF-8 缓冲区（v1 为 48/192）</td></tr>
-                <tr><td><code>LM_FILE_MAX</code> / <code>LM_CACHE_MAX</code></td><td><code>64 KB</code> / <code>64</code></td><td>单包文件最大字节数 / 译文反查环形缓存（v1 为 32 KB/48）</td></tr>
+                <tr><td><code>LM_FILE_MAX</code></td><td><code>64 KB</code></td><td>单包文件最大字节数（v1 为 32 KB；已移除旧译文反查与缓存）</td></tr>
               </tbody>
             </table>
           </div>
@@ -413,10 +412,10 @@ standbyMinutesFormat_many = <span class="str">%d minutes</span></code></pre>
           </div>
           <div class="callout warn">
             <strong>各入口的回退差异要记牢</strong><br>
-            <code>LanguageManager_Text</code> 缺词条返回 <strong>key 本身</strong>；<code>TextOr</code> 返回 <strong>显式 fallback</strong>（产品层一般传源英文字面量）；只有 <code>TranslateUi/TranslateLiteral</code> 与 <code>FormatCount</code> 会主动咨询 <code>LanguageCatalog_DefaultText</code>。
+            <code>LanguageManager_Text</code> 缺词条返回 <strong>key 本身</strong>；<code>TextOr</code> 返回 <strong>显式 fallback</strong>；<code>TranslateUi/TranslateLiteral</code> 缺失词条时原样返回入参英文原文；<code>FormatCount</code> 与 <code>customized</code> 定制判定参考 <code>LanguageCatalog_DefaultText</code>。
           </div>
           <div class="callout ok">
-            <strong>哈希加速</strong>：词条表以 key 的 FNV-1a 32-bit 哈希为索引组织，取词不再线性遍历；源映射表查询按需走 <code>ResolveKey</code>（首次未命中后由译文缓存 <code>s_cache[64]</code> 加速二次查询）。
+            <strong>纯直查 + 哈希加速</strong>：调用方始终传入保存的英文原文（或规范 key），经 <code>LanguageCatalog_ResolveKey</code> 映射 key 后走 FNV-1a 开放定址哈希表 O(1) 取词，不做旧译文反查，无缓存膨胀或覆盖风险。
           </div>
         </div>
       </div>
@@ -425,37 +424,37 @@ standbyMinutesFormat_many = <span class="str">%d minutes</span></code></pre>
     <section class="card" id="sec-semantics">
       <div class="sec-head">
         <span class="sec-num">04</span>
-        <h2>核心设计精髓：<code>bs7535_translate_ui</code> vs <code>bs7535_translate_literal</code></h2>
+        <h2>核心设计精髓：<code>LanguageManager_TranslateUi</code> vs <code>LanguageManager_TranslateLiteral</code></h2>
       </div>
-      <p class="lead">UI 界面代码直接以英文编写（SquareLine 生成的 <code>"OK"</code>、胶囊开关 <code>"ON"/"OFF"</code>、含手工换行的多行提示框），而语言包的英文包值更规范（<code>"Date" → "Date and Time"</code>）。双语义接口让「菜单标题要规范展开」与「开关/弹窗要保真」两种诉求互不干扰。</p>
+      <p class="lead">UI 界面代码直接以英文编写（SquareLine 生成的 <code>"OK"</code>、胶囊开关 <code>"ON"/"OFF"</code>、含手工换行的多行提示框），而语言包的英文包值更规范（<code>"Date" → "Date and Time"</code>）。BS7535 与 ZK1756 统一直接调用核心层双语义直查接口，让「菜单标题要规范展开」与「开关/弹窗要保真」两种诉求互不干扰。</p>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>对比维度</th>
-              <th><code>bs7535_translate_ui(source)</code> <span class="pill-tag pill-ui">语言包语义</span></th>
-              <th><code>bs7535_translate_literal(source)</code> <span class="pill-tag pill-lit">字面量保真语义</span></th>
+              <th><code>LanguageManager_TranslateUi(source)</code> <span class="pill-tag pill-ui">语言包语义</span></th>
+              <th><code>LanguageManager_TranslateLiteral(source)</code> <span class="pill-tag pill-lit">字面量保真语义</span></th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>实现（v2 委托式）</strong></td>
-              <td colspan="2">均定义在 <code>ui/product/bs7535/business/app/ui_language.h</code>，以 inline 委托 <code>LanguageCatalog_ResolveKey</code> + <code>LanguageManager</code>，产品层不再维护映射数组</td>
+              <td><strong>统一实现</strong></td>
+              <td colspan="2">均定义在 <code>ui/core/language_manager.c</code>（统一由 <code>lm_translate(source, literal)</code> 实现），经 <code>LanguageCatalog_ResolveKey</code> 解析 key 后哈希直查当前语言包；产品层零包装代码</td>
             </tr>
             <tr>
               <td><strong>英文包（源语言）时</strong></td>
               <td><strong>仍查包取值</strong>：<code>"Time"</code> → key <code>dateTime</code> → <strong><code>"Date and Time"</code></strong>；客户在 1english.txt 的定制文案也会生效</td>
-              <td>委托 <code>LanguageManager_TranslateLiteral</code>：未定制词条<strong>原样返回</strong>（<code>"OFF"</code> 保持全大写、保留手工 <code>\n</code>）；定制过的词条返回定制值</td>
+              <td>未定制词条（<code>!entry-&gt;customized</code>）<strong>原样返回</strong>（<code>"OFF"</code> 保持全大写、保留手工 <code>\n</code>）；客户定制过的词条返回定制值</td>
             </tr>
             <tr>
               <td><strong>非英文包（中/俄）时</strong></td>
-              <td colspan="2">两条路径完全一致：<code>ResolveKey</code> 转成规范 key 后查包取译文；缺词条时回退源英文（<code>TextOr</code>）</td>
+              <td colspan="2">两条路径完全一致：<code>ResolveKey</code> 转成规范 key 后 O(1) 哈希查包取译文；缺词条时原样返回入参英文原文</td>
             </tr>
             <tr>
               <td><strong>典型控件场景</strong></td>
               <td>① 菜单页面动态标题（<code>ui_app_set_title</code>）<br>② 顶层菜单 21 行右侧状态（<code>menu_row_set_item</code>）</td>
-              <td>① 胶囊开关 <code>ON/OFF</code>（<code>ui_app_refresh_switch</code>）<br>② 确认弹窗正文与按钮、子菜单静态行</td>
+              <td>① 胶囊开关 <code>ON/OFF</code>（<code>ui_app_refresh_switch</code>）<br>② 确认弹窗正文与按钮、子菜单静态行、回放页</td>
             </tr>
           </tbody>
         </table>
@@ -463,42 +462,35 @@ standbyMinutesFormat_many = <span class="str">%d minutes</span></code></pre>
 
       <div class="grid-2">
         <div class="subcard">
-          <h4>产品层委托实现（<code>ui_language.h</code> 全文结构）</h4>
-          <pre><code><span class="kw">static inline const char</span> * <span class="fn">bs7535_language_key</span>(<span class="kw">const char</span> * source) {
-    <span class="kw">if</span>(source == NULL) <span class="kw">return</span> NULL;
-    <span class="kw">return</span> <span class="fn">LanguageCatalog_ResolveKey</span>(source);  <span class="cm">// 单一权威表</span>
-}
+          <h4>共享层直查核心实现（<code>lm_translate</code>）</h4>
+          <pre><code><span class="kw">static const char</span> * <span class="fn">lm_translate</span>(<span class="kw">const char</span> * source, <span class="kw">int</span> literal) {
+    <span class="kw">const char</span> * key;
+    <span class="kw">const</span> lm_entry_t * entry;
 
-<span class="kw">static inline int</span> <span class="fn">bs7535_language_is_english</span>(<span class="kw">void</span>) {
-    <span class="cm">// 委托核心层，综合 langType / language / 文件名识别源语言包</span>
-    <span class="kw">return</span> <span class="fn">LanguageManager_IsSourceLanguage</span>();
-}
-
-<span class="kw">static inline const char</span> * <span class="fn">bs7535_translate_ui</span>(<span class="kw">const char</span> * source) {
-    <span class="kw">if</span>(source == NULL) <span class="kw">return</span> NULL;
-    <span class="kw">return</span> <span class="fn">LanguageManager_TextOr</span>(<span class="fn">bs7535_language_key</span>(source), source);
-}
-
-<span class="kw">static inline const char</span> * <span class="fn">bs7535_translate_literal</span>(<span class="kw">const char</span> * source) {
-    <span class="kw">if</span>(source == NULL) <span class="kw">return</span> NULL;
-    <span class="kw">if</span>(<span class="fn">bs7535_language_is_english</span>()) {
-        <span class="kw">return</span> <span class="fn">LanguageManager_TranslateLiteral</span>(source);
+    <span class="kw">if</span>(source == NULL || source[0] == <span class="str">'\0'</span> || s_current &lt; 0) {
+        <span class="kw">return</span> source;
     }
-    <span class="kw">return</span> <span class="fn">bs7535_translate_ui</span>(source);
-}
 
-<span class="kw">static inline void</span> <span class="fn">bs7535_format_minutes</span>(<span class="kw">char</span> * buf, <span class="kw">size_t</span> buf_size, <span class="kw">int</span> minutes) {
-    <span class="fn">LanguageManager_FormatCount</span>(buf, buf_size, <span class="str">"standbyMinutesFormat"</span>,
-                                    minutes, <span class="str">"%d minutes"</span>);
+    key = <span class="fn">LanguageCatalog_ResolveKey</span>(source);
+    entry = <span class="fn">lm_find_entry</span>(key);  <span class="cm">// FNV-1a 哈希表 O(1) 直查</span>
+    <span class="kw">if</span>(entry == NULL) {
+        <span class="kw">return</span> source;           <span class="cm">// 稀疏包缺词条：回退英文原文</span>
+    }
+
+    <span class="kw">if</span>(literal &amp;&amp; s_source_lang &amp;&amp; !entry-&gt;customized) {
+        <span class="kw">return</span> source;           <span class="cm">// 英文未定制：字面量保真</span>
+    }
+
+    <span class="kw">return</span> entry-&gt;text;
 }</code></pre>
         </div>
         <div class="subcard">
-          <h4>共享层就地反查与环形缓存（<code>TranslateUi</code> 内部）</h4>
+          <h4>直查链路（零反查、零缓存）</h4>
           <ol style="font-size:13.3px;padding-left:18px;margin:0;">
-            <li><strong>反查当前包译文</strong>：若 <code>text</code> 已等于某条译文，直接取回 <code>key</code>；</li>
-            <li><strong>查译文环形缓存 <code>s_cache[64]</code></strong>：记录最近输出过的「译文 → key」，支持未保存源指针场景下「中 → 俄 → 英」连续切换；</li>
-            <li><strong>查内置源映射 <code>LanguageCatalog</code></strong>（v1 为 manager 内私有 <code>s_ui_map[]</code>）：英文字面量 → key；</li>
-            <li><strong>取目标语言值</strong>：当前包缺失该 key 时回退编译期英文或原文，绝不把界面显示成 <code>setup</code> 这样的裸 key。</li>
+            <li><strong>产品层保存英文原文</strong>：标题 <code>s_titles[].source</code>、顶层行 <code>item_source</code>、弹窗 <code>s_dialog_text[].source</code>、子菜单编译期常量 <code>row_desc-&gt;item</code>；</li>
+            <li><strong>源映射解析 key</strong>：<code>LanguageCatalog_ResolveKey(source)</code> 把英文原文映射到规范 key（若本身就是 key 则原样透传）；</li>
+            <li><strong>哈希直查词条表</strong>：<code>lm_find_entry(key)</code> 在当前语言包中 O(1) 定位译文；</li>
+            <li><strong>安全回退</strong>：当前包缺失该 key 时原样返回英文原文，绝不向界面暴露内部 key。</li>
           </ol>
           <h4 style="margin-top:14px;">复数格式化 <code>LanguageManager_FormatCount</code> <span class="pill-tag pill-fmt">v2 新增</span></h4>
           <pre><code><span class="kw">void</span> <span class="fn">LanguageManager_FormatCount</span>(<span class="kw">char</span> * buf, <span class="kw">size_t</span> buf_size,
@@ -562,11 +554,11 @@ standbyMinutesFormat_many = <span class="str">%d minutes</span></code></pre>
         <table>
           <thead><tr><th>控件域</th><th>覆盖内容</th><th>重译方式</th></tr></thead>
           <tbody>
-            <tr><td><strong>① 动态标题域</strong></td><td>6 个页面标题（<code>s_titles[].source</code> 捕获初始英文）</td><td><code>bs7535_translate_ui</code>（规范展开，如 Date → Date and Time）</td></tr>
+            <tr><td><strong>① 动态标题域</strong></td><td>6 个页面标题（<code>s_titles[].source</code> 捕获初始英文）</td><td><code>LanguageManager_TranslateUi</code>（规范展开，如 Date → Date and Time）</td></tr>
             <tr><td><strong>② 顶层菜单域</strong></td><td>21 行菜单标签 + 右侧状态值</td><td><code>menu_top_relocalize()</code> 遍历表驱动数据重译</td></tr>
             <tr><td><strong>③ 子菜单域</strong></td><td>8 个子页静态行 / 选项行</td><td><code>menu_sub_apply_text()</code> 按 <code>subpages.c</code> 数据表重译</td></tr>
-            <tr><td><strong>④ 弹窗与静态面板域</strong></td><td>全部确认/归零/恢复出厂弹窗、坏点/亮点修复面板、数字输入保存/取消、自检标题/项/状态、胶囊开关 ON/OFF</td><td><code>s_dialog_text[80]</code> 值拷贝源串 + <code>ui_app_apply_label_text</code> + <code>bs7535_translate_literal</code>（保真 + 宽度自适应）</td></tr>
-            <tr><td><strong>⑤ 动态格式化与独立页域</strong></td><td>待机定时（<code>LanguageManager_FormatCount</code>）、回放页（BS7535 &amp; ZK1756 均实现 <code>playback_page_relocalize</code>）</td><td><code>bs7535_format_minutes</code> / <code>FormatCount</code> + <code>playback_page_relocalize()</code></td></tr>
+            <tr><td><strong>④ 弹窗与静态面板域</strong></td><td>全部确认/归零/恢复出厂弹窗、坏点/亮点修复面板、数字输入保存/取消、自检标题/项/状态、胶囊开关 ON/OFF</td><td><code>s_dialog_text[80]</code> 值拷贝源串 + <code>ui_app_apply_label_text</code> + <code>LanguageManager_TranslateLiteral</code>（保真 + 宽度自适应）</td></tr>
+            <tr><td><strong>⑤ 动态格式化与独立页域</strong></td><td>待机定时（<code>LanguageManager_FormatCount</code>）、回放页（BS7535 &amp; ZK1756 均实现 <code>playback_page_relocalize</code>）</td><td><code>LanguageManager_FormatCount</code> + <code>playback_page_relocalize()</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -685,7 +677,7 @@ standbyMinutesFormat_many = <span class="str">%d minutes</span></code></pre>
         </table>
       </div>
       <div class="callout warn">
-        <strong>注意「Source ≠ 英文包值」的词条</strong>：如 <code>Time</code> → <code>Date and Time</code>、<code>Dead Pixel Repair</code> → <code>Defective Pixels Repair</code>——这类词条走 <code>bs7535_translate_ui</code> 才会展开；胶囊开关与弹窗务必走 <code>bs7535_translate_literal</code> 保真。
+        <strong>注意「Source ≠ 英文包值」的词条</strong>：如 <code>Time</code> → <code>Date and Time</code>、<code>Dead Pixel Repair</code> → <code>Defective Pixels Repair</code>——这类词条走 <code>LanguageManager_TranslateUi</code> 才会展开；胶囊开关与弹窗务必走 <code>LanguageManager_TranslateLiteral</code> 保真。
       </div>
     </section>
 
@@ -718,7 +710,7 @@ autoShutter = Автозатвор
 
 <span class="cm">// s_default_entries[] 追加（编译期英文兜底）：</span>
 { <span class="str">"autoShutter"</span>, <span class="str">"Auto Shutter"</span> },</code></pre>
-        <p style="font-size:13.5px;">v2 起不再需要像 v1 那样同时改 <code>ui_language.h</code> 数组和 <code>language_manager.c</code> 的 <code>s_ui_map[]</code>——它们已分别被 <code>ResolveKey</code> 委托与 <code>LanguageCatalog</code> 取代。</p>
+        <p style="font-size:13.5px;">v2 起不再需要多处重复维护映射数组——所有产品统一经 <code>LanguageCatalog</code> 与 <code>LanguageManager</code> 直查。</p>
         <h4>步骤 3：按控件类别调用正确的写入 API（切勿裸调 <code>lv_label_set_text</code>！）</h4>
         <pre><code><span class="cm">// 1. 菜单聚焦时的页面顶部标题：</span>
 <span class="fn">ui_app_set_title</span>(ui_menu_page1_title, <span class="str">"Auto Shutter"</span>);
@@ -851,7 +843,7 @@ python tools/tests/bs7535_language/run.py --cc gcc \
       dlgOk: "确定",
       dlgCancel: "取消",
       wrapMode: "normal",
-      explain: "切换到中文包（index=0）时，bs7535_language_is_english() 为 false：bs7535_translate_ui 与 bs7535_translate_literal 行为一致，都经 LanguageCatalog_ResolveKey 拿到规范 key 后查中文包取译文。'Time' → key dateTime → '日期时间'；胶囊开关 OFF → key off → '关'。待机分钟走 standbyMinutesFormat 的 %d 分钟。"
+      explain: "切换到中文包（index=0）时，LanguageManager_IsSourceLanguage() 为 false：LanguageManager_TranslateUi 与 LanguageManager_TranslateLiteral 行为一致，都经 LanguageCatalog_ResolveKey 拿到规范 key 后 O(1) 哈希查中文包取译文。'Time' → key dateTime → '日期时间'；胶囊开关 OFF → key off → '关'。待机分钟走 standbyMinutesFormat 的 %d 分钟。"
     },
     {
       name: "索引 1 — 1english.txt（English · 源语言 · langId=1）",
@@ -865,7 +857,7 @@ python tools/tests/bs7535_language/run.py --cc gcc \
       dlgOk: "Confirm",
       dlgCancel: "Cancel",
       wrapMode: "pre-line",
-      explain: "处于英文源语言包时双语义分流：① 标题 'Time' 走 bs7535_translate_ui，查包展开为规范标题 'Date and Time'；② 胶囊开关 OFF 走 bs7535_translate_literal，委托 LanguageManager_TranslateLiteral——未定制词条原样返回，保留全大写 OFF；子菜单 'Outline' 同理不漂移为包值 'Contour'。弹窗文案的 \n 转义在解析时还原为真实换行。"
+      explain: "处于英文源语言包时双语义分流：① 标题 'Time' 走 LanguageManager_TranslateUi，查包展开为规范标题 'Date and Time'；② 胶囊开关 OFF 走 LanguageManager_TranslateLiteral——未定制词条原样返回，保留全大写 OFF；子菜单 'Outline' 同理不漂移为包值 'Contour'。弹窗文案的 \n 转义在解析时还原为真实换行。"
     },
     {
       name: "索引 2 — 2russian.txt（Русский · langId=2）",

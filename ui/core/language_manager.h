@@ -129,19 +129,20 @@ const char * LanguageManager_Text(const char * key);
 const char * LanguageManager_TextOr(const char * key, const char * fallback);
 
 /*
- * 把界面上已有的文本翻译成当前语言：
- *   1) 先按“当前语言包中某条词条的译文”反查（支持连续切换语言时替换上一次的译文）；
- *   2) 再按译文缓存与内置英文映射表反查；
- *   3) 都没有命中时原样返回入参指针 —— 调用方可以据此判断“无需重设文本”。
+ * 按语言包语义直查翻译（入参为界面源码英文原文或规范 key）：
+ *   经 LanguageCatalog_ResolveKey() 解析规范 key 后查当前语言包；
+ *   英文包下仍返回语言包词条值（如 "Date" -> "Date and Time"、"OFF" -> "Off"）；
+ *   未命中时原样返回入参指针。
  */
-const char * LanguageManager_TranslateUi(const char * text);
+const char * LanguageManager_TranslateUi(const char * source);
 
 /*
- * 把界面代码里写死的原文翻译成当前语言（对话框、开关 ON/OFF、子菜单行等）。
- * 当前语言包是源语言（英文）时，未在 1english.txt 中专门定制的词条保持原文返回
- * （保留手工换行与原有大小写）；若客户在 1english.txt 中定制了该词条，则返回定制值。
+ * 按字面量保真语义直查翻译（入参为界面源码英文原文或规范 key，用于对话框、开关 ON/OFF、子菜单行等）：
+ *   经 LanguageCatalog_ResolveKey() 解析规范 key 后查当前语言包；
+ *   当前语言包是源语言（英文）且未在 1english.txt 中专门定制该词条时，原样返回入参
+ *   （保留手工换行与原有大小写）；若客户在 1english.txt 中定制了该词条，则返回定制值。
  */
-const char * LanguageManager_TranslateLiteral(const char * text);
+const char * LanguageManager_TranslateLiteral(const char * source);
 
 /* 注册语言切换后的界面刷新回调（可为 NULL，表示不刷新） */
 void LanguageManager_SetRelocalize(language_manager_relocalize_cb_t cb);

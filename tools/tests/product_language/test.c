@@ -128,13 +128,12 @@ static int has_foreign_script(const char * text)
 }
 
 /*
- * 英文包是"源语言"：源码里的 UI 文案必须原样显示（否则 OFF 会变 Off、
- * Outline 会变 Contour、多行对话框文案会丢换行）。切到阿拉伯语必须真的
- * 翻译；再从阿拉伯语切回英文时，界面上的旧译文要能回到英文，不能残留阿拉伯文。
+ * 英文包是"源语言"：源码里的 UI 文案走 TranslateLiteral 时必须原样显示
+ * （否则 OFF 会变 Off、Outline 会变 Contour、多行对话框文案会丢换行）。
+ * 切到俄语包必须真的翻译；切回英文包时，重新以源码英文字面量直查恢复英文。
  */
 static void check_english_pack_identity(void)
 {
-    static char roundtrip[16][128];
     int index, translated_count = 0;
 
     CHECK(s_english_literal_count >= 60);
@@ -147,30 +146,24 @@ static void check_english_pack_identity(void)
         }
         CHECK(strcmp(text, literal) == 0);
     }
-    for(index = 0; index < s_english_literal_count; index += 16) {
-        int chunk_end = index + 16 < s_english_literal_count ? index + 16 : s_english_literal_count;
-        int count = 0, cursor;
-        CHECK(LanguageManager_Load(2) == 0);
-        for(cursor = index; cursor < chunk_end; cursor++) {
-            const char * literal = s_english_literals[cursor];
-            const char * text = LanguageManager_TranslateLiteral(literal);
-            CHECK(text != NULL && text[0] != '\0');
-            if(strcmp(text, literal) == 0) continue;
+    CHECK(LanguageManager_Load(2) == 0);
+    for(index = 0; index < s_english_literal_count; index++) {
+        const char * literal = s_english_literals[index];
+        const char * text = LanguageManager_TranslateLiteral(literal);
+        CHECK(text != NULL && text[0] != '\0');
+        if(strcmp(text, literal) != 0) {
             translated_count++;
-            snprintf(roundtrip[count], sizeof(roundtrip[count]), "%s", text);
-            count++;
-        }
-        CHECK(LanguageManager_Load(1) == 0);
-        for(cursor = 0; cursor < count; cursor++) {
-            const char * text = LanguageManager_TranslateUi(roundtrip[cursor]);
-            CHECK(text != NULL && text[0] != '\0');
-            if(has_foreign_script(text)) {
-                fprintf(stderr, "translated text survived the switch back to english: \"%s\"\n", text);
-            }
-            CHECK(!has_foreign_script(text));
         }
     }
-    /* 俄语包缺 41 个新增键，这些文案回退英文；仍有 30 条以上必须真的被翻译。 */
+    CHECK(LanguageManager_Load(1) == 0);
+    for(index = 0; index < s_english_literal_count; index++) {
+        const char * literal = s_english_literals[index];
+        const char * lit_text = LanguageManager_TranslateLiteral(literal);
+        const char * ui_text = LanguageManager_TranslateUi(literal);
+        CHECK(strcmp(lit_text, literal) == 0);
+        CHECK(ui_text != NULL && ui_text[0] != '\0');
+        CHECK(!has_foreign_script(ui_text));
+    }
     CHECK(translated_count >= 30);
     printf("english pack identity: %d logical sources, %d translations, round-trip clean\n",
            s_english_literal_count, translated_count);
