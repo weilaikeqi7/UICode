@@ -134,19 +134,45 @@ ui/product/bs7535/fonts/   # 14 个 Webnar ttf
 
 ## 6. 编译
 
+在 UiCode 根目录执行。支持 `bs7535`、`zk1756` 和 `rg26c`，任选下面一条路线；两者的缓存和产物目录互不影响。
+
+### 独立 GNU Make（不用 CMake 或 Ninja）
+
+**Windows 模拟器：** 在 **MSYS2 UCRT64** 终端运行（不是 CMD、PowerShell 或 MSYS 终端）。
+
+```bash
+pacman -S --needed make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-SDL2
+make -j8 PRODUCT=bs7535
+```
+
+SDL2 默认从 `/ucrt64` 查找；安装在其他位置时可传 `SDL2_PREFIX=/path/to/sdl2`。生成的 `.exe` 和对应的 `SDL2.dll` 在 `build/make/sim/bs7535/Release/bin/`。模拟器从源码树的产品目录读取图片、字体和语言文件，运行时请保留这些目录。
+
+**Hi3519 真机：** 在已有 Hi3519 SDK 的 Linux、WSL 或 Docker 容器里运行。需要 GNU Make、基础 Unix 命令（GNU coreutils）和厂商的 AArch64 GCC/binutils。
+
+```bash
+make -j8 PRODUCT=bs7535
+# SDK 不在默认的 /opt/toolchain/bin 时，指定完整编译器前缀（末尾带连字符）
+make -j8 PRODUCT=rg26c CROSS_COMPILE=/path/to/sdk/bin/aarch64-v01c01-linux-gnu-
+```
+
+产物在 `build/make/arm/<产品>/Release/bin/`，文件名与 CMake 路线相同。部署时仍从设备的 `./assets/` 加载资源。
+
+两种平台通用：默认 `PRODUCT=bs7535 BUILD_TYPE=Release`；传 `BUILD_TYPE=Debug` 可构建带调试符号的版本。`make clean PRODUCT=bs7535 BUILD_TYPE=Debug` 只清理指定平台、产品和配置。`make help` 查看用法，`make list-sources` 查看所选目标的编译单元。新增或删除编译单元、调整平台选项时，要同步核对根目录的 `mk/` 清单和 CMake 配置。
+
+### 原有 CMake / Ninja
+
 ```bash
 # 模拟器（Windows / MinGW + SDL2）
 cmake -G Ninja -DPRODUCT=rg26c -DSDL2_DIR=D:/msys64/ucrt64/lib/cmake/SDL2 -S . -B build-sim
 cmake --build build-sim
 
-# 真机（aarch64 交叉）
-cmake -G Ninja -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_C_COMPILER=/opt/linux/x86-arm/aarch64-v01c01-linux-gnu-gcc/bin/aarch64-v01c01-linux-gnu-gcc \
-      -DPRODUCT=rg26c -S . -B build-arm
+# 真机（在安装了现有 SDK 的 Linux/WSL/Docker 中）
+cmake -G Ninja -DPRODUCT=rg26c -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_TOOLCHAIN_FILE=hi3519-toolchain.cmake -S . -B build-arm
 cmake --build build-arm
 ```
 
-产物固定输出到 `bin/<product>/<PRODUCT_TARGET>`（Windows 为 `.exe`）。
+CMake 产物仍输出到 `bin/<product>/<PRODUCT_TARGET>`（Windows 为 `.exe`）。
 
 ## 6.1 画布尺寸的两种接法（RG26C）
 
