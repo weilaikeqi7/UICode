@@ -37,7 +37,7 @@ TARGET_bs7535 := bs7535UiAarch64V01c01Glibc
 TARGET_zk1756 := zk1756lcUiAarch64V01c01Glibc
 TARGET_rg26c := rg26cUiAarch64V01c01Glibc
 PRODUCT_DIR := ui/product/$(PRODUCT)
-override BUILD_DIR := build/make/$(PLATFORM)/$(PRODUCT)/$(BUILD_TYPE)
+override BUILD_DIR := make-build/$(PLATFORM)/$(PRODUCT)/$(BUILD_TYPE)
 
 include mk/ui.mk mk/lvgl.mk mk/freetype.mk
 BUILD_FILES := $(MAKEFILE_LIST)

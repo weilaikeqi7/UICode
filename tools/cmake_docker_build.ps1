@@ -11,9 +11,9 @@
       本地 build/产品/ ，容器路径自动改写成 Windows 路径，供 IntelliSense 参考。
 
 .EXAMPLE
-    .\tools\docker_build.ps1 -Product bs7535
-    .\tools\docker_build.ps1 -Product all -BuildType Debug
-    .\tools\docker_build.ps1 -Product bs7535 -CleanOnly
+    .\tools\cmake_docker_build.ps1 -Product bs7535
+    .\tools\cmake_docker_build.ps1 -Product all -BuildType Debug
+    .\tools\cmake_docker_build.ps1 -Product bs7535 -CleanOnly
 #>
 param(
     [ValidateSet("zk1756", "bs7535", "rg26c", "all")]
@@ -180,20 +180,20 @@ foreach ($P in $Products) {
 
     if (-not $ConfigureOnly) {
         Invoke-InContainer "/usr/local/bin/cmake --build $BuildDir -j$Jobs" | Out-Null
-    }
 
-    # ---------- 回传产物 ----------
-    Write-Host "[3/3] 回传产物 -> bin\$P\ ..." -ForegroundColor Cyan
-    $RemoteOut = "$RemoteRoot/bin/$P"
-    $LocalBinDir = Join-Path $LocalBinRoot $P
-    Receive-Tree -RemoteDir $RemoteOut -LocalDir $LocalBinDir
+        # ---------- 回传产物 ----------
+        Write-Host "[3/3] 回传产物 -> bin\$P\ ..." -ForegroundColor Cyan
+        $RemoteOut = "$RemoteRoot/bin/$P"
+        $LocalBinDir = Join-Path $LocalBinRoot $P
+        Receive-Tree -RemoteDir $RemoteOut -LocalDir $LocalBinDir
 
-    $exe = Join-Path $LocalBinDir $BinName
-    if (Test-Path $exe) {
-        $mb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
-        Write-Host ("    OK {0}  ({1} MB)" -f $exe, $mb) -ForegroundColor Green
-    } else {
-        Write-Warning "没找到产物 $exe"
+        $exe = Join-Path $LocalBinDir $BinName
+        if (Test-Path $exe) {
+            $mb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
+            Write-Host ("    OK {0}  ({1} MB)" -f $exe, $mb) -ForegroundColor Green
+        } else {
+            Write-Warning "没找到产物 $exe"
+        }
     }
 
     # ---------- 回传 compile_commands.json（容器绝对路径改成 Windows 路径）----------

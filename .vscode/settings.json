@@ -6,6 +6,7 @@
   "clangd.enable": true,
   "search.exclude": {
     "**/cmake-build*": true,
+    "**/make-build*": true,
     "**/bin": true,
     "**/build": true,
     "**/lvgl": true,
@@ -14,6 +15,7 @@
   },
   "files.watcherExclude": {
     "**/cmake-build*/**": true,
+    "**/make-build*/**": true,
     "**/bin/**": true,
     "**/build/**": true
   },

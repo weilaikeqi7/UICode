@@ -1,5 +1,6 @@
 /.idea/
 /cmake-build*/
+/make-build/
 /.svn/
 /bin/
 /.dsh-tmp/

@@ -149,7 +149,7 @@ pacman -S --needed make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-SDL2
 make -j8 PRODUCT=bs7535
 ```
 
-SDL2 默认从 `/ucrt64` 查找；安装在其他位置时可传 `SDL2_PREFIX=/path/to/sdl2`。生成的 `.exe` 和对应的 `SDL2.dll` 在 `build/make/sim/bs7535/Release/bin/`。模拟器从源码树的产品目录读取图片、字体和语言文件，运行时请保留这些目录。
+SDL2 默认从 `/ucrt64` 查找；安装在其他位置时可传 `SDL2_PREFIX=/path/to/sdl2`。生成的 `.exe` 和对应的 `SDL2.dll` 在 `make-build/sim/bs7535/Release/bin/`。模拟器从源码树的产品目录读取图片、字体和语言文件，运行时请保留这些目录。
 
 **Hi3519 真机：** 在已有 Hi3519 SDK 的 Linux、WSL 或 Docker 容器里运行。需要 GNU Make、基础 Unix 命令（GNU coreutils）和厂商的 AArch64 GCC/binutils。
 
@@ -159,7 +159,7 @@ make -j8 PRODUCT=bs7535
 make -j8 PRODUCT=rg26c CROSS_COMPILE=/path/to/sdk/bin/aarch64-v01c01-linux-gnu-
 ```
 
-产物在 `build/make/arm/<产品>/Release/bin/`，文件名与 CMake 路线相同。部署时仍从设备的 `./assets/` 加载资源。
+产物在 `make-build/arm/<产品>/Release/bin/`，文件名与 CMake 路线相同。部署时仍从设备的 `./assets/` 加载资源。
 
 两种平台通用：默认 `PRODUCT=bs7535 BUILD_TYPE=Release`；传 `BUILD_TYPE=Debug` 可构建带调试符号的版本。`make clean PRODUCT=bs7535 BUILD_TYPE=Debug` 只清理指定平台、产品和配置。`make help` 查看用法，`make list-sources` 查看所选目标的编译单元。新增或删除编译单元、调整平台选项时，要同步核对根目录的 `mk/` 清单和 CMake 配置。
 

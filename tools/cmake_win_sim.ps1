@@ -10,9 +10,9 @@
     · 构建目录 cmake-build-win-<产品>-<BuildType>，产物在 bin\<产品>\，SDL2.dll 自动拷到旁边。
 
 .EXAMPLE
-    .\tools\win_sim.ps1 -Product bs7535
-    .\tools\win_sim.ps1 -Product bs7535 -Run
-    .\tools\win_sim.ps1 -Product rg26c -BuildType Debug
+    .\tools\cmake_win_sim.ps1 -Product bs7535
+    .\tools\cmake_win_sim.ps1 -Product bs7535 -Run
+    .\tools\cmake_win_sim.ps1 -Product rg26c -BuildType Debug
 #>
 param(
     [ValidateSet("zk1756", "bs7535", "rg26c", "all")]

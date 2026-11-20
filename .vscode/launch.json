@@ -20,7 +20,7 @@
           "ignoreFailures": true
         }
       ],
-      "preLaunchTask": "编译：Windows 模拟器 bs7535 (Release)"
+      "preLaunchTask": "CMake 编译：Windows 模拟器 bs7535 (Release)"
     },
     {
       "name": "调试模拟器 zk1756 (gdb)",
@@ -41,7 +41,7 @@
           "ignoreFailures": true
         }
       ],
-      "preLaunchTask": "编译：Windows 模拟器 zk1756 (Release)"
+      "preLaunchTask": "CMake 编译：Windows 模拟器 zk1756 (Release)"
     },
     {
       "name": "调试模拟器 rg26c (gdb)",
@@ -62,7 +62,7 @@
           "ignoreFailures": true
         }
       ],
-      "preLaunchTask": "编译：Windows 模拟器 rg26c (Release)"
+      "preLaunchTask": "CMake 编译：Windows 模拟器 rg26c (Release)"
     }
   ]
 }

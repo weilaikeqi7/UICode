@@ -32,13 +32,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
+        "${workspaceFolder}/tools/cmake_docker_build.ps1",
         "-Product",
         "bs7535",
         "-BuildType",
         "Release"
       ],
-      "label": "① 编译：bs7535 (Linux 交叉, Release)",
+      "label": "① CMake 编译：bs7535 (Linux 交叉, Release)",
       "detail": "默认构建任务：容器内交叉编译 bs7535 真机程序",
       "group": {
         "kind": "build",
@@ -60,13 +60,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
+        "${workspaceFolder}/tools/cmake_docker_build.ps1",
         "-Product",
         "${input:product}",
         "-BuildType",
         "${input:buildType}"
       ],
-      "label": "② 编译：当前产品 (Linux 交叉, 可选产品/类型)",
+      "label": "② CMake 编译：当前产品 (Linux 交叉, 可选产品/类型)",
       "group": "build",
       "problemMatcher": {
         "base": "$gcc",
@@ -84,13 +84,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
+        "${workspaceFolder}/tools/cmake_win_sim.ps1",
         "-Product",
         "${input:product}",
         "-BuildType",
         "${input:buildType}"
       ],
-      "label": "③ 编译：当前产品 (Windows 模拟器, 可选产品/类型)",
+      "label": "③ CMake 编译：当前产品 (Windows 模拟器, 可选产品/类型)",
       "group": "build",
       "problemMatcher": {
         "base": "$gcc",
@@ -108,13 +108,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
+        "${workspaceFolder}/tools/cmake_docker_build.ps1",
         "-Product",
         "bs7535",
         "-BuildType",
         "Release"
       ],
-      "label": "编译：Linux bs7535 (Release)",
+      "label": "CMake 编译：Linux bs7535 (Release)",
       "group": "build",
       "problemMatcher": {
         "base": "$gcc",
@@ -132,13 +132,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
+        "${workspaceFolder}/tools/cmake_docker_build.ps1",
         "-Product",
         "zk1756",
         "-BuildType",
         "Release"
       ],
-      "label": "编译：Linux zk1756 (Release)",
+      "label": "CMake 编译：Linux zk1756 (Release)",
       "group": "build",
       "problemMatcher": {
         "base": "$gcc",
@@ -156,13 +156,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
+        "${workspaceFolder}/tools/cmake_docker_build.ps1",
         "-Product",
         "rg26c",
         "-BuildType",
         "Release"
       ],
-      "label": "编译：Linux rg26c (Release)",
+      "label": "CMake 编译：Linux rg26c (Release)",
       "group": "build",
       "problemMatcher": {
         "base": "$gcc",
@@ -180,13 +180,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
+        "${workspaceFolder}/tools/cmake_win_sim.ps1",
         "-Product",
         "bs7535",
         "-BuildType",
         "Release"
       ],
-      "label": "编译：Windows 模拟器 bs7535 (Release)",
+      "label": "CMake 编译：Windows 模拟器 bs7535 (Release)",
       "group": "build",
       "problemMatcher": {
         "base": "$gcc",
@@ -204,13 +204,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
+        "${workspaceFolder}/tools/cmake_win_sim.ps1",
         "-Product",
         "zk1756",
         "-BuildType",
         "Release"
       ],
-      "label": "编译：Windows 模拟器 zk1756 (Release)",
+      "label": "CMake 编译：Windows 模拟器 zk1756 (Release)",
       "group": "build",
       "problemMatcher": {
         "base": "$gcc",
@@ -228,13 +228,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
+        "${workspaceFolder}/tools/cmake_win_sim.ps1",
         "-Product",
         "rg26c",
         "-BuildType",
         "Release"
       ],
-      "label": "编译：Windows 模拟器 rg26c (Release)",
+      "label": "CMake 编译：Windows 模拟器 rg26c (Release)",
       "group": "build",
       "problemMatcher": {
         "base": "$gcc",
@@ -245,7 +245,7 @@
       }
     },
     {
-      "label": "运行：模拟器 bs7535",
+      "label": "CMake 运行：模拟器 bs7535",
       "type": "process",
       "command": "${workspaceFolder}/bin/bs7535/bs7535UiAarch64V01c01Glibc.exe",
       "options": {
@@ -254,7 +254,7 @@
       "problemMatcher": []
     },
     {
-      "label": "运行：模拟器 zk1756",
+      "label": "CMake 运行：模拟器 zk1756",
       "type": "process",
       "command": "${workspaceFolder}/bin/zk1756/zk1756lcUiAarch64V01c01Glibc.exe",
       "options": {
@@ -263,7 +263,7 @@
       "problemMatcher": []
     },
     {
-      "label": "运行：模拟器 rg26c",
+      "label": "CMake 运行：模拟器 rg26c",
       "type": "process",
       "command": "${workspaceFolder}/bin/rg26c/rg26cUiAarch64V01c01Glibc.exe",
       "options": {
@@ -279,14 +279,14 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/docker_build.ps1",
+        "${workspaceFolder}/tools/cmake_docker_build.ps1",
         "-Product",
         "${input:product}",
         "-BuildType",
         "${input:buildType}",
         "-CleanOnly"
       ],
-      "label": "清理：当前产品 (Linux)",
+      "label": "CMake 清理：当前产品 (Linux)",
       "problemMatcher": []
     },
     {
@@ -297,14 +297,14 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/win_sim.ps1",
+        "${workspaceFolder}/tools/cmake_win_sim.ps1",
         "-Product",
         "${input:product}",
         "-BuildType",
         "${input:buildType}",
         "-CleanOnly"
       ],
-      "label": "清理：当前产品 (Windows 模拟器)",
+      "label": "CMake 清理：当前产品 (Windows 模拟器)",
       "problemMatcher": []
     },
     {
@@ -315,13 +315,13 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/all_targets.ps1",
+        "${workspaceFolder}/tools/cmake_all_targets.ps1",
         "-Action",
         "build",
         "-BuildType",
         "${input:buildType}"
       ],
-      "label": "全部 6 个：全部编译 (3 Linux + 3 Windows)",
+      "label": "CMake 全部 6 个：全部编译 (3 Linux + 3 Windows)",
       "group": "build",
       "problemMatcher": {
         "base": "$gcc",
@@ -339,13 +339,309 @@
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        "${workspaceFolder}/tools/all_targets.ps1",
+        "${workspaceFolder}/tools/cmake_all_targets.ps1",
         "-Action",
         "clean",
         "-BuildType",
         "${input:buildType}"
       ],
-      "label": "全部 6 个：全部清理",
+      "label": "CMake 全部 6 个：全部清理",
+      "problemMatcher": []
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_docker_build.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}"
+      ],
+      "label": "④ Make 编译：当前产品 (Linux 交叉, 可选产品/类型)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_win_sim.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}"
+      ],
+      "label": "⑤ Make 编译：当前产品 (Windows 模拟器, 可选产品/类型)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_docker_build.ps1",
+        "-Product",
+        "bs7535",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "Make 编译：Linux bs7535 (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_docker_build.ps1",
+        "-Product",
+        "zk1756",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "Make 编译：Linux zk1756 (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_docker_build.ps1",
+        "-Product",
+        "rg26c",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "Make 编译：Linux rg26c (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_win_sim.ps1",
+        "-Product",
+        "bs7535",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "Make 编译：Windows 模拟器 bs7535 (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_win_sim.ps1",
+        "-Product",
+        "zk1756",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "Make 编译：Windows 模拟器 zk1756 (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_win_sim.ps1",
+        "-Product",
+        "rg26c",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "Make 编译：Windows 模拟器 rg26c (Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "label": "Make 运行：模拟器 bs7535",
+      "type": "process",
+      "command": "${workspaceFolder}/make-build/sim/bs7535/Release/bin/bs7535UiAarch64V01c01Glibc.exe",
+      "options": {
+        "cwd": "${workspaceFolder}/make-build/sim/bs7535/Release/bin"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Make 运行：模拟器 zk1756",
+      "type": "process",
+      "command": "${workspaceFolder}/make-build/sim/zk1756/Release/bin/zk1756lcUiAarch64V01c01Glibc.exe",
+      "options": {
+        "cwd": "${workspaceFolder}/make-build/sim/zk1756/Release/bin"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Make 运行：模拟器 rg26c",
+      "type": "process",
+      "command": "${workspaceFolder}/make-build/sim/rg26c/Release/bin/rg26cUiAarch64V01c01Glibc.exe",
+      "options": {
+        "cwd": "${workspaceFolder}/make-build/sim/rg26c/Release/bin"
+      },
+      "problemMatcher": []
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_docker_build.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}",
+        "-CleanOnly"
+      ],
+      "label": "Make 清理：当前产品 (Linux)",
+      "problemMatcher": []
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_win_sim.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}",
+        "-CleanOnly"
+      ],
+      "label": "Make 清理：当前产品 (Windows 模拟器)",
+      "problemMatcher": []
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_all_targets.ps1",
+        "-Action",
+        "build",
+        "-BuildType",
+        "${input:buildType}"
+      ],
+      "label": "Make 全部 6 个：全部编译 (3 Linux + 3 Windows)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/make_all_targets.ps1",
+        "-Action",
+        "clean",
+        "-BuildType",
+        "${input:buildType}"
+      ],
+      "label": "Make 全部 6 个：全部清理",
       "problemMatcher": []
     }
   ]
