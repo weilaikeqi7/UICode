@@ -33,7 +33,7 @@ void ui_ipc_process_pending_events(void)
             continue;
         }
 
-        /* 产品接管优先（目前只有 RG26C 这类迁入产品会注册；未注册时直接走默认表）。 */
+        /* 产品原始报文接管优先（保留的扩展点，当前无产品注册；三产品均走下方共享派发）。 */
         if(ui_ipc_raw_handler_handle(event.msgType, &event.raw_data) == ROE_SUCCESS) {
             continue;
         }

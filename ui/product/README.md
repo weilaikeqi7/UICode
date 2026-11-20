@@ -82,23 +82,27 @@ set(UI_PRODUCT_DEFINES   ...)
 
 ## 4. IPC 接入方式
 
-协议是同一份 9341 协议（`MSG_4_*` 枚举值和报文布局完全一致），所以有三条路：
+协议是同一份 9341 协议（`MSG_4_*` 枚举值和报文布局完全一致），三个产品当前走
+同一条默认路径：共享强类型 handler 解析报文、更新 `g_app`，再通过端口把语义
+事件抛回各产品 `business/app/ui_ipc_adapter.c` 的回调，产品差异全部留在回调里。
 
-1. **共享强类型 handler**（推荐，产品若与 ZK1756 语义一致）
-   直接复用 `ui/ipc/notifications` 和 `ui/ipc/responses`。
-2. **产品自带解析 + 原始报文钩子**（RG26C 当前方案）
-   实现 `ui_ipc_raw_handler_t` 并调用 `ui_ipc_raw_handler_register()`，
+1. **共享强类型 handler + 产品端口回调**（三个产品的现行方案）
+   - 直接复用 `ui/ipc/notifications` 和 `ui/ipc/responses`；
+   - 产品差异通过端口注册接回：
+     - `ui_ipc_product_port_register()` —— 26 个通用产品事件
+     - `ui_ipc_media_response_register()` —— 媒体文件列表/播放/删除/停止
+     - `ui_ipc_reticle_response_register()` —— 分划板 / 武器配置 10 条响应
+   - 回调返回 `ui_ipc_product_action_t` 可让共享层代发请求（如退出弹窗）。
+2. **产品自带解析 + 原始报文钩子**（保留的扩展点，当前无产品使用）
+   迁入产品若自带一套既有语义分发、暂未按强类型 handler 重构，可实现
+   `ui_ipc_raw_handler_t` 并调用 `ui_ipc_raw_handler_register()`，
    返回 `ROE_SUCCESS` 表示「我处理了」，共享派发表不再执行。
-   见 `ui/ipc/raw_dispatch.h` 和 `ui/product/rg26c/ipc/interop.c`。
-3. **产品端口注册**（跨产品差异的共享功能）
-   - `ui_ipc_media_response_register()` —— 媒体文件列表/播放/删除/停止
-   - `ui_ipc_reticle_response_register()` —— 分划板 / 武器配置 10 条响应
-   - `ui_ipc_product_port_register()` —— 26 个通用产品事件
+   见 `ui/ipc/raw_dispatch.h`。（RG26C 迁移期间曾用此方案，现已移除。）
 
 > 硬性约束：产品的 `protocol/ipcMsgQue4UiType*.h` 与共享 `ui/ipc/protocol/protocol.h`
 > 定义了同名 `MSG_4_*` 枚举，**绝不能在同一个 .c 里同时 include**，否则枚举重定义。
-> RG26C 的桥接层 `ipc/rg26c_bridge.c` 因此只 include `ui/core/types.h` +
-> `ui/ipc/requests/request_internal.h`，参数用 `void *` 传递。
+> raw_dispatch 钩子因此不 include `protocol.h`，只透传原始报文与长度，
+> 由接管者按自己产品的协议头解析。
 
 ## 5. 资源存放
 

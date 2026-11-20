@@ -4,10 +4,8 @@
 // 与 ZK1756 / BS7535 同构：共享 IPC 层负责协议解析、校验与队列，然后把语义事件
 // 发到这里；控件名、页面、弹窗都属于产品，因此映射逻辑在本文件实现。
 //
-// 迁移状态（逐轮收敛，见 ui/product/README.md）：
-//   已迁：COMPASS
-//   待迁：其余事件仍由 ipc/recv.c 的原始报文接管处理，
-//         interop.c 里按报文类型逐条让位给共享分发。
+// 迁移已完成：全部事件走共享强类型 handler，经 product_port / media 端口
+// 回调到本文件分发；早期的 ipc/recv.c 原始报文接管方案（interop.c）已移除。
 //
 
 #include "ui_ipc_adapter.h"

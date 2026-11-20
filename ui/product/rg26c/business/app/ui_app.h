@@ -5,7 +5,7 @@
 // 与共享层的衔接：
 //   - 运行参数统一从共享 AppArgs（ui/core/types.h）取；
 //   - IPC 收包由共享 receiver/event_queue 负责，本产品只需在 ui_init 里
-//     把语义分发注册进去（rg26c_ipc_bind），见 ipc/interop.c。
+//     把语义事件回调注册进去（ui_ipc_adapter_init），见 business/app/ui_ipc_adapter.c。
 //
 
 #ifndef RG26C_UI_APP_H
