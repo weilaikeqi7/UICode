@@ -43,7 +43,20 @@ set(UI_PRODUCT_SOURCES
         ${PRODUCT_DIR}/business/app/ui_keymap.c
         ${PRODUCT_DIR}/business/app/msgNotify.c
         ${PRODUCT_DIR}/business/app/msgRes.c
-        ${PRODUCT_DIR}/business/app/ui_MenuContent.c
+        # ---- 菜单（原 business/app/ui_MenuContent.c 按域机械拆分，行为不变）----
+        ${PRODUCT_DIR}/business/menu/menu_state.c
+        ${PRODUCT_DIR}/business/menu/menu_style.c
+        ${PRODUCT_DIR}/business/menu/menu_image_mode.c
+        ${PRODUCT_DIR}/business/menu/menu_visible.c
+        ${PRODUCT_DIR}/business/menu/menu_infrared.c
+        ${PRODUCT_DIR}/business/menu/menu_badpixel.c
+        ${PRODUCT_DIR}/business/menu/menu_gnss.c
+        ${PRODUCT_DIR}/business/menu/menu_compass.c
+        ${PRODUCT_DIR}/business/menu/menu_settings.c
+        ${PRODUCT_DIR}/business/menu/menu_pseudocolor.c
+        ${PRODUCT_DIR}/business/menu/menu_rangefinder.c
+        ${PRODUCT_DIR}/business/menu/menu_display.c
+        ${PRODUCT_DIR}/business/menu/menu_pantilt.c
         ${PRODUCT_DIR}/business/app/ui_Hint.c
         ${PRODUCT_DIR}/business/app/ui_playlist.c
         ${PRODUCT_DIR}/business/app/ui_playlist_thumb.c
@@ -71,6 +84,7 @@ set(UI_PRODUCT_HEADERS
         ${PRODUCT_DIR}/business/app/msgNotify.h
         ${PRODUCT_DIR}/business/app/msgRes.h
         ${PRODUCT_DIR}/business/app/ui_MenuContent.h
+        ${PRODUCT_DIR}/business/menu/menu_internal.h
         ${PRODUCT_DIR}/business/app/ui_Hint.h
         ${PRODUCT_DIR}/business/app/ui_playlist.h
         ${PRODUCT_DIR}/business/app/ui_playlist_thumb.h
@@ -85,6 +99,7 @@ set(UI_PRODUCT_INCLUDE_DIRS
         ${PRODUCT_DIR}/view/components
         ${PRODUCT_DIR}/view/screens
         ${PRODUCT_DIR}/business/app
+        ${PRODUCT_DIR}/business/menu
         ${PRODUCT_DIR}/platform
         ${PRODUCT_DIR}/translations
         # TJPGD 头文件：播放列表把缩略图整图解码到内存后再缩放。

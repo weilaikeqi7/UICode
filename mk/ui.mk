@@ -176,7 +176,19 @@ RG26C_SOURCES := \
     business/app/ui_keymap.c \
     business/app/msgNotify.c \
     business/app/msgRes.c \
-    business/app/ui_MenuContent.c \
+    business/menu/menu_state.c \
+    business/menu/menu_style.c \
+    business/menu/menu_image_mode.c \
+    business/menu/menu_visible.c \
+    business/menu/menu_infrared.c \
+    business/menu/menu_badpixel.c \
+    business/menu/menu_gnss.c \
+    business/menu/menu_compass.c \
+    business/menu/menu_settings.c \
+    business/menu/menu_pseudocolor.c \
+    business/menu/menu_rangefinder.c \
+    business/menu/menu_display.c \
+    business/menu/menu_pantilt.c \
     business/app/ui_Hint.c \
     business/app/ui_playlist.c \
     business/app/ui_playlist_thumb.c \
@@ -190,5 +202,6 @@ RG26C_INCLUDE_SUBDIRS := \
     view/components \
     view/screens \
     business/app \
+    business/menu \
     platform \
     translations
