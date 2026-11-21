@@ -19,6 +19,10 @@ Makefile text eol=lf
 *.json text eol=lf
 *.yml text eol=lf
 
+# 构建清单：CMake 与 GNU Make 逐行解析，CR 会混进文件名，必须 LF
+ui/sources/*.txt text eol=lf
+ui/product/*/sources.txt text eol=lf
+
 # 二进制不走换行转换
 *.png binary
 *.jpg binary

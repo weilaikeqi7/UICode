@@ -61,7 +61,7 @@ UI_COMMON_INCLUDES := \
 
 # 共享菜单架构产品（ZK1756 / BS7535）的 .c 清单只有 ui/sources/menu.txt 一份，
 # CMake 读同一个文件；这里只把它加上产品目录前缀。
-MENU_SOURCES := $(addprefix $(PRODUCT_DIR)/,$(shell sed -e 's/[[:space:]]*\#.*//' -e '/^$$/d' ui/sources/menu.txt))
+MENU_SOURCES := $(addprefix $(PRODUCT_DIR)/,$(shell sed -e 's/\r$$//' -e 's/[[:space:]]*\#.*//' -e '/^$$/d' ui/sources/menu.txt))
 MENU_SIM_SOURCE := $(PRODUCT_DIR)/business/playback/playback_mock.c
 
 MENU_INCLUDE_SUBDIRS := \
@@ -86,7 +86,7 @@ MENU_INCLUDE_SUBDIRS := \
     business/reticle
 
 # RG26C 的 .c 清单只有 ui/product/rg26c/sources.txt 一份，CMake 读同一个文件。
-RG26C_SOURCES := $(addprefix $(PRODUCT_DIR)/,$(shell sed -e 's/[[:space:]]*\#.*//' -e '/^$$/d' ui/product/rg26c/sources.txt))
+RG26C_SOURCES := $(addprefix $(PRODUCT_DIR)/,$(shell sed -e 's/\r$$//' -e 's/[[:space:]]*\#.*//' -e '/^$$/d' ui/product/rg26c/sources.txt))
 
 RG26C_INCLUDE_SUBDIRS := \
     view \
