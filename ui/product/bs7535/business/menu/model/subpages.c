@@ -5,10 +5,11 @@
 // 即为容器内 flex 排列顺序（settingrow 的 4/6/5 顺序与生成代码一致）。
 //
 
-#include "ui/core/language_manager.h"
 #include "subpages.h"
 #include "submodel.h"
 #include "ui.h"
+#include "menu_metrics.h"
+#include "ui/core/language_manager.h"
 #include "event_internal.h"
 #include "reticle_feature_internal.h"
 
@@ -47,7 +48,8 @@ static const sm_row_t kModeRows[] = {
 static const sm_row_t kStandbyRows[] = {
     { .kind = SM_SWITCH, .icon = IMAGES_PATH "StandbyTimer.png",
       .handler = ui_event_standby_switch, .pglobal = &ui_standby_row_switch },
-    { .kind = SM_ITEM1, .label_w = 100, .label_h = 34, .img_right_x = 138,
+    { .kind = SM_ITEM1, .label_w = MENU_ITEM1_LABEL_W, .label_h = MENU_ITEM1_LABEL_H,
+      .img_right_x = MENU_ITEM1_IMG_RIGHT_X,
       .handler = ui_event_standby_time, .pglobal = &ui_standby_row_time },
     { .kind = SM_ITEM, .item = "Return",
       .handler = ui_event_standby_return, .pglobal = &ui_standby_row_return },
@@ -142,7 +144,8 @@ static void menu_sub_apply_initial_state(void)
     }
     if(ui_standby_row_time) {
         char standby_buf[32];
-        LanguageManager_FormatCount(standby_buf, sizeof(standby_buf), "standbyMinutesFormat", UI_STATE_STANDBY_MINUTES, "%d minutes");
+        LanguageManager_FormatCount(standby_buf, sizeof(standby_buf),
+                                    "standbyMinutesFormat", UI_STATE_STANDBY_MINUTES, "%d minutes");
         lv_label_set_text(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL), standby_buf);
     }
 }

@@ -3,6 +3,7 @@
 //
 // 一级菜单宽度固定（MENU_L1_WIDTH），右侧各层菜单不再写死 x 坐标，
 // 而是依次排在前一级可见菜单的右边缘 + MENU_LAYER_GAP 处。
+// 版式数值（宽度/间距/边距）与产品相关，统一放在 menu_metrics.h。
 //
 // 之所以用「重新计算 x」而不是 lv_obj_align_to()：
 //   菜单之间存在同级互斥（如 LRF / 图像模式 / 待机 / 罗盘校准 / 设置 /
@@ -10,21 +11,11 @@
 //   二、三级。align_to 依赖固定的参照对象，无法表达「前一个可见的层」。
 //
 
-#ifndef ZKSL_75_6LC_MENU_LAYOUT_H
-#define ZKSL_75_6LC_MENU_LAYOUT_H
+#ifndef UI_MENU_LAYOUT_H
+#define UI_MENU_LAYOUT_H
 
 #include "generated/core/ui.h"
-
-/* 一级菜单宽度（与 ui_main_page 创建时一致）。180 × 1.25 */
-#define MENU_L1_WIDTH 225
-/* 相邻层之间的水平间距。 */
-#define MENU_LAYER_GAP 12
-/* 一级菜单标题的最大宽度（需容纳 "Compass Calibration" 等最长文案）。 */
-#define MENU_TITLE_WIDTH 375
-/* 一级菜单左边距。 */
-#define MENU_L1_X 25
-/* 菜单顶边距。 */
-#define MENU_TOP_Y 96
+#include "menu_metrics.h"
 
 /*
  * 重新计算所有菜单容器的 x 坐标。
@@ -33,4 +24,4 @@
  */
 void menu_layout_apply(void);
 
-#endif /* ZKSL_75_6LC_MENU_LAYOUT_H */
+#endif /* UI_MENU_LAYOUT_H */

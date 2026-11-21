@@ -316,6 +316,7 @@ if(NOT UI_PRODUCT_HAS_SOURCES_CMAKE)
             ${PRODUCT_DIR}/business/menu/events/event_bind.h
             ${PRODUCT_DIR}/business/menu/internal/user_settings_internal.h
             ${PRODUCT_DIR}/business/menu/layout/layout.h
+            ${PRODUCT_DIR}/business/menu/menu_metrics.h
             ${PRODUCT_DIR}/business/menu/model/model.h
             ${PRODUCT_DIR}/business/menu/model/submodel.h
             ${PRODUCT_DIR}/business/menu/builder/builder.h
@@ -361,7 +362,6 @@ if(NOT UI_PRODUCT_HAS_SOURCES_CMAKE)
             ${PRODUCT_DIR}/business/menu/model
             ${PRODUCT_DIR}/business/menu/builder
             ${PRODUCT_DIR}/business/menu/navigation
-            ${PRODUCT_DIR}/business/menu/video
             ${PRODUCT_DIR}/business/menu/settings
             ${PRODUCT_DIR}/business/menu/settings/declination
             ${PRODUCT_DIR}/business/menu/settings/datetime

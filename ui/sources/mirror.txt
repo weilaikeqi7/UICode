@@ -1,0 +1,15 @@
+# 复制型共用的产品文件（路径相对 ui/product/<product>/）
+#
+# ZK1756 与 BS7535 的产品树是复制的，下面这些文件两侧必须逐字节一致：
+# 版式差异已经收进 menu_metrics.h，文件本体只剩共用逻辑。
+# 想在某款产品上单独改这些文件时，先把它从本清单移出，
+# 否则 tools/tests/product_mirror/run.sh 会失败——这是提醒，不是障碍。
+#
+business/menu/layout/layout.c
+business/menu/layout/layout.h
+business/menu/builder/builder.c
+business/menu/builder/subuilder.c
+business/menu/model/subpages.c
+business/menu/settings/settings_user.c
+business/menu/settings/settings_user_events.c
+business/ipc/reticle_response_adapter.h

@@ -2,7 +2,6 @@
 // Created by jinxing on 2026/1/8.
 //
 
-#include "ui/core/language_manager.h"
 #include "reticle_feature.h"
 #include "event_registry.h"
 #include "event_internal.h"
@@ -11,6 +10,7 @@
 #include "notification_handler.h"
 #include "request_sender.h"
 #include "reticle_model.h"
+#include "ui/core/language_manager.h"
 
 void ui_rowswitch_set_checked(lv_obj_t * row, ROE_U8 checked)
 {
@@ -120,7 +120,8 @@ void ui_apply_user_common_config(void)
 
     if(ui_standby_row_time) {
         char standby_buf[32];
-        LanguageManager_FormatCount(standby_buf, sizeof(standby_buf), "standbyMinutesFormat", UI_STATE_STANDBY_MINUTES, "%d minutes");
+        LanguageManager_FormatCount(standby_buf, sizeof(standby_buf),
+                                    "standbyMinutesFormat", UI_STATE_STANDBY_MINUTES, "%d minutes");
         lv_label_set_text(ui_comp_get_child(ui_standby_row_time, UI_COMP_ROWITEM1_LABEL), standby_buf);
     }
 }

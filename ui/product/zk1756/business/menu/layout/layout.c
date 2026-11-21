@@ -72,7 +72,7 @@ static void apply_layer(lv_obj_t * const * objs, uint8_t count, lv_coord_t * cur
     *cursor_right = lv_obj_get_x(obj) + lv_obj_get_width(obj);
 
     /* 标题跟随容器，但坐标系已换成 ui_main_page。 */
-    reparent_title(obj, x, lv_obj_get_y(obj) + 15);
+    reparent_title(obj, x, lv_obj_get_y(obj) + MENU_TITLE_DY);
 }
 
 /* 同步所有菜单标题的显隐（标题已脱离容器，需手动跟随）。 */
@@ -124,7 +124,7 @@ void menu_layout_apply(void)
     lv_obj_set_overflow_visible(ui_menu_page1, true);
 
     /* 一级标题：脱离菜单宽度约束，独立挂在 ui_main_page 下。 */
-    reparent_title(ui_menu_page1, MENU_L1_X, MENU_TOP_Y + 15);
+    reparent_title(ui_menu_page1, MENU_L1_X, MENU_TOP_Y + MENU_TITLE_DY);
 
     /*
      * 横滚角条与一级菜单同处 x=20，菜单打开时必然重叠。

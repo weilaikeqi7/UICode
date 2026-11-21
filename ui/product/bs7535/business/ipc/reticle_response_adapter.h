@@ -6,8 +6,8 @@
 // 表的顺序必须与 MSG_4_REQ_RES_RETICLE_GENERAL_* 枚举顺序一致。
 //
 
-#ifndef UI_BS7535_RETICLE_RESPONSE_ADAPTER_H
-#define UI_BS7535_RETICLE_RESPONSE_ADAPTER_H
+#ifndef UI_RETICLE_RESPONSE_ADAPTER_H
+#define UI_RETICLE_RESPONSE_ADAPTER_H
 
 #include "ui/core/roe_types.h"
 #include "ui/ipc/reticle_response_port.h"

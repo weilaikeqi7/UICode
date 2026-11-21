@@ -116,6 +116,42 @@ set(PRODUCT_THUMB_SRC_H 120)
 `bash tools/tests/menu_layering/run.sh`（`ui/menu/` 里不许出现产品符号，产品目录不许再留
 已迁走的文件，清单必须能对上文件）。
 
+### 2.2.2 复制型共用文件与 `menu_metrics.h`
+
+BS7535 的产品树是从 ZK1756 复制来的，两棵树里同名文件共 94 个逐字节相同、37 个有差异。
+差异分两类：一类是真的要分叉（生成的界面控件、按键映射、姿态刻度、播放列表模型），
+另一类**只差几个像素值和 clang-format 换行**——后者共 8 个文件：
+
+`business/menu/layout/layout.{c,h}`、`business/menu/builder/{builder,subuilder}.c`、
+`business/menu/model/subpages.c`、`business/menu/settings/settings_user{,_events}.c`、
+`business/ipc/reticle_response_adapter.h`。
+
+版式数值已抽到产品自己的 `business/menu/menu_metrics.h`，两款产品同一组宏、
+只有数值不同（BS7535 面板按 1.25 倍整体放大）：
+
+| 宏 | ZK1756 | BS7535 | 含义 |
+| --- | --- | --- | --- |
+| `MENU_L1_WIDTH` | 180 | 225 | 一级菜单宽度 |
+| `MENU_LAYER_GAP` | 10 | 12 | 相邻层水平间距 |
+| `MENU_TITLE_WIDTH` | 300 | 375 | 标题最大宽度 |
+| `MENU_L1_X` | 20 | 25 | 一级菜单左边距 |
+| `MENU_TOP_Y` | 77 | 96 | 菜单顶边距 |
+| `MENU_TITLE_DY` | 15 | 19 | 标题相对容器顶边的偏移 |
+| `MENU_SPACER_W` | 20 | 25 | 行尾间隔图宽度 |
+| `MENU_ITEM1_LABEL_W/H`、`MENU_ITEM1_IMG_RIGHT_X` | 80 / 27 / 110 | 100 / 34 / 138 | 「待机定时」行的时间标签与右侧图标 |
+
+抽完之后这 8 个文件两侧逐字节一致，`ui/sources/mirror.txt` 登记它们，
+`bash tools/tests/product_mirror/run.sh` 逐个 `cmp`，不一致就打印 `diff` 并失败。
+**要让某个文件真正分叉时，把它从 `mirror.txt` 移出**——那是显式决策，
+比悄悄只改一侧、下次合并互相覆盖要安全。
+
+这 8 个文件没有迁进 `ui/menu/`，原因是它们直接操作生成控件：
+`builder.c` 调 `ui_rowlabel_create()`/`ui_comp_get_child()` 并往
+`ui_menu_page1_window1/2/3` 里塞行，`layout.c` 直接遍历 30 个生成对象，
+`subpages.c` 的数据表指向 `ui_lrf_row_switch` 这类生成的全局变量。
+迁进共享层就得为每个控件再造一个钩子、或把生成控件表复制成一张端口表，
+共享层会变成 `generated/` 的影子，收益不及镜像守卫。
+
 ### 2.3 入口文件
 
 - `main.c` —— 真机入口（fbdev + `ui_runtime_run_linux`）

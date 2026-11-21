@@ -74,7 +74,6 @@ MENU_INCLUDE_SUBDIRS := \
     business/menu/model \
     business/menu/builder \
     business/menu/navigation \
-    business/menu/video \
     business/menu/settings \
     business/menu/settings/declination \
     business/menu/settings/datetime \
