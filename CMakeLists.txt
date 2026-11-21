@@ -28,6 +28,28 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # 可选：交叉编译时避免 try_run
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
+# ---------------------------------------------------------------------------
+# 与主控 build/aarch64v01c01Glibc 的编译 / 链接参数对齐（只作用于目标平台，
+# Windows 模拟器不启用，避免影响 SDL2 桌面构建）。
+#   主控 Makefile.cflags.param : -fsigned-char -fno-aggressive-loop-optimizations
+#                                -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE
+#   主控 Makefile.secure.param : -fPIE -fstack-protector-strong / -pie -s
+#                                -Wl,-z,relro -Wl,-z,noexecstack -Wl,-z,now
+# -fPIE 必须与 -pie 同时出现：只加 -pie 时 aarch64 链接会报
+#   relocation R_AARCH64_ADR_PREL_PG_HI21 ... can not be used when making a shared object
+# ---------------------------------------------------------------------------
+if(NOT WIN32)
+    add_compile_options(-fsigned-char -fno-aggressive-loop-optimizations)
+    add_compile_options(-fstack-protector-strong -fPIE)
+    add_compile_definitions(_FILE_OFFSET_BITS=64 _LARGEFILE_SOURCE _LARGEFILE64_SOURCE)
+    add_link_options(-pie -Wl,-z,relro -Wl,-z,noexecstack -Wl,-z,now -s)
+    # Release 优化级与主控一致（CMake 默认 -O3，主控为 -O2）
+    string(REPLACE "-O3" "-O2" CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE}")
+    string(REPLACE "-O3" "-O2" CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE}")
+else()
+    message(STATUS "Hardening flags: skipped (WIN32 simulator build)")
+endif()
+
 # Do not pin the LVGL configuration path. Remove values left by an older
 # CLion profile so os_desktop.cmake can use the project-root lv_conf.h.
 unset(LV_BUILD_CONF_PATH CACHE)

@@ -88,6 +88,8 @@ $Gcc   = Join-Path $TC "bin\gcc.exe"
 $Gxx   = Join-Path $TC "bin\g++.exe"
 $Gdb   = Join-Path $TC "bin\gdb.exe"
 $TcBin = Join-Path $TC "bin"
+$prevPath = $env:PATH
+$env:PATH = $TcBin + ";" + $env:PATH
 
 # ---------- 2. 找 cmake / ninja ----------
 $cmakeDirs = @($TcBin)

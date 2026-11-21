@@ -110,10 +110,15 @@ else
     LVGL_SOURCES += $(LVGL_ARM_SOURCES)
     ARCH_FLAGS := -mcpu=cortex-a55
     PLATFORM_LIBS := -lm -lpthread
+    # Mirror zhukong build/aarch64v01c01Glibc/Makefile.secure.param
+    PLATFORM_HARDEN_CFLAGS := -fPIE -fstack-protector-strong
+    PLATFORM_HARDEN_LDFLAGS := -pie -s -Wl,-z,relro -Wl,-z,noexecstack -Wl,-z,now
+    PLATFORM_ALIGN_CFLAGS := -fsigned-char -fno-aggressive-loop-optimizations \
+                             -D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE
 endif
 
 ifeq ($(BUILD_TYPE),Release)
-    CONFIG_FLAGS := -O3 -DNDEBUG
+    CONFIG_FLAGS := -O2 -DNDEBUG
 else
     CONFIG_FLAGS := -g
 endif
@@ -121,7 +126,7 @@ endif
 UI_CPPFLAGS := $(UI_DEFINES) $(addprefix -I,$(UI_COMMON_INCLUDES) $(PRODUCT_INCLUDES)) -Ilvgl/src $(COMMON_INCLUDES) $(SDL2_CPPFLAGS)
 LVGL_CPPFLAGS := $(LVGL_DEFINES) -Ilvgl/include/lvgl $(COMMON_INCLUDES) $(SDL2_CPPFLAGS)
 FREETYPE_CPPFLAGS := -DFT2_BUILD_LIBRARY -Ifreetype/include
-BASE_CFLAGS := -std=gnu11 $(ARCH_FLAGS) $(CONFIG_FLAGS)
+BASE_CFLAGS := -std=gnu11 $(ARCH_FLAGS) $(CONFIG_FLAGS) $(PLATFORM_ALIGN_CFLAGS)
 UI_CFLAGS := -Wall -Wextra -Wno-unused
 LVGL_CFLAGS := -Wno-psabi
 
@@ -173,11 +178,11 @@ $(BUILD_CONFIG): FORCE $(BUILD_FILES)
 	    done; \
 	fi; \
 	trap 'rm -f "$@.tmp"' EXIT; \
-	{ printf '%s\n' $(foreach v,CC AR CPPFLAGS CFLAGS LDFLAGS LDLIBS UI_CPPFLAGS ENTRY_DEFINES LVGL_CPPFLAGS FREETYPE_CPPFLAGS BASE_CFLAGS UI_CFLAGS LVGL_CFLAGS PLATFORM_LIBS ENTRY_SOURCE UI_SOURCES LVGL_SOURCES FREETYPE_SOURCES,$(call shq,$(v)=$($(v)))); \
+	{ printf '%s\n' $(foreach v,CC AR CPPFLAGS CFLAGS LDFLAGS LDLIBS UI_CPPFLAGS ENTRY_DEFINES LVGL_CPPFLAGS FREETYPE_CPPFLAGS BASE_CFLAGS PLATFORM_ALIGN_CFLAGS PLATFORM_HARDEN_CFLAGS PLATFORM_HARDEN_LDFLAGS UI_CFLAGS LVGL_CFLAGS PLATFORM_LIBS ENTRY_SOURCE UI_SOURCES LVGL_SOURCES FREETYPE_SOURCES,$(call shq,$(v)=$($(v)))); \
 	  printf '%s\n' "$$machine"; $(CC) --version; cksum $(BUILD_FILES); \
 	  if [ '$(PLATFORM)' = sim ]; then cksum $(call shq,$(SDL2_LIB)); fi; \
 	} > '$@.tmp'; \
-	if [ ! -f '$@' ] || [ "$(cat '$@.tmp')" != "$(cat '$@')" ]; then mv -f '$@.tmp' '$@'; fi
+	if [ ! -f '$@' ] || [ "$$(cat '$@.tmp')" != "$$(cat '$@')" ]; then mv -f '$@.tmp' '$@'; fi
 
 $(ENTRY_OBJECT): private TARGET_CPPFLAGS = $(UI_CPPFLAGS) $(ENTRY_DEFINES)
 $(UI_OBJECTS): private TARGET_CPPFLAGS = $(UI_CPPFLAGS)
@@ -188,7 +193,7 @@ $(FREETYPE_OBJECTS): private TARGET_CPPFLAGS = $(FREETYPE_CPPFLAGS)
 
 $(ALL_OBJECTS): $(BUILD_DIR)/obj/%.o: %.c $(BUILD_CONFIG)
 	@mkdir -p '$(@D)'
-	$(CC) $(TARGET_CPPFLAGS) $(CPPFLAGS) $(BASE_CFLAGS) $(TARGET_CFLAGS) $(CFLAGS) -MMD -MP -MF '$(@:.o=.d)' -MT '$@' -c '$<' -o '$@'
+	$(CC) $(TARGET_CPPFLAGS) $(CPPFLAGS) $(BASE_CFLAGS) $(PLATFORM_HARDEN_CFLAGS) $(TARGET_CFLAGS) $(CFLAGS) -MMD -MP -MF '$(@:.o=.d)' -MT '$@' -c '$<' -o '$@'
 
 $(UI_LIB): $(UI_OBJECTS)
 $(LVGL_LIB): $(LVGL_OBJECTS)
@@ -201,7 +206,7 @@ $(LIBRARIES): $(BUILD_CONFIG)
 
 $(EXECUTABLE): $(ENTRY_OBJECT) $(LIBRARIES)
 	@mkdir -p '$(@D)'
-	$(CC) $(ARCH_FLAGS) $(LDFLAGS) -o '$@' '$<' -Wl,--start-group $(LIBRARIES) -Wl,--end-group $(PLATFORM_LIBS) $(LDLIBS)
+	$(CC) $(ARCH_FLAGS) $(PLATFORM_HARDEN_LDFLAGS) $(LDFLAGS) -o '$@' '$<' -Wl,--start-group $(LIBRARIES) -Wl,--end-group $(PLATFORM_LIBS) $(LDLIBS)
 
 ifeq ($(PLATFORM),sim)
 # Update the runtime DLL without forcing a relink when only the DLL changed.
