@@ -506,4 +506,6 @@ typedef struct {
 
 #pragma pack(pop)
 
+#include "ui/ipc/protocol/protocol_static_asserts.h"
+
 #endif // ZKSL_75_6LC_UI_IPC_REQUEST_TYPES_H

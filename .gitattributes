@@ -10,6 +10,7 @@
 # 源码统一 LF
 *.c text eol=lf
 *.h text eol=lf
+*.sh text eol=lf
 *.cmake text eol=lf
 CMakeLists.txt text eol=lf
 Makefile text eol=lf
