@@ -24,10 +24,11 @@ set(UI_PRODUCT_SOURCES
         ${PRODUCT_DIR}/view/core/ui_themes.c
         # ---- SquareLine 生成：屏幕 ----
         ${PRODUCT_DIR}/view/screens/ui_Initial_interface.c
-        # ---- 主界面拆分（原 ui_Initial_interface.c 的导航/时间/罗盘，行为不变）----
+        # ---- 主界面拆分（原 ui_Initial_interface.c 的导航/时间/罗盘/屏幕构建，行为不变）----
         ${PRODUCT_DIR}/view/screens/initial/initial_navigation.c
         ${PRODUCT_DIR}/view/screens/initial/initial_time.c
         ${PRODUCT_DIR}/view/screens/initial/initial_compass.c
+        ${PRODUCT_DIR}/view/screens/initial/initial_screen_init.c
         ${PRODUCT_DIR}/view/screens/ui_Playback_list.c
         ${PRODUCT_DIR}/view/screens/ui_Video_playback.c
         ${PRODUCT_DIR}/view/screens/ui_self.c

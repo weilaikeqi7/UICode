@@ -8,6 +8,11 @@
  * 罗盘状态定义在 initial_compass.c（原为 static，screen_init 要引用，去 static）。 */
 extern int IMAGE_COUNT;
 
+/* 定义在原文件的控件区，但生成的 ui_Initial_interface.h 漏了声明，
+ * screen_init 与 relocalize 都要用。 */
+extern lv_obj_t* ui_fitst_label;
+extern lv_obj_t* ui_last_label;
+
 void update_time(lv_timer_t* timer);
 
 #define DISPLAY_COUNT 3

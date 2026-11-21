@@ -162,6 +162,7 @@ RG26C_SOURCES := \
     view/screens/initial/initial_navigation.c \
     view/screens/initial/initial_time.c \
     view/screens/initial/initial_compass.c \
+    view/screens/initial/initial_screen_init.c \
     view/screens/ui_Playback_list.c \
     view/screens/ui_Video_playback.c \
     view/screens/ui_self.c \
