@@ -19,7 +19,7 @@ UiCode/
 ```
 ui/product/rg26c/
 ├── images/     # 187 个 png
-├── fonts/      # 8 个 ttf（MiSans 5 款 + Inter 2 款 + Arabic 系列）
+├── fonts/      # 8 个 ttf（MiSans 3 款 + MiSansArabic 3 款 + Inter 2 款）
 ├── mock_thumbs/
 ├── view/  business/  platform/  translations/
 └── sources.cmake  product.cmake
@@ -89,7 +89,7 @@ set(UI_PRODUCT_DEFINES   ...)
 1. **共享强类型 handler + 产品端口回调**（三个产品的现行方案）
    - 直接复用 `ui/ipc/notifications` 和 `ui/ipc/responses`；
    - 产品差异通过端口注册接回：
-     - `ui_ipc_product_port_register()` —— 26 个通用产品事件
+     - `ui_ipc_product_port_register()` —— 43 个通用产品事件（26 条基础 + 17 条增量补齐）
      - `ui_ipc_media_response_register()` —— 媒体文件列表/播放/删除/停止
      - `ui_ipc_reticle_response_register()` —— 分划板 / 武器配置 10 条响应
    - 回调返回 `ui_ipc_product_action_t` 可让共享层代发请求（如退出弹窗）。
@@ -113,9 +113,9 @@ set(UI_PRODUCT_DEFINES   ...)
 ui/product/rg26c/images/   # 187 个 png
 ui/product/rg26c/fonts/    # 8 个 ttf
 ui/product/zk1756/images/  # 102 个 png
-ui/product/zk1756/fonts/   # 14 个 Webnar ttf
+ui/product/zk1756/fonts/   # 15 个 ttf（14 Webnar + MiSans-Regular）
 ui/product/bs7535/images/  # 102 个 png
-ui/product/bs7535/fonts/   # 14 个 Webnar ttf
+ui/product/bs7535/fonts/   # 15 个 ttf（14 Webnar + MiSans-Regular）
 ```
 
 这带来两件必须记住的事：
@@ -220,8 +220,9 @@ lv_obj_set_height(ui_Left_Button,  (int)args.set_h_res);
 bin/rg26c/rg26cUiAarch64V01c01Glibc.exe -W 960 -H 720 -fb 1280x720
 ```
 
-参考图：`tools/screenshots/rg26c-1024x768-fullscreen.png`（接法一）、
-`tools/screenshots/rg26c-960x720-framed-1280x720.png`（接法二）。
+参考图（原 `tools/screenshots/`，已随 tools/ 辅助脚本一并清理，需要时可从
+9cb3b5e 之前的提交取回）：`rg26c-1024x768-fullscreen.png`（接法一）、
+`rg26c-960x720-framed-1280x720.png`（接法二）。
 
 ## 6.2 播放列表的两种视图（RG26C）
 
@@ -291,13 +292,17 @@ RG26C 没有 ZK1756/BS7535 顶部那条「N Storage Files.」。版面常量分�
 
 ```c
 lv_obj_update_layout(ui_Playback_list);
-const lv_coord_t row_h = lv_obj_get_height(ui_UPLIST);
-const lv_coord_t btn_y = UI_PLAYLIST_FILTER_Y + (row_h - lv_obj_get_height(ui_BTN2)) / 2;
-lv_obj_set_y(ui_BTN2, btn_y);
-lv_obj_set_y(ui_BTN3, btn_y);
+{
+    const lv_coord_t row_h = lv_obj_get_height(ui_UPLIST);
+    const lv_coord_t btn_h = lv_obj_get_height(ui_BTN2);
+    const lv_coord_t btn_y = playlist_filter_y() + (row_h - btn_h) / 2;
+
+    lv_obj_set_y(ui_BTN2, btn_y);
+    lv_obj_set_y(ui_BTN3, btn_y);
+}
 ```
 
-实测对齐后两边中心 y 相差 1px（`tools/measure_row.py` 能量出这个偏差）。
+实测对齐后两边中心 y 相差 1px（原 `tools/measure_row.py` 能量出这个偏差，脚本已随 tools/ 清理删除）。
 改日期项或按钮高度时这段会自动跟随，不用再手工调 y。
 
 ### 6.2.2 日期项的编辑态：上下箭头与焦点
@@ -352,7 +357,7 @@ if(key->key_index == 0U && ui_Menu != NULL && lv_obj_is_hidden(ui_Menu) &&
 ```
 
 `--keys` 走的是 `lv_port_indev_simulate_key()`，不经过这个回调，所以**只测 `--keys`
-发现不了这个问题**——要复现真实点击用 `tools/click_sim.ps1`：
+发现不了这个问题**——要复现真实点击用 `tools/click_sim.ps1`（原脚本，已随 tools/ 清理删除）：
 
 ```powershell
 & .\tools\click_sim.ps1 -Exe (Resolve-Path 'bin\rg26c\rg26cUiAarch64V01c01Glibc.exe') `
@@ -395,9 +400,9 @@ bin/rg26c/rg26cUiAarch64V01c01Glibc.exe --mock -v 0     # 表格视图
 
 `mock_thumbs/` 里的 JPEG 是 160x120（4:3），与 `PRODUCT_THUMB_SRC_W/H` 一致。
 
-参考图：`tools/screenshots/rg26c-playlist-thumbnail-1024x768.png`（缩略图）、
-`tools/screenshots/rg26c-playlist-thumbnail-960x720-framed.png`（缩略图 + 按键边条）、
-`tools/screenshots/rg26c-playlist-table-1024x768.png`（表格）。
+参考图（原 `tools/screenshots/`，已清理）：`rg26c-playlist-thumbnail-1024x768.png`（缩略图）、
+`rg26c-playlist-thumbnail-960x720-framed.png`（缩略图 + 按键边条）、
+`rg26c-playlist-table-1024x768.png`（表格）。
 
 ## 7. 迁入时最容易踩的坑
 
@@ -466,6 +471,7 @@ bin/rg26c/rg26cUiAarch64V01c01Glibc.exe --mock -v 0     # 表格视图
 
 改完执行 `bash tools/warn_report.sh`，正常应输出 `build rc=0` / 告警总数 `0`；
 再加 `bash tools/cross_check.sh zk1756 bs7535` 确认没牵连其它产品。
+（这两个脚本已随 tools/ 辅助脚本一并清理，需要时按同名重建，判据就是上面两项。）
 
 ## 9. RG26C 的 IPC 收敛（进行中）
 
@@ -481,9 +487,10 @@ bin/rg26c/rg26cUiAarch64V01c01Glibc.exe --mock -v 0     # 表格视图
 | 接收分发 | 共享 `dispatch/` + 产品端口 | **已完成**：`recv.c` 与 `interop.c` 已删除，77 条全部走共享分发 |
 | 协议结构体 | 共享 `protocol/*.h` | **已完成**：`protocol/` 目录已删除，协议类型引用数为 0 |
 
-过渡期做法：`ipc/interop.c` 的原始报文接管按类型「让位」——
-`rg26c_message_migrated()` 里列出的类型返回 `ROE_FAILURE`，交给共享分发；
-其余仍由 `ipc/recv.c` 处理。每迁一条就从两边各删一处。
+过渡期做法（`interop.c` / `recv.c` / `rg26c_message_migrated()` 均已随迁移完成删除，
+此处仅留作历史）：`ipc/interop.c` 的原始报文接管按类型「让位」——`rg26c_message_migrated()`
+里列出的类型返回 `ROE_FAILURE`，交给共享分发；其余仍由 `ipc/recv.c` 处理。
+每迁一条就从两边各删一处。
 
 ### 9.2 模拟器验证手段（`--ipc-selftest`）
 
@@ -580,11 +587,11 @@ RG26C 副本 : valid, satNum, longitude, latitude, altitude, gaussZone, gaussX, 
 
 ### 9.7 「纯空转」handler 直接删掉，不必迁适配器
 
-`recv.c` 里有一大批报文 handler 只做「强转 + return」——既不调 setter 也不写全局，
+当时 `recv.c` 里有一大批报文 handler 只做「强转 + return」——既不调 setter 也不写全局，
 纯粹是把报文接过来再丢掉。这类不需要写适配器，直接从 `recv.c` 删掉、把类型
-加进 `rg26c_message_migrated()` 让共享层处理即可。
+加进 `rg26c_message_migrated()` 让共享层处理即可。（`recv.c` 与该判定函数现已删除。）
 
-判据（`tools/analyze_remaining.py`）：去掉注释与日志后，函数体里
+判据（原 `tools/analyze_remaining.py`，已清理）：去掉注释与日志后，函数体里
 既没有 `set_*` / `ui_*` 调用，也没有任何全局赋值。
 
 按这个判据一次删掉 36 条，`recv.c` 从 598 行降到 268 行。
@@ -672,17 +679,17 @@ UiIpcSendPanTiltMoveControlRequest(global_parameters.send_msg_queue_id, &request
 ### 9.12 迁移后的两项自动自查
 
 批量删除 / 大批量让位之后，光「编译通过 + 界面正常」不足以保证没有静默死路。
-两个脚本专门查这类问题：
+两个脚本专门查这类问题（均已随 tools/ 辅助脚本清理删除，判据保留在表里）：
 
 | 脚本 | 查什么 | 期望输出 |
 | --- | --- | --- |
-| `tools/check_dispatch_coverage.py` | `rg26c_message_migrated()` 里每个类型，共享层是否真有 handler 表项（越界/NULL 都会静默丢包） | `区间表覆盖不到: 0` / `无法分发: 0` |
-| `tools/check_events.py` | 适配器里的每个 `case`，共享层是否真的会 `emit`（加了分支忘了 emit = 永不触发） | 死分支 `无` |
+| `tools/check_dispatch_coverage.py`（已清理） | `rg26c_message_migrated()` 里每个类型，共享层是否真有 handler 表项（越界/NULL 都会静默丢包） | `区间表覆盖不到: 0` / `无法分发: 0` |
+| `tools/check_events.py`（已清理） | 适配器里的每个 `case`，共享层是否真的会 `emit`（加了分支忘了 emit = 永不触发） | 死分支 `无` |
 
 编写这两个脚本时踩过的坑：`protocol.h` 的枚举是隐式递增的，必须按顺序求值；
 `OFFSET`/`BUTT` 是枚举成员而不是宏；响应侧的 handler 表是 `g_*` 前缀（通知侧是 `f_*`）。
 
-当前状态：72 个让位类型全部可分发，适配器 30 个分支全部有对应 emit。
+当前状态：迁移期 72 个让位类型全部可分发，适配器现在是 33 个分支，全部有对应 emit。
 
 ### 9.14 分划板那条其实是死数据
 
@@ -717,13 +724,13 @@ recv.c:51/53     memcpy + 赋值 filename                            // 只写
 用**复合字面量**而不是「先声明局部变量再传 &」是有原因的：很多调用点位于
 `case` 标签之后，C 不允许在标签后直接声明变量，而复合字面量是表达式，任何语句位置都合法。
 
-折叠脚本 `tools/fold_requests.py` 会先从封装体里反推「字段 ← 形参」的对应关系，
+折叠脚本 `tools/fold_requests.py`（已清理）会先从封装体里反推「字段 ← 形参」的对应关系，
 只处理 1:1 直传（允许一层强制转换）的封装，其余列出来人工处理；本次 39 个全部满足。
 
 删除文件后要同步三处，否则会编译失败或留下陈旧产物：
 1. `ui/product/rg26c/sources.cmake` 里删掉对应条目；
 2. 依赖它间接拿到枚举的文件（如 `ipc/interop.c`）要显式 `#include "ui/ipc/protocol/protocol.h"`；
-3. WSL 镜像不会自动删除文件，要手动 `rm` 掉，`tools/diff_rg26c.sh` 的 `FILES` 清单也要同步。
+3. WSL 镜像不会自动删除文件，要手动 `rm` 掉，`tools/diff_rg26c.sh`（已清理）的 `FILES` 清单也要同步。
 
 ### 9.16 三条未知报文的现场诊断
 
@@ -739,7 +746,7 @@ recv.c:51/53     memcpy + 赋值 filename                            // 只写
   这时看的是共享层的 `[IPC][DROP] invalid queued message type:... receivedBytes:...`，
   `receivedBytes - 4 - 18` 就是载荷长度。
 
-拿到原始字节后用 `tools/decode_probe.py` 解码，它会把同一串字节按**两种解释**
+拿到原始字节后用 `tools/decode_probe.py`（已清理，按下方规则重建即可）解码，它会把同一串字节按**两种解释**
 分别展开，并用「经纬度是否在合理区间」这类检查告诉你哪边更可能正确：
 
 ```bash
@@ -860,7 +867,7 @@ business/app/msgRes.c
 - 状态栏电量/外接电源图标与 SD 容量数字（`PERIPHERAL_REALTIME`）
 - 底部定位牌：经纬度、带号、高斯 X/Y、海拔（`GNSS`）
 
-若真机表现与预期不符，用 `tools/decode_probe.py` 把原始载荷解出来对比
+若真机表现与预期不符，用 `tools/decode_probe.py`（已清理）把原始载荷解出来对比
 （见 9.16），能立刻判断是报文格式还是产品侧解析的问题。
 
 #### 9.20.1 所有图片都打不开：`sources.cmake` 把绝对路径宏写死了
@@ -902,7 +909,7 @@ WSL 绝对路径**，设备上当然没有这个目录。
 
 **教训**：凡是「共享层已经按平台分情况给了宏」的东西，产品侧的
 `UI_PRODUCT_DEFINES` 就不能再无条件写一遍；`sources.cmake` 里出现的
-`${CMAKE_SOURCE_DIR}` 绝对路径一律可疑。用 `tools/check_img_macro.sh`
+`${CMAKE_SOURCE_DIR}` 绝对路径一律可疑。用 `tools/check_img_macro.sh`（已清理）
 自查——它数 aarch64 的 `build.ninja` 里 `IMAGES_PATH` 出现几次，期望 0，
 并对照打印 Windows 模拟器侧（那里应该还是绝对路径）。
 
@@ -953,7 +960,7 @@ if(config->language < (ROE_U8)g_app.ui.language_item.count) {
 模拟器测不出来的是**编译期宏**（`sources.cmake` 无条件定义）和**真机才有的
 下发值**（`language=3`），所以两处都要能用别的手段复现：
 
-- 图片路径：`tools/check_img_macro.sh` 数宏定义次数，再
+- 图片路径：`tools/check_img_macro.sh`（已清理）数宏定义次数，再
   `strings bin/rg26c/rg26cUiAarch64V01c01Glibc | grep -o 'A:[^ ]*' | sort -u`
   确认二进制里只剩 `A:./assets/images/`、`A:./assets/fonts/` 这类相对路径。
   （唯一剩下的 `home/gaotao` 字符串是 LVGL 的
@@ -1019,6 +1026,7 @@ git mv assets/fonts  ui/product/rg26c/fonts
 验证方式（搬完之后必须全过）：
 
 ```bash
+# 这四个脚本已随 tools/ 辅助脚本清理删除，命令与期望输出保留作重建依据
 bash tools/diff_rg26c.sh                    # WSL 镜像一致，不一致 0
 bash tools/check_img_macro.sh               # aarch64 宏命中 0；模拟器仍是绝对路径
 bash tools/warn_report.sh                   # build rc=0 / 告警总数 0
@@ -1161,7 +1169,7 @@ bin/bs7535/bs7535UiAarch64V01c01Glibc.exe --imagepath ui/product/bs7535/images
 编译期字符串拼接，另有 28 处菜单图标静态初始化表。能做到的是「只有一处定义」。
 
 **验证**：三产品模拟器与 aarch64 均 rc=0、rg26c 告警 0；
-`tools/check_img_macro.sh` 现在要求 `UI_IMAGES_PATH` 在 aarch64 **和模拟器**的
+`tools/check_img_macro.sh`（已清理）现在要求 `UI_IMAGES_PATH` 在 aarch64 **和模拟器**的
 `build.ninja` 里都命中 0 次，`UI_SIMULATOR_*_PATH` 只出现在模拟器构建里；
 三产品模拟器不传 `-i` 截图均正常（0 条 `File open failed`），
 日志里各有 `[IMG] image directory overridden: <产品目录>/images/`。
@@ -1323,7 +1331,7 @@ rg26cUi...exe --ipc-menu --no-gnss --keys 2,2,0,2,2,2,2,2,0
 | 有 GNSS 返回 | `icon[4]` 亮且聚焦 ✅ | 同（本来就对） |
 | 无 GNSS 返回 | `icon[3]` 亮、`icon[4]` 也亮，焦点在 `icon[4]` ❌ | `icon[3]` 亮且聚焦 ✅ |
 
-三产品 aarch64 构建 rc=0、rg26c 告警 0、`diff_rg26c.sh` 不一致 0。
+三产品 aarch64 构建 rc=0、rg26c 告警 0、`diff_rg26c.sh`（已清理）不一致 0。
 
 > **教训**：`ui_MP1I[]` 这类「按外设动态拼出来的紧凑列表」，下标**不是稳定的
 > 身份**。任何「我知道第 3 个是罗盘」的硬编码都会在另一种外设组合下错位，
@@ -1375,7 +1383,7 @@ static ROE_S32 frame_append(UiIpcRawData * raw, ROE_SIZE * used, const void * sr
 
 #### 顺手修掉的三处
 
-1. **`concreteMsgType` 两种算法统一**。发送侧 `protocol.h:330` 取低 8 位，
+1. **`concreteMsgType` 两种算法统一**。发送侧 `protocol.h:333` 取低 8 位，
    校验侧原来是 `msgType - base_type`。因为 `MSG_4_REQ_RES_INIT = 0x03000000`
    低 24 位为 0，两者一直等价，但**靠巧合成立**。校验器现在直接调
    `ui_ipc_concrete_type()`，「低 8 位」成为唯一定义。
@@ -1396,7 +1404,7 @@ static ROE_S32 frame_append(UiIpcRawData * raw, ROE_SIZE * used, const void * sr
 
 #### 验证
 
-新增 `tools/frame_format_test.sh`（WSL 跑，**已入库**），把 `msgsnd` 用宏拦下来，
+新增 `tools/tests/ipc_frame/frame_format_test.c`（WSL 跑，**已入库**，入口是同级 `run.sh`），把 `msgsnd` 用宏拦下来，
 抓出组好的帧与按协议手工计算的期望字节逐段比较，不连真队列、不依赖 LVGL 运行时：
 
 ```
@@ -1442,7 +1450,7 @@ UI_REQ(PlayAdjacentMediaFile, MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE, UI_IPC_REQ
 | `request_sender.h` | 93 个函数**声明** + `UiIpcRequestId` 枚举 |
 | `request_definitions.c` | 91 个函数**定义**（只有 2 个变长函数手写） |
 | `request_table.c` | `g_request_desc[]` 描述表 + 名字表 + `ui_ipc_request()` |
-| `tools/request_table_test.c` | 完整性断言 |
+| `tools/tests/ipc_frame/request_table_test.c` | 完整性断言 |
 
 ```c
 #define UI_REQ(name, msgType, flags, PayloadType) \
@@ -1510,10 +1518,10 @@ flags（定义在 `request_internal.h`，**必须是纯十进制数字**，因�
 
 #### 验证
 
-`tools/gen_request_list.py` 从旧宏机械生成清单，避免手抄 93 条出错；随后用脚本
+`tools/gen_request_list.py`（已清理）从旧宏机械生成清单，避免手抄 93 条出错；随后用脚本
 比对「原头文件 93 个声明」与「清单 93 条」，**双向差集为空**。
 
-`tools/frame_format_test.sh` 现在跑三组：
+`tools/tests/ipc_frame/frame_format_test.c` 现在跑三组：
 
 ```
 44 项组帧断言 ALL PASSED（表驱动与具名函数字节完全一致、VAR 被拒且未发送；

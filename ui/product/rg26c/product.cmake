@@ -4,11 +4,12 @@
 # 由独立老工程 rg26cUi 整体迁入（原工程：LVGL 9.2.2 + 平铺 SquareLine 导出 + 私有 message/ 层）。
 #
 # 与 ZK1756 / BS7535 的关系：
-#   共享：lvgl / freetype / ui/core / ui/ipc（传输、校验、事件队列）/ ui/runtime。
+#   共享：lvgl / freetype / ui/core / ui/ipc（传输、校验、事件队列、共享强类型 handler）/ ui/runtime。
 #   不共享：界面（SquareLine 生成于 rg26c 自己的设计）、菜单结构、播放页、分划板。
 #   协议：与共享层是同一份 9341 协议（MSG_4_* 枚举值与报文布局完全一致），
-#         但语义分发仍走产品自带解析（ipc/recv.c），尚未改成共享强类型 handler，
-#         后续可逐条收敛到 ui/ipc/notifications 与 ui/ipc/responses。
+#         语义分发已全部收敛到共享强类型 handler（ui/ipc/notifications、ui/ipc/responses），
+#         产品侧不持有枚举副本、解析代码或队列管理，只通过端口注册
+#         （ui_ipc_product_port 等）把语义事件接回 business/app/ui_ipc_adapter.c。
 #
 # 注意：本文件在 project() 之前被 include，只能用 CMAKE_SOURCE_DIR
 # （此时 PROJECT_SOURCE_DIR 仍为空，用了会得到 "//..." 这种路径）。
