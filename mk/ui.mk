@@ -59,77 +59,9 @@ UI_COMMON_INCLUDES := \
     ui/ipc/responses \
     ui/runtime
 
-MENU_SOURCES := \
-    generated/core/ui.c \
-    generated/core/ui_helpers.c \
-    generated/core/ui_theme_manager.c \
-    generated/core/ui_themes.c \
-    generated/screens/ui_MainPage.c \
-    generated/screens/ui_PlayBar.c \
-    generated/screens/ui_Temp.c \
-    generated/screens/ui_Self.c \
-    generated/components/ui_comp.c \
-    generated/components/ui_comp_cmpdatetimebar.c \
-    generated/components/ui_comp_cmpfocuscell.c \
-    generated/components/ui_comp_cmpmodetoggle.c \
-    generated/components/ui_comp_cmptableheader.c \
-    generated/components/ui_comp_cmptablerow4col.c \
-    generated/components/ui_comp_dialogeg.c \
-    generated/components/ui_comp_distance.c \
-    generated/components/ui_comp_distancelabel.c \
-    generated/components/ui_comp_div_.c \
-    generated/components/ui_comp_hook.c \
-    generated/components/ui_comp_num.c \
-    generated/components/ui_comp_paneleg.c \
-    generated/components/ui_comp_rowenter.c \
-    generated/components/ui_comp_rowitem.c \
-    generated/components/ui_comp_rowitem1.c \
-    generated/components/ui_comp_rowlabel.c \
-    generated/components/ui_comp_rowswitch.c \
-    generated/components/ui_comp_mcitem.c \
-    business/app/ui_app.c \
-    business/app/ui_ipc_adapter.c \
-    business/app/ui_keymap.c \
-    platform/font.c \
-    platform/timer_handle.c \
-    business/display/ui_attitude_scale.c \
-    business/menu/model/pages.c \
-    business/menu/builder/builder.c \
-    business/menu/model/subpages.c \
-    business/menu/builder/subuilder.c \
-    business/menu/layout/layout.c \
-    business/menu/navigation/event_registry.c \
-    business/menu/navigation/main_rows.c \
-    business/menu/navigation/visibility.c \
-    business/menu/navigation/dialogs_visibility.c \
-    business/menu/video/video_tools.c \
-    business/menu/video/video_image.c \
-    business/menu/video/video_adjust.c \
-    business/menu/video/video_mode.c \
-    business/menu/video/video_device.c \
-    business/menu/settings/settings_user.c \
-    business/menu/settings/settings_user_events.c \
-    business/menu/settings/datetime/settings_datetime.c \
-    business/menu/settings/declination/settings_declination.c \
-    business/menu/settings/declination/settings_declination_digits.c \
-    business/menu/settings/declination/settings_declination_editor.c \
-    business/menu/dialogs/dialog_events.c \
-    business/playback/model/playback_model.c \
-    business/playback/widgets/playback_widgets.c \
-    business/playback/playback_state.c \
-    business/playback/playback_page.c \
-    business/playback/playback_handlers.c \
-    business/playback/playback_bridge.c \
-    business/reticle/reticle_model.c \
-    business/reticle/reticle_distance_mgr.c \
-    business/reticle/distance_editor.c \
-    business/reticle/reticle_distance_mgr_ui.c \
-    business/reticle/reticle_feature.c \
-    business/reticle/reticle_feature_dialog.c \
-    business/reticle/reticle_feature_level2.c \
-    business/reticle/reticle_feature_level34.c \
-    business/ipc/reticle_response_adapter.c
-MENU_SOURCES := $(addprefix $(PRODUCT_DIR)/,$(MENU_SOURCES))
+# 共享菜单架构产品（ZK1756 / BS7535）的 .c 清单只有 ui/sources/menu.txt 一份，
+# CMake 读同一个文件；这里只把它加上产品目录前缀。
+MENU_SOURCES := $(addprefix $(PRODUCT_DIR)/,$(shell sed -e 's/[[:space:]]*\#.*//' -e '/^$$/d' ui/sources/menu.txt))
 MENU_SIM_SOURCE := $(PRODUCT_DIR)/business/playback/playback_mock.c
 
 MENU_INCLUDE_SUBDIRS := \
@@ -153,53 +85,8 @@ MENU_INCLUDE_SUBDIRS := \
     business/playback/widgets \
     business/reticle
 
-RG26C_SOURCES := \
-    view/core/ui.c \
-    view/core/ui_helpers.c \
-    view/core/ui_theme_manager.c \
-    view/core/ui_themes.c \
-    view/screens/ui_Initial_interface.c \
-    view/screens/initial/initial_navigation.c \
-    view/screens/initial/initial_time.c \
-    view/screens/initial/initial_compass.c \
-    view/screens/initial/initial_screen_init.c \
-    view/screens/ui_Playback_list.c \
-    view/screens/ui_Video_playback.c \
-    view/screens/ui_self.c \
-    view/screens/ui_top_button.c \
-    view/components/ui_comp.c \
-    view/components/ui_comp_btn.c \
-    view/components/ui_comp_dateitem.c \
-    view/components/ui_comp_hook.c \
-    view/components/ui_comp_listitem.c \
-    view/components/ui_comp_listlabel.c \
-    view/components/ui_comp_mcitem.c \
-    view/components/ui_comp_videolist.c \
-    business/app/ui_app.c \
-    business/app/ui_ipc_adapter.c \
-    business/app/ui_keymap.c \
-    business/app/msgNotify.c \
-    business/app/msgRes.c \
-    business/app/playlist_paging.c \
-    business/menu/menu_state.c \
-    business/menu/menu_style.c \
-    business/menu/menu_image_mode.c \
-    business/menu/menu_visible.c \
-    business/menu/menu_infrared.c \
-    business/menu/menu_badpixel.c \
-    business/menu/menu_gnss.c \
-    business/menu/menu_compass.c \
-    business/menu/menu_settings.c \
-    business/menu/menu_pseudocolor.c \
-    business/menu/menu_rangefinder.c \
-    business/menu/menu_display.c \
-    business/menu/menu_pantilt.c \
-    business/app/ui_Hint.c \
-    business/app/ui_playlist.c \
-    business/app/ui_playlist_thumb.c \
-    platform/font.c \
-    translations/lv_i18n.c
-RG26C_SOURCES := $(addprefix $(PRODUCT_DIR)/,$(RG26C_SOURCES))
+# RG26C 的 .c 清单只有 ui/product/rg26c/sources.txt 一份，CMake 读同一个文件。
+RG26C_SOURCES := $(addprefix $(PRODUCT_DIR)/,$(shell sed -e 's/[[:space:]]*\#.*//' -e '/^$$/d' ui/product/rg26c/sources.txt))
 
 RG26C_INCLUDE_SUBDIRS := \
     view \

@@ -34,7 +34,7 @@ ui/product/rg26c/
 ├── business/menu/                   # 菜单按域拆分（11 组菜单 + 状态 + 样式）
 ├── platform/  translations/         # 字体等移植层、多语言
 ├── images/  fonts/  mock_thumbs/    # 资源在产品目录，仓库级不设 assets/
-└── sources.cmake  product.cmake     # 构建清单
+└── sources.txt  sources.cmake  product.cmake   # .c 清单 / 头与宏 / 产品参数
 ```
 
 产品私有、跨文件共享的声明放私有头（`business/menu/menu_internal.h`、
@@ -59,17 +59,20 @@ set(PRODUCT_THUMB_SRC_H 120)
 - `product.cmake` 在 `project()` **之前**被 include，只能用 `CMAKE_SOURCE_DIR`；
   用 `PROJECT_SOURCE_DIR` 会得到空值。
 
-### 2.2 提供界面 / 业务源码（双清单同步）
+### 2.2 提供界面 / 业务源码（一份清单，两条构建路线都读）
 
-| 形态 | 判据 | 适用 |
-| --- | --- | --- |
-| 共享菜单架构 | 产品目录**没有** `sources.cmake` | ZK1756 / BS7535 |
-| 自带清单 | 产品目录**有** `sources.cmake` | RG26C |
+| 形态 | 判据 | 清单文件 | 适用 |
+| --- | --- | --- | --- |
+| 共享菜单架构 | 产品目录**没有** `sources.cmake` | `ui/sources/menu.txt` | ZK1756 / BS7535 |
+| 自带清单 | 产品目录**有** `sources.cmake` | `ui/product/<name>/sources.txt` | RG26C |
 
-自带清单需定义 `UI_PRODUCT_SOURCES / UI_PRODUCT_HEADERS / UI_PRODUCT_INCLUDE_DIRS /
-UI_PRODUCT_DEFINES`。**新增/删除编译单元必须同步两处清单**：
-`ui/product/<name>/sources.cmake`（CMake 路线）与 `mk/ui.mk`（GNU Make 路线），
-漏一处就有一条构建路线编不过。
+清单一行一个 `.c`，路径相对产品目录（共享架构产品共用同一份 `menu.txt`），`#` 起到
+行尾是注释。CMake 与 GNU Make 读的是同一份文本，**不要**在 `mk/ui.mk` 或
+`sources.cmake` 里再抄一遍路径表：`tools/tests/build_manifest/run.sh` 会检查文件存在、
+没有重复登记、两边确实在读清单、谁都没有又抄一份。
+
+`sources.cmake` 仍负责 `UI_PRODUCT_HEADERS`、`UI_PRODUCT_INCLUDE_DIRS`、
+`UI_PRODUCT_DEFINES` 与目标级设置，`.c` 已从中移出。
 
 ### 2.3 入口文件
 

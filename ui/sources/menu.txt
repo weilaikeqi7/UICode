@@ -1,0 +1,91 @@
+# 共享菜单架构产品（ZK1756 / BS7535）的源码清单。
+#
+# 这里是唯一一份：GNU Make（mk/ui.mk）与 CMake（ui/CMakeLists.txt）都读它。
+# 一行一个路径，相对产品目录（ui/product/<product>/），# 起到行尾是注释。
+#
+# 新增文件只改这里，两边构建同时生效，不会再出现「Make 编了、CMake 没编」。
+# RG26C 的目录形态不同，清单在 ui/product/rg26c/sources.txt。
+
+# ---- SquareLine 生成：核心 ----
+generated/core/ui.c
+generated/core/ui_helpers.c
+generated/core/ui_theme_manager.c
+generated/core/ui_themes.c
+# ---- SquareLine 生成：屏幕 ----
+generated/screens/ui_MainPage.c
+generated/screens/ui_PlayBar.c
+generated/screens/ui_Temp.c
+generated/screens/ui_Self.c
+# ---- SquareLine 生成：组件 ----
+generated/components/ui_comp.c
+generated/components/ui_comp_cmpdatetimebar.c
+generated/components/ui_comp_cmpfocuscell.c
+generated/components/ui_comp_cmpmodetoggle.c
+generated/components/ui_comp_cmptableheader.c
+generated/components/ui_comp_cmptablerow4col.c
+generated/components/ui_comp_dialogeg.c
+generated/components/ui_comp_distance.c
+generated/components/ui_comp_distancelabel.c
+generated/components/ui_comp_div_.c
+generated/components/ui_comp_hook.c
+generated/components/ui_comp_num.c
+generated/components/ui_comp_paneleg.c
+generated/components/ui_comp_rowenter.c
+generated/components/ui_comp_rowitem.c
+generated/components/ui_comp_rowitem1.c
+generated/components/ui_comp_rowlabel.c
+generated/components/ui_comp_rowswitch.c
+generated/components/ui_comp_mcitem.c
+# ---- 业务装配 ----
+business/app/ui_app.c
+business/app/ui_ipc_adapter.c
+business/app/ui_keymap.c
+# ---- 移植层 ----
+platform/font.c
+platform/timer_handle.c
+# ---- 显示 ----
+business/display/ui_attitude_scale.c
+# ---- 菜单：模型与布局 ----
+business/menu/model/pages.c
+business/menu/builder/builder.c
+business/menu/model/subpages.c
+business/menu/builder/subuilder.c
+business/menu/layout/layout.c
+# ---- 菜单：导航 ----
+business/menu/navigation/event_registry.c
+business/menu/navigation/main_rows.c
+business/menu/navigation/visibility.c
+business/menu/navigation/dialogs_visibility.c
+# ---- 菜单：视频 ----
+business/menu/video/video_tools.c
+business/menu/video/video_image.c
+business/menu/video/video_adjust.c
+business/menu/video/video_mode.c
+business/menu/video/video_device.c
+# ---- 菜单：设置 ----
+business/menu/settings/settings_user.c
+business/menu/settings/settings_user_events.c
+business/menu/settings/datetime/settings_datetime.c
+business/menu/settings/declination/settings_declination.c
+business/menu/settings/declination/settings_declination_digits.c
+business/menu/settings/declination/settings_declination_editor.c
+# ---- 菜单：对话框 ----
+business/menu/dialogs/dialog_events.c
+# ---- 回放 ----
+business/playback/model/playback_model.c
+business/playback/widgets/playback_widgets.c
+business/playback/playback_state.c
+business/playback/playback_page.c
+business/playback/playback_handlers.c
+business/playback/playback_bridge.c
+# ---- 分划板 ----
+business/reticle/reticle_model.c
+business/reticle/reticle_distance_mgr.c
+business/reticle/distance_editor.c
+business/reticle/reticle_distance_mgr_ui.c
+business/reticle/reticle_feature.c
+business/reticle/reticle_feature_dialog.c
+business/reticle/reticle_feature_level2.c
+business/reticle/reticle_feature_level34.c
+# ---- 产品侧 IPC 适配 ----
+business/ipc/reticle_response_adapter.c

@@ -1,0 +1,66 @@
+# RG26C 产品源码清单。
+#
+# 唯一一份：GNU Make（mk/ui.mk）与 CMake（ui/product/rg26c/sources.cmake）都读它。
+# 一行一个路径，相对本产品目录，# 起到行尾是注释。
+#
+# 头文件、include 目录仍写在 sources.cmake 里；这里只管 .c。
+# 目录约定：
+#   view/core|components|screens  —— SquareLine 生成代码，只放控件创建
+#   business/app                  —— 业务装配与界面逻辑
+#   business/menu                 —— 菜单分域实现
+#   platform                      —— 字体、输入、定时器等移植层
+#   translations                  —— 本产品独有的 lv_i18n
+
+# ---- SquareLine 生成：核心 ----
+view/core/ui.c
+view/core/ui_helpers.c
+view/core/ui_theme_manager.c
+view/core/ui_themes.c
+# ---- SquareLine 生成：屏幕 ----
+view/screens/ui_Initial_interface.c
+# ---- 主界面拆分（原 ui_Initial_interface.c 的导航/时间/罗盘/屏幕构建，行为不变）----
+view/screens/initial/initial_navigation.c
+view/screens/initial/initial_time.c
+view/screens/initial/initial_compass.c
+view/screens/initial/initial_screen_init.c
+view/screens/ui_Playback_list.c
+view/screens/ui_Video_playback.c
+view/screens/ui_self.c
+view/screens/ui_top_button.c
+# ---- SquareLine 生成：组件 ----
+view/components/ui_comp.c
+view/components/ui_comp_btn.c
+view/components/ui_comp_dateitem.c
+view/components/ui_comp_hook.c
+view/components/ui_comp_listitem.c
+view/components/ui_comp_listlabel.c
+view/components/ui_comp_mcitem.c
+view/components/ui_comp_videolist.c
+# ---- 业务层 ----
+business/app/ui_app.c
+business/app/ui_ipc_adapter.c
+business/app/ui_keymap.c
+business/app/msgNotify.c
+business/app/msgRes.c
+business/app/playlist_paging.c
+# ---- 菜单（原 business/app/ui_MenuContent.c 按域机械拆分，行为不变）----
+business/menu/menu_state.c
+business/menu/menu_style.c
+business/menu/menu_image_mode.c
+business/menu/menu_visible.c
+business/menu/menu_infrared.c
+business/menu/menu_badpixel.c
+business/menu/menu_gnss.c
+business/menu/menu_compass.c
+business/menu/menu_settings.c
+business/menu/menu_pseudocolor.c
+business/menu/menu_rangefinder.c
+business/menu/menu_display.c
+business/menu/menu_pantilt.c
+business/app/ui_Hint.c
+business/app/ui_playlist.c
+business/app/ui_playlist_thumb.c
+# ---- 移植层 ----
+platform/font.c
+# ---- 多语言（rg26c 独有，共享层没有 lv_i18n）----
+translations/lv_i18n.c

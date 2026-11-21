@@ -218,113 +218,27 @@ set(UI_SHARED_INCLUDE_DIRS
 # ===========================================================================
 if(NOT UI_PRODUCT_HAS_SOURCES_CMAKE)
 
-    set(UI_GENERATED_SOURCES
-            ${PRODUCT_DIR}/generated/core/ui.c
-            ${PRODUCT_DIR}/generated/core/ui_helpers.c
-            ${PRODUCT_DIR}/generated/core/ui_theme_manager.c
-            ${PRODUCT_DIR}/generated/core/ui_themes.c
-            ${PRODUCT_DIR}/generated/screens/ui_MainPage.c
-            ${PRODUCT_DIR}/generated/screens/ui_PlayBar.c
-            ${PRODUCT_DIR}/generated/screens/ui_Temp.c
-            ${PRODUCT_DIR}/generated/screens/ui_Self.c
-            ${PRODUCT_DIR}/generated/components/ui_comp.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_cmpdatetimebar.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_cmpfocuscell.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_cmpmodetoggle.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_cmptableheader.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_cmptablerow4col.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_dialogeg.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_distance.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_distancelabel.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_div_.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_hook.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_num.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_paneleg.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_rowenter.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_rowitem.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_rowitem1.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_rowlabel.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_rowswitch.c
-            ${PRODUCT_DIR}/generated/components/ui_comp_mcitem.c
-    )
-
-    set(UI_APP_SOURCES
-            ${PRODUCT_DIR}/business/app/ui_app.c
-            ${PRODUCT_DIR}/business/app/ui_ipc_adapter.c
-            ${PRODUCT_DIR}/business/app/ui_keymap.c
-    )
-
-    set(UI_PLATFORM_SOURCES
-            ${PRODUCT_DIR}/platform/font.c
-            ${PRODUCT_DIR}/platform/timer_handle.c
-    )
-
-    set(UI_DISPLAY_SOURCES
-            ${PRODUCT_DIR}/business/display/ui_attitude_scale.c
-    )
-
-    set(UI_MENU_MODEL_SOURCES
-            ${PRODUCT_DIR}/business/menu/model/pages.c
-            ${PRODUCT_DIR}/business/menu/builder/builder.c
-            ${PRODUCT_DIR}/business/menu/model/subpages.c
-            ${PRODUCT_DIR}/business/menu/builder/subuilder.c
-            ${PRODUCT_DIR}/business/menu/layout/layout.c
-    )
-
-    set(UI_MENU_NAVIGATION_SOURCES
-            ${PRODUCT_DIR}/business/menu/navigation/event_registry.c
-            ${PRODUCT_DIR}/business/menu/navigation/main_rows.c
-            ${PRODUCT_DIR}/business/menu/navigation/visibility.c
-            ${PRODUCT_DIR}/business/menu/navigation/dialogs_visibility.c
-    )
-
-    set(UI_MENU_VIDEO_SOURCES
-            ${PRODUCT_DIR}/business/menu/video/video_tools.c
-            ${PRODUCT_DIR}/business/menu/video/video_image.c
-            ${PRODUCT_DIR}/business/menu/video/video_adjust.c
-            ${PRODUCT_DIR}/business/menu/video/video_mode.c
-            ${PRODUCT_DIR}/business/menu/video/video_device.c
-    )
-
-    set(UI_MENU_SETTINGS_SOURCES
-            ${PRODUCT_DIR}/business/menu/settings/settings_user.c
-            ${PRODUCT_DIR}/business/menu/settings/settings_user_events.c
-            ${PRODUCT_DIR}/business/menu/settings/datetime/settings_datetime.c
-            ${PRODUCT_DIR}/business/menu/settings/declination/settings_declination.c
-            ${PRODUCT_DIR}/business/menu/settings/declination/settings_declination_digits.c
-            ${PRODUCT_DIR}/business/menu/settings/declination/settings_declination_editor.c
-    )
-
-    set(UI_MENU_DIALOG_SOURCES
-            ${PRODUCT_DIR}/business/menu/dialogs/dialog_events.c
-    )
-
-    set(UI_MENU_SOURCES
-            ${UI_MENU_MODEL_SOURCES}
-            ${UI_MENU_NAVIGATION_SOURCES}
-            ${UI_MENU_VIDEO_SOURCES}
-            ${UI_MENU_SETTINGS_SOURCES}
-            ${UI_MENU_DIALOG_SOURCES}
-    )
-
-    set(UI_PLAYBACK_MODEL_SOURCES
-            ${PRODUCT_DIR}/business/playback/model/playback_model.c
-    )
-
-    set(UI_PLAYBACK_WIDGET_SOURCES
-            ${PRODUCT_DIR}/business/playback/widgets/playback_widgets.c
-    )
-
-    set(UI_PLAYBACK_CORE_SOURCES
-            ${PRODUCT_DIR}/business/playback/playback_state.c
-            ${PRODUCT_DIR}/business/playback/playback_page.c
-            ${PRODUCT_DIR}/business/playback/playback_handlers.c
-            ${PRODUCT_DIR}/business/playback/playback_bridge.c
-    )
+    # 产品 .c 清单只有 sources/menu.txt 一份，Make（mk/ui.mk）读同一个文件。
+    # 逐行处理：去掉 # 起的注释、去空白，只留形如 xxx.c 的行。
+    # 不用 file(STRINGS) 的 REGEX：它按词切分，注释里的词也会被当成条目。
+    file(READ ${CMAKE_CURRENT_SOURCE_DIR}/sources/menu.txt UI_MENU_RAW)
+    string(REPLACE "\n" ";" UI_MENU_LINES "${UI_MENU_RAW}")
+    set(UI_MENU_FILE_PATHS "")
+    foreach(UI_MENU_LINE IN LISTS UI_MENU_LINES)
+        string(REGEX REPLACE "#.*" "" UI_MENU_LINE "${UI_MENU_LINE}")
+        string(STRIP "${UI_MENU_LINE}" UI_MENU_LINE)
+        if(UI_MENU_LINE MATCHES "^[A-Za-z0-9_./-]+\\.c$")
+            list(APPEND UI_MENU_FILE_PATHS "${UI_MENU_LINE}")
+        endif()
+    endforeach()
+    if(NOT UI_MENU_FILE_PATHS)
+        message(FATAL_ERROR "ui/sources/menu.txt 里没有解析到任何 .c")
+    endif()
+    list(TRANSFORM UI_MENU_FILE_PATHS PREPEND "${PRODUCT_DIR}/")
 
     # 模拟器专用的假数据。真机构建不编译。
     if(WIN32)
-        list(APPEND UI_PLAYBACK_CORE_SOURCES
+        list(APPEND UI_MENU_FILE_PATHS
                 ${PRODUCT_DIR}/business/playback/playback_mock.c
         )
         # mock 编译在 ui_app 目标里，宏也要给这一层。
@@ -334,35 +248,9 @@ if(NOT UI_PRODUCT_HAS_SOURCES_CMAKE)
         )
     endif()
 
-    set(UI_PLAYBACK_SOURCES
-            ${UI_PLAYBACK_MODEL_SOURCES}
-            ${UI_PLAYBACK_WIDGET_SOURCES}
-            ${UI_PLAYBACK_CORE_SOURCES}
-    )
-
-    set(UI_RETICLE_MODEL_SOURCES
-            ${PRODUCT_DIR}/business/reticle/reticle_model.c
-            ${PRODUCT_DIR}/business/reticle/reticle_distance_mgr.c
-    )
-
-    set(UI_RETICLE_UI_SOURCES
-            ${PRODUCT_DIR}/business/reticle/distance_editor.c
-            ${PRODUCT_DIR}/business/reticle/reticle_distance_mgr_ui.c
-            ${PRODUCT_DIR}/business/reticle/reticle_feature.c
-            ${PRODUCT_DIR}/business/reticle/reticle_feature_dialog.c
-            ${PRODUCT_DIR}/business/reticle/reticle_feature_level2.c
-            ${PRODUCT_DIR}/business/reticle/reticle_feature_level34.c
-    )
-
-    set(UI_RETICLE_SOURCES
-            ${UI_RETICLE_MODEL_SOURCES}
-            ${UI_RETICLE_UI_SOURCES}
-    )
-
-    # 本产品的分划板响应适配器：共享层通过 ui_ipc_reticle_response_register()
-    # 拿到它，因此这里作为产品源加入（UI_SHARED_SOURCES 已在上方定型，不能再追加）。
-    list(APPEND UI_PRODUCT_SOURCES_EXTRA
-            ${PRODUCT_DIR}/business/ipc/reticle_response_adapter.c)
+    # 注：reticle_response_adapter.c 原本靠 UI_PRODUCT_SOURCES_EXTRA 单独追加
+    # （UI_SHARED_SOURCES 在上方已定型，不能后补）。现在它就在 sources/menu.txt 里，
+    # 只登记一处即可。
 
     set(UI_PLATFORM_HEADERS
             ${PRODUCT_DIR}/platform/font.h
@@ -435,14 +323,7 @@ if(NOT UI_PRODUCT_HAS_SOURCES_CMAKE)
     )
 
     set(UI_PRODUCT_SOURCES
-            ${UI_PRODUCT_SOURCES_EXTRA}
-            ${UI_GENERATED_SOURCES}
-            ${UI_APP_SOURCES}
-            ${UI_PLATFORM_SOURCES}
-            ${UI_DISPLAY_SOURCES}
-            ${UI_MENU_SOURCES}
-            ${UI_PLAYBACK_SOURCES}
-            ${UI_RETICLE_SOURCES}
+            ${UI_MENU_FILE_PATHS}
     )
 
     set(UI_PRODUCT_HEADERS

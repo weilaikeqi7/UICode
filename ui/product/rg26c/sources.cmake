@@ -16,61 +16,26 @@
 # 3 键（0=ENTER 1=UP 2=DOWN）与另两产品的 4 键差异只在键位表，
 # 已由 business/app/ui_keymap.c 注入共享 ui/platform/lv_port_indev.c，不再有产品私有 indev。
 
+# .c 清单只有 sources.txt 一份：GNU Make（mk/ui.mk）读同一个文件，
+# 这里只加产品目录前缀，不再各自维护一份路径表。
+# 逐行处理：去掉 # 起的注释、去空白，只留形如 xxx.c 的行。
+file(READ ${CMAKE_CURRENT_LIST_DIR}/sources.txt UI_PRODUCT_RAW)
+string(REPLACE "\n" ";" UI_PRODUCT_LINES "${UI_PRODUCT_RAW}")
+set(UI_PRODUCT_SOURCE_PATHS "")
+foreach(UI_PRODUCT_LINE IN LISTS UI_PRODUCT_LINES)
+    string(REGEX REPLACE "#.*" "" UI_PRODUCT_LINE "${UI_PRODUCT_LINE}")
+    string(STRIP "${UI_PRODUCT_LINE}" UI_PRODUCT_LINE)
+    if(UI_PRODUCT_LINE MATCHES "^[A-Za-z0-9_./-]+\\.c$")
+        list(APPEND UI_PRODUCT_SOURCE_PATHS "${UI_PRODUCT_LINE}")
+    endif()
+endforeach()
+if(NOT UI_PRODUCT_SOURCE_PATHS)
+    message(FATAL_ERROR "${CMAKE_CURRENT_LIST_DIR}/sources.txt 里没有解析到任何 .c")
+endif()
+list(TRANSFORM UI_PRODUCT_SOURCE_PATHS PREPEND "${PRODUCT_DIR}/")
+
 set(UI_PRODUCT_SOURCES
-        # ---- SquareLine 生成：核心 ----
-        ${PRODUCT_DIR}/view/core/ui.c
-        ${PRODUCT_DIR}/view/core/ui_helpers.c
-        ${PRODUCT_DIR}/view/core/ui_theme_manager.c
-        ${PRODUCT_DIR}/view/core/ui_themes.c
-        # ---- SquareLine 生成：屏幕 ----
-        ${PRODUCT_DIR}/view/screens/ui_Initial_interface.c
-        # ---- 主界面拆分（原 ui_Initial_interface.c 的导航/时间/罗盘/屏幕构建，行为不变）----
-        ${PRODUCT_DIR}/view/screens/initial/initial_navigation.c
-        ${PRODUCT_DIR}/view/screens/initial/initial_time.c
-        ${PRODUCT_DIR}/view/screens/initial/initial_compass.c
-        ${PRODUCT_DIR}/view/screens/initial/initial_screen_init.c
-        ${PRODUCT_DIR}/view/screens/ui_Playback_list.c
-        ${PRODUCT_DIR}/view/screens/ui_Video_playback.c
-        ${PRODUCT_DIR}/view/screens/ui_self.c
-        ${PRODUCT_DIR}/view/screens/ui_top_button.c
-        # ---- SquareLine 生成：组件 ----
-        ${PRODUCT_DIR}/view/components/ui_comp.c
-        ${PRODUCT_DIR}/view/components/ui_comp_btn.c
-        ${PRODUCT_DIR}/view/components/ui_comp_dateitem.c
-        ${PRODUCT_DIR}/view/components/ui_comp_hook.c
-        ${PRODUCT_DIR}/view/components/ui_comp_listitem.c
-        ${PRODUCT_DIR}/view/components/ui_comp_listlabel.c
-        ${PRODUCT_DIR}/view/components/ui_comp_mcitem.c
-        ${PRODUCT_DIR}/view/components/ui_comp_videolist.c
-        # ---- 业务层 ----
-        ${PRODUCT_DIR}/business/app/ui_app.c
-        ${PRODUCT_DIR}/business/app/ui_ipc_adapter.c
-        ${PRODUCT_DIR}/business/app/ui_keymap.c
-        ${PRODUCT_DIR}/business/app/msgNotify.c
-        ${PRODUCT_DIR}/business/app/msgRes.c
-        ${PRODUCT_DIR}/business/app/playlist_paging.c
-        # ---- 菜单（原 business/app/ui_MenuContent.c 按域机械拆分，行为不变）----
-        ${PRODUCT_DIR}/business/menu/menu_state.c
-        ${PRODUCT_DIR}/business/menu/menu_style.c
-        ${PRODUCT_DIR}/business/menu/menu_image_mode.c
-        ${PRODUCT_DIR}/business/menu/menu_visible.c
-        ${PRODUCT_DIR}/business/menu/menu_infrared.c
-        ${PRODUCT_DIR}/business/menu/menu_badpixel.c
-        ${PRODUCT_DIR}/business/menu/menu_gnss.c
-        ${PRODUCT_DIR}/business/menu/menu_compass.c
-        ${PRODUCT_DIR}/business/menu/menu_settings.c
-        ${PRODUCT_DIR}/business/menu/menu_pseudocolor.c
-        ${PRODUCT_DIR}/business/menu/menu_rangefinder.c
-        ${PRODUCT_DIR}/business/menu/menu_display.c
-        ${PRODUCT_DIR}/business/menu/menu_pantilt.c
-        ${PRODUCT_DIR}/business/app/ui_Hint.c
-        ${PRODUCT_DIR}/business/app/ui_playlist.c
-        ${PRODUCT_DIR}/business/app/ui_playlist_thumb.c
-        # ---- 协议适配 ----
-        # ---- 移植层 ----
-        ${PRODUCT_DIR}/platform/font.c
-        # ---- 多语言（rg26c 独有，共享层没有 lv_i18n）----
-        ${PRODUCT_DIR}/translations/lv_i18n.c
+        ${UI_PRODUCT_SOURCE_PATHS}
 )
 
 set(UI_PRODUCT_HEADERS
