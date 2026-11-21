@@ -24,6 +24,7 @@
 #include "ui/ipc/reticle_response_port.h"
 #include "business/ipc/reticle_response_adapter.h"
 #include "business/menu/navigation/visibility.h"
+#include "menu/menu_view_port.h"
 
 /* SquareLine 惯用的空动作对象（保留以兼容既有引用）。 */
 lv_obj_t * ui_initial_actions;
@@ -353,6 +354,8 @@ void ui_init(void)
     ui_app_apply_initial_state();
     ui_attitude_scale_init();
     playback_page_init();
+    /* 共享菜单层（ui/menu/）取控件、切焦点都经这份端口表，必须先于菜单事件生效。 */
+    menu_view_port_register(menu_view_port_default());
     /* 媒体文件响应交给本产品的播放列表桥接层（共享层不再直接依赖它）。 */
     ui_ipc_media_response_register(playback_bridge_media_ops());
     /* 分划板 / 武器配置响应同样属于产品业务，注册给共享派发层。 */

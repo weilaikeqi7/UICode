@@ -2,12 +2,13 @@
 // Created by jinxing on 2026/1/8.
 //
 
-#include "reticle_feature.h"
-#include "event_registry.h"
-#include "event_internal.h"
+#include "menu/menu_view_port.h"
+#include "menu/menu_nav.h"
+#include "menu/video/menu_video_events.h"
+#include "ui/core/app_state.h"
+#include "ui/core/types.h"
+#include "ui/ipc/requests/request_sender.h"
 #include <string.h>
-#include "request_sender.h"
-#include "reticle_model.h"
 
 
 void ui_event_top_row_wifi(lv_event_t * e)
@@ -17,7 +18,7 @@ void ui_event_top_row_wifi(lv_event_t * e)
     UiRequestAdjustWifiSwitch wifi_switch;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        ui_app_set_title(ui_menu_page1_title, "Wi-Fi");
+        menu_view_page1_title_set("Wi-Fi");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -27,11 +28,11 @@ void ui_event_top_row_wifi(lv_event_t * e)
 
         switch(key) {
         case LV_KEY_ENTER:
-            if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
-                wifi_switch.sw = OFF;
+            if(lv_obj_has_state(menu_view_row_switch(obj), LV_STATE_CHECKED)) {
+                wifi_switch.sw = MENU_OFF;
                 UiIpcSendWifiSwitchRequest(global_parameters.send_msg_queue_id, &wifi_switch);
             } else {
-                wifi_switch.sw = ON;
+                wifi_switch.sw = MENU_ON;
                 UiIpcSendWifiSwitchRequest(global_parameters.send_msg_queue_id, &wifi_switch);
             }
             break;
@@ -52,7 +53,7 @@ void ui_event_top_row_bluetooth(lv_event_t * e)
     UiRequestAdjustBluetoothSwitch bluetooth_switch;
 
     if(event_code == LV_EVENT_FOCUSED) {
-        ui_app_set_title(ui_menu_page1_title, "Bluetooth");
+        menu_view_page1_title_set("Bluetooth");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -62,11 +63,11 @@ void ui_event_top_row_bluetooth(lv_event_t * e)
 
         switch(key) {
         case LV_KEY_ENTER:
-            if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
-                bluetooth_switch.sw = OFF;
+            if(lv_obj_has_state(menu_view_row_switch(obj), LV_STATE_CHECKED)) {
+                bluetooth_switch.sw = MENU_OFF;
                 UiIpcSendBluetoothSwitchRequest(global_parameters.send_msg_queue_id, &bluetooth_switch);
             } else {
-                bluetooth_switch.sw = ON;
+                bluetooth_switch.sw = MENU_ON;
                 UiIpcSendBluetoothSwitchRequest(global_parameters.send_msg_queue_id, &bluetooth_switch);
             }
             break;
@@ -86,7 +87,7 @@ void ui_event_top_row_tilt(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        ui_app_set_title(ui_menu_page1_title, "Tilt");
+        menu_view_page1_title_set("Tilt");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -96,26 +97,26 @@ void ui_event_top_row_tilt(lv_event_t * e)
 
         switch(key) {
         case LV_KEY_ENTER:
-            if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
-                lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, false);
+            if(lv_obj_has_state(menu_view_row_switch(obj), LV_STATE_CHECKED)) {
+                lv_obj_set_state(menu_view_row_switch(obj), LV_STATE_CHECKED, false);
                 lv_obj_send_event(
-                    ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
+                    menu_view_row_switch(obj),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_set_hidden(ui_attitude_roll, true);
-                lv_obj_set_hidden(ui_attitude_pitch, true);
-                UI_STATE_TILT = OFF;
+                menu_view_attitude_show(MENU_ATTITUDE_ROLL, true);
+                menu_view_attitude_show(MENU_ATTITUDE_PITCH, true);
+                g_app.video.tilt = MENU_OFF;
             } else {
-                lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, true);
+                lv_obj_set_state(menu_view_row_switch(obj), LV_STATE_CHECKED, true);
                 lv_obj_send_event(
-                    ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
+                    menu_view_row_switch(obj),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                if(lv_obj_is_hidden(ui_menu_page1_title) == true) {
-                    lv_obj_set_hidden(ui_attitude_roll, false);
+                if(menu_view_page1_title_hidden() == true) {
+                    menu_view_attitude_show(MENU_ATTITUDE_ROLL, false);
                 }
-                lv_obj_set_hidden(ui_attitude_pitch, false);
-                UI_STATE_TILT = ON;
+                menu_view_attitude_show(MENU_ATTITUDE_PITCH, false);
+                g_app.video.tilt = MENU_ON;
             }
             break;
         case LV_KEY_ESC:
@@ -134,7 +135,7 @@ void ui_event_top_row_compass(lv_event_t * e)
     lv_obj_t * obj = lv_event_get_user_data(e);
 
     if(event_code == LV_EVENT_FOCUSED) {
-        ui_app_set_title(ui_menu_page1_title, "Compass");
+        menu_view_page1_title_set("Compass");
     }
     if(event_code == LV_EVENT_DEFOCUSED) {
     }
@@ -144,22 +145,22 @@ void ui_event_top_row_compass(lv_event_t * e)
 
         switch(key) {
         case LV_KEY_ENTER:
-            if(lv_obj_has_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED)) {
-                lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, false);
+            if(lv_obj_has_state(menu_view_row_switch(obj), LV_STATE_CHECKED)) {
+                lv_obj_set_state(menu_view_row_switch(obj), LV_STATE_CHECKED, false);
                 lv_obj_send_event(
-                    ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
+                    menu_view_row_switch(obj),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_set_hidden(ui_attitude_yaw, true);
-                UI_STATE_COMPASS = OFF;
+                menu_view_attitude_show(MENU_ATTITUDE_YAW, true);
+                g_app.video.compass = MENU_OFF;
             } else {
-                lv_obj_set_state(ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH), LV_STATE_CHECKED, true);
+                lv_obj_set_state(menu_view_row_switch(obj), LV_STATE_CHECKED, true);
                 lv_obj_send_event(
-                    ui_comp_get_child(obj, UI_COMP_ROWSWITCH_CONTPILL_SWITCH),
+                    menu_view_row_switch(obj),
                     LV_EVENT_VALUE_CHANGED,
                     NULL);
-                lv_obj_set_hidden(ui_attitude_yaw, false);
-                UI_STATE_COMPASS = ON;
+                menu_view_attitude_show(MENU_ATTITUDE_YAW, false);
+                g_app.video.compass = MENU_ON;
             }
             break;
         case LV_KEY_ESC:

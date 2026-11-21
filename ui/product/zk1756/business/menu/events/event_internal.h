@@ -5,6 +5,7 @@
 #include "ui/ipc/requests/request_sender.h"
 #include "ui/core/ui_focus_manager.h"
 #include "visibility.h"
+#include "menu/video/menu_video_events.h"
 
 void ui_apply_user_common_config(void);
 
@@ -32,16 +33,6 @@ void ui_event_top_row_ballistic(lv_event_t * e);
 
 void ui_event_top_row_standby(lv_event_t * e);
 
-void ui_event_top_row_compass_calib(lv_event_t * e);
-
-void ui_event_top_row_bad_pixel(lv_event_t * e);
-
-void ui_event_top_row_status_bar(lv_event_t * e);
-
-void ui_event_top_row_playback(lv_event_t * e);
-
-void ui_event_top_row_settings(lv_event_t * e);
-
 void ui_event_lrf_unit(lv_event_t * e);
 
 void ui_event_top_row_microphone(lv_event_t * e);
@@ -51,52 +42,6 @@ void ui_event_top_row_rav(lv_event_t * e);
 void ui_event_standby_switch(lv_event_t * e);
 
 void ui_event_standby_time(lv_event_t * e);
-
-void ui_event_top_row_image_mode(lv_event_t * e);
-
-void ui_event_top_row_brightness(lv_event_t * e);
-
-void ui_event_top_row_contrast(lv_event_t * e);
-
-void ui_event_top_row_sharpness(lv_event_t * e);
-
-void ui_event_top_row_extend(lv_event_t * e);
-
-void ui_event_top_row_pip(lv_event_t * e);
-
-void ui_event_lrf_switch(lv_event_t * e);
-
-void ui_event_lrf_single_measure(lv_event_t * e);
-
-void ui_event_lrf_continuous_measure(lv_event_t * e);
-
-void ui_event_lrf_return(lv_event_t * e);
-
-void ui_event_image_mode_white_hot(lv_event_t * e);
-
-void ui_event_image_mode_black_hot(lv_event_t * e);
-
-void ui_event_image_mode_iron_red(lv_event_t * e);
-
-void ui_event_image_mode_desert_yellow(lv_event_t * e);
-
-void ui_event_image_mode_green_hot(lv_event_t * e);
-
-void ui_event_image_mode_red_hot(lv_event_t * e);
-
-void ui_event_image_mode_highlight(lv_event_t * e);
-
-void ui_event_image_mode_outline(lv_event_t * e);
-
-void ui_event_image_mode_return(lv_event_t * e);
-
-void ui_event_top_row_wifi(lv_event_t * e);
-
-void ui_event_top_row_bluetooth(lv_event_t * e);
-
-void ui_event_top_row_tilt(lv_event_t * e);
-
-void ui_event_top_row_compass(lv_event_t * e);
 
 void ui_event_standby_return(lv_event_t * e);
 

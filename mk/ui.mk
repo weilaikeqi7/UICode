@@ -62,6 +62,8 @@ UI_COMMON_INCLUDES := \
 # 共享菜单架构产品（ZK1756 / BS7535）的 .c 清单只有 ui/sources/menu.txt 一份，
 # CMake 读同一个文件；这里只把它加上产品目录前缀。
 MENU_SOURCES := $(addprefix $(PRODUCT_DIR)/,$(shell sed -e 's/\r$$//' -e 's/[[:space:]]*\#.*//' -e '/^$$/d' ui/sources/menu.txt))
+# 共享菜单层（ui/menu/）的清单：路径相对 ui/，与产品清单分开放，因为前缀不同。
+MENU_SHARED_SOURCES := $(addprefix ui/,$(shell sed -e 's/\r$$//' -e 's/[[:space:]]*\#.*//' -e '/^$$/d' ui/sources/menu_shared.txt))
 MENU_SIM_SOURCE := $(PRODUCT_DIR)/business/playback/playback_mock.c
 
 MENU_INCLUDE_SUBDIRS := \

@@ -46,6 +46,7 @@ platform/timer_handle.c
 # ---- 显示 ----
 business/display/ui_attitude_scale.c
 # ---- 菜单：模型与布局 ----
+business/menu/menu_view_port.c
 business/menu/model/pages.c
 business/menu/builder/builder.c
 business/menu/model/subpages.c
@@ -57,11 +58,6 @@ business/menu/navigation/main_rows.c
 business/menu/navigation/visibility.c
 business/menu/navigation/dialogs_visibility.c
 # ---- 菜单：视频 ----
-business/menu/video/video_tools.c
-business/menu/video/video_image.c
-business/menu/video/video_adjust.c
-business/menu/video/video_mode.c
-business/menu/video/video_device.c
 # ---- 菜单：设置 ----
 business/menu/settings/settings_user.c
 business/menu/settings/settings_user_events.c

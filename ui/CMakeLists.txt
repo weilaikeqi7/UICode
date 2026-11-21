@@ -236,6 +236,23 @@ if(NOT UI_PRODUCT_HAS_SOURCES_CMAKE)
     endif()
     list(TRANSFORM UI_MENU_FILE_PATHS PREPEND "${PRODUCT_DIR}/")
 
+    # 共享菜单层（ui/menu/）的 .c 清单单独一个文件：路径相对 ui/ 目录，
+    # 加不了产品前缀，所以不能混在产品清单里。解析规则与上面完全一致。
+    file(READ ${CMAKE_CURRENT_SOURCE_DIR}/sources/menu_shared.txt UI_MENU_SHARED_RAW)
+    string(REPLACE "\n" ";" UI_MENU_SHARED_LINES "${UI_MENU_SHARED_RAW}")
+    set(UI_MENU_SHARED_FILE_PATHS "")
+    foreach(UI_MENU_SHARED_LINE IN LISTS UI_MENU_SHARED_LINES)
+        string(REGEX REPLACE "#.*" "" UI_MENU_SHARED_LINE "${UI_MENU_SHARED_LINE}")
+        string(STRIP "${UI_MENU_SHARED_LINE}" UI_MENU_SHARED_LINE)
+        if(UI_MENU_SHARED_LINE MATCHES "^[A-Za-z0-9_./-]+\\.c$")
+            list(APPEND UI_MENU_SHARED_FILE_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/${UI_MENU_SHARED_LINE}")
+        endif()
+    endforeach()
+    if(NOT UI_MENU_SHARED_FILE_PATHS)
+        message(FATAL_ERROR "ui/sources/menu_shared.txt 里没有解析到任何 .c")
+    endif()
+    # 共享菜单层的文件不进 UI_PRODUCT_SOURCES：那份会被 source_group 按产品目录分组。
+
     # 模拟器专用的假数据。真机构建不编译。
     if(WIN32)
         list(APPEND UI_MENU_FILE_PATHS
@@ -364,6 +381,8 @@ else()
     # =======================================================================
     # 分支 2：产品自带清单（sources.cmake 已 include）
     # =======================================================================
+    # 这个分支不用共享菜单层，但要保证变量有定义。
+    set(UI_MENU_SHARED_FILE_PATHS "")
     if(NOT DEFINED UI_PRODUCT_SOURCES)
         message(FATAL_ERROR "${PRODUCT_DIR}/sources.cmake 未定义 UI_PRODUCT_SOURCES")
     endif()
@@ -372,6 +391,7 @@ endif()
 target_sources(ui_app
         PRIVATE
         ${UI_SHARED_SOURCES}
+        ${UI_MENU_SHARED_FILE_PATHS}
         ${UI_CORE_HEADERS}
         ${UI_IPC_HEADERS}
         ${UI_RUNTIME_HEADERS}
@@ -420,6 +440,7 @@ source_group(TREE ${PRODUCT_DIR} FILES
 )
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES
         ${UI_SHARED_SOURCES}
+        ${UI_MENU_SHARED_FILE_PATHS}
         ${UI_CORE_HEADERS}
         ${UI_IPC_HEADERS}
         ${UI_RUNTIME_HEADERS}

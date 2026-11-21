@@ -1,0 +1,8 @@
+# 共享菜单层（ui/menu/）的 .c 清单：路径相对 ui/ 目录，CMake 与 GNU Make 共读同一份。
+# 产品目录之外的共享文件放这里；产品内的文件在 sources/menu.txt。
+menu/menu_view_port.c
+menu/video/video_adjust.c
+menu/video/video_device.c
+menu/video/video_image.c
+menu/video/video_mode.c
+menu/video/video_tools.c

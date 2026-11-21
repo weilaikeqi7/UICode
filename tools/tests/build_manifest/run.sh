@@ -32,6 +32,7 @@ check_list() {
 
 check_list ui/sources/menu.txt ui/product/zk1756 ui/product/bs7535
 check_list ui/product/rg26c/sources.txt ui/product/rg26c
+check_list ui/sources/menu_shared.txt ui
 
 dups() {
     grep -v "^[[:space:]]*#" "$1" | grep -v "^[[:space:]]*$" | sort | uniq -d
@@ -40,10 +41,14 @@ dup="$(dups ui/sources/menu.txt)"
 [ -z "$dup" ] || { echo "DUPLICATE in ui/sources/menu.txt: $dup"; fail=1; }
 dup="$(dups ui/product/rg26c/sources.txt)"
 [ -z "$dup" ] || { echo "DUPLICATE in ui/product/rg26c/sources.txt: $dup"; fail=1; }
+dup="$(dups ui/sources/menu_shared.txt)"
+[ -z "$dup" ] || { echo "DUPLICATE in ui/sources/menu_shared.txt: $dup"; fail=1; }
 
 grep -q "ui/sources/menu.txt" mk/ui.mk || { echo "mk/ui.mk 没有读 ui/sources/menu.txt"; fail=1; }
 grep -q "ui/product/rg26c/sources.txt" mk/ui.mk || { echo "mk/ui.mk 没有读 rg26c/sources.txt"; fail=1; }
 grep -q "sources/menu.txt" ui/CMakeLists.txt || { echo "ui/CMakeLists.txt 没有读 sources/menu.txt"; fail=1; }
+grep -q "ui/sources/menu_shared.txt" mk/ui.mk || { echo "mk/ui.mk 没有读 ui/sources/menu_shared.txt"; fail=1; }
+grep -q "sources/menu_shared.txt" ui/CMakeLists.txt || { echo "ui/CMakeLists.txt 没有读 sources/menu_shared.txt"; fail=1; }
 grep -q "sources.txt" ui/product/rg26c/sources.cmake || { echo "rg26c/sources.cmake 没有读 sources.txt"; fail=1; }
 
 # Make 侧不应再出现清单里的路径，出现即说明又抄回了一份路径表。

@@ -74,6 +74,48 @@ set(PRODUCT_THUMB_SRC_H 120)
 `sources.cmake` 仍负责 `UI_PRODUCT_HEADERS`、`UI_PRODUCT_INCLUDE_DIRS`、
 `UI_PRODUCT_DEFINES` 与目标级设置，`.c` 已从中移出。
 
+此外还有第三份清单 `ui/sources/menu_shared.txt`，登记 `ui/menu/` 下的共享菜单代码
+（路径相对 `ui/`），只对共享菜单架构产品生效，见 §2.2.1。
+
+### 2.2.1 共享菜单层 `ui/menu/`
+
+`ui/menu/` 放 ZK1756 与 BS7535 **逐字节相同**的菜单业务代码——两个产品本来就同源，
+差别只在界面控件和协议副本，那部分留在产品目录。当前已迁入视频域 5 个文件：
+`menu/video/video_{adjust,device,image,mode,tools}.c`，事件声明在同目录
+`menu/video/menu_video_events.h`（产品 `business/menu/events/event_internal.h` include 它）。
+
+共享代码**不 include** 任何产品 `generated/` 头，也不直接引用 `ui_rowbrightness`、
+`ui_menu_page1_title` 这类产品符号，全部经 `ui/menu/menu_view_port.h` 的
+`menu_view_port_t` 钩子取：
+
+| 钩子 | 用途 |
+| --- | --- |
+| `page1_title` / `page2_title` | 一级 / 二级页面标题对象 |
+| `set_page1_title` / `set_page2_title` | 写标题（产品侧转 `ui_app_set_title` 以维护原文） |
+| `row` / `row_switch` / `row_label` | 按 `menu_row_id_t` 取行、取行内开关/标签 |
+| `set_row_checked` | 不经 LVGL 事件写开关状态 |
+| `attitude_show` / `status_bar_show` | 姿态刻度三轴、状态栏整块显隐 |
+| `focus_next` / `focus_prev` | 焦点链（`keypad_group` 由产品持有） |
+| `playback_enter` | 进入相册（相册尚未迁入共享层） |
+
+产品侧实现 `menu_view_port_default()` 并在启动时 `menu_view_port_register()` 注册——
+参考 `ui/product/zk1756/business/menu/menu_view_port.c:1`（bs7535 那份内容相同）。
+端口未注册、或某个钩子为空时：取值函数返回 `NULL`、写值函数空转、`row_switch`/
+`row_label` 回落成行对象本身、`menu_view_page1_title_hidden()` 按“隐藏”返回，不会崩。
+
+共享代码调的包装函数统一带 `menu_view_` 前缀（`menu_view_row()`、
+`menu_view_row_set_checked()` 等）。这不是洁癖：产品 `business/menu/builder/builder.c`
+里本来就有同名 `menu_row_set_checked()`，不加前缀链接期直接 multiple definition。
+
+导航函数（34 个 `menu_show_*` / `menu_hide_*`）声明收在共享头 `ui/menu/menu_nav.h`，
+实现暂时仍在产品 `business/menu/navigation/visibility.c`；产品的 `visibility.h` 已改成
+只 include 共享头的薄壳。状态一律用共享的 `g_app`（`ui/core/app_state.h`），
+不要再用 `UI_STATE_*`——那只是产品侧给 `g_app` 字段起的别名。
+
+回归测试两个：`bash tools/tests/menu_view_port/run.sh`（未注册 / 完整端口 / 部分端口三种状态）、
+`bash tools/tests/menu_layering/run.sh`（`ui/menu/` 里不许出现产品符号，产品目录不许再留
+已迁走的文件，清单必须能对上文件）。
+
 ### 2.3 入口文件
 
 - `main.c` —— 真机入口（fbdev + `ui_runtime_run_linux`）

@@ -53,7 +53,7 @@ ifeq ($(PRODUCT),rg26c)
 UI_SOURCES += $(RG26C_SOURCES)
 PRODUCT_INCLUDES := $(PRODUCT_DIR) $(addprefix $(PRODUCT_DIR)/,$(RG26C_INCLUDE_SUBDIRS)) lvgl/src/libs/tjpgd
 else
-UI_SOURCES += $(MENU_SOURCES)
+UI_SOURCES += $(MENU_SOURCES) $(MENU_SHARED_SOURCES)
 PRODUCT_INCLUDES := $(addprefix $(PRODUCT_DIR)/,$(filter generated/%,$(MENU_INCLUDE_SUBDIRS))) $(PRODUCT_DIR) $(addprefix $(PRODUCT_DIR)/,$(filter-out generated/% business/reticle,$(MENU_INCLUDE_SUBDIRS))) lvgl/src/libs/tjpgd $(PRODUCT_DIR)/business/reticle
 endif
 
