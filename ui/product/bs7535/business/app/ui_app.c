@@ -17,6 +17,7 @@
 #include "business/menu/navigation/event_registry.h"
 #include "business/menu/builder/builder.h"
 #include "business/menu/model/subpages.h"
+#include "business/playback/playback_page.h"
 #include "business/playback/playback_handlers.h"
 #include "business/playback/playback_bridge.h"
 #include "ui/ipc/media_response_port.h"
@@ -115,18 +116,19 @@ void ui_app_apply_label_text(lv_obj_t * label, const char * text)
 {
     if(label == NULL || text == NULL) return;
     lv_label_set_text(label, text);
+    bool is_english = LanguageManager_IsSourceLanguage() != 0;
     lv_obj_t * dialogs[] = { ui_dialog_save_reticle, ui_dialog_save_changes, ui_dialog_power_off,
                             ui_dialog_compass_calib, ui_dialog_pixel_clear, ui_dialog_format_sd,
                             s_dlg_zero };
     for(size_t i = 0; i < sizeof(dialogs) / sizeof(dialogs[0]); i++) {
         if(dialogs[i] != NULL && label == ui_comp_get_child(dialogs[i], UI_COMP_DIALOGEG_DIALOGTEXT_LABEL)) {
-            lv_obj_set_width(label, LanguageManager_IsSourceLanguage() ? LV_SIZE_CONTENT : lv_pct(100));
+            lv_obj_set_width(label, is_english ? LV_SIZE_CONTENT : lv_pct(100));
             lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
             return;
         }
     }
     if(ui_dialog_factory_reset_label != NULL && label == ui_dialog_factory_reset_label) {
-        lv_obj_set_width(label, LanguageManager_IsSourceLanguage() ? LV_SIZE_CONTENT : lv_pct(100));
+        lv_obj_set_width(label, is_english ? LV_SIZE_CONTENT : lv_pct(100));
         lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
     }

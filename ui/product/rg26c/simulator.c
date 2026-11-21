@@ -77,7 +77,7 @@ static int sim_ipc_selftest = 0;
 static int sim_ipc_menu = 0;
 /* --no-gnss / --no-compass：模拟主控没上报对应外设的机型。
  * 无 GNSS 时 ui_MP1I[] 的下标会整体前移（msgNotify.c 的两套映射），
- * 用来复现「子菜单返回后焦点落到相邻图标」的问题，见 README §9.26。 */
+ * 用来复现「子菜单返回后焦点落到相邻图标」的问题，见 docs/rg26c-migration-notes.md §9.26。 */
 static int sim_no_gnss = 0;
 static int sim_no_compass = 0;
 
@@ -251,7 +251,7 @@ static void simulator_tick_keys(void)
 
     /* 菜单焦点不变量：任何时刻最多只有一个图标停在「选中」图（*-2.png）。
      * 子菜单返回后若焦点落到相邻图标，就会出现两个，靠这条日志能直接抓到。
-     * 见 README §9.26。 */
+     * 见 docs/rg26c-migration-notes.md §9.26。 */
     {
         int hot = 0;
         int hot_index = -1;
@@ -353,7 +353,7 @@ static void rg26c_simulator_seed_peripherals(void)
     periph.panTiltCount = 1U;
 
     /* --no-gnss：模拟「主控没报 GNSS」的机型，用来复现 ui_MP1I[] 下标整体前移
-     * 时的菜单焦点问题（见 README §9.26）。 */
+     * 时的菜单焦点问题（见 docs/rg26c-migration-notes.md §9.26）。 */
     if(sim_no_gnss) periph.gnssCount = 0U;
     /* --no-compass：连罗盘也没有，此时电子罗盘图标根本不创建。 */
     if(sim_no_compass) {
