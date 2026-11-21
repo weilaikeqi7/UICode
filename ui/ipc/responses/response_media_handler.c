@@ -64,6 +64,13 @@ ROE_S32 UiIpcHandleResponseDeleteMediaFile(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
 
+    /* 主控执行失败要在这里拦下：产品侧只在成功时重取列表，否则会把
+     * 「删失败」当成功刷新，条目和页码一起走样。 */
+    const UiResponseDeleteMediaFile * deleted = (const UiResponseDeleteMediaFile *)msgData;
+    if(ui_ipc_response_result(deleted, deleted->result, __func__) != ROE_SUCCESS) {
+        return ROE_FAILURE;
+    }
+
     const ui_ipc_media_response_ops_t * ops = ui_ipc_media_response_ops();
     if(ops == NULL || ops->on_delete == NULL) return ROE_FAILURE;
     return ops->on_delete((UiResponseDeleteMediaFile *)msgData);
@@ -72,6 +79,11 @@ ROE_S32 UiIpcHandleResponseDeleteMediaFile(ROE_U8 * msgData)
 ROE_S32 UiIpcHandleResponsePlayMediaFile(ROE_U8 * msgData)
 {
     if(msgData == NULL) return ROE_FAILURE;
+
+    const UiResponsePlayMediaFile * played = (const UiResponsePlayMediaFile *)msgData;
+    if(ui_ipc_response_result(played, played->result, __func__) != ROE_SUCCESS) {
+        return ROE_FAILURE;
+    }
 
     const ui_ipc_media_response_ops_t * ops = ui_ipc_media_response_ops();
     if(ops == NULL || ops->on_play == NULL) return ROE_FAILURE;

@@ -11,6 +11,7 @@
 #include "ui_Hint.h"
 #include "ui_MenuContent.h"
 #include "ui_playlist.h"
+#include "playlist_paging.h"
 
 extern FindDateTime findDateTime;
 extern Holder holder;
@@ -119,16 +120,14 @@ set_del_ok(void) {
         FileList.minute = -1;
         FileList.second = -1;
     }
-    /* current_items = 9 个固定控件 + 本页条数 + 3 个分页按钮。
-     * == 13 表示本页只有 1 条（9+1+3），删掉后要退回上一页。 */
+    /* 本页只剩一条且不在第 1 页时退回上一页；序号按有符号算，不再
+     * 参与无符号提升（第 1 页原先会算成 -rows 再回绕成巨大值）。 */
     const uint32_t rows = media_page_rows();
-    if (playlist_state.current_items == 13) {
-        FileList.startIndex = (playlist_state.current_page_index - 1) * rows - rows;
-        playlist_state.current_page_index--;
-    } else {
-        FileList.startIndex = (playlist_state.current_page_index - 1) * rows;
-    }
-    LV_LOG_USER("fileNo %d", FileList.startIndex);
+    FileList.startIndex = playlist_delete_start_index(playlist_state.current_page_index,
+                                                      rows,
+                                                      playlist_state.current_play_list,
+                                                      &playlist_state.current_page_index);
+    LV_LOG_USER("fileNo %u", (unsigned)FileList.startIndex);
     FileList.requestCount = (ROE_U8)rows;
     playlist_state.req_type = 1;
     UiIpcSendGetMediaFileListRequest(global_parameters.send_msg_queue_id, &FileList);

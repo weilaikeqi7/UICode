@@ -180,6 +180,7 @@ RG26C_SOURCES := \
     business/app/ui_keymap.c \
     business/app/msgNotify.c \
     business/app/msgRes.c \
+    business/app/playlist_paging.c \
     business/menu/menu_state.c \
     business/menu/menu_style.c \
     business/menu/menu_image_mode.c \

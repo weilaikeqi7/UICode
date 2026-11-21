@@ -48,6 +48,7 @@ set(UI_PRODUCT_SOURCES
         ${PRODUCT_DIR}/business/app/ui_keymap.c
         ${PRODUCT_DIR}/business/app/msgNotify.c
         ${PRODUCT_DIR}/business/app/msgRes.c
+        ${PRODUCT_DIR}/business/app/playlist_paging.c
         # ---- 菜单（原 business/app/ui_MenuContent.c 按域机械拆分，行为不变）----
         ${PRODUCT_DIR}/business/menu/menu_state.c
         ${PRODUCT_DIR}/business/menu/menu_style.c
