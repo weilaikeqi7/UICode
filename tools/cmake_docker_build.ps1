@@ -8,7 +8,7 @@
       导致容器挂载失效，当时 docker cp 全线报错）。
     · 容器名、并发数可传参；开跑前自检容器状态、cmake 与交叉工具链。
     · configure 时打开 CMAKE_EXPORT_COMPILE_COMMANDS，并把 compile_commands.json 带回
-      本地 build/产品/ ，容器路径自动改写成 Windows 路径，供 IntelliSense 参考。
+      本地 cmake-build/arm/产品/ ，容器路径自动改写成 Windows 路径，供 IntelliSense 参考。
 
 .EXAMPLE
     .\tools\cmake_docker_build.ps1 -Product bs7535
@@ -145,7 +145,7 @@ if ($Clean -or $CleanOnly) {
 
         $LocalBinDir = Join-Path $LocalBinRoot $P
         if (Test-Path $LocalBinDir) { Remove-Item -Recurse -Force $LocalBinDir }
-        $LocalCc = Join-Path $ProjRoot "build\$P\compile_commands.json"
+        $LocalCc = Join-Path $ProjRoot "cmake-build\arm\$P\compile_commands.json"
         if (Test-Path $LocalCc) { Remove-Item -Force $LocalCc }
     }
 }
@@ -202,7 +202,7 @@ foreach ($P in $Products) {
 
     # ---------- 回传 compile_commands.json（容器绝对路径改成 Windows 路径）----------
     $remoteCc   = "$BuildDir/compile_commands.json"
-    $localCcDir = Join-Path $ProjRoot "build\$P"
+    $localCcDir = Join-Path $ProjRoot "cmake-build\arm\$P"
     $localCc    = Join-Path $localCcDir "compile_commands.json"
     $tmpCc      = Join-Path $env:TEMP "uicode-compile_commands.json"
 
@@ -219,7 +219,7 @@ foreach ($P in $Products) {
         $text = $text.Replace($RemoteRoot, $localFwd)
         $text = [regex]::Replace($text, '("directory"\s*:\s*")[^"]*(")', ('$1' + $localFwd + '$2'))
         [System.IO.File]::WriteAllText($localCc, $text)
-        Write-Host "    OK compile_commands.json -> build\$P\ (供 IntelliSense 参考)" -ForegroundColor DarkGray
+        Write-Host "    OK compile_commands.json -> cmake-build\arm\$P\ (供 IntelliSense 参考)" -ForegroundColor DarkGray
         Remove-Item $tmpCc -Force
     }
 }

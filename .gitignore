@@ -3,7 +3,6 @@
 /make-build/
 /.svn/
 /bin/
-/build/
 
 # 忽略本地测试缓存与临时产物
 /tools/**/__pycache__/

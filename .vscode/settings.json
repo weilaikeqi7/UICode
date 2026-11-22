@@ -8,7 +8,6 @@
     "**/cmake-build*": true,
     "**/make-build*": true,
     "**/bin": true,
-    "**/build": true,
     "**/lvgl": true,
     "**/freetype": true,
     "**/tools/__pycache__": true
@@ -16,8 +15,7 @@
   "files.watcherExclude": {
     "**/cmake-build*/**": true,
     "**/make-build*/**": true,
-    "**/bin/**": true,
-    "**/build/**": true
+    "**/bin/**": true
   },
   "terminal.integrated.defaultProfile.windows": "PowerShell",
   "clangd.path": "D:/msys64/ucrt64/bin/clangd.exe",

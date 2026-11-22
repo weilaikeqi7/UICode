@@ -1,25 +1,25 @@
 # 1) 默认按 bs7535 Windows 模拟器编译数据库（共享模块：ui/base, ui/ipc, ui/kit, ui/app）
 CompileFlags:
-  CompilationDatabase: cmake-build-win-bs7535-Release
+  CompilationDatabase: cmake-build/sim/bs7535/Release
 
 ---
 # 2) 按产品目录自动切换编译数据库
 If:
   PathMatch: ui/products/zk1756/.*
 CompileFlags:
-  CompilationDatabase: cmake-build-win-zk1756-Release
+  CompilationDatabase: cmake-build/sim/zk1756/Release
 
 ---
 If:
   PathMatch: ui/products/bs7535/.*
 CompileFlags:
-  CompilationDatabase: cmake-build-win-bs7535-Release
+  CompilationDatabase: cmake-build/sim/bs7535/Release
 
 ---
 If:
   PathMatch: ui/products/rg26c/.*
 CompileFlags:
-  CompilationDatabase: cmake-build-win-rg26c-Release
+  CompilationDatabase: cmake-build/sim/rg26c/Release
 
 ---
 # 3) Linux/ARM 专属文件（linux_main.c, linux_fbdev.c, sysv_transport.c）：补充 aarch64 目标与 SDK sysroot 头文件
@@ -29,7 +29,7 @@ If:
     - ui/app/runtime_linux\.c
     - ui/ipc/transport/sysv_transport\.c
 CompileFlags:
-  CompilationDatabase: build/bs7535
+  CompilationDatabase: cmake-build/arm/bs7535
   Add:
     - --target=aarch64-linux-gnu
     - -nostdlibinc
