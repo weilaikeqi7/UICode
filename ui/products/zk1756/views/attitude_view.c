@@ -69,13 +69,13 @@ static const char * azimuth_from_deg(float deg)
 static void style_degree_box(lv_obj_t * box)
 {
     lv_obj_set_size(box, LV_SIZE_CONTENT, ZK_ATT_LABEL_H);
-    lv_obj_set_style_radius(box, 4, 0);
+    lv_obj_set_style_radius(box, ZK_ATT_BOX_RADIUS, 0);
     lv_obj_set_style_bg_color(box, lv_color_hex(ZK_COLOR_ACCENT_CYAN), 0);
     lv_obj_set_style_bg_opa(box, ZK_OPA_ATT_BOX_BG, 0);
     lv_obj_set_style_border_color(box, lv_color_hex(ZK_COLOR_ATT_BORDER), 0);
     lv_obj_set_style_border_opa(box, 255, 0);
     lv_obj_set_style_border_width(box, 1, 0);
-    lv_obj_set_style_pad_all(box, 5, 0);
+    lv_obj_set_style_pad_all(box, ZK_ATT_BOX_PAD, 0);
 }
 
 void zk_attitude_view_init(zk_attitude_view_t * v, lv_obj_t * main_screen)
@@ -90,7 +90,7 @@ void zk_attitude_view_init(zk_attitude_view_t * v, lv_obj_t * main_screen)
 
     v->yaw_arrow = lv_image_create(v->yaw_box);
     lv_image_set_src(v->yaw_arrow, IMAGES_PATH "arrowyawimage.png");
-    lv_obj_align(v->yaw_arrow, LV_ALIGN_TOP_MID, 0, 2);
+    lv_obj_align(v->yaw_arrow, LV_ALIGN_TOP_MID, 0, ZK_ATT_YAW_ARROW_Y);
 
     v->yaw_scale_box = zk_panel_create(v->yaw_box);
     lv_obj_set_size(v->yaw_scale_box, lv_pct(100), lv_pct(100));
@@ -148,7 +148,8 @@ void zk_attitude_view_init(zk_attitude_view_t * v, lv_obj_t * main_screen)
 
     v->roll_label_box = zk_panel_create(v->roll_box);
     style_degree_box(v->roll_label_box);
-    lv_obj_set_pos(v->roll_label_box, ZK_ATT_ROLL_LABEL_X, 0);
+    /* 对齐底部左侧（老 ui_panel_create 默认 LV_ALIGN_BOTTOM_LEFT），避免压住上端刻度、与右侧 Pitch 对称 */
+    lv_obj_align(v->roll_label_box, LV_ALIGN_BOTTOM_LEFT, ZK_ATT_ROLL_LABEL_X, 0);
 
     v->roll_label = lv_label_create(v->roll_label_box);
     lv_obj_center(v->roll_label);

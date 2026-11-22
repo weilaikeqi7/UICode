@@ -32,7 +32,9 @@ typedef struct {
      * 不再向刚打开的菜单二次注入同一键值。 */
     bool (*on_sim_key_click)(uint8_t slot);
     /* 模拟器浮层按键位置：false=底部居中（zk/bs），true=左下角避让边条（rg26c）。 */
-    bool sim_keys_bottom_left;
+    bool    sim_keys_bottom_left;
+    /* 模拟器浮层相对底边的垂直偏移（像素，负值向上抬；0 时默认 -8；zk/bs 上移以避开底部状态栏）。 */
+    int16_t sim_keys_offset_y;
 } ui_sim_hooks_t;
 
 /* 所有产品唯一的统一接入契约：每个产品导出 ui_product_get_descriptor()。

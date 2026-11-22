@@ -112,28 +112,32 @@ static void create_sim_key_overlay(const ui_product_descriptor_t * desc)
     if(desc == NULL || desc->keymap == NULL || desc->keymap->keys == NULL) return;
     const ui_keypad_config_t * km = desc->keymap;
     bool bottom_left = (desc->sim_hooks != NULL && desc->sim_hooks->sim_keys_bottom_left);
+    int32_t offset_y = (desc->sim_hooks != NULL && desc->sim_hooks->sim_keys_offset_y != 0)
+                           ? (int32_t)desc->sim_hooks->sim_keys_offset_y
+                           : -8;
 
     lv_obj_t * bar = lv_obj_create(lv_layer_sys());
-    lv_obj_set_size(bar, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_size(bar, LV_SIZE_CONTENT, 58);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_all(bar, 6, 0);
-    lv_obj_set_style_pad_column(bar, 8, 0);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(0x1E1E1E), 0);
-    lv_obj_set_style_bg_opa(bar, 200, 0);
-    lv_obj_set_style_border_width(bar, 1, 0);
-    lv_obj_set_style_border_color(bar, lv_color_hex(0x606060), 0);
-    lv_obj_set_style_radius(bar, 6, 0);
+    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_all(bar, 6, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(bar, 6, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(0x24272B), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_90, LV_PART_MAIN);
+    lv_obj_set_style_border_width(bar, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(bar, 6, LV_PART_MAIN);
     lv_obj_set_scrollable(bar, false);
 
     if(bottom_left) {
-        lv_obj_align(bar, LV_ALIGN_BOTTOM_LEFT, 8, -8);
+        lv_obj_align(bar, LV_ALIGN_BOTTOM_LEFT, 4, offset_y);
     } else {
-        lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -8);
+        lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, offset_y);
     }
 
     for(uint8_t i = 0; i < km->key_count; i++) {
         lv_obj_t * btn = lv_button_create(bar);
-        lv_obj_set_size(btn, 64, 30);
+        lv_obj_set_size(btn, km->keys[i].key == LV_KEY_ENTER ? 92 : 72, 42);
+        lv_obj_set_style_radius(btn, 4, LV_PART_MAIN);
         /* 鼠标点击浮层按钮不得抢走键盘焦点组，否则产品按键导航会失效。 */
         lv_obj_set_click_focusable(btn, false);
         /* 键槽号经 uintptr_t 塞进指针型 user_data，避免为每个按钮分配堆内存。 */

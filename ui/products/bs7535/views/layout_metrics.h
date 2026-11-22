@@ -118,6 +118,7 @@
 /* Yaw 罗盘横条贴顶边居中；Roll 左缘 / Pitch 右缘竖直刻度 */
 #define BS_ATT_YAW_W              278
 #define BS_ATT_YAW_H              55
+#define BS_ATT_YAW_ARROW_Y        3
 #define BS_ATT_YAW_SCALE_W        243
 #define BS_ATT_YAW_TICK_LEN       20
 #define BS_ATT_YAW_TICK_W         5
@@ -144,6 +145,9 @@
 #define BS_ATT_TICK_MAJOR         26
 #define BS_ATT_TICK_MINOR         15
 #define BS_ATT_LABEL_H            31
+#define BS_ATT_BOX_RADIUS         5
+#define BS_ATT_BOX_PAD            6
+#define BS_SIM_KEYS_OFFSET_Y      (-72) /* 模拟器按钮条上移 72px，避开底部 62px 状态栏并留 10px 间距 */
 
 /* ---- 自检页与播放条 ---- */
 /* 自检面板屏幕居中；播放条贴底边，PLAYBAR_Y 负值使其上浮留边 */

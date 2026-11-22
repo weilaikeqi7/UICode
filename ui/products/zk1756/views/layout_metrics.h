@@ -116,6 +116,7 @@
 /* Yaw 罗盘横条贴顶边居中；Roll 左缘 / Pitch 右缘竖直刻度 */
 #define ZK_ATT_YAW_W              222
 #define ZK_ATT_YAW_H              44
+#define ZK_ATT_YAW_ARROW_Y        2
 #define ZK_ATT_YAW_SCALE_W        194
 #define ZK_ATT_YAW_TICK_LEN       16
 #define ZK_ATT_YAW_TICK_W         4
@@ -141,6 +142,9 @@
 #define ZK_ATT_TICK_MAJOR         21
 #define ZK_ATT_TICK_MINOR         12
 #define ZK_ATT_LABEL_H            25
+#define ZK_ATT_BOX_RADIUS         4
+#define ZK_ATT_BOX_PAD            5
+#define ZK_SIM_KEYS_OFFSET_Y      (-60) /* 模拟器按钮条上移 60px，避开底部 50px 状态栏 */
 
 /* ---- 自检页与播放条 ---- */
 /* 自检面板屏幕居中；播放条贴底边，PLAYBAR_Y 负值使其上浮留边 */

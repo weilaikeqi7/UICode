@@ -299,6 +299,7 @@ static const ui_sim_hooks_t k_rg_sim_hooks = {
     .on_sim_keys_done     = on_sim_keys_done,
     .on_sim_key_click     = on_sim_key_click,
     .sim_keys_bottom_left = true,
+    .sim_keys_offset_y    = -8,
 };
 
 const ui_sim_hooks_t * rg_sim_get_hooks(void)

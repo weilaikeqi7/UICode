@@ -64,6 +64,8 @@ void zk_status_bar_view_init(zk_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_size(v->sd_item, LV_SIZE_CONTENT, lv_pct(100));
     lv_obj_set_flex_flow(v->sd_item, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(v->sd_item, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
+    /* 恢复 LVGL 默认主题 PAD_SMALL 列间距，与老 ui_panel_create 保持一致 */
+    lv_obj_remove_local_style_prop(v->sd_item, LV_STYLE_PAD_COLUMN, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     v->sd_icon = lv_image_create(v->sd_item);
     lv_image_set_src(v->sd_icon, IMAGES_PATH "SD.png");
@@ -85,6 +87,8 @@ void zk_status_bar_view_init(zk_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_size(v->gun_item, LV_SIZE_CONTENT, lv_pct(100));
     lv_obj_set_flex_flow(v->gun_item, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(v->gun_item, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
+    /* 恢复 LVGL 默认主题 PAD_SMALL 列间距，与老 ui_panel_create 保持一致 */
+    lv_obj_remove_local_style_prop(v->gun_item, LV_STYLE_PAD_COLUMN, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     v->gun_label = lv_label_create(v->gun_item);
     style_status_label(v->gun_label, zk_fonts()->semibold_24);
@@ -134,6 +138,8 @@ void zk_status_bar_view_init(zk_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_align(v->battery_box, LV_ALIGN_RIGHT_MID, ZK_STATUS_BAT_PAD_R, 0);
     lv_obj_set_flex_flow(v->battery_box, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(v->battery_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    /* 恢复 LVGL 默认主题 PAD_SMALL 列间距，与老 ui_panel_create 保持一致 */
+    lv_obj_remove_local_style_prop(v->battery_box, LV_STYLE_PAD_COLUMN, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     v->date_item = zk_panel_create(v->battery_box);
     v->date_label = lv_label_create(v->date_item);

@@ -24,6 +24,7 @@
 #include "ui/products/zk1756/features/menu_nav.h"
 #include "ui/products/zk1756/features/playback_ctrl.h"
 #include "ui/products/zk1756/features/zk_features.h"
+#include "ui/products/zk1756/views/layout_metrics.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -346,6 +347,7 @@ static const ui_sim_hooks_t k_zk_sim_hooks = {
     .on_sim_keys_done     = on_sim_keys_done,
     .on_sim_key_click     = on_sim_key_click,
     .sim_keys_bottom_left = false,
+    .sim_keys_offset_y    = ZK_SIM_KEYS_OFFSET_Y,
 };
 
 const ui_sim_hooks_t * zk_sim_get_hooks(void)
