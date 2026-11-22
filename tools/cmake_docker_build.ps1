@@ -8,7 +8,7 @@
       导致容器挂载失效，当时 docker cp 全线报错）。
     · 容器名、并发数可传参；开跑前自检容器状态、cmake 与交叉工具链。
     · configure 时打开 CMAKE_EXPORT_COMPILE_COMMANDS，并把 compile_commands.json 带回
-      本地 cmake-build/arm/产品/ ，容器路径自动改写成 Windows 路径，供 IntelliSense 参考。
+      本地 cmake-build/arm/产品/构建类型/ ，容器路径自动改写成 Windows 路径，供 IntelliSense 参考。
 
 .EXAMPLE
     .\tools\cmake_docker_build.ps1 -Product bs7535
@@ -132,7 +132,7 @@ if ($Jobs -le 0) {
 }
 
 $Products = if ($Product -eq "all") { @("zk1756", "bs7535", "rg26c") } else { @($Product) }
-$LocalBinRoot = Join-Path $ProjRoot "cmake-build\bin"
+$LocalBinRoot = Join-Path $ProjRoot "cmake-build\arm"
 
 Write-Host ""
 Write-Host "容器 $Container | 产品 $($Products -join ',') | $BuildType | -j$Jobs" -ForegroundColor Cyan
@@ -143,9 +143,9 @@ if ($Clean -or $CleanOnly) {
         Write-Host "[Clean] Linux $P ($BuildType) ..." -ForegroundColor Cyan
         Invoke-InContainer "rm -rf $RemoteRoot/build-$P-$BuildType $RemoteRoot/build-$P $RemoteRoot/bin/$P" -AllowFail | Out-Null
 
-        $LocalBinDir = Join-Path $LocalBinRoot $P
+        $LocalBinDir = Join-Path $LocalBinRoot "$P\$BuildType\bin"
         if (Test-Path $LocalBinDir) { Remove-Item -Recurse -Force $LocalBinDir }
-        $LocalCc = Join-Path $ProjRoot "cmake-build\arm\$P\compile_commands.json"
+        $LocalCc = Join-Path $ProjRoot "cmake-build\arm\$P\$BuildType\compile_commands.json"
         if (Test-Path $LocalCc) { Remove-Item -Force $LocalCc }
     }
 }
@@ -186,9 +186,9 @@ foreach ($P in $Products) {
         Invoke-InContainer "/usr/local/bin/cmake --build $BuildDir -j$Jobs" | Out-Null
 
         # ---------- 回传产物 ----------
-        Write-Host "[3/3] 回传产物 -> cmake-build\bin\$P\ ..." -ForegroundColor Cyan
-        $RemoteOut = "$RemoteRoot/bin/$P"
-        $LocalBinDir = Join-Path $LocalBinRoot $P
+        Write-Host "[3/3] 回传产物 -> cmake-build\arm\$P\$BuildType\bin\ ..." -ForegroundColor Cyan
+        $RemoteOut = "$BuildDir/bin"
+        $LocalBinDir = Join-Path $LocalBinRoot "$P\$BuildType\bin"
         Receive-Tree -RemoteDir $RemoteOut -LocalDir $LocalBinDir
 
         $exe = Join-Path $LocalBinDir $BinName
@@ -202,7 +202,7 @@ foreach ($P in $Products) {
 
     # ---------- 回传 compile_commands.json（容器绝对路径改成 Windows 路径）----------
     $remoteCc   = "$BuildDir/compile_commands.json"
-    $localCcDir = Join-Path $ProjRoot "cmake-build\arm\$P"
+    $localCcDir = Join-Path $ProjRoot "cmake-build\arm\$P\$BuildType"
     $localCc    = Join-Path $localCcDir "compile_commands.json"
     $tmpCc      = Join-Path $env:TEMP "uicode-compile_commands.json"
 
@@ -219,7 +219,7 @@ foreach ($P in $Products) {
         $text = $text.Replace($RemoteRoot, $localFwd)
         $text = [regex]::Replace($text, '("directory"\s*:\s*")[^"]*(")', ('$1' + $localFwd + '$2'))
         [System.IO.File]::WriteAllText($localCc, $text)
-        Write-Host "    OK compile_commands.json -> cmake-build\arm\$P\ (供 IntelliSense 参考)" -ForegroundColor DarkGray
+        Write-Host "    OK compile_commands.json -> cmake-build\arm\$P\$BuildType\ (供 IntelliSense 参考)" -ForegroundColor DarkGray
         Remove-Item $tmpCc -Force
     }
 }

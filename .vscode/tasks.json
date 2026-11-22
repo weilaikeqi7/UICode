@@ -247,27 +247,27 @@
     {
       "label": "CMake 运行：模拟器 bs7535",
       "type": "process",
-      "command": "${workspaceFolder}/cmake-build/bin/bs7535/bs7535UiAarch64V01c01Glibc.exe",
+      "command": "${workspaceFolder}/cmake-build/sim/bs7535/Release/bin/bs7535UiAarch64V01c01Glibc.exe",
       "options": {
-        "cwd": "${workspaceFolder}/cmake-build/bin/bs7535"
+        "cwd": "${workspaceFolder}/cmake-build/sim/bs7535/Release/bin"
       },
       "problemMatcher": []
     },
     {
       "label": "CMake 运行：模拟器 zk1756",
       "type": "process",
-      "command": "${workspaceFolder}/cmake-build/bin/zk1756/zk1756lcUiAarch64V01c01Glibc.exe",
+      "command": "${workspaceFolder}/cmake-build/sim/zk1756/Release/bin/zk1756lcUiAarch64V01c01Glibc.exe",
       "options": {
-        "cwd": "${workspaceFolder}/cmake-build/bin/zk1756"
+        "cwd": "${workspaceFolder}/cmake-build/sim/zk1756/Release/bin"
       },
       "problemMatcher": []
     },
     {
       "label": "CMake 运行：模拟器 rg26c",
       "type": "process",
-      "command": "${workspaceFolder}/cmake-build/bin/rg26c/rg26cUiAarch64V01c01Glibc.exe",
+      "command": "${workspaceFolder}/cmake-build/sim/rg26c/Release/bin/rg26cUiAarch64V01c01Glibc.exe",
       "options": {
-        "cwd": "${workspaceFolder}/cmake-build/bin/rg26c"
+        "cwd": "${workspaceFolder}/cmake-build/sim/rg26c/Release/bin"
       },
       "problemMatcher": []
     },
@@ -543,27 +543,27 @@
     {
       "label": "Make 运行：模拟器 bs7535",
       "type": "process",
-      "command": "${workspaceFolder}/make-build/bin/bs7535/bs7535UiAarch64V01c01Glibc.exe",
+      "command": "${workspaceFolder}/make-build/sim/bs7535/Release/bin/bs7535UiAarch64V01c01Glibc.exe",
       "options": {
-        "cwd": "${workspaceFolder}/make-build/bin/bs7535"
+        "cwd": "${workspaceFolder}/make-build/sim/bs7535/Release/bin"
       },
       "problemMatcher": []
     },
     {
       "label": "Make 运行：模拟器 zk1756",
       "type": "process",
-      "command": "${workspaceFolder}/make-build/bin/zk1756/zk1756lcUiAarch64V01c01Glibc.exe",
+      "command": "${workspaceFolder}/make-build/sim/zk1756/Release/bin/zk1756lcUiAarch64V01c01Glibc.exe",
       "options": {
-        "cwd": "${workspaceFolder}/make-build/bin/zk1756"
+        "cwd": "${workspaceFolder}/make-build/sim/zk1756/Release/bin"
       },
       "problemMatcher": []
     },
     {
       "label": "Make 运行：模拟器 rg26c",
       "type": "process",
-      "command": "${workspaceFolder}/make-build/bin/rg26c/rg26cUiAarch64V01c01Glibc.exe",
+      "command": "${workspaceFolder}/make-build/sim/rg26c/Release/bin/rg26cUiAarch64V01c01Glibc.exe",
       "options": {
-        "cwd": "${workspaceFolder}/make-build/bin/rg26c"
+        "cwd": "${workspaceFolder}/make-build/sim/rg26c/Release/bin"
       },
       "problemMatcher": []
     },

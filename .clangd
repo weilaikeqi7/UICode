@@ -29,7 +29,7 @@ If:
     - ui/app/runtime_linux\.c
     - ui/ipc/transport/sysv_transport\.c
 CompileFlags:
-  CompilationDatabase: cmake-build/arm/bs7535
+  CompilationDatabase: cmake-build/arm/bs7535/Release
   Add:
     - --target=aarch64-linux-gnu
     - -nostdlibinc
