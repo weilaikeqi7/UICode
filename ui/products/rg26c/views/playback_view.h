@@ -1,0 +1,90 @@
+#ifndef RG26C_VIEWS_PLAYBACK_VIEW_H
+#define RG26C_VIEWS_PLAYBACK_VIEW_H
+
+#include "lvgl/lvgl.h"
+#include "ui/kit/media_browser/thumb_loader.h"
+#include "ui/products/rg26c/state/rg_state.h"
+#include "ui/products/rg26c/views/components.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    char    file[64];
+    char    thumb_path[600];
+    char    size[24];
+    char    duration[16];
+    char    time[32];
+    uint8_t media_type; /* 0=photo, 1=video */
+} rg_pb_view_item_t;
+
+typedef struct {
+    lv_obj_t * root;
+    lv_obj_t * cells[4];
+} rg_pb_table_row_t;
+
+typedef struct {
+    lv_obj_t *       root;
+    lv_obj_t *       card;
+    lv_obj_t *       thumb;
+    lv_obj_t *       caption;
+    lv_obj_t *       duration;
+    ui_thumb_image_t img_slot;
+} rg_pb_thumb_card_t;
+
+typedef struct {
+    bool is_thumb_view;
+
+    /* 1. 回放列表屏 (ui_Playback_list_root) */
+    lv_obj_t *     screen;
+    lv_obj_t *     page;
+    lv_obj_t *     filter_bar;
+    rg_pb_btn_t    btn_all;
+    rg_date_spin_t spins[5];
+    rg_pb_btn_t    btn_search;
+    rg_pb_btn_t    btn_mode_play;
+    rg_pb_btn_t    btn_mode_delete;
+
+    lv_obj_t *         list_container;
+    lv_obj_t *         table_header;
+    lv_obj_t *         table_header_cells[4];
+    rg_pb_table_row_t  table_rows[RG_PB_TABLE_MAX_ROWS];
+    rg_pb_thumb_card_t thumb_cards[RG_PB_THUMB_MAX_ROWS];
+
+    lv_obj_t *  pager_bar;
+    rg_pb_btn_t btn_back;
+    rg_pb_btn_t btn_prev;
+    rg_pb_btn_t btn_page;
+    rg_pb_btn_t btn_next;
+
+    /* 2. 视频播放屏 (ui_Video_playback_root) */
+    lv_obj_t * video_screen;
+    lv_obj_t * video_page;
+    lv_obj_t * play_bar;
+    lv_obj_t * play_prev;
+    lv_obj_t * play_stop;
+    lv_obj_t * play_next;
+} rg_playback_view_t;
+
+void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st);
+void rg_playback_view_deinit(rg_playback_view_t * v);
+void rg_playback_view_relocalize(rg_playback_view_t * v, const rg_state_t * st);
+
+void rg_playback_view_sync_filters(rg_playback_view_t * v, const ui_media_browser_state_t * pb);
+void rg_playback_view_refresh_modes(rg_playback_view_t * v, const ui_media_browser_state_t * pb);
+void rg_playback_view_update_pager(rg_playback_view_t * v, const ui_media_browser_state_t * pb);
+void rg_playback_view_set_items(rg_playback_view_t * v,
+                                const rg_pb_view_item_t * items,
+                                uint16_t count);
+
+lv_obj_t * rg_playback_view_focus_obj_at(rg_playback_view_t * v,
+                                         const rg_state_t * st,
+                                         uint8_t focus_idx);
+uint8_t rg_playback_view_focus_count(const rg_state_t * st);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* RG26C_VIEWS_PLAYBACK_VIEW_H */

@@ -1,0 +1,294 @@
+#include "ui/kit/media_browser/thumb_loader.h"
+#include "ui/base/log.h"
+
+#include "tjpgd.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#define UI_THUMB_WORKBUF_SIZE 4096U
+
+typedef struct {
+    lv_fs_file_t file;
+    uint8_t *    buffer;
+    uint32_t     width;
+    uint32_t     height;
+} jpeg_decode_ctx_t;
+
+static const char * path_basename(const char * path)
+{
+    const char * base = path;
+    for(const char * p = path; *p != '\0'; p++) {
+        if(*p == '/' || *p == '\\') base = p + 1;
+    }
+    return base;
+}
+
+static bool same_stem(const char * a, const char * b)
+{
+    const char * a_dot = strrchr(a, '.');
+    const char * b_dot = strrchr(b, '.');
+    size_t a_len = (a_dot != NULL) ? (size_t)(a_dot - a) : strlen(a);
+    size_t b_len = (b_dot != NULL) ? (size_t)(b_dot - b) : strlen(b);
+    return a_len == b_len && strncmp(a, b, a_len) == 0;
+}
+
+bool ui_thumb_build_dir(const char * album_dir,
+                        const char * thumb_sub,
+                        char * out_dir,
+                        size_t out_size)
+{
+    if(album_dir == NULL || album_dir[0] == '\0' || out_dir == NULL || out_size == 0U) {
+        return false;
+    }
+
+    const bool has_drive = ((album_dir[0] == 'A' || album_dir[0] == 'a') && album_dir[1] == ':');
+    int written = snprintf(out_dir, out_size, "%s%s", has_drive ? "" : "A:", album_dir);
+    if(written < 0 || (size_t)written >= out_size) return false;
+
+    if(thumb_sub == NULL || thumb_sub[0] == '\0') return true;
+    const char * sub = thumb_sub;
+    while(*sub == '/' || *sub == '\\') sub++;
+    if(*sub == '\0') return true;
+
+    size_t len = strlen(out_dir);
+    if(len > 0U && out_dir[len - 1U] != '/' && out_dir[len - 1U] != '\\') {
+        if(len + 1U >= out_size) return false;
+        out_dir[len++] = '/';
+        out_dir[len] = '\0';
+    }
+    size_t sub_len = strlen(sub);
+    if(len + sub_len >= out_size) return false;
+    memcpy(out_dir + len, sub, sub_len + 1U);
+    return true;
+}
+
+bool ui_thumb_dir_index_build(ui_thumb_dir_index_t * idx, const char * lv_dir)
+{
+    if(idx == NULL || lv_dir == NULL || lv_dir[0] == '\0') return false;
+    memset(idx, 0, sizeof(*idx));
+
+    int w = snprintf(idx->dir, sizeof(idx->dir), "%s", lv_dir);
+    if(w < 0 || (size_t)w >= sizeof(idx->dir)) return false;
+
+    /* 去掉末尾多余斜杠以便后续统一拼 '/' */
+    size_t dlen = strlen(idx->dir);
+    while(dlen > 2U && (idx->dir[dlen - 1U] == '/' || idx->dir[dlen - 1U] == '\\')) {
+        idx->dir[--dlen] = '\0';
+    }
+
+    lv_fs_dir_t dir;
+    if(lv_fs_dir_open(&dir, idx->dir) != LV_FS_RES_OK) {
+        return true; /* 允许目录不存在，后续按 .jpg 回落 */
+    }
+
+    size_t cap = 32U;
+    idx->names = (char *)lv_malloc(cap * UI_THUMB_NAME_MAX);
+    if(idx->names == NULL) {
+        lv_fs_dir_close(&dir);
+        return false;
+    }
+
+    char entry[256];
+    while(lv_fs_dir_read(&dir, entry, sizeof(entry)) == LV_FS_RES_OK) {
+        if(entry[0] == '\0') break;
+        if(entry[0] == '.') continue;
+        if(idx->count >= UI_THUMB_INDEX_LIMIT) {
+            idx->truncated = true;
+            break;
+        }
+        if(idx->count == cap) {
+            size_t new_cap = cap * 2U;
+            if(new_cap > UI_THUMB_INDEX_LIMIT) new_cap = UI_THUMB_INDEX_LIMIT;
+            char * grown = (char *)lv_realloc(idx->names, new_cap * UI_THUMB_NAME_MAX);
+            if(grown == NULL) {
+                idx->truncated = true;
+                break;
+            }
+            idx->names = grown;
+            cap = new_cap;
+        }
+        size_t elen = strlen(entry);
+        if(elen >= UI_THUMB_NAME_MAX) continue;
+        char * dst = idx->names + idx->count * UI_THUMB_NAME_MAX;
+        memcpy(dst, entry, elen + 1U);
+        idx->count++;
+    }
+    lv_fs_dir_close(&dir);
+    return true;
+}
+
+void ui_thumb_dir_index_free(ui_thumb_dir_index_t * idx)
+{
+    if(idx == NULL) return;
+    if(idx->names != NULL) {
+        lv_free(idx->names);
+        idx->names = NULL;
+    }
+    idx->count = 0U;
+    idx->truncated = false;
+    idx->dir[0] = '\0';
+}
+
+bool ui_thumb_resolve_path(const ui_thumb_dir_index_t * idx,
+                           const char * media_file,
+                           char * out_path,
+                           size_t out_size)
+{
+    if(idx == NULL || idx->dir[0] == '\0' || media_file == NULL || media_file[0] == '\0' ||
+       out_path == NULL || out_size == 0U) {
+        return false;
+    }
+
+    const char * target = path_basename(media_file);
+    for(size_t i = 0; i < idx->count; i++) {
+        const char * candidate = idx->names + i * UI_THUMB_NAME_MAX;
+        if(same_stem(candidate, target)) {
+            int w = snprintf(out_path, out_size, "%s/%s", idx->dir, candidate);
+            return w > 0 && (size_t)w < out_size;
+        }
+    }
+
+    /* 若目录超过 512 项被截断且内存未命中，按单次兜底扫目录。 */
+    if(idx->truncated) {
+        lv_fs_dir_t dir;
+        if(lv_fs_dir_open(&dir, idx->dir) == LV_FS_RES_OK) {
+            char entry[256];
+            while(lv_fs_dir_read(&dir, entry, sizeof(entry)) == LV_FS_RES_OK) {
+                if(entry[0] == '\0') break;
+                if(entry[0] == '.') continue;
+                if(same_stem(entry, target)) {
+                    int w = snprintf(out_path, out_size, "%s/%s", idx->dir, entry);
+                    lv_fs_dir_close(&dir);
+                    return w > 0 && (size_t)w < out_size;
+                }
+            }
+            lv_fs_dir_close(&dir);
+        }
+    }
+
+    const char * dot = strrchr(target, '.');
+    size_t stem_len = (dot != NULL) ? (size_t)(dot - target) : strlen(target);
+    int w = snprintf(out_path, out_size, "%s/%.*s.jpg", idx->dir, (int)stem_len, target);
+    return w > 0 && (size_t)w < out_size;
+}
+
+static size_t jpeg_input_cb(JDEC * jd, uint8_t * buff, size_t nbyte)
+{
+    jpeg_decode_ctx_t * ctx = (jpeg_decode_ctx_t *)jd->device;
+    if(ctx == NULL) return 0U;
+
+    if(buff != NULL) {
+        uint32_t got = 0U;
+        if(lv_fs_read(&ctx->file, buff, (uint32_t)nbyte, &got) != LV_FS_RES_OK) return 0U;
+        return got;
+    }
+    return lv_fs_seek(&ctx->file, (uint32_t)nbyte, LV_FS_SEEK_CUR) == LV_FS_RES_OK ? nbyte : 0U;
+}
+
+static int jpeg_output_cb(JDEC * jd, void * bitmap, JRECT * rect)
+{
+    jpeg_decode_ctx_t * ctx = (jpeg_decode_ctx_t *)jd->device;
+    if(ctx == NULL || ctx->buffer == NULL || bitmap == NULL) return 0;
+
+    const uint32_t bpp = 3U;
+    const uint8_t * src = (const uint8_t *)bitmap;
+    uint32_t rect_w = (uint32_t)(rect->right - rect->left + 1U);
+
+    for(uint32_t y = rect->top; y <= rect->bottom; y++) {
+        if(y >= ctx->height) break;
+        uint32_t row_off = y * ctx->width;
+        for(uint32_t i = 0; i < rect_w; i++) {
+            uint32_t x = rect->left + i;
+            if(x >= ctx->width) break;
+            uint8_t * dst = ctx->buffer + (row_off + x) * bpp;
+            dst[0] = src[i * bpp + 0U];
+            dst[1] = src[i * bpp + 1U];
+            dst[2] = src[i * bpp + 2U];
+        }
+        src += rect_w * bpp;
+    }
+    return 1;
+}
+
+static bool decode_jpeg_rgb888(const char * lv_path, jpeg_decode_ctx_t * ctx)
+{
+    memset(ctx, 0, sizeof(*ctx));
+    if(lv_fs_open(&ctx->file, lv_path, LV_FS_MODE_RD) != LV_FS_RES_OK) return false;
+
+    uint8_t * work = (uint8_t *)lv_malloc(UI_THUMB_WORKBUF_SIZE);
+    JDEC * jd = (JDEC *)lv_malloc(sizeof(JDEC));
+    if(work == NULL || jd == NULL) {
+        lv_free(work);
+        lv_free(jd);
+        lv_fs_close(&ctx->file);
+        return false;
+    }
+
+    bool ok = false;
+    JRESULT rc = jd_prepare(jd, jpeg_input_cb, work, UI_THUMB_WORKBUF_SIZE, ctx);
+    if(rc == JDR_OK) {
+        ctx->width = jd->width;
+        ctx->height = jd->height;
+        uint32_t bytes = ctx->width * ctx->height * 3U;
+        if(bytes > 0U && ctx->width <= 4096U && ctx->height <= 4096U) {
+            ctx->buffer = (uint8_t *)lv_malloc(bytes);
+            if(ctx->buffer != NULL) {
+                rc = jd_decomp(jd, jpeg_output_cb, 0);
+                if(rc == JDR_OK) {
+                    ok = true;
+                } else {
+                    UI_LOG_WARN("[THUMB] jd_decomp failed rc:%d path:%s", (int)rc, lv_path);
+                }
+            }
+        }
+    } else {
+        UI_LOG_WARN("[THUMB] jd_prepare failed rc:%d path:%s", (int)rc, lv_path);
+    }
+
+    lv_free(work);
+    lv_free(jd);
+    lv_fs_close(&ctx->file);
+
+    if(!ok && ctx->buffer != NULL) {
+        lv_free(ctx->buffer);
+        ctx->buffer = NULL;
+    }
+    return ok;
+}
+
+void ui_thumb_release(lv_obj_t * img_obj, ui_thumb_image_t * slot)
+{
+    if(img_obj != NULL && lv_obj_is_valid(img_obj)) {
+        lv_image_set_src(img_obj, NULL);
+        lv_obj_set_hidden(img_obj, true);
+    }
+    if(slot == NULL) return;
+    if(slot->pixels != NULL) {
+        lv_free(slot->pixels);
+        slot->pixels = NULL;
+    }
+    memset(&slot->dsc, 0, sizeof(slot->dsc));
+}
+
+bool ui_thumb_load_to_image(lv_obj_t * img_obj, ui_thumb_image_t * slot, const char * lv_path)
+{
+    if(img_obj == NULL || slot == NULL || lv_path == NULL || lv_path[0] == '\0') return false;
+    ui_thumb_release(img_obj, slot);
+
+    jpeg_decode_ctx_t ctx;
+    if(!decode_jpeg_rgb888(lv_path, &ctx)) return false;
+
+    slot->pixels = ctx.buffer;
+    slot->dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+    slot->dsc.header.cf = LV_COLOR_FORMAT_RGB888;
+    slot->dsc.header.w = ctx.width;
+    slot->dsc.header.h = ctx.height;
+    slot->dsc.header.stride = ctx.width * 3U;
+    slot->dsc.data_size = ctx.width * ctx.height * 3U;
+    slot->dsc.data = ctx.buffer;
+
+    lv_image_set_src(img_obj, &slot->dsc);
+    lv_obj_set_hidden(img_obj, false);
+    return true;
+}

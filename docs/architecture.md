@@ -1,0 +1,99 @@
+# 多产品嵌入式 UI 工程架构说明（`zk1756` / `bs7535` / `rg26c`）
+
+本工程采用 **C11 + LVGL 9.6 + FreeType** 构建，支持 **`zk1756`**（1024×768）、**`bs7535`**（1280×1024，1.25× 缩放）与 **`rg26c`**（1024×768 全屏 / 960×720@1280×720 带硬件按键边条）三款产品。三款产品共享同一套 **9341 IPC 协议**、基础平台抽象与公共 UI 工具包，各产品界面与业务逻辑在 `ui/products/<product>/` 下平级完全独立。
+
+---
+
+## 1. 四层单向依赖架构
+
+```text
+Layer 4: 产品层 (ui/products/{zk1756, bs7535, rg26c}/)
+   │  三产品平级独立：state/ + views/ + features/ + ipc/ + resources/ + sim/
+   ▼
+Layer 3: 公共 UI 工具包 (ui/kit/) & 统一宿主入口 (ui/app/)
+   │  font_loader / i18n / focus_mgr / popup_stack / clock_timer / media_browser / product_descriptor
+   ▼
+Layer 2: 纯协议 9341 IPC SDK (ui/ipc/)
+   │  protocol/ + codec/ + client/ + dispatch/ + transport/（零 LVGL 依赖、零产品分支）
+   ▼
+Layer 1: 基础平台抽象 (ui/base/)
+      roe_types / app_args / log / image_path / keypad_indev
+```
+
+- **严格单向依赖**（由 `tools/tests/arch_guard/run.py` 自动守卫）：
+  - `ui/base/` 不依赖任何上层模块；
+  - `ui/ipc/` 仅依赖 `ui/base/` 与标准 C/POSIX 头，**零 `lv_obj_t`、零 LVGL 头文件、零产品条件编译**；
+  - `ui/kit/` 仅依赖 LVGL 与 `ui/base/`、`ui/ipc/protocol/`；
+  - `ui/app/` 通过 `ui_product_descriptor_t` 多态契约驱动生命周期，不直接包含任何具体产品头文件；
+  - `ui/products/<name>/` 三产品物理隔离、互不引用，修改任一产品（如 `bs7535` 后续界面定型）对另外两款产品完全零影响。
+
+---
+
+## 2. 目录结构
+
+```text
+ui/
+├── sources/
+│   ├── common.txt               # 跨平台共享源码清单（CMake 与 GNU Make 共读单一真源）
+│   └── platform_linux.txt       # Linux/ARM 真机附加源码清单
+├── base/                        # Layer 1: 基础类型、参数、日志、图片路径、逻辑按键驱动
+├── ipc/                         # Layer 2: 纯协议 9341 IPC SDK
+│   ├── protocol/                # 消息号、18B 帧头、40 条通知 / 93 条请求 / 93 条响应 Wire 结构体
+│   ├── codec/                   # 入站长度/字段边界校验、5 类变长解码器、统一出站组帧器
+│   ├── client/                  # request_list.h X-Macro 驱动的全部 93 条出站请求发送 API
+│   ├── dispatch/                # 统一强类型按需订阅表 ui_ipc_handlers_t 与单点分发器
+│   └── transport/               # Linux SysV 消息队列收发、跨平台模拟器注入、线程安全环形事件队列
+├── kit/                         # Layer 3a: 公共 UI 工具包
+│   ├── font_loader.{h,c}        # 表驱动 FreeType 字体加载器（支持 3 级 fallback 链与统一销毁）
+│   ├── i18n.{h,c}               # 统一多语言引擎（外挂 lang/*.txt + 内置多语回退 + 复数规则）
+│   ├── focus_mgr.{h,c}          # 键盘焦点组事务重建器
+│   ├── popup_stack.{h,c}        # 模态弹窗焦点栈
+│   ├── clock_timer.{h,c}        # 跨平台线程安全本地时钟与 1 秒定时器
+│   └── media_browser/           # 回放分页纯函数状态机与 TJPGD 整图 RGB888 缩略图解码器
+├── app/                         # Layer 3b: 统一宿主生命周期入口
+│   ├── product_descriptor.h     # 产品描述符契约
+│   ├── linux_fbdev.{h,c}        # Linux FBDEV + 双缓冲旋转渲染后端
+│   ├── linux_main.c             # 真机唯一 main()（非阻塞 IPC 退出与信号处理）
+│   └── sim_main.c               # Windows/Linux SDL2 模拟器唯一 main()
+└── products/                    # Layer 4: 三个完全平级独立的产品目录
+    ├── zk1756/                  # 1024x768, 4 键, 21 项顶层菜单 + 分划板 + 回放双视图
+    ├── bs7535/                  # 1280x1024 (1.25x), 4 键, 独立版式度量与字号表
+    └── rg26c/                   # 1024x768 / 960x720@1280x720 双画布, 3 键, 7 槽环形菜单 + 11 功能域
+```
+
+---
+
+## 3. CMake + GNU Make 双轨单一真源构建
+
+每个产品的构建元数据集中于 `ui/products/<name>/product.mk` 与 `ui/products/<name>/sources.txt`，共享源码集中于 `ui/sources/{common,platform_linux}.txt`。CMake 与 GNU Make 共读同一套清单，并统一启用 `-Wall -Wextra -Werror=implicit-function-declaration -Werror=return-type` 严格零告警编译。
+
+### 3.1 Windows SDL2 模拟器构建与运行
+```powershell
+# CMake + Ninja 构建指定产品（zk1756 | bs7535 | rg26c）
+powershell -ExecutionPolicy Bypass -File tools/cmake_win_sim.ps1 -Product zk1756 -NoRun
+powershell -ExecutionPolicy Bypass -File tools/cmake_win_sim.ps1 -Product bs7535 -NoRun
+powershell -ExecutionPolicy Bypass -File tools/cmake_win_sim.ps1 -Product rg26c  -NoRun
+```
+
+### 3.2 Linux / Hi3519 AArch64 交叉编译（Docker）
+```powershell
+# CMake 轨交叉编译三产品
+powershell -ExecutionPolicy Bypass -File tools/cmake_docker_build.ps1 -Product all
+
+# GNU Make 轨交叉编译三产品
+powershell -ExecutionPolicy Bypass -File tools/make_docker_build.ps1 -Product all
+```
+
+---
+
+## 4. 自动化回归测试套件
+
+在工程根目录下可执行以下 5 套自动化验证脚本：
+
+```powershell
+python tools/tests/arch_guard/run.py      # 架构分层依赖、三产品隔离与构建清单完整性守卫
+python tools/tests/ipc_sdk/run.py         # 9341 协议 93 请求 / 40 通知 / 93 响应 / 5 变长解码全量单测
+python tools/tests/ui_kit/run.py          # 公共 UI 工具包（分页/i18n/字体链/焦点/弹窗/缩略图）单测
+python tools/tests/product_assets/run.py  # 三产品语言包完整性与 TTF 字体链字形 cmap 100% 覆盖校验
+python tools/tests/sim_regression/run.py  # 三产品模拟器 Headless 端到端 IPC / 菜单 / 回放回归测试
+```

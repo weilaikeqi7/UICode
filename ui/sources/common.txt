@@ -1,0 +1,21 @@
+# 共享层跨平台 .c 清单（路径相对 ui/，CMake 与 GNU Make 共读）
+# ---- Layer 1: 基础平台 ----
+base/log.c
+base/image_path.c
+base/keypad_indev.c
+# ---- Layer 2: 纯协议 IPC SDK ----
+ipc/codec/validator.c
+ipc/codec/decoder.c
+ipc/client/client.c
+ipc/client/request_validators.c
+ipc/dispatch/dispatcher.c
+ipc/transport/event_queue.c
+ipc/transport/sim_transport.c
+# ---- Layer 3a: 公共 UI 工具包 ----
+kit/font_loader.c
+kit/i18n.c
+kit/focus_mgr.c
+kit/popup_stack.c
+kit/clock_timer.c
+kit/media_browser/media_paging.c
+kit/media_browser/thumb_loader.c

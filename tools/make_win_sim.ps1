@@ -35,10 +35,12 @@ $ErrorActionPreference = "Stop"
 $NL = [Environment]::NewLine
 $ProjRoot = (Resolve-Path "$PSScriptRoot\..").Path
 
-$TargetMap = @{
-    "zk1756" = "zk1756lcUiAarch64V01c01Glibc"
-    "bs7535" = "bs7535UiAarch64V01c01Glibc"
-    "rg26c"  = "rg26cUiAarch64V01c01Glibc"
+$TargetMap = @{}
+foreach ($pmk in (Get-ChildItem (Join-Path $ProjRoot "ui\products\*\product.mk") -ErrorAction SilentlyContinue)) {
+    $pname = Split-Path (Split-Path $pmk.FullName -Parent) -Leaf
+    foreach ($line in (Get-Content $pmk.FullName)) {
+        if ($line -match '^\s*PRODUCT_TARGET\s*=\s*(\S+)') { $TargetMap[$pname] = $Matches[1]; break }
+    }
 }
 
 function Invoke-MsysBash {

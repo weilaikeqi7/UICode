@@ -1,0 +1,16 @@
+# RG26C 产品私有源码清单（路径相对 ui/products/rg26c/）
+product_descriptor.c
+resources/font_table.c
+resources/i18n_catalog.c
+state/rg_state.c
+views/components.c
+views/frame_bar_view.c
+views/osd_view.c
+views/self_test_view.c
+views/menu_view.c
+views/playback_view.c
+views/rg_views.c
+features/menu_ctrl.c
+features/playback_ctrl.c
+ipc/rg_ipc_bridge.c
+sim/rg_sim.c

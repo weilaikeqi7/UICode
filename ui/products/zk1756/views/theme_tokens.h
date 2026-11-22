@@ -1,0 +1,34 @@
+#ifndef ZK1756_THEME_TOKENS_H
+#define ZK1756_THEME_TOKENS_H
+
+#include <stdint.h>
+
+/* ZK1756 主题色板常量（完全替代历史 207 行 ui_theme_manager 链表引擎） */
+#define ZK_COLOR_TRANSPARENT   0x000000U
+#define ZK_COLOR_SIM_BG        0x323232U
+#define ZK_COLOR_TEXT_WHITE    0xFFFFFFU
+#define ZK_COLOR_ATT_BORDER    0xFAFBFDU
+#define ZK_COLOR_ACCENT_CYAN   0x2EEEFCU
+#define ZK_COLOR_SELF_CYAN     0x37F6FAU
+#define ZK_COLOR_MENU_BG       0x2E2D2FU
+#define ZK_COLOR_PANEL_DARK    0x122128U
+#define ZK_COLOR_BORDER_TEAL   0x316671U
+#define ZK_COLOR_FOCUS_GRAY    0xC9C9C9U
+#define ZK_COLOR_SW_OFF_BORDER 0x808080U
+#define ZK_COLOR_SW_ON_BORDER  0x317170U
+#define ZK_COLOR_SW_KNOB_BDR   0xE2E6F5U
+#define ZK_COLOR_SW_LABEL      0xF2F4FBU
+#define ZK_COLOR_PRIMARY_GOLD  0xFFE08AU
+#define ZK_COLOR_ICON_GRAY     0xD9D9D9U
+#define ZK_COLOR_ERROR_RED     0xFF3B30U
+
+#define ZK_OPA_MENU_BG         102U /* 40% */
+#define ZK_OPA_ROW_FOCUS       76U  /* 30% */
+#define ZK_OPA_ROW_EDIT        76U  /* 30% */
+#define ZK_OPA_PRIMARY_GOLD    110U
+#define ZK_OPA_ATT_BOX_BG      128U
+#define ZK_OPA_SELF_PANEL_BG   153U /* LV_OPA_60 */
+#define ZK_OPA_PLAYBAR_BG      204U /* 80% */
+#define ZK_OPA_CAPTION_IDLE    204U /* 80% */
+
+#endif /* ZK1756_THEME_TOKENS_H */

@@ -39,10 +39,12 @@ $RemoteRoot = "/home/developer/uicode"
 $TmpTar     = Join-Path $env:TEMP "uicode-sync.tgz"
 $TmpOut     = Join-Path $env:TEMP "uicode-out.tgz"
 
-$TargetMap = @{
-    "zk1756" = "zk1756lcUiAarch64V01c01Glibc"
-    "bs7535" = "bs7535UiAarch64V01c01Glibc"
-    "rg26c"  = "rg26cUiAarch64V01c01Glibc"
+$TargetMap = @{}
+foreach ($pmk in (Get-ChildItem (Join-Path $ProjRoot "ui\products\*\product.mk") -ErrorAction SilentlyContinue)) {
+    $pname = Split-Path (Split-Path $pmk.FullName -Parent) -Leaf
+    foreach ($line in (Get-Content $pmk.FullName)) {
+        if ($line -match '^\s*PRODUCT_TARGET\s*=\s*(\S+)') { $TargetMap[$pname] = $Matches[1]; break }
+    }
 }
 
 # 原生命令封装：PS 5.1 在 ErrorActionPreference=Stop 下，原生程序写 stderr 会被当成
@@ -154,6 +156,8 @@ if ($CleanOnly) {
 }
 
 # ---------- 同步源码 ----------
+# 同步 ui/ 前先清空容器端旧 ui/，防止重构或删文件后残留旧源码造成头文件阴影
+Invoke-InContainer "rm -rf $RemoteRoot/ui" -AllowFail | Out-Null
 $HasLvgl = docker exec -u developer $Container bash -c "test -f $RemoteRoot/lvgl/lvgl.h && echo YES || echo NO"
 if ($FullSync -or ("$HasLvgl").Trim() -ne "YES") {
     Write-Host "[1/3] 全量同步 lvgl + freetype + ui ..." -ForegroundColor Cyan

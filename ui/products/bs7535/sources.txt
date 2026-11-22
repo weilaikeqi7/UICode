@@ -1,0 +1,21 @@
+# BS7535 产品源码清单（CMake 与 GNU Make 共读唯一真源）
+resources/font_table.c
+resources/i18n_catalog.c
+state/bs_state.c
+views/components.c
+views/status_bar_view.c
+views/attitude_view.c
+views/self_test_view.c
+views/dialogs_view.c
+views/menu_view.c
+views/playback_view.c
+views/bs_views.c
+features/menu_nav.c
+features/video_ctrl.c
+features/settings_ctrl.c
+features/compass_badpixel_ctrl.c
+features/reticle_ctrl.c
+features/playback_ctrl.c
+ipc/bs_ipc_bridge.c
+sim/bs_sim.c
+product_descriptor.c

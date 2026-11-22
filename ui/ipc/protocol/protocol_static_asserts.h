@@ -1,256 +1,232 @@
 #ifndef UI_IPC_PROTOCOL_STATIC_ASSERTS_H
 #define UI_IPC_PROTOCOL_STATIC_ASSERTS_H
 
-/* 协议结构体尺寸护栏：断言值 = 现状 sizeof（pack(1)，与平台无关），
- * 由 tools/tests/ipc_frame/size_assert_test.c 实测生成。
- * 改动任何协议结构体字段都会在此编译失败——这是有意的：
- * 线上报文布局变更必须先对照《9341平台进程间通信协议》评审，再同步更新断言。
- * 本头被三个 types 头在 pack(pop) 后包含；include guard 保证重入安全。 */
-
+/*
+ * 9341 协议二进制尺寸静态断言护栏（pack(1)，跨平台严格一致）。
+ * 无循环包含：由校验层、编解码层及单测统一包含校验。
+ */
+#include "ui/ipc/protocol/message.h"
 #include "ui/ipc/protocol/protocol.h"
-#include "ui/ipc/protocol/notification_types.h"
-#include "ui/ipc/protocol/response_types.h"
-#include "ui/ipc/protocol/request_types.h"
+#include "ui/ipc/protocol/wire_notifications.h"
+#include "ui/ipc/protocol/wire_requests.h"
+#include "ui/ipc/protocol/wire_responses.h"
 
+#if defined(__cplusplus)
+#define UI_IPC_STATIC_ASSERT(expr, msg) static_assert((expr), msg)
+#else
+#define UI_IPC_STATIC_ASSERT(expr, msg) _Static_assert((expr), msg)
+#endif
 
-/* 基础类型 */
-_Static_assert(sizeof(UiMediaFileInfo) == 18, "UiMediaFileInfo size drift"); /* 柔性数组：断言的是定长头 */
+/* 基础头与满页容量 */
+UI_IPC_STATIC_ASSERT(sizeof(UiIpcTimestamp) == 16, "UiIpcTimestamp size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiIpcMessageHeader) == 18, "UiIpcMessageHeader size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiMediaFileInfo) == 18, "UiMediaFileInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiReticleEntry) == 18, "UiReticleEntry size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetMediaFileList) +
+                         (ROE_SIZE)UI_MAX_MEDIA_FILE_NUM_ONE_PAGE *
+                             (sizeof(UiMediaFileInfo) + (ROE_SIZE)UI_MAX_MEDIA_FILE_NAME_LENGTH) <=
+                         (ROE_SIZE)MAX_ROE_IPC_DATA_LENGTH,
+                     "full media list page exceeds MAX_ROE_IPC_DATA_LENGTH");
 
-/* 通知载荷 */
-_Static_assert(sizeof(UiNotificationAuxiliaryLighting) == 20, "UiNotificationAuxiliaryLighting size drift");
-_Static_assert(sizeof(UiNotificationCaptureStatus) == 19, "UiNotificationCaptureStatus size drift");
-_Static_assert(sizeof(UiNotificationCompassCalibrationScore) == 27, "UiNotificationCompassCalibrationScore size drift");
-_Static_assert(sizeof(UiNotificationCompassData) == 30, "UiNotificationCompassData size drift");
-_Static_assert(sizeof(UiNotificationDeviceAbility) == 36, "UiNotificationDeviceAbility size drift");
-_Static_assert(sizeof(UiNotificationDeviceInitConfig) == 22, "UiNotificationDeviceInitConfig size drift");
-_Static_assert(sizeof(UiNotificationDeviceStatus) == 21, "UiNotificationDeviceStatus size drift");
-_Static_assert(sizeof(UiNotificationDialogBoxDisplay) == 20, "UiNotificationDialogBoxDisplay size drift");
-_Static_assert(sizeof(UiNotificationGnssData) == 49, "UiNotificationGnssData size drift");
-_Static_assert(sizeof(UiNotificationInfraredBadPixelCount) == 22, "UiNotificationInfraredBadPixelCount size drift");
-_Static_assert(sizeof(UiNotificationInfraredBadPixelThreshold) == 30, "UiNotificationInfraredBadPixelThreshold size drift");
-_Static_assert(sizeof(UiNotificationInfraredHotPixelRepairCorrection) == 22, "UiNotificationInfraredHotPixelRepairCorrection size drift");
-_Static_assert(sizeof(UiNotificationInfraredPseudoColorMode) == 19, "UiNotificationInfraredPseudoColorMode size drift");
-_Static_assert(sizeof(UiNotificationInitialMagneticDeclination) == 22, "UiNotificationInitialMagneticDeclination size drift");
-_Static_assert(sizeof(UiNotificationKeyEventInfo) == 21, "UiNotificationKeyEventInfo size drift");
-_Static_assert(sizeof(UiNotificationMainDisplayStatus) == 19, "UiNotificationMainDisplayStatus size drift");
-_Static_assert(sizeof(UiNotificationMainMenuOperate) == 20, "UiNotificationMainMenuOperate size drift");
-_Static_assert(sizeof(UiNotificationMediaFilePlayOperate) == 19, "UiNotificationMediaFilePlayOperate size drift");
-_Static_assert(sizeof(UiNotificationObserveMode) == 20, "UiNotificationObserveMode size drift");
-_Static_assert(sizeof(UiNotificationOsdShowSwitch) == 20, "UiNotificationOsdShowSwitch size drift");
-_Static_assert(sizeof(UiNotificationPanTiltHorizontalAngle) == 22, "UiNotificationPanTiltHorizontalAngle size drift");
-_Static_assert(sizeof(UiNotificationPanTiltHorizontalRunningStatus) == 19, "UiNotificationPanTiltHorizontalRunningStatus size drift");
-_Static_assert(sizeof(UiNotificationPanTiltOperateInfo) == 20, "UiNotificationPanTiltOperateInfo size drift");
-_Static_assert(sizeof(UiNotificationPanTiltVerticalAngle) == 22, "UiNotificationPanTiltVerticalAngle size drift");
-_Static_assert(sizeof(UiNotificationPanTiltVerticalRunningStatus) == 19, "UiNotificationPanTiltVerticalRunningStatus size drift");
-_Static_assert(sizeof(UiNotificationPeripheralBatteryInfo) == 21, "UiNotificationPeripheralBatteryInfo size drift");
-_Static_assert(sizeof(UiNotificationPeripheralRealTimeInfo) == 25, "UiNotificationPeripheralRealTimeInfo size drift");
-_Static_assert(sizeof(UiNotificationPeripheralSelfTestInfo) == 27, "UiNotificationPeripheralSelfTestInfo size drift");
-_Static_assert(sizeof(UiNotificationRangeCountdown) == 20, "UiNotificationRangeCountdown size drift");
-_Static_assert(sizeof(UiNotificationRangeData) == 86, "UiNotificationRangeData size drift");
-_Static_assert(sizeof(UiNotificationRangeFinderStatus) == 19, "UiNotificationRangeFinderStatus size drift");
-_Static_assert(sizeof(UiNotificationRecordStatus) == 22, "UiNotificationRecordStatus size drift");
-_Static_assert(sizeof(UiNotificationResourcePathInfo) == 18, "UiNotificationResourcePathInfo size drift"); /* 柔性数组：断言的是定长头 */
-_Static_assert(sizeof(UiNotificationReticleInfoUpdate) == 19, "UiNotificationReticleInfoUpdate size drift"); /* 柔性数组：断言的是定长头 */
-_Static_assert(sizeof(UiNotificationReticleOverallInfo) == 30, "UiNotificationReticleOverallInfo size drift"); /* 柔性数组：断言的是定长头 */
-_Static_assert(sizeof(UiNotificationVideoInputDeviceStatus) == 20, "UiNotificationVideoInputDeviceStatus size drift");
-_Static_assert(sizeof(UiNotificationVideoOutputFreezing) == 19, "UiNotificationVideoOutputFreezing size drift");
-_Static_assert(sizeof(UiNotificationVideoOutputMirrorFlip) == 20, "UiNotificationVideoOutputMirrorFlip size drift");
-_Static_assert(sizeof(UiNotificationVideoOutputRotating) == 20, "UiNotificationVideoOutputRotating size drift");
-_Static_assert(sizeof(UiNotificationVideoZoomInfo) == 23, "UiNotificationVideoZoomInfo size drift");
+/* 40 条通知载荷 */
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationAuxiliaryLighting) == 20, "AuxiliaryLighting size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationCaptureStatus) == 19, "CaptureStatus size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationCompassCalibrationScore) == 27, "CompassCalibrationScore size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationCompassData) == 30, "CompassData size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationDeviceAbility) == 36, "DeviceAbility size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationDeviceInitConfig) == 22, "DeviceInitConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationDeviceStatus) == 21, "DeviceStatus size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationDialogBoxDisplay) == 20, "DialogBoxDisplay size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationGnssData) == 49, "GnssData size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationInfraredBadPixelCount) == 22, "InfraredBadPixelCount size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationInfraredBadPixelThreshold) == 30, "InfraredBadPixelThreshold size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationInfraredHotPixelRepairCorrection) == 22, "HotPixelRepairCorrection size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationInfraredPseudoColorMode) == 19, "InfraredPseudoColorMode size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationInitialMagneticDeclination) == 22, "InitialMagneticDeclination size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationKeyEventInfo) == 21, "KeyEventInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationMainDisplayStatus) == 19, "MainDisplayStatus size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationMainMenuOperate) == 20, "MainMenuOperate size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationMediaFilePlayOperate) == 19, "MediaFilePlayOperate size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationObserveMode) == 20, "ObserveMode size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationOsdShowSwitch) == 20, "OsdShowSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationPanTiltHorizontalAngle) == 22, "PanTiltHorizontalAngle size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationPanTiltHorizontalRunningStatus) == 19, "PanTiltHorizontalRunningStatus size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationPanTiltOperateInfo) == 20, "PanTiltOperateInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationPanTiltVerticalAngle) == 22, "PanTiltVerticalAngle size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationPanTiltVerticalRunningStatus) == 19, "PanTiltVerticalRunningStatus size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationPeripheralBatteryInfo) == 21, "PeripheralBatteryInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationPeripheralRealTimeInfo) == 25, "PeripheralRealTimeInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationPeripheralSelfTestInfo) == 27, "PeripheralSelfTestInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationRangeCountdown) == 20, "RangeCountdown size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationRangeData) == 86, "RangeData size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationRangeFinderStatus) == 19, "RangeFinderStatus size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationRecordStatus) == 22, "RecordStatus size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationResourcePathInfo) == 18, "ResourcePathInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationReticleInfoUpdate) == 19, "ReticleInfoUpdate size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationReticleOverallInfo) == 30, "ReticleOverallInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationVideoInputDeviceStatus) == 20, "VideoInputDeviceStatus size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationVideoOutputFreezing) == 19, "VideoOutputFreezing size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationVideoOutputMirrorFlip) == 20, "VideoOutputMirrorFlip size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationVideoOutputRotating) == 20, "VideoOutputRotating size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiNotificationVideoZoomInfo) == 23, "VideoZoomInfo size drift");
 
-/* 请求载荷 */
-_Static_assert(sizeof(UiRequestAdjustBluetoothSwitch) == 1, "UiRequestAdjustBluetoothSwitch size drift");
-_Static_assert(sizeof(UiRequestAdjustCameraBrightness) == 1, "UiRequestAdjustCameraBrightness size drift");
-_Static_assert(sizeof(UiRequestAdjustCameraContrast) == 1, "UiRequestAdjustCameraContrast size drift");
-_Static_assert(sizeof(UiRequestAdjustCameraExposure) == 8, "UiRequestAdjustCameraExposure size drift");
-_Static_assert(sizeof(UiRequestAdjustCameraHue) == 1, "UiRequestAdjustCameraHue size drift");
-_Static_assert(sizeof(UiRequestAdjustCameraSaturation) == 1, "UiRequestAdjustCameraSaturation size drift");
-_Static_assert(sizeof(UiRequestAdjustCompassSwitch) == 1, "UiRequestAdjustCompassSwitch size drift");
-_Static_assert(sizeof(UiRequestAdjustCoordinateSystem) == 1, "UiRequestAdjustCoordinateSystem size drift");
-_Static_assert(sizeof(UiRequestAdjustDayNight) == 1, "UiRequestAdjustDayNight size drift");
-_Static_assert(sizeof(UiRequestAdjustExtendDisplaySwitch) == 1, "UiRequestAdjustExtendDisplaySwitch size drift");
-_Static_assert(sizeof(UiRequestAdjustFogIntensity) == 1, "UiRequestAdjustFogIntensity size drift");
-_Static_assert(sizeof(UiRequestAdjustFogSwitch) == 1, "UiRequestAdjustFogSwitch size drift");
-_Static_assert(sizeof(UiRequestAdjustGnssSwitch) == 1, "UiRequestAdjustGnssSwitch size drift");
-_Static_assert(sizeof(UiRequestAdjustGnssSystem) == 1, "UiRequestAdjustGnssSystem size drift");
-_Static_assert(sizeof(UiRequestAdjustInfraredBrightness) == 1, "UiRequestAdjustInfraredBrightness size drift");
-_Static_assert(sizeof(UiRequestAdjustInfraredContrast) == 1, "UiRequestAdjustInfraredContrast size drift");
-_Static_assert(sizeof(UiRequestAdjustInfraredPseudoColor) == 1, "UiRequestAdjustInfraredPseudoColor size drift");
-_Static_assert(sizeof(UiRequestAdjustMainDisplayBrightness) == 1, "UiRequestAdjustMainDisplayBrightness size drift");
-_Static_assert(sizeof(UiRequestAdjustMainDisplayContrast) == 1, "UiRequestAdjustMainDisplayContrast size drift");
-_Static_assert(sizeof(UiRequestAdjustPipSwitch) == 1, "UiRequestAdjustPipSwitch size drift");
-_Static_assert(sizeof(UiRequestAdjustRangeDuration) == 1, "UiRequestAdjustRangeDuration size drift");
-_Static_assert(sizeof(UiRequestAdjustRangeFrequency) == 1, "UiRequestAdjustRangeFrequency size drift");
-_Static_assert(sizeof(UiRequestAdjustRecognitionSwitch) == 1, "UiRequestAdjustRecognitionSwitch size drift");
-_Static_assert(sizeof(UiRequestAdjustStarFlashSwitch) == 1, "UiRequestAdjustStarFlashSwitch size drift");
-_Static_assert(sizeof(UiRequestAdjustVideoZoom) == 1, "UiRequestAdjustVideoZoom size drift");
-_Static_assert(sizeof(UiRequestAdjustWifiSwitch) == 1, "UiRequestAdjustWifiSwitch size drift");
-_Static_assert(sizeof(UiRequestCaptureMediaFile) == 0, "UiRequestCaptureMediaFile size drift");
-_Static_assert(sizeof(UiRequestDeleteMediaFile) == 1, "UiRequestDeleteMediaFile size drift"); /* 柔性数组：断言的是定长头 */
-_Static_assert(sizeof(UiRequestExitDialogBox) == 0, "UiRequestExitDialogBox size drift");
-_Static_assert(sizeof(UiRequestExitMenu) == 0, "UiRequestExitMenu size drift");
-_Static_assert(sizeof(UiRequestExitPlaybackList) == 0, "UiRequestExitPlaybackList size drift");
-_Static_assert(sizeof(UiRequestFormatDisk) == 0, "UiRequestFormatDisk size drift");
-_Static_assert(sizeof(UiRequestFreezeVideoInput) == 1, "UiRequestFreezeVideoInput size drift");
-_Static_assert(sizeof(UiRequestGetAppVersion) == 0, "UiRequestGetAppVersion size drift");
-_Static_assert(sizeof(UiRequestGetAudioParameters) == 0, "UiRequestGetAudioParameters size drift");
-_Static_assert(sizeof(UiRequestGetMediaFileList) == 13, "UiRequestGetMediaFileList size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralCameraModuleParameters) == 0, "UiRequestGetPeripheralCameraModuleParameters size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralCompassParameters) == 0, "UiRequestGetPeripheralCompassParameters size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralGnssParameters) == 0, "UiRequestGetPeripheralGnssParameters size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralInfraredModuleParameters) == 0, "UiRequestGetPeripheralInfraredModuleParameters size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralLowLightModuleParameters) == 0, "UiRequestGetPeripheralLowLightModuleParameters size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralNetworkParameters) == 0, "UiRequestGetPeripheralNetworkParameters size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralPanTiltParameters) == 0, "UiRequestGetPeripheralPanTiltParameters size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralRangeFinderParameters) == 0, "UiRequestGetPeripheralRangeFinderParameters size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralRemoteVideoModuleParameters) == 0, "UiRequestGetPeripheralRemoteVideoModuleParameters size drift");
-_Static_assert(sizeof(UiRequestGetPeripheralUsbParameters) == 0, "UiRequestGetPeripheralUsbParameters size drift");
-_Static_assert(sizeof(UiRequestGetUserCommonConfig) == 0, "UiRequestGetUserCommonConfig size drift");
-_Static_assert(sizeof(UiRequestGetUserMediaConfig) == 0, "UiRequestGetUserMediaConfig size drift");
-_Static_assert(sizeof(UiRequestGetVideoInputCameraParameters) == 0, "UiRequestGetVideoInputCameraParameters size drift");
-_Static_assert(sizeof(UiRequestGetVideoInputInfraredParameters) == 0, "UiRequestGetVideoInputInfraredParameters size drift");
-_Static_assert(sizeof(UiRequestGetVideoInputLowLightParameters) == 0, "UiRequestGetVideoInputLowLightParameters size drift");
-_Static_assert(sizeof(UiRequestGetVideoInputParameters) == 0, "UiRequestGetVideoInputParameters size drift");
-_Static_assert(sizeof(UiRequestGetVideoInputRemoteParameters) == 0, "UiRequestGetVideoInputRemoteParameters size drift");
-_Static_assert(sizeof(UiRequestGetVideoOutputParameters) == 0, "UiRequestGetVideoOutputParameters size drift");
-_Static_assert(sizeof(UiRequestGetWifiInfo) == 0, "UiRequestGetWifiInfo size drift");
-_Static_assert(sizeof(UiRequestInfraredBadPixelOperate) == 1, "UiRequestInfraredBadPixelOperate size drift");
-_Static_assert(sizeof(UiRequestInfraredEnhanceImage) == 1, "UiRequestInfraredEnhanceImage size drift");
-_Static_assert(sizeof(UiRequestInfraredHotPixelRepair) == 1, "UiRequestInfraredHotPixelRepair size drift");
-_Static_assert(sizeof(UiRequestInfraredHotspotTrackingSwitch) == 1, "UiRequestInfraredHotspotTrackingSwitch size drift");
-_Static_assert(sizeof(UiRequestInfraredManualRemoveBadPixel) == 4, "UiRequestInfraredManualRemoveBadPixel size drift");
-_Static_assert(sizeof(UiRequestInfraredScenarioMode) == 1, "UiRequestInfraredScenarioMode size drift");
-_Static_assert(sizeof(UiRequestInfraredSdNuc) == 1, "UiRequestInfraredSdNuc size drift");
-_Static_assert(sizeof(UiRequestInfraredSetBadPixelThreshold) == 4, "UiRequestInfraredSetBadPixelThreshold size drift");
-_Static_assert(sizeof(UiRequestPanTiltMoveControl) == 2, "UiRequestPanTiltMoveControl size drift");
-_Static_assert(sizeof(UiRequestPanTiltSpeedControl) == 2, "UiRequestPanTiltSpeedControl size drift");
-_Static_assert(sizeof(UiRequestPlayAdjacentMediaFile) == 0, "UiRequestPlayAdjacentMediaFile size drift");
-_Static_assert(sizeof(UiRequestPlayMediaFile) == 1, "UiRequestPlayMediaFile size drift"); /* 柔性数组：断言的是定长头 */
-_Static_assert(sizeof(UiRequestRangeFinderOperate) == 2, "UiRequestRangeFinderOperate size drift");
-_Static_assert(sizeof(UiRequestRecordMediaFile) == 1, "UiRequestRecordMediaFile size drift");
-_Static_assert(sizeof(UiRequestRegister) == 1, "UiRequestRegister size drift");
-_Static_assert(sizeof(UiRequestRestoreFactory) == 0, "UiRequestRestoreFactory size drift");
-_Static_assert(sizeof(UiRequestSaveCompassConfig) == 0, "UiRequestSaveCompassConfig size drift");
-_Static_assert(sizeof(UiRequestSaveLanguageConfig) == 1, "UiRequestSaveLanguageConfig size drift");
-_Static_assert(sizeof(UiRequestSetCompassDeclination) == 4, "UiRequestSetCompassDeclination size drift");
-_Static_assert(sizeof(UiRequestSetReticleCommonConfig) == 5, "UiRequestSetReticleCommonConfig size drift");
-_Static_assert(sizeof(UiRequestSetSystemTime) == 7, "UiRequestSetSystemTime size drift");
-_Static_assert(sizeof(UiRequestSetUserCommonConfig) == 8, "UiRequestSetUserCommonConfig size drift");
-_Static_assert(sizeof(UiRequestSetUserMediaConfig) == 8, "UiRequestSetUserMediaConfig size drift");
-_Static_assert(sizeof(UiRequestShutdown) == 0, "UiRequestShutdown size drift");
-_Static_assert(sizeof(UiRequestStartCompassCalibration) == 3, "UiRequestStartCompassCalibration size drift");
-_Static_assert(sizeof(UiRequestStopCompassCalibration) == 1, "UiRequestStopCompassCalibration size drift");
-_Static_assert(sizeof(UiRequestStopMediaFilePlay) == 0, "UiRequestStopMediaFilePlay size drift");
-_Static_assert(sizeof(UiRequestSwitchMainObserveMode) == 1, "UiRequestSwitchMainObserveMode size drift");
-_Static_assert(sizeof(UiRequestSwitchPipObserveMode) == 1, "UiRequestSwitchPipObserveMode size drift");
-_Static_assert(sizeof(UiRequestWeaponMarkConfigOperate) == 3, "UiRequestWeaponMarkConfigOperate size drift");
-_Static_assert(sizeof(UiRequestWeaponOperateShootDistance) == 7, "UiRequestWeaponOperateShootDistance size drift");
-_Static_assert(sizeof(UiRequestWeaponSaveConfig) == 0, "UiRequestWeaponSaveConfig size drift");
-_Static_assert(sizeof(UiRequestWeaponSetDefaultShootDistance) == 3, "UiRequestWeaponSetDefaultShootDistance size drift");
-_Static_assert(sizeof(UiRequestWeaponSetReticleBrightness) == 1, "UiRequestWeaponSetReticleBrightness size drift");
-_Static_assert(sizeof(UiRequestWeaponSetReticleColor) == 3, "UiRequestWeaponSetReticleColor size drift");
-_Static_assert(sizeof(UiRequestWeaponSetReticleStyle) == 3, "UiRequestWeaponSetReticleStyle size drift");
-_Static_assert(sizeof(UiRequestWeaponSetShootPosition) == 4, "UiRequestWeaponSetShootPosition size drift");
-_Static_assert(sizeof(UiRequestWeaponSetShootZero) == 4, "UiRequestWeaponSetShootZero size drift");
+/* 62 条有载荷请求（含 2 条变长定长头及修正后的 1B PlayAdjacentMediaFile） */
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustBluetoothSwitch) == 1, "AdjustBluetoothSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraBrightness) == 1, "AdjustCameraBrightness size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraContrast) == 1, "AdjustCameraContrast size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraExposure) == 8, "AdjustCameraExposure size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraHue) == 1, "AdjustCameraHue size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraSaturation) == 1, "AdjustCameraSaturation size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCompassSwitch) == 1, "AdjustCompassSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCoordinateSystem) == 1, "AdjustCoordinateSystem size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustDayNight) == 1, "AdjustDayNight size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustExtendDisplaySwitch) == 1, "AdjustExtendDisplaySwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustFogIntensity) == 1, "AdjustFogIntensity size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustFogSwitch) == 1, "AdjustFogSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustGnssSwitch) == 1, "AdjustGnssSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustGnssSystem) == 1, "AdjustGnssSystem size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustInfraredBrightness) == 1, "AdjustInfraredBrightness size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustInfraredContrast) == 1, "AdjustInfraredContrast size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustInfraredPseudoColor) == 1, "AdjustInfraredPseudoColor size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustMainDisplayBrightness) == 1, "AdjustMainDisplayBrightness size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustMainDisplayContrast) == 1, "AdjustMainDisplayContrast size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustPipSwitch) == 1, "AdjustPipSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustRangeDuration) == 1, "AdjustRangeDuration size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustRangeFrequency) == 1, "AdjustRangeFrequency size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustRecognitionSwitch) == 1, "AdjustRecognitionSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustStarFlashSwitch) == 1, "AdjustStarFlashSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustVideoZoom) == 1, "AdjustVideoZoom size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustWifiSwitch) == 1, "AdjustWifiSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestDeleteMediaFile) == 1, "DeleteMediaFile size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestFreezeVideoInput) == 1, "FreezeVideoInput size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestGetMediaFileList) == 13, "GetMediaFileList size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestInfraredBadPixelOperate) == 1, "InfraredBadPixelOperate size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestInfraredEnhanceImage) == 1, "InfraredEnhanceImage size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestInfraredHotPixelRepair) == 1, "InfraredHotPixelRepair size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestInfraredHotspotTrackingSwitch) == 1, "InfraredHotspotTrackingSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestInfraredManualRemoveBadPixel) == 4, "InfraredManualRemoveBadPixel size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestInfraredScenarioMode) == 1, "InfraredScenarioMode size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestInfraredSdNuc) == 1, "InfraredSdNuc size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestInfraredSetBadPixelThreshold) == 4, "InfraredSetBadPixelThreshold size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestPanTiltMoveControl) == 2, "PanTiltMoveControl size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestPanTiltSpeedControl) == 2, "PanTiltSpeedControl size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestPlayAdjacentMediaFile) == 1, "PlayAdjacentMediaFile size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestPlayMediaFile) == 1, "PlayMediaFile size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestRangeFinderOperate) == 2, "RangeFinderOperate size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestRecordMediaFile) == 1, "RecordMediaFile size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestRegister) == 1, "Register size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestSaveLanguageConfig) == 1, "SaveLanguageConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestSetCompassDeclination) == 4, "SetCompassDeclination size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestSetReticleCommonConfig) == 5, "SetReticleCommonConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestSetSystemTime) == 7, "SetSystemTime size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestSetUserCommonConfig) == 8, "SetUserCommonConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestSetUserMediaConfig) == 8, "SetUserMediaConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestStartCompassCalibration) == 3, "StartCompassCalibration size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestStopCompassCalibration) == 1, "StopCompassCalibration size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestSwitchMainObserveMode) == 1, "SwitchMainObserveMode size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestSwitchPipObserveMode) == 1, "SwitchPipObserveMode size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponMarkConfigOperate) == 3, "WeaponMarkConfigOperate size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponOperateShootDistance) == 7, "WeaponOperateShootDistance size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetDefaultShootDistance) == 3, "WeaponSetDefaultShootDistance size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetReticleBrightness) == 1, "WeaponSetReticleBrightness size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetReticleColor) == 3, "WeaponSetReticleColor size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetReticleStyle) == 3, "WeaponSetReticleStyle size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetShootPosition) == 4, "WeaponSetShootPosition size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetShootZero) == 4, "WeaponSetShootZero size drift");
 
-/* 响应载荷 */
-_Static_assert(sizeof(UiResponseAdjustBluetoothSwitch) == 19, "UiResponseAdjustBluetoothSwitch size drift");
-_Static_assert(sizeof(UiResponseAdjustCameraBrightness) == 19, "UiResponseAdjustCameraBrightness size drift");
-_Static_assert(sizeof(UiResponseAdjustCameraContrast) == 19, "UiResponseAdjustCameraContrast size drift");
-_Static_assert(sizeof(UiResponseAdjustCameraExposure) == 19, "UiResponseAdjustCameraExposure size drift");
-_Static_assert(sizeof(UiResponseAdjustCameraHue) == 19, "UiResponseAdjustCameraHue size drift");
-_Static_assert(sizeof(UiResponseAdjustCameraSaturation) == 19, "UiResponseAdjustCameraSaturation size drift");
-_Static_assert(sizeof(UiResponseAdjustCompassSwitch) == 19, "UiResponseAdjustCompassSwitch size drift");
-_Static_assert(sizeof(UiResponseAdjustCoordinateSystem) == 19, "UiResponseAdjustCoordinateSystem size drift");
-_Static_assert(sizeof(UiResponseAdjustDayNight) == 19, "UiResponseAdjustDayNight size drift");
-_Static_assert(sizeof(UiResponseAdjustExtendDisplaySwitch) == 19, "UiResponseAdjustExtendDisplaySwitch size drift");
-_Static_assert(sizeof(UiResponseAdjustFogIntensity) == 19, "UiResponseAdjustFogIntensity size drift");
-_Static_assert(sizeof(UiResponseAdjustFogSwitch) == 19, "UiResponseAdjustFogSwitch size drift");
-_Static_assert(sizeof(UiResponseAdjustGnssSwitch) == 19, "UiResponseAdjustGnssSwitch size drift");
-_Static_assert(sizeof(UiResponseAdjustGnssSystem) == 19, "UiResponseAdjustGnssSystem size drift");
-_Static_assert(sizeof(UiResponseAdjustInfraredBrightness) == 19, "UiResponseAdjustInfraredBrightness size drift");
-_Static_assert(sizeof(UiResponseAdjustInfraredContrast) == 19, "UiResponseAdjustInfraredContrast size drift");
-_Static_assert(sizeof(UiResponseAdjustInfraredPseudoColor) == 19, "UiResponseAdjustInfraredPseudoColor size drift");
-_Static_assert(sizeof(UiResponseAdjustMainDisplayBrightness) == 19, "UiResponseAdjustMainDisplayBrightness size drift");
-_Static_assert(sizeof(UiResponseAdjustMainDisplayContrast) == 19, "UiResponseAdjustMainDisplayContrast size drift");
-_Static_assert(sizeof(UiResponseAdjustPipSwitch) == 19, "UiResponseAdjustPipSwitch size drift");
-_Static_assert(sizeof(UiResponseAdjustRangeDuration) == 19, "UiResponseAdjustRangeDuration size drift");
-_Static_assert(sizeof(UiResponseAdjustRangeFrequency) == 19, "UiResponseAdjustRangeFrequency size drift");
-_Static_assert(sizeof(UiResponseAdjustRecognitionSwitch) == 19, "UiResponseAdjustRecognitionSwitch size drift");
-_Static_assert(sizeof(UiResponseAdjustStarFlashSwitch) == 19, "UiResponseAdjustStarFlashSwitch size drift");
-_Static_assert(sizeof(UiResponseAdjustVideoZoom) == 19, "UiResponseAdjustVideoZoom size drift");
-_Static_assert(sizeof(UiResponseAdjustWifiSwitch) == 19, "UiResponseAdjustWifiSwitch size drift");
-_Static_assert(sizeof(UiResponseCaptureMediaFile) == 19, "UiResponseCaptureMediaFile size drift");
-_Static_assert(sizeof(UiResponseDeleteMediaFile) == 19, "UiResponseDeleteMediaFile size drift");
-_Static_assert(sizeof(UiResponseExitDialogBox) == 19, "UiResponseExitDialogBox size drift");
-_Static_assert(sizeof(UiResponseExitMenu) == 19, "UiResponseExitMenu size drift");
-_Static_assert(sizeof(UiResponseExitPlaybackList) == 19, "UiResponseExitPlaybackList size drift");
-_Static_assert(sizeof(UiResponseFormatDisk) == 19, "UiResponseFormatDisk size drift");
-_Static_assert(sizeof(UiResponseFreezeVideoInput) == 19, "UiResponseFreezeVideoInput size drift");
-_Static_assert(sizeof(UiResponseGetAppVersion) == 20, "UiResponseGetAppVersion size drift"); /* 柔性数组：断言的是定长头 */
-_Static_assert(sizeof(UiResponseGetAudioParameters) == 19, "UiResponseGetAudioParameters size drift");
-_Static_assert(sizeof(UiResponseGetMediaFileList) == 24, "UiResponseGetMediaFileList size drift"); /* 柔性数组：断言的是定长头 */
-_Static_assert(sizeof(UiResponseGetPeripheralCameraModuleParameters) == 19, "UiResponseGetPeripheralCameraModuleParameters size drift");
-_Static_assert(sizeof(UiResponseGetPeripheralCompassParameters) == 22, "UiResponseGetPeripheralCompassParameters size drift");
-_Static_assert(sizeof(UiResponseGetPeripheralGnssParameters) == 19, "UiResponseGetPeripheralGnssParameters size drift");
-_Static_assert(sizeof(UiResponseGetPeripheralInfraredModuleParameters) == 25, "UiResponseGetPeripheralInfraredModuleParameters size drift");
-_Static_assert(sizeof(UiResponseGetPeripheralLowLightModuleParameters) == 19, "UiResponseGetPeripheralLowLightModuleParameters size drift");
-_Static_assert(sizeof(UiResponseGetPeripheralNetworkParameters) == 19, "UiResponseGetPeripheralNetworkParameters size drift");
-_Static_assert(sizeof(UiResponseGetPeripheralPanTiltParameters) == 19, "UiResponseGetPeripheralPanTiltParameters size drift");
-_Static_assert(sizeof(UiResponseGetPeripheralRangeFinderParameters) == 19, "UiResponseGetPeripheralRangeFinderParameters size drift");
-_Static_assert(sizeof(UiResponseGetPeripheralRemoteVideoModuleParameters) == 19, "UiResponseGetPeripheralRemoteVideoModuleParameters size drift");
-_Static_assert(sizeof(UiResponseGetPeripheralUsbParameters) == 19, "UiResponseGetPeripheralUsbParameters size drift");
-_Static_assert(sizeof(UiResponseGetUserCommonConfig) == 26, "UiResponseGetUserCommonConfig size drift");
-_Static_assert(sizeof(UiResponseGetUserMediaConfig) == 26, "UiResponseGetUserMediaConfig size drift");
-_Static_assert(sizeof(UiResponseGetVideoInputCameraParameters) == 27, "UiResponseGetVideoInputCameraParameters size drift");
-_Static_assert(sizeof(UiResponseGetVideoInputInfraredParameters) == 20, "UiResponseGetVideoInputInfraredParameters size drift");
-_Static_assert(sizeof(UiResponseGetVideoInputLowLightParameters) == 19, "UiResponseGetVideoInputLowLightParameters size drift");
-_Static_assert(sizeof(UiResponseGetVideoInputParameters) == 19, "UiResponseGetVideoInputParameters size drift");
-_Static_assert(sizeof(UiResponseGetVideoInputRemoteParameters) == 20, "UiResponseGetVideoInputRemoteParameters size drift");
-_Static_assert(sizeof(UiResponseGetVideoOutputParameters) == 19, "UiResponseGetVideoOutputParameters size drift");
-_Static_assert(sizeof(UiResponseGetWifiInfo) == 19, "UiResponseGetWifiInfo size drift"); /* 柔性数组：断言的是定长头 */
-_Static_assert(sizeof(UiResponseInfraredBadPixelOperate) == 20, "UiResponseInfraredBadPixelOperate size drift");
-_Static_assert(sizeof(UiResponseInfraredEnhanceImage) == 19, "UiResponseInfraredEnhanceImage size drift");
-_Static_assert(sizeof(UiResponseInfraredHotPixelRepair) == 20, "UiResponseInfraredHotPixelRepair size drift");
-_Static_assert(sizeof(UiResponseInfraredHotspotTrackingSwitch) == 19, "UiResponseInfraredHotspotTrackingSwitch size drift");
-_Static_assert(sizeof(UiResponseInfraredManualRemoveBadPixel) == 19, "UiResponseInfraredManualRemoveBadPixel size drift");
-_Static_assert(sizeof(UiResponseInfraredScenarioMode) == 19, "UiResponseInfraredScenarioMode size drift");
-_Static_assert(sizeof(UiResponseInfraredSdNuc) == 19, "UiResponseInfraredSdNuc size drift");
-_Static_assert(sizeof(UiResponseInfraredSetBadPixelThreshold) == 19, "UiResponseInfraredSetBadPixelThreshold size drift");
-_Static_assert(sizeof(UiResponsePanTiltMoveControl) == 21, "UiResponsePanTiltMoveControl size drift");
-_Static_assert(sizeof(UiResponsePanTiltSpeedControl) == 21, "UiResponsePanTiltSpeedControl size drift");
-_Static_assert(sizeof(UiResponsePlayAdjacentMediaFile) == 19, "UiResponsePlayAdjacentMediaFile size drift");
-_Static_assert(sizeof(UiResponsePlayMediaFile) == 19, "UiResponsePlayMediaFile size drift");
-_Static_assert(sizeof(UiResponseRangeFinderOperate) == 19, "UiResponseRangeFinderOperate size drift");
-_Static_assert(sizeof(UiResponseRecordMediaFile) == 20, "UiResponseRecordMediaFile size drift");
-_Static_assert(sizeof(UiResponseRegister) == 19, "UiResponseRegister size drift");
-_Static_assert(sizeof(UiResponseRestoreFactory) == 19, "UiResponseRestoreFactory size drift");
-_Static_assert(sizeof(UiResponseSaveCompassConfig) == 19, "UiResponseSaveCompassConfig size drift");
-_Static_assert(sizeof(UiResponseSaveLanguageConfig) == 19, "UiResponseSaveLanguageConfig size drift");
-_Static_assert(sizeof(UiResponseSetCompassDeclination) == 19, "UiResponseSetCompassDeclination size drift");
-_Static_assert(sizeof(UiResponseSetReticleCommonConfig) == 23, "UiResponseSetReticleCommonConfig size drift");
-_Static_assert(sizeof(UiResponseSetSystemTime) == 19, "UiResponseSetSystemTime size drift");
-_Static_assert(sizeof(UiResponseSetUserCommonConfig) == 26, "UiResponseSetUserCommonConfig size drift");
-_Static_assert(sizeof(UiResponseSetUserMediaConfig) == 26, "UiResponseSetUserMediaConfig size drift");
-_Static_assert(sizeof(UiResponseShutdown) == 19, "UiResponseShutdown size drift");
-_Static_assert(sizeof(UiResponseStartCompassCalibration) == 19, "UiResponseStartCompassCalibration size drift");
-_Static_assert(sizeof(UiResponseStopCompassCalibration) == 19, "UiResponseStopCompassCalibration size drift");
-_Static_assert(sizeof(UiResponseStopMediaFilePlay) == 19, "UiResponseStopMediaFilePlay size drift");
-_Static_assert(sizeof(UiResponseSwitchMainObserveMode) == 19, "UiResponseSwitchMainObserveMode size drift");
-_Static_assert(sizeof(UiResponseSwitchPipObserveMode) == 19, "UiResponseSwitchPipObserveMode size drift");
-_Static_assert(sizeof(UiResponseWeaponMarkConfigOperate) == 66, "UiResponseWeaponMarkConfigOperate size drift");
-_Static_assert(sizeof(UiResponseWeaponOperateShootDistance) == 74, "UiResponseWeaponOperateShootDistance size drift");
-_Static_assert(sizeof(UiResponseWeaponSaveConfig) == 19, "UiResponseWeaponSaveConfig size drift");
-_Static_assert(sizeof(UiResponseWeaponSetDefaultShootDistance) == 32, "UiResponseWeaponSetDefaultShootDistance size drift");
-_Static_assert(sizeof(UiResponseWeaponSetReticleBrightness) == 19, "UiResponseWeaponSetReticleBrightness size drift");
-_Static_assert(sizeof(UiResponseWeaponSetReticleColor) == 22, "UiResponseWeaponSetReticleColor size drift");
-_Static_assert(sizeof(UiResponseWeaponSetReticleStyle) == 22, "UiResponseWeaponSetReticleStyle size drift");
-_Static_assert(sizeof(UiResponseWeaponSetShootPosition) == 32, "UiResponseWeaponSetShootPosition size drift");
-_Static_assert(sizeof(UiResponseWeaponSetShootZero) == 32, "UiResponseWeaponSetShootZero size drift");
-
-/* 基础类型 */
-_Static_assert(sizeof(UiReticleEntry) == 18, "UiReticleEntry size drift");
-_Static_assert(sizeof(UiIpcTimestamp) == 16, "UiIpcTimestamp size drift");
-_Static_assert(sizeof(UiIpcMessageHeader) == 18, "UiIpcMessageHeader size drift");
+/* 93 条响应载荷 */
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustBluetoothSwitch) == 19, "Resp AdjustBluetoothSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraBrightness) == 19, "Resp AdjustCameraBrightness size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraContrast) == 19, "Resp AdjustCameraContrast size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraExposure) == 19, "Resp AdjustCameraExposure size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraHue) == 19, "Resp AdjustCameraHue size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraSaturation) == 19, "Resp AdjustCameraSaturation size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCompassSwitch) == 19, "Resp AdjustCompassSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCoordinateSystem) == 19, "Resp AdjustCoordinateSystem size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustDayNight) == 19, "Resp AdjustDayNight size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustExtendDisplaySwitch) == 19, "Resp AdjustExtendDisplaySwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustFogIntensity) == 19, "Resp AdjustFogIntensity size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustFogSwitch) == 19, "Resp AdjustFogSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustGnssSwitch) == 19, "Resp AdjustGnssSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustGnssSystem) == 19, "Resp AdjustGnssSystem size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustInfraredBrightness) == 19, "Resp AdjustInfraredBrightness size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustInfraredContrast) == 19, "Resp AdjustInfraredContrast size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustInfraredPseudoColor) == 19, "Resp AdjustInfraredPseudoColor size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustMainDisplayBrightness) == 19, "Resp AdjustMainDisplayBrightness size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustMainDisplayContrast) == 19, "Resp AdjustMainDisplayContrast size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustPipSwitch) == 19, "Resp AdjustPipSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustRangeDuration) == 19, "Resp AdjustRangeDuration size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustRangeFrequency) == 19, "Resp AdjustRangeFrequency size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustRecognitionSwitch) == 19, "Resp AdjustRecognitionSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustStarFlashSwitch) == 19, "Resp AdjustStarFlashSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustVideoZoom) == 19, "Resp AdjustVideoZoom size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustWifiSwitch) == 19, "Resp AdjustWifiSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseCaptureMediaFile) == 19, "Resp CaptureMediaFile size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseDeleteMediaFile) == 19, "Resp DeleteMediaFile size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseExitDialogBox) == 19, "Resp ExitDialogBox size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseExitMenu) == 19, "Resp ExitMenu size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseExitPlaybackList) == 19, "Resp ExitPlaybackList size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseFormatDisk) == 19, "Resp FormatDisk size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseFreezeVideoInput) == 19, "Resp FreezeVideoInput size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetAppVersion) == 20, "Resp GetAppVersion size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetAudioParameters) == 19, "Resp GetAudioParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetMediaFileList) == 24, "Resp GetMediaFileList size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralCameraModuleParameters) == 19, "Resp GetPeripheralCameraModuleParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralCompassParameters) == 22, "Resp GetPeripheralCompassParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralGnssParameters) == 19, "Resp GetPeripheralGnssParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralInfraredModuleParameters) == 25, "Resp GetPeripheralInfraredModuleParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralLowLightModuleParameters) == 19, "Resp GetPeripheralLowLightModuleParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralNetworkParameters) == 19, "Resp GetPeripheralNetworkParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralPanTiltParameters) == 19, "Resp GetPeripheralPanTiltParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralRangeFinderParameters) == 19, "Resp GetPeripheralRangeFinderParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralRemoteVideoModuleParameters) == 19, "Resp GetPeripheralRemoteVideoModuleParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralUsbParameters) == 19, "Resp GetPeripheralUsbParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetUserCommonConfig) == 26, "Resp GetUserCommonConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetUserMediaConfig) == 26, "Resp GetUserMediaConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputCameraParameters) == 27, "Resp GetVideoInputCameraParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputInfraredParameters) == 20, "Resp GetVideoInputInfraredParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputLowLightParameters) == 19, "Resp GetVideoInputLowLightParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputParameters) == 19, "Resp GetVideoInputParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputRemoteParameters) == 20, "Resp GetVideoInputRemoteParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoOutputParameters) == 19, "Resp GetVideoOutputParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetWifiInfo) == 19, "Resp GetWifiInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseInfraredBadPixelOperate) == 20, "Resp InfraredBadPixelOperate size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseInfraredEnhanceImage) == 19, "Resp InfraredEnhanceImage size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseInfraredHotPixelRepair) == 20, "Resp InfraredHotPixelRepair size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseInfraredHotspotTrackingSwitch) == 19, "Resp InfraredHotspotTrackingSwitch size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseInfraredManualRemoveBadPixel) == 19, "Resp InfraredManualRemoveBadPixel size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseInfraredScenarioMode) == 19, "Resp InfraredScenarioMode size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseInfraredSdNuc) == 19, "Resp InfraredSdNuc size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseInfraredSetBadPixelThreshold) == 19, "Resp InfraredSetBadPixelThreshold size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponsePanTiltMoveControl) == 21, "Resp PanTiltMoveControl size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponsePanTiltSpeedControl) == 21, "Resp PanTiltSpeedControl size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponsePlayAdjacentMediaFile) == 19, "Resp PlayAdjacentMediaFile size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponsePlayMediaFile) == 19, "Resp PlayMediaFile size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseRangeFinderOperate) == 19, "Resp RangeFinderOperate size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseRecordMediaFile) == 20, "Resp RecordMediaFile size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseRegister) == 19, "Resp Register size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseRestoreFactory) == 19, "Resp RestoreFactory size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseSaveCompassConfig) == 19, "Resp SaveCompassConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseSaveLanguageConfig) == 19, "Resp SaveLanguageConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseSetCompassDeclination) == 19, "Resp SetCompassDeclination size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseSetReticleCommonConfig) == 23, "Resp SetReticleCommonConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseSetSystemTime) == 19, "Resp SetSystemTime size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseSetUserCommonConfig) == 26, "Resp SetUserCommonConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseSetUserMediaConfig) == 26, "Resp SetUserMediaConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseShutdown) == 19, "Resp Shutdown size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseStartCompassCalibration) == 19, "Resp StartCompassCalibration size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseStopCompassCalibration) == 19, "Resp StopCompassCalibration size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseStopMediaFilePlay) == 19, "Resp StopMediaFilePlay size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseSwitchMainObserveMode) == 19, "Resp SwitchMainObserveMode size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseSwitchPipObserveMode) == 19, "Resp SwitchPipObserveMode size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseWeaponMarkConfigOperate) == 66, "Resp WeaponMarkConfigOperate size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseWeaponOperateShootDistance) == 74, "Resp WeaponOperateShootDistance size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseWeaponSaveConfig) == 19, "Resp WeaponSaveConfig size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseWeaponSetDefaultShootDistance) == 32, "Resp WeaponSetDefaultShootDistance size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseWeaponSetReticleBrightness) == 19, "Resp WeaponSetReticleBrightness size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseWeaponSetReticleColor) == 22, "Resp WeaponSetReticleColor size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseWeaponSetReticleStyle) == 22, "Resp WeaponSetReticleStyle size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseWeaponSetShootPosition) == 32, "Resp WeaponSetShootPosition size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseWeaponSetShootZero) == 32, "Resp WeaponSetShootZero size drift");
 
 #endif /* UI_IPC_PROTOCOL_STATIC_ASSERTS_H */

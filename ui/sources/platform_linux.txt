@@ -1,0 +1,3 @@
+# Linux / ARM 目标机专用共享 .c 清单（路径相对 ui/，CMake 与 GNU Make 共读）
+ipc/transport/sysv_transport.c
+app/runtime_linux.c

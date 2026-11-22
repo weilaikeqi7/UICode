@@ -1,20 +1,20 @@
-# Build UiCode directly with GNU Make and GCC. No CMake or Ninja is required.
+# Standalone GNU Make build for all products under ui/products/<PRODUCT>/.
 .DEFAULT_GOAL := all
 .DELETE_ON_ERROR:
 
-PRODUCT ?= bs7535
+PRODUCT ?= zk1756
 BUILD_TYPE ?= Release
 PLATFORM ?= $(if $(filter Windows_NT,$(OS)),sim,arm)
 CROSS_COMPILE ?= /opt/toolchain/bin/aarch64-v01c01-linux-gnu-
 SDL2_PREFIX ?= /ucrt64
 
-PRODUCTS := bs7535 zk1756 rg26c
-ifneq ($(words $(PRODUCT)),1)
-$(error Set PRODUCT to one of: $(PRODUCTS))
+PRODUCT_DIR := ui/products/$(PRODUCT)
+PRODUCT_MK  := $(PRODUCT_DIR)/product.mk
+
+ifeq ($(wildcard $(PRODUCT_MK)),)
+$(error Unknown PRODUCT '$(PRODUCT)': missing $(PRODUCT_MK))
 endif
-ifeq ($(filter $(PRODUCTS),$(PRODUCT)),)
-$(error Unsupported PRODUCT '$(PRODUCT)'; choose $(PRODUCTS))
-endif
+
 ifneq ($(words $(BUILD_TYPE)),1)
 $(error Set BUILD_TYPE to Release or Debug)
 endif
@@ -33,31 +33,24 @@ $(error Run clean and build as separate commands)
 endif
 endif
 
-TARGET_bs7535 := bs7535UiAarch64V01c01Glibc
-TARGET_zk1756 := zk1756lcUiAarch64V01c01Glibc
-TARGET_rg26c := rg26cUiAarch64V01c01Glibc
-PRODUCT_DIR := ui/product/$(PRODUCT)
+# 共读产品单一元数据真源
+include $(PRODUCT_MK)
 override BUILD_DIR := make-build/$(PLATFORM)/$(PRODUCT)/$(BUILD_TYPE)
 
 include mk/ui.mk mk/lvgl.mk mk/freetype.mk
 BUILD_FILES := $(MAKEFILE_LIST)
 
-UI_SOURCES := $(UI_COMMON_SOURCES)
+UI_SOURCES := $(UI_COMMON_SOURCES) $(UI_PRODUCT_SOURCES)
 LVGL_SOURCES := $(LVGL_COMMON_SOURCES)
-COMMON_INCLUDES := -I. -Ilvgl -Ilvgl/include -Ifreetype/include
+COMMON_INCLUDES := -I. -I$(PRODUCT_DIR) -Ilvgl -Ilvgl/include -Ilvgl/src -Ilvgl/src/libs/tjpgd -Ifreetype/include
 LVGL_DEFINES := -DFT2_BUILD_LIBRARY -DLV_CONF_INCLUDE_SIMPLE -DLV_KCONFIG_IGNORE -DLV_LVGL_H_INCLUDE_SIMPLE
-UI_DEFINES := $(LVGL_DEFINES) -D_DEFAULT_SOURCE
+UI_DEFINES := $(LVGL_DEFINES) -D_DEFAULT_SOURCE \
+    -DUI_PRODUCT_NAME=\"$(PRODUCT)\" \
+    -DUI_PRODUCT_DISPLAY_NAME=\"$(PRODUCT_DISPLAY_NAME)\" \
+    -DUI_PRODUCT_WIDTH=$(PRODUCT_WIDTH) \
+    -DUI_PRODUCT_HEIGHT=$(PRODUCT_HEIGHT)
 ENTRY_DEFINES :=
 
-ifeq ($(PRODUCT),rg26c)
-UI_SOURCES += $(RG26C_SOURCES)
-PRODUCT_INCLUDES := $(PRODUCT_DIR) $(addprefix $(PRODUCT_DIR)/,$(RG26C_INCLUDE_SUBDIRS)) lvgl/src/libs/tjpgd
-else
-UI_SOURCES += $(MENU_SOURCES) $(MENU_SHARED_SOURCES)
-PRODUCT_INCLUDES := $(addprefix $(PRODUCT_DIR)/,$(filter generated/%,$(MENU_INCLUDE_SUBDIRS))) $(PRODUCT_DIR) $(addprefix $(PRODUCT_DIR)/,$(filter-out generated/% business/reticle,$(MENU_INCLUDE_SUBDIRS))) lvgl/src/libs/tjpgd $(PRODUCT_DIR)/business/reticle
-endif
-
-# Quote shell arguments, including string-valued C macros and optional SDK paths.
 shq = '$(subst ','"'"',$(1))'
 
 ifeq ($(PLATFORM),sim)
@@ -72,21 +65,19 @@ ifeq ($(PLATFORM),sim)
     ifeq ($(origin AR),default)
         AR := ar
     endif
-    ENTRY_SOURCE := $(PRODUCT_DIR)/simulator.c
-    UI_SOURCES += $(UI_SIM_SOURCES)
+    ENTRY_SOURCE := ui/app/sim_main.c
     LVGL_SOURCES += $(LVGL_SIM_SOURCES)
-    # Drive-qualified forward-slash paths also work when the simulator is
-    # launched from Explorer or from a directory outside the source tree.
     NATIVE_PRODUCT_DIR := $(shell cygpath -am $(call shq,$(PRODUCT_DIR)))
     SIM_ASSET_DEF = $(call shq,-DUI_SIMULATOR_$(1)_PATH="$(NATIVE_PRODUCT_DIR)/$(2)/")
     SIM_MOCK_DEF := $(call shq,-DUI_SIMULATOR_MOCK_DIR="$(NATIVE_PRODUCT_DIR)/mock_thumbs")
-    ENTRY_DEFINES += $(call SIM_ASSET_DEF,FONT,fonts) $(call SIM_ASSET_DEF,IMAGE,images) $(call SIM_ASSET_DEF,LANG,lang)
+    ENTRY_DEFINES += $(call SIM_ASSET_DEF,FONT,fonts) $(call SIM_ASSET_DEF,IMAGE,images)
+    ifneq ($(wildcard $(PRODUCT_DIR)/lang),)
+        ENTRY_DEFINES += $(call SIM_ASSET_DEF,LANG,lang)
+        UI_DEFINES += $(call SIM_ASSET_DEF,LANG,lang)
+    endif
     ifneq ($(wildcard $(PRODUCT_DIR)/mock_thumbs),)
         ENTRY_DEFINES += $(SIM_MOCK_DEF)
-    endif
-    ifneq ($(PRODUCT),rg26c)
-        UI_SOURCES += $(MENU_SIM_SOURCE)
-        UI_DEFINES += $(call SIM_ASSET_DEF,LANG,lang) $(SIM_MOCK_DEF)
+        UI_DEFINES += $(SIM_MOCK_DEF)
     endif
     SDL2_INCLUDE := $(SDL2_PREFIX)/include/SDL2
     SDL2_LIB := $(SDL2_PREFIX)/lib/libSDL2.dll.a
@@ -101,16 +92,13 @@ else
             $(error PLATFORM=arm requires Linux, WSL, or the Hi3519 Docker container)
         endif
     endif
-    # The selected SDK prefix wins over CC/AR inherited from the shell.
-    # Command-line assignments (make CC=... AR=...) still override these.
     CC := $(CROSS_COMPILE)gcc
     AR := $(CROSS_COMPILE)ar
-    ENTRY_SOURCE := $(PRODUCT_DIR)/main.c
-    UI_SOURCES += $(UI_ARM_SOURCES)
+    ENTRY_SOURCE := ui/app/linux_main.c
+    UI_SOURCES += $(UI_LINUX_SOURCES)
     LVGL_SOURCES += $(LVGL_ARM_SOURCES)
     ARCH_FLAGS := -mcpu=cortex-a55
     PLATFORM_LIBS := -lm -lpthread
-    # Mirror zhukong build/aarch64v01c01Glibc/Makefile.secure.param
     PLATFORM_HARDEN_CFLAGS := -fPIE -fstack-protector-strong
     PLATFORM_HARDEN_LDFLAGS := -pie -s -Wl,-z,relro -Wl,-z,noexecstack -Wl,-z,now
     PLATFORM_ALIGN_CFLAGS := -fsigned-char -fno-aggressive-loop-optimizations \
@@ -123,11 +111,11 @@ else
     CONFIG_FLAGS := -g
 endif
 
-UI_CPPFLAGS := $(UI_DEFINES) $(addprefix -I,$(UI_COMMON_INCLUDES) $(PRODUCT_INCLUDES)) -Ilvgl/src $(COMMON_INCLUDES) $(SDL2_CPPFLAGS)
+UI_CPPFLAGS := $(UI_DEFINES) $(COMMON_INCLUDES) $(SDL2_CPPFLAGS)
 LVGL_CPPFLAGS := $(LVGL_DEFINES) -Ilvgl/include/lvgl $(COMMON_INCLUDES) $(SDL2_CPPFLAGS)
 FREETYPE_CPPFLAGS := -DFT2_BUILD_LIBRARY -Ifreetype/include
 BASE_CFLAGS := -std=gnu11 $(ARCH_FLAGS) $(CONFIG_FLAGS) $(PLATFORM_ALIGN_CFLAGS)
-UI_CFLAGS := -Wall -Wextra -Wno-unused
+UI_CFLAGS := -Wall -Wextra -Werror=implicit-function-declaration -Werror=return-type
 LVGL_CFLAGS := -Wno-psabi
 
 objects = $(addprefix $(BUILD_DIR)/obj/,$(1:.c=.o))
@@ -140,19 +128,18 @@ UI_LIB := $(BUILD_DIR)/lib/libui_app.a
 LVGL_LIB := $(BUILD_DIR)/lib/liblvgl.a
 FREETYPE_LIB := $(BUILD_DIR)/lib/libfreetype.a
 LIBRARIES := $(UI_LIB) $(LVGL_LIB) $(FREETYPE_LIB)
-EXECUTABLE := $(BUILD_DIR)/bin/$(TARGET_$(PRODUCT))$(EXE_SUFFIX)
+EXECUTABLE := $(BUILD_DIR)/bin/$(PRODUCT_TARGET)$(EXE_SUFFIX)
 BUILD_CONFIG := $(BUILD_DIR)/.build-config
 
 .PHONY: all clean help list-sources FORCE
 all: $(EXECUTABLE) $(DLL_TARGET)
 
 help:
-	@printf '%s\n' 'make -j8 [PRODUCT=bs7535|zk1756|rg26c] [BUILD_TYPE=Release|Debug]' \
+	@printf '%s\n' 'make -j8 [PRODUCT=<name under ui/products/>] [BUILD_TYPE=Release|Debug]' \
 	    'PLATFORM defaults to sim in MSYS2 UCRT64, arm on Linux/WSL/Docker.' \
 	    'arm: override CROSS_COMPILE if the Hi3519 SDK is elsewhere.' \
 	    'sim: override SDL2_PREFIX if SDL2 is outside /ucrt64.' \
-	    'make clean: remove only the selected platform/product/configuration.' \
-	    'make list-sources: print the source files for the selected build.'
+	    'make clean / make list-sources'
 
 clean:
 	rm -rf -- '$(BUILD_DIR)'
@@ -160,13 +147,11 @@ clean:
 list-sources:
 	@printf '%s\n' $(sort $(ENTRY_SOURCE) $(UI_SOURCES) $(LVGL_SOURCES) $(FREETYPE_SOURCES))
 
-# Make tracks timestamps, not compiler flags or removed prerequisites. Update
-# this stamp only if the effective configuration actually changes.
 FORCE:
 $(BUILD_CONFIG): FORCE $(BUILD_FILES)
 	@set -eu; \
 	mkdir -p '$(@D)'; \
-	machine=$$($(CC) -dumpmachine) || { printf '%s\n' 'Cannot run CC=$(CC). Install the selected toolchain or set CC.' >&2; exit 1; }; \
+	machine=$$($(CC) -dumpmachine) || { printf '%s\n' 'Cannot run CC=$(CC).' >&2; exit 1; }; \
 	case '$(PLATFORM)':$$machine in \
 	    arm:aarch64*-linux-*|sim:x86_64*-mingw*) ;; \
 	    *) printf '%s\n' "Wrong compiler target for $(PLATFORM): $$machine" >&2; exit 1;; \
@@ -174,7 +159,7 @@ $(BUILD_CONFIG): FORCE $(BUILD_FILES)
 	$(AR) --version >/dev/null || { printf '%s\n' 'Cannot run AR=$(AR).' >&2; exit 1; }; \
 	if [ '$(PLATFORM)' = sim ]; then \
 	    for f in $(call shq,$(SDL2_INCLUDE)/SDL.h) $(call shq,$(SDL2_LIB)) $(call shq,$(SDL2_DLL)); do \
-	        [ -f "$$f" ] || { printf '%s\n' "Missing SDL2 dependency: $$f (install mingw-w64-ucrt-x86_64-SDL2 or set SDL2_PREFIX)" >&2; exit 1; }; \
+	        [ -f "$$f" ] || { printf '%s\n' "Missing SDL2 dependency: $$f" >&2; exit 1; }; \
 	    done; \
 	fi; \
 	trap 'rm -f "$@.tmp"' EXIT; \
@@ -209,12 +194,11 @@ $(EXECUTABLE): $(ENTRY_OBJECT) $(LIBRARIES)
 	$(CC) $(ARCH_FLAGS) $(PLATFORM_HARDEN_LDFLAGS) $(LDFLAGS) -o '$@' '$<' -Wl,--start-group $(LIBRARIES) -Wl,--end-group $(PLATFORM_LIBS) $(LDLIBS)
 
 ifeq ($(PLATFORM),sim)
-# Update the runtime DLL without forcing a relink when only the DLL changed.
 $(DLL_TARGET): FORCE | $(BUILD_CONFIG)
 	@mkdir -p '$(@D)'
 	@set -eu; \
-	new=$(sha256sum < $(call shq,$(SDL2_DLL))); \
-	if [ ! -f '$@' ] || [ "$new" != "$(sha256sum < '$@')" ]; then cp -f $(call shq,$(SDL2_DLL)) '$@'; fi
+	new=$$(sha256sum < $(call shq,$(SDL2_DLL))); \
+	if [ ! -f '$@' ] || [ "$$new" != "$$(sha256sum < '$@')" ]; then cp -f $(call shq,$(SDL2_DLL)) '$@'; fi
 endif
 
 -include $(ALL_OBJECTS:.o=.d)

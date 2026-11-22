@@ -37,10 +37,12 @@ $RemoteRoot = "/home/developer/uicode"
 $TmpTar     = Join-Path $env:TEMP "uicode-make-sync.tgz"
 $TmpOut     = Join-Path $env:TEMP "uicode-make-out.tgz"
 
-$TargetMap = @{
-    "zk1756" = "zk1756lcUiAarch64V01c01Glibc"
-    "bs7535" = "bs7535UiAarch64V01c01Glibc"
-    "rg26c"  = "rg26cUiAarch64V01c01Glibc"
+$TargetMap = @{}
+foreach ($pmk in (Get-ChildItem (Join-Path $ProjRoot "ui\products\*\product.mk") -ErrorAction SilentlyContinue)) {
+    $pname = Split-Path (Split-Path $pmk.FullName -Parent) -Leaf
+    foreach ($line in (Get-Content $pmk.FullName)) {
+        if ($line -match '^\s*PRODUCT_TARGET\s*=\s*(\S+)') { $TargetMap[$pname] = $Matches[1]; break }
+    }
 }
 
 function Quote-Sh {
@@ -163,6 +165,7 @@ if ($CleanOnly) {
 }
 
 # ---------- 同步源码 ----------
+Invoke-InContainer "rm -rf $RemoteRoot/ui" -AllowFail | Out-Null
 $HasTree = docker exec -u developer $Container bash -c "test -f $RemoteRoot/lvgl/lvgl.h && test -d $RemoteRoot/freetype/src && echo YES || echo NO"
 if ($FullSync -or ("$HasTree".Trim() -ne "YES")) {
     Write-Host "[1/3] 全量同步 Makefile + mk + lvgl + freetype + ui ..." -ForegroundColor Cyan

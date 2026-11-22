@@ -1,0 +1,34 @@
+#ifndef BS7535_THEME_TOKENS_H
+#define BS7535_THEME_TOKENS_H
+
+#include <stdint.h>
+
+/* BS7535 主题色板常量（完全替代历史 207 行 ui_theme_manager 链表引擎） */
+#define BS_COLOR_TRANSPARENT   0x000000U
+#define BS_COLOR_SIM_BG        0x323232U
+#define BS_COLOR_TEXT_WHITE    0xFFFFFFU
+#define BS_COLOR_ATT_BORDER    0xFAFBFDU
+#define BS_COLOR_ACCENT_CYAN   0x2EEEFCU
+#define BS_COLOR_SELF_CYAN     0x37F6FAU
+#define BS_COLOR_MENU_BG       0x2E2D2FU
+#define BS_COLOR_PANEL_DARK    0x122128U
+#define BS_COLOR_BORDER_TEAL   0x316671U
+#define BS_COLOR_FOCUS_GRAY    0xC9C9C9U
+#define BS_COLOR_SW_OFF_BORDER 0x808080U
+#define BS_COLOR_SW_ON_BORDER  0x317170U
+#define BS_COLOR_SW_KNOB_BDR   0xE2E6F5U
+#define BS_COLOR_SW_LABEL      0xF2F4FBU
+#define BS_COLOR_PRIMARY_GOLD  0xFFE08AU
+#define BS_COLOR_ICON_GRAY     0xD9D9D9U
+#define BS_COLOR_ERROR_RED     0xFF3B30U
+
+#define BS_OPA_MENU_BG         102U /* 40% */
+#define BS_OPA_ROW_FOCUS       76U  /* 30% */
+#define BS_OPA_ROW_EDIT        76U  /* 30% */
+#define BS_OPA_PRIMARY_GOLD    110U
+#define BS_OPA_ATT_BOX_BG      128U
+#define BS_OPA_SELF_PANEL_BG   153U /* LV_OPA_60 */
+#define BS_OPA_PLAYBAR_BG      204U /* 80% */
+#define BS_OPA_CAPTION_IDLE    204U /* 80% */
+
+#endif /* BS7535_THEME_TOKENS_H */

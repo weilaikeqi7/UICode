@@ -1,0 +1,33 @@
+#ifndef ZK1756_FONT_TABLE_H
+#define ZK1756_FONT_TABLE_H
+
+#include "lvgl/lvgl.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    lv_font_t * italic_24;
+    lv_font_t * italic_32;
+    lv_font_t * medium_15;
+    lv_font_t * medium_18;
+    lv_font_t * regular_13;
+    lv_font_t * regular_15;
+    lv_font_t * regular_18;
+    lv_font_t * regular_20;
+    lv_font_t * regular_24;
+    lv_font_t * semibold_12;
+    lv_font_t * semibold_18;
+    lv_font_t * semibold_24;
+} zk_fonts_t;
+
+void zk_fonts_init(const char * fonts_path);
+void zk_fonts_deinit(void);
+const zk_fonts_t * zk_fonts(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* ZK1756_FONT_TABLE_H */
