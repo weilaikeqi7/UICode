@@ -7,7 +7,7 @@
     · 自动探测 MSYS2 根目录：-MsysRoot > D:\msys64 > C:\msys64，要求已安装
       make、mingw-w64-ucrt-x86_64-gcc 与 mingw-w64-ucrt-x86_64-SDL2。
     · 编译与产物完全隔离在 make-build\sim\<产品>\<BuildType>\ 下，
-      可执行文件及自动拷贝的 SDL2.dll 位于 make-build\sim\<产品>\<BuildType>\bin\，
+      可执行文件及自动拷贝的 SDL2.dll 位于 make-build\bin\<产品>\，
       与 CMake（cmake-build\）互不冲突。
 
 .EXAMPLE
@@ -124,7 +124,7 @@ try {
     }
 
     foreach ($P in $Products) {
-        $binDir = Join-Path $ProjRoot "make-build\sim\$P\$BuildType\bin"
+        $binDir = Join-Path $ProjRoot "make-build\bin\$P"
         $exe    = Join-Path $binDir ($TargetMap[$P] + ".exe")
 
         # Makefile 禁止在同一次调用中同时传 clean 与构建目标，需拆成两次执行

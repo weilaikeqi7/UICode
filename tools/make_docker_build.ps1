@@ -6,7 +6,7 @@
     · 不依赖 CMake 或 Ninja，同步源码后在容器内执行 make PLATFORM=arm。
     · 与 tools\cmake_docker_build.ps1 共用容器源码根目录 /home/developer/uicode，
       但容器内编译目录在 make-build\arm\<产品>\<BuildType>\，本地产物回传到
-      make-build\arm\<产品>\<BuildType>\bin\，与 CMake（bin\、build\<产品>\）完全隔离。
+      make-build\bin\<产品>\，与 CMake（cmake-build\）完全隔离。
 
 .EXAMPLE
     .\tools\make_docker_build.ps1 -Product bs7535
@@ -187,9 +187,9 @@ foreach ($P in $Products) {
     Invoke-InContainer $makeCmd | Out-Null
 
     # ---------- 回传产物 ----------
-    Write-Host "[3/3] 回传产物 -> make-build\arm\$P\$BuildType\bin\ ..." -ForegroundColor Cyan
+    Write-Host "[3/3] 回传产物 -> make-build\bin\$P\ ..." -ForegroundColor Cyan
     $RemoteOut   = "$RemoteRoot/make-build/arm/$P/$BuildType/bin"
-    $LocalBinDir = Join-Path $ProjRoot "make-build\arm\$P\$BuildType\bin"
+    $LocalBinDir = Join-Path $ProjRoot "make-build\bin\$P"
     Receive-Tree -RemoteDir $RemoteOut -LocalDir $LocalBinDir
 
     $exe = Join-Path $LocalBinDir $BinName
