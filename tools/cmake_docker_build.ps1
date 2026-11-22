@@ -132,7 +132,7 @@ if ($Jobs -le 0) {
 }
 
 $Products = if ($Product -eq "all") { @("zk1756", "bs7535", "rg26c") } else { @($Product) }
-$LocalBinRoot = Join-Path $ProjRoot "bin"
+$LocalBinRoot = Join-Path $ProjRoot "cmake-build\bin"
 
 Write-Host ""
 Write-Host "容器 $Container | 产品 $($Products -join ',') | $BuildType | -j$Jobs" -ForegroundColor Cyan
@@ -186,7 +186,7 @@ foreach ($P in $Products) {
         Invoke-InContainer "/usr/local/bin/cmake --build $BuildDir -j$Jobs" | Out-Null
 
         # ---------- 回传产物 ----------
-        Write-Host "[3/3] 回传产物 -> bin\$P\ ..." -ForegroundColor Cyan
+        Write-Host "[3/3] 回传产物 -> cmake-build\bin\$P\ ..." -ForegroundColor Cyan
         $RemoteOut = "$RemoteRoot/bin/$P"
         $LocalBinDir = Join-Path $LocalBinRoot $P
         Receive-Tree -RemoteDir $RemoteOut -LocalDir $LocalBinDir

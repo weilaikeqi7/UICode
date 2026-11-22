@@ -247,27 +247,27 @@
     {
       "label": "CMake 运行：模拟器 bs7535",
       "type": "process",
-      "command": "${workspaceFolder}/bin/bs7535/bs7535UiAarch64V01c01Glibc.exe",
+      "command": "${workspaceFolder}/cmake-build/bin/bs7535/bs7535UiAarch64V01c01Glibc.exe",
       "options": {
-        "cwd": "${workspaceFolder}/bin/bs7535"
+        "cwd": "${workspaceFolder}/cmake-build/bin/bs7535"
       },
       "problemMatcher": []
     },
     {
       "label": "CMake 运行：模拟器 zk1756",
       "type": "process",
-      "command": "${workspaceFolder}/bin/zk1756/zk1756lcUiAarch64V01c01Glibc.exe",
+      "command": "${workspaceFolder}/cmake-build/bin/zk1756/zk1756lcUiAarch64V01c01Glibc.exe",
       "options": {
-        "cwd": "${workspaceFolder}/bin/zk1756"
+        "cwd": "${workspaceFolder}/cmake-build/bin/zk1756"
       },
       "problemMatcher": []
     },
     {
       "label": "CMake 运行：模拟器 rg26c",
       "type": "process",
-      "command": "${workspaceFolder}/bin/rg26c/rg26cUiAarch64V01c01Glibc.exe",
+      "command": "${workspaceFolder}/cmake-build/bin/rg26c/rg26cUiAarch64V01c01Glibc.exe",
       "options": {
-        "cwd": "${workspaceFolder}/bin/rg26c"
+        "cwd": "${workspaceFolder}/cmake-build/bin/rg26c"
       },
       "problemMatcher": []
     },

@@ -7,7 +7,7 @@
       D:\msys64\mingw64 > CLion 自带 mingw > PATH 的顺序自动探测，找不到时给出安装指引。
     · SDL2 按 -SdlRoot > 工具链根 > D:\libs\SDL2\x86_64-w64-mingw32 探测，要求存在
       lib\cmake\SDL2\SDL2Config.cmake（顶层 CMakeLists 用的是 find_package(SDL2 CONFIG)）。
-    · 构建目录 cmake-build\sim\<产品>\<BuildType>，产物在 bin\<产品>\，SDL2.dll 自动拷到旁边。
+    · 构建目录 cmake-build\sim\<产品>\<BuildType>，产物在 cmake-build\bin\<产品>\，SDL2.dll 自动拷到旁边。
 
 .EXAMPLE
     .\tools\cmake_win_sim.ps1 -Product bs7535
@@ -134,7 +134,7 @@ Write-Host "cmake  : $Cmake" -ForegroundColor DarkGray
 Write-Host "ninja  : $Ninja" -ForegroundColor DarkGray
 
 $Products = if ($Product -eq "all") { @("zk1756", "bs7535", "rg26c") } else { @($Product) }
-$BinRoot = Join-Path $ProjRoot "bin"
+$BinRoot = Join-Path $ProjRoot "cmake-build\bin"
 $sdlDll  = Join-Path $SDL "bin\SDL2.dll"
 if (-not (Test-Path $sdlDll)) { $sdlDll = Join-Path $TcBin "SDL2.dll" }
 

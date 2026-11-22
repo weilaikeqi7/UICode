@@ -8,7 +8,7 @@
       make、mingw-w64-ucrt-x86_64-gcc 与 mingw-w64-ucrt-x86_64-SDL2。
     · 编译与产物完全隔离在 make-build\sim\<产品>\<BuildType>\ 下，
       可执行文件及自动拷贝的 SDL2.dll 位于 make-build\sim\<产品>\<BuildType>\bin\，
-      与 CMake（cmake-build-*、bin\）和 build\<产品>\ 互不冲突。
+      与 CMake（cmake-build\）互不冲突。
 
 .EXAMPLE
     .\tools\make_win_sim.ps1 -Product bs7535
