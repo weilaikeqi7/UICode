@@ -13,6 +13,7 @@
  * 按键脚本键槽映射速查：0=UP, 1=ENTER, 2=DOWN, 3=ESC（与 product_descriptor.c 一致）。
  */
 #include "ui/products/zk1756/sim/zk_sim.h"
+#include "ui/base/keypad_indev.h"
 #include "ui/base/log.h"
 #include "ui/ipc/protocol/protocol.h"
 #include "ui/ipc/protocol/wire_notifications.h"
@@ -318,10 +319,32 @@ static void on_sim_keys_done(const ui_app_args_t * args)
                 (int)ctx->state.playback_page_active);
 }
 
+/* 模拟器虚拟按键点击前置钩子：真机上菜单由主控 MSG_4_NOTIFY_MAIN_MENU_OPERATE
+ * 打开；纯模拟器下若停留在主屏、菜单关闭、无弹窗、未在回放页且焦点组为空，
+ * 点击 UP/ENTER/DOWN（非 ESC 槽位 3）即本地唤出顶层菜单第 1 页并消费本次点击。 */
+static bool on_sim_key_click(uint8_t slot)
+{
+    if(slot == 3U) return false;
+    zk_app_ctx_t * ctx = zk_app_ctx();
+    if(ctx == NULL) return false;
+
+    lv_group_t * grp = ui_keypad_get_group();
+    if(lv_screen_active() == ctx->views.main_screen &&
+       !zk_menu_view_is_top_open(&ctx->views.menu) &&
+       !ctx->state.in_playback_page &&
+       ui_popup_stack_depth(&ctx->views.popup_stack) == 0U &&
+       (grp == NULL || lv_group_get_obj_count(grp) == 0U)) {
+        zk_menu_show_top_page1(ctx);
+        return true;
+    }
+    return false;
+}
+
 static const ui_sim_hooks_t k_zk_sim_hooks = {
     .on_sim_start         = on_sim_start,
     .on_sim_mock          = on_sim_mock,
     .on_sim_keys_done     = on_sim_keys_done,
+    .on_sim_key_click     = on_sim_key_click,
     .sim_keys_bottom_left = false,
 };
 

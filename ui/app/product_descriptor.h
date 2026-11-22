@@ -27,6 +27,10 @@ typedef struct {
     void (*on_sim_mock)(const ui_app_args_t * args, const char * mock_dir);
     /* --keys 脚本执行完毕后输出产品焦点/状态不变量诊断日志。 */
     void (*on_sim_keys_done)(const ui_app_args_t * args);
+    /* 点击模拟器虚拟按键浮层时的前置钩子（仅模拟器按钮点击触发，不影响 --keys 脚本）：
+     * 用于在无主控 IPC 的纯模拟器里本地唤出主菜单；返回 true 表示本次点击已被消费，
+     * 不再向刚打开的菜单二次注入同一键值。 */
+    bool (*on_sim_key_click)(uint8_t slot);
     /* 模拟器浮层按键位置：false=底部居中（zk/bs），true=左下角避让边条（rg26c）。 */
     bool sim_keys_bottom_left;
 } ui_sim_hooks_t;

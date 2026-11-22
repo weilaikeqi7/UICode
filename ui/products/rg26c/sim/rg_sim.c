@@ -269,12 +269,35 @@ static void on_sim_keys_done(const ui_app_args_t * args)
                 (int)ctx->state.in_playback_list);
 }
 
+/* 模拟器虚拟按键点击前置钩子：真机上菜单由主控 MSG_4_NOTIFY_MAIN_MENU_OPERATE
+ * 驱动；无业务端的纯模拟器中，若停留在主屏、菜单隐藏、无全局弹窗且焦点组为空，
+ * 点击任意虚拟键（ENTER/UP/DOWN）即本地唤出 L1 顶层菜单并消费本次点击，避免
+ * 再把同一键二次注入刚打开的菜单（如点一次 ENTER 误进二级子菜单）。 */
+static bool on_sim_key_click(uint8_t slot)
+{
+    (void)slot;
+    rg_app_ctx_t * ctx = rg_app_ctx();
+    if(ctx == NULL) return false;
+
+    lv_obj_t * menu = ctx->views.menu.menu_box;
+    lv_group_t * grp = ui_keypad_get_group();
+    if(menu != NULL && lv_obj_is_hidden(menu) &&
+       lv_obj_get_screen(menu) == lv_screen_active() &&
+       ctx->state.dialog_layer_mask == 0U &&
+       (grp == NULL || lv_group_get_obj_count(grp) == 0U)) {
+        rg_menu_open_top(ctx);
+        return true;
+    }
+    return false;
+}
+
 /* sim_keys_bottom_left=true：按键提示浮层放左下角避让边条
  * （zk/bs 为 false=底部居中） */
 static const ui_sim_hooks_t k_rg_sim_hooks = {
     .on_sim_start         = on_sim_start,
     .on_sim_mock          = on_sim_mock,
     .on_sim_keys_done     = on_sim_keys_done,
+    .on_sim_key_click     = on_sim_key_click,
     .sim_keys_bottom_left = true,
 };
 

@@ -96,6 +96,12 @@ static void parse_key_script(const char * script, sim_key_player_t * player)
 static void sim_button_click_cb(lv_event_t * e)
 {
     uint32_t slot = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+    const ui_product_descriptor_t * desc = ui_product_get_descriptor();
+    if(desc != NULL && desc->sim_hooks != NULL && desc->sim_hooks->on_sim_key_click != NULL) {
+        if(desc->sim_hooks->on_sim_key_click((uint8_t)slot)) {
+            return;
+        }
+    }
     ui_keypad_simulate_slot((uint8_t)slot);
 }
 
