@@ -1,3 +1,13 @@
+/*
+ * status_bar_view.c —— ZK1756 状态栏与全局 OSD 叠加的 LVGL 构建/刷新实现。
+ *
+ * 呈现内容：底部状态栏（flex 横排各项 + 右侧日期时间电池）、右上测距读数框、
+ *           OSD-Off 极简屏（仅测距框）、top 层分划板/录像/抓拍叠加。
+ * 交互关系：ipc/zk_ipc_bridge.c 按通知类型调用 set_*；时钟回调刷日期时间；
+ *           本文件只读 state 做摘要，不发起任何 IPC。
+ * 生命周期：init 建树（top 层对象跨屏常驻）；deinit 显式删除 top 层对象
+ *           与 OSD-Off 屏 —— 它们不随 main_screen 销毁，漏删即泄漏。
+ */
 #include "ui/products/zk1756/views/status_bar_view.h"
 #include "ui/base/image_path.h"
 #include "ui/products/zk1756/resources/font_table.h"
@@ -8,8 +18,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#define ZK_YARDS_PER_METER 1.09361f
+#define ZK_YARDS_PER_METER 1.09361f /* 米 → 码换算系数（测距单位切换用） */
 
+/* 状态栏统一文字样式：内容自适应尺寸 + 白色不透明 */
 static void style_status_label(lv_obj_t * lbl, const lv_font_t * font)
 {
     lv_obj_set_size(lbl, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -29,6 +40,7 @@ void zk_status_bar_view_init(zk_status_bar_view_t * v, lv_obj_t * main_screen)
         v->reticle_overlay_boxes[i] = zk_panel_create(lv_layer_top());
         lv_obj_set_align(v->reticle_overlay_boxes[i], LV_ALIGN_TOP_LEFT);
         lv_obj_set_hidden(v->reticle_overlay_boxes[i], true);
+        /* 压到 top 层最底部：保证录像指示/抓拍等后建叠加始终盖在分划板之上 */
         lv_obj_move_to_index(v->reticle_overlay_boxes[i], (int32_t)i);
 
         v->reticle_overlay_images[i] = lv_image_create(v->reticle_overlay_boxes[i]);
@@ -112,6 +124,7 @@ void zk_status_bar_view_init(zk_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_size(v->wifi_item, LV_SIZE_CONTENT, lv_pct(100));
     v->wifi_icon = lv_image_create(v->wifi_item);
     lv_image_set_src(v->wifi_icon, IMAGES_PATH "WiFi.png");
+    /* 初始按"关闭"灰显：recolor 30% 压暗，开/关切换只改 opa 不换图 */
     lv_obj_set_style_image_recolor_opa(v->wifi_icon, LV_OPA_30, LV_PART_MAIN);
     lv_obj_set_align(v->wifi_icon, LV_ALIGN_CENTER);
 
@@ -140,6 +153,7 @@ void zk_status_bar_view_init(zk_status_bar_view_t * v, lv_obj_t * main_screen)
     v->range_readout = zk_panel_create(main_screen);
     lv_obj_set_size(v->range_readout, ZK_RANGE_BOX_W, ZK_RANGE_BOX_H);
     lv_obj_align(v->range_readout, LV_ALIGN_TOP_RIGHT, ZK_RANGE_BOX_X, ZK_RANGE_BOX_Y);
+    /* 默认隐藏；收到测距仪开启状态通知（state==1）时由 bridge 置显，测距结果通知只更新数值 */
     lv_obj_set_hidden(v->range_readout, true);
 
     v->range_label = lv_label_create(v->range_readout);
@@ -150,6 +164,7 @@ void zk_status_bar_view_init(zk_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_style_text_font(v->range_label, zk_fonts()->regular_24, 0);
 
     /* 4. OSD-Off 极简屏（原 ui_Temp） */
+    /* 独立 screen（父为 NULL），全透明以透出底层视频，仅保留测距读数 */
     v->osd_off_screen = lv_obj_create(NULL);
     lv_obj_set_scrollable(v->osd_off_screen, false);
     lv_obj_set_style_bg_color(v->osd_off_screen, lv_color_hex(ZK_COLOR_TRANSPARENT), 0);
@@ -193,6 +208,8 @@ void zk_status_bar_view_deinit(zk_status_bar_view_t * v)
 {
     if(v == NULL) return;
 
+    /* top 层对象与独立 screen 不随 main_screen 销毁，必须逐个显式删除；
+     * 删 box 即连带删除其子 image，两个句柄一并置空 */
     for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
         if(v->reticle_overlay_boxes[i] != NULL) {
             lv_obj_delete(v->reticle_overlay_boxes[i]);
@@ -215,6 +232,7 @@ void zk_status_bar_view_deinit(zk_status_bar_view_t * v)
     memset(v, 0, sizeof(*v));
 }
 
+/* 伪彩图标：8 个下标一一对应协议 8 种伪彩模式，越界保持原图 */
 void zk_status_bar_set_polarity(zk_status_bar_view_t * v, uint8_t color_mode)
 {
     static const char * const k_icons[] = {
@@ -235,6 +253,7 @@ void zk_status_bar_set_zoom(zk_status_bar_view_t * v, float value, uint8_t decim
     lv_label_set_text_fmt(v->zoom_label, "%.*fX", (int)decimal_places, (double)value);
 }
 
+/* WiFi 开/关不换图：开=不染色（原色），关=recolor 30% 灰显 */
 void zk_status_bar_set_wifi(zk_status_bar_view_t * v, bool enabled)
 {
     if(v == NULL || v->wifi_icon == NULL) return;
@@ -243,6 +262,7 @@ void zk_status_bar_set_wifi(zk_status_bar_view_t * v, bool enabled)
                                        LV_PART_MAIN);
 }
 
+/* 电池：仅按 percent 四档换图；status/level_mode 协议字段暂不参与显示 */
 void zk_status_bar_set_battery(zk_status_bar_view_t * v, uint8_t status, uint8_t level_mode, uint8_t percent)
 {
     (void)status;
@@ -259,6 +279,7 @@ void zk_status_bar_set_battery(zk_status_bar_view_t * v, uint8_t status, uint8_t
     }
 }
 
+/* SD 剩余容量：形参 remain_mb 单位为 MB（当前协议直推 sdAvailableGB 由 bridge 直接格式化，本接口暂未调用）；card_state 暂不参与 */
 void zk_status_bar_set_sd(zk_status_bar_view_t * v, uint8_t card_state, uint32_t remain_mb)
 {
     (void)card_state;
@@ -266,6 +287,7 @@ void zk_status_bar_set_sd(zk_status_bar_view_t * v, uint8_t card_state, uint32_t
     lv_label_set_text_fmt(v->sd_label, "%.1fG", (double)remain_mb / 1024.0);
 }
 
+/* 日期时间：1 秒时钟回调驱动；visible=false 时整项隐藏（OSD 日期开关） */
 void zk_status_bar_set_datetime(zk_status_bar_view_t * v, const ui_datetime_t * dt, bool visible)
 {
     if(v == NULL || dt == NULL) return;
@@ -280,6 +302,8 @@ void zk_status_bar_set_datetime(zk_status_bar_view_t * v, const ui_datetime_t * 
     if(v->time_item != NULL) lv_obj_set_hidden(v->time_item, !visible);
 }
 
+/* 测距读数：主屏与 OSD-Off 屏两份标签同步写，切屏后读数保持一致；
+ * 无目标（target_count==0）显示 ----，unit 非 0 时米 → 码换算 */
 void zk_status_bar_set_range(zk_status_bar_view_t * v, uint8_t target_count, float distance_m, uint8_t unit)
 {
     if(v == NULL || v->range_label == NULL || v->osd_off_range_label == NULL) return;
@@ -294,6 +318,8 @@ void zk_status_bar_set_range(zk_status_bar_view_t * v, uint8_t target_count, flo
     }
 }
 
+/* 枪型 + 主距离摘要：G 编号对外从 1 起（内部下标 +1）；
+ * default_idx 越界时兜底取第 0 条，防止脏状态导致越界读 */
 void zk_status_bar_update_reticle_summary(zk_status_bar_view_t * v, const zk_state_t * st)
 {
     if(v == NULL || st == NULL) return;

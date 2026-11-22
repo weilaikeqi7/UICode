@@ -1,3 +1,17 @@
+/*
+ * zk1756 模拟器桩实现（仅模拟器宿主 sim_main 消费，真机不触发）。
+ *
+ * 三个钩子：
+ * - on_sim_start：挂 TX 环回观察器（仅环回 4 条请求，见 sim_tx_loopback_cb），
+ *   把 UI 发出的部分请求就地合成合法响应（替代真实主控进程）；
+ *   --ipc-selftest / --ipc-menu 时批量注入合成通知/响应帧，走完整解码/分发/
+ *   桥/视图链路，用于端到端回归。
+ * - on_sim_mock：绕过 IPC 直接构造 12 条回放假数据并切到回放屏（缩略图模式
+ *   显示 12 条，表格模式受 page_rows=10 限制仅显示前 10 条），供无主控环境下调试。
+ * - on_sim_keys_done：自动按键脚本跑完后打印菜单/焦点不变量日志。
+ *
+ * 按键脚本键槽映射速查：0=UP, 1=ENTER, 2=DOWN, 3=ESC（与 product_descriptor.c 一致）。
+ */
 #include "ui/products/zk1756/sim/zk_sim.h"
 #include "ui/base/log.h"
 #include "ui/ipc/protocol/protocol.h"
@@ -28,13 +42,19 @@ static const char * const k_mock_dates[ZK_MOCK_COUNT] = {
     "2026-10-23 16:31:05", "2026-10-23 07:55:49", "2026-10-22 20:12:30",
 };
 
+/* 注入一帧合成消息：跳过 Wire 结构体开头的 18B 协议帧头（由注入器统一补），
+ * 只送 payload 部分 */
 #define ZK_SIM_PUSH_WIRE(msg_type, wire_obj) \
     ui_ipc_sim_push_frame((msg_type), \
                           (const uint8_t *)&(wire_obj) + sizeof(UiIpcMessageHeader), \
                           sizeof(wire_obj) - sizeof(UiIpcMessageHeader), \
                           NULL, 0U)
 
-/* 模拟器本地环回响应器：在无主控进程时为菜单请求自动合成合法响应 */
+/*
+ * 模拟器本地环回响应器：在无主控进程时为菜单请求自动合成合法响应。
+ * 注意：仅环回 4 条请求（WEAPON_OPERATE_MARK_CONFIG、WEAPON_OPERATE_SHOOT_DISTANCE、
+ * GET_VERSION_INFO、GET_WIFI_INFO），其余请求直接忽略。
+ */
 static void sim_tx_loopback_cb(const UiIpcMessageBuffer * msg,
                                ROE_SIZE message_bytes,
                                void * user_data)
@@ -50,6 +70,8 @@ static void sim_tx_loopback_cb(const UiIpcMessageBuffer * msg,
 
     switch(msg->msgType) {
     case MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG: {
+        /* 切枪/查询响应：回显请求里的枪号（协议 1-based，0 视为缺省补 1），
+         * 固定合成 100/200/300M 三档距离供分划板状态机走完整流程 */
         const UiRequestWeaponMarkConfigOperate * req =
             (const UiRequestWeaponMarkConfigOperate *)payload;
         UiResponseWeaponMarkConfigOperate rsp;
@@ -87,6 +109,7 @@ static void sim_tx_loopback_cb(const UiIpcMessageBuffer * msg,
         break;
     }
     case MSG_4_REQ_RES_GET_VERSION_INFO: {
+        /* 变长字符串响应走 sim_push_frame 的 strs 通道（result + 字符串表） */
         ROE_U8 result = 0U;
         const char * strs[1] = { "ZK1756_V01.01" };
         (void)ui_ipc_sim_push_frame(msg->msgType, &result, sizeof(result), strs, 1U);
@@ -103,6 +126,7 @@ static void sim_tx_loopback_cb(const UiIpcMessageBuffer * msg,
     }
 }
 
+/* 按真实主控上电时序注入一组覆盖各桥回调的合成通知/响应帧 */
 static void inject_ipc_selftest_frames(bool open_menu)
 {
     UI_LOG_USER("[SIM][SELFTEST] injecting zk1756 synthetic IPC frames (open_menu=%d)",
@@ -203,6 +227,7 @@ static void inject_ipc_selftest_frames(bool open_menu)
     }
 }
 
+/* 模拟器启动钩子：挂环回响应器；带自检参数时再注入合成帧 */
 static void on_sim_start(const ui_app_args_t * args)
 {
     ui_ipc_sim_set_tx_observer(sim_tx_loopback_cb, NULL);
@@ -211,6 +236,12 @@ static void on_sim_start(const ui_app_args_t * args)
     }
 }
 
+/*
+ * mock 回放钩子：不经 IPC，直接填 12 条假文件元数据 + 本地缩略图路径
+ * （缩略图模式每页 12 条全显示；表格模式每页 10 行，仅显示前 10 条），
+ * 设置单页分页状态并加载回放屏。同时按真实回放页行为隐藏分划叠加层、
+ * 置 in_playback_page，保证 mock 场景与真机页面互斥约束一致。
+ */
 static void on_sim_mock(const ui_app_args_t * args, const char * mock_dir)
 {
     (void)args;
@@ -233,6 +264,7 @@ static void on_sim_mock(const ui_app_args_t * args, const char * mock_dir)
                  "%u.%02uMB", (unsigned)(1U + i), (unsigned)((i * 17U) % 100U));
         snprintf(items[i].duration, sizeof(items[i].duration), "%s", k_mock_durations[i]);
         snprintf(items[i].time, sizeof(items[i].time), "%s", k_mock_dates[i]);
+        /* 混排两种媒体类型：下标 1/4 为照片(0)，其余为视频(1) */
         items[i].media_type = (i == 1U || i == 4U) ? 0U : 1U;
     }
 
@@ -263,6 +295,7 @@ static void on_sim_mock(const ui_app_args_t * args, const char * mock_dir)
     zk_playback_view_rebuild_focus(pv, pv->btn_all.root);
 }
 
+/* 按键脚本结束钩子：打印菜单开合/焦点/回放激活等不变量，供回归脚本断言 */
 static void on_sim_keys_done(const ui_app_args_t * args)
 {
     (void)args;

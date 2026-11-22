@@ -1,4 +1,14 @@
+/*
+ * 【编解码层｜入站校验实现】收包 -> [本文件校验] -> 解码 -> 派发。
+ * 仅 UI 线程调用（dispatcher 内），全部为只读纯函数，不改帧内容。
+ * 校验策略（详见 ui_ipc_validate_message）：
+ *   外层长度自洽 -> 帧头版本/类型匹配 -> 按消息号查最小尺寸 ->
+ *   定长消息要求"恰好等于"、变长消息逐段核长且"恰好用尽"。
+ * 严格等长（而非 >=）是有意为之：固件多发一个字节也说明双端协议不一致，
+ * 必须丢弃而不是带病解析。
+ */
 #include "ui/ipc/codec/validator.h"
+/* 顺带引入全部 wire 尺寸的编译期断言：任何构建本文件的路径都受护栏保护。 */
 #include "ui/ipc/protocol/protocol_static_asserts.h"
 
 typedef struct {
@@ -6,6 +16,8 @@ typedef struct {
     ROE_SL end_type;
 } msg_type_range_t;
 
+/* 合法消息号 = 落在任一半开区间 [OFFSET, BUTT) 内。
+ * 枚举段与段之间的"空洞"值一律拒绝，防止伪造/越界消息号进入 switch。 */
 static const msg_type_range_t s_req_res_ranges[] = {
     {MSG_4_REQ_RES_SYSTEM_GENERAL_OFFSET, MSG_4_REQ_RES_SYSTEM_GENERAL_BUTT},
     {MSG_4_REQ_RES_SYSTEM_CONFIG_OFFSET, MSG_4_REQ_RES_SYSTEM_CONFIG_BUTT},
@@ -56,6 +68,10 @@ static int in_ranges(ROE_SL msg_type, const msg_type_range_t * ranges, ROE_SIZE 
     return 0;
 }
 
+/* 查响应最小尺寸（= 定长部分 sizeof，变长尾另行核长）。
+ * known 出参区分"类型未知"与"尺寸为 0"两种情况：区间命中但 switch
+ * 漏配新消息时 known 置 0，同样整帧拒绝——新增响应必须同步补此表，
+ * 否则会被静默丢弃（fail-closed 设计）。 */
 static ROE_SIZE response_min_size(ROE_SL msg_type, int * known)
 {
     *known = in_ranges(msg_type, s_req_res_ranges, sizeof(s_req_res_ranges) / sizeof(s_req_res_ranges[0]));
@@ -161,6 +177,7 @@ static ROE_SIZE response_min_size(ROE_SL msg_type, int * known)
     }
 }
 
+/* 查通知最小尺寸，known 语义同 response_min_size。 */
 static ROE_SIZE notify_min_size(ROE_SL msg_type, int * known)
 {
     *known = in_ranges(msg_type, s_notify_ranges, sizeof(s_notify_ranges) / sizeof(s_notify_ranges[0]));
@@ -213,6 +230,10 @@ static ROE_SIZE notify_min_size(ROE_SL msg_type, int * known)
     }
 }
 
+/* 逐段核对 length-prefixed 字符串（1B 长度 + 内容，长度含 '\0'）：
+ * 每步先确认剩余字节够读，防截断帧越界；最后必须恰好消费到帧尾，
+ * 多余尾字节同样判非法。注意：只核对长度边界与耗尽字节，不检查末字节
+ * '\0'（由 decoder.c 兜底截断补 '\0'）。fixed_size 为变长尾之前的定长头尺寸。 */
 static ROE_S32 validate_length_prefixed_strings(const ROE_U8 * data,
                                                 ROE_SIZE data_len,
                                                 ROE_SIZE fixed_size,
@@ -228,6 +249,9 @@ static ROE_S32 validate_length_prefixed_strings(const ROE_U8 * data,
     return offset == data_len ? ROE_SUCCESS : ROE_FAILURE;
 }
 
+/* 逐条核对媒体列表变长尾：每条 18B UiMediaFileInfo + nameLength 字节文件名。
+ * 先限 fileCount ≤ 12（防超大计数驱动循环越界），再逐条边界检查，
+ * 最终要求恰好用尽整帧（不检查末字节 '\0'，由 decoder.c 兜底截断补 '\0'）。 */
 static ROE_S32 validate_media_items(const ROE_U8 * data,
                                     ROE_SIZE data_len,
                                     ROE_SIZE fixed_size,
@@ -247,6 +271,9 @@ static ROE_S32 validate_media_items(const ROE_U8 * data,
     return offset == data_len ? ROE_SUCCESS : ROE_FAILURE;
 }
 
+/* 逐条核对分划更新变长尾：条目数来自帧内 reticleCount（S8），
+ * 负值或 >3 直接拒绝，其余逻辑与 validate_media_items 相同
+ * （只核对长度边界与耗尽字节，不检查末字节 '\0'，由 decoder.c 兜底截断补 '\0'）。 */
 static ROE_S32 validate_reticle_items(const ROE_U8 * data, ROE_SIZE data_len)
 {
     const ROE_SIZE fixed_size = sizeof(UiNotificationReticleInfoUpdate);
@@ -268,6 +295,20 @@ static ROE_S32 validate_reticle_items(const ROE_U8 * data, ROE_SIZE data_len)
     return offset == data_len ? ROE_SUCCESS : ROE_FAILURE;
 }
 
+/*
+ * 入站帧总校验入口（UI 线程，dispatcher 每帧必经）。
+ * 校验顺序：
+ *   1) 外层：received_bytes 落在 [4, sizeof(UiIpcRawData)]；
+ *   2) dataLength 与实收字节自洽（防截断/拼接帧），且 ≥18B 帧头；
+ *   3) 帧头 version 必须等于 UI_IPC_MESSAGE_VERSION（版本兼容闸门），
+ *      concreteMsgType 必须匹配外层消息号低 8 位（防错位帧）；
+ *   4) 按 0x03/0x02 前缀分别查响应/通知尺寸表，未知类型拒绝；
+ *   5) 变长消息逐段精确核长且恰好耗尽字节（不检查末字节 '\0'，由 decoder.c
+ *      兜底截断补 '\0'）；定长消息要求 actual_len == min_size；
+ *   6) 对 MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO 额外校验枚举上界
+ *      （language <= 3 且 satelliteSystem <= 3）。
+ * 返回 ROE_SUCCESS 后，下游可安全把 data 强转为对应 wire 结构体。
+ */
 ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
                                 const UiIpcRawData * raw_data,
                                 ROE_SIZE received_bytes)
@@ -288,6 +329,7 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
     if(header->concreteMsgType != ui_ipc_concrete_type(msgType)) return ROE_FAILURE;
 
     int known = 0;
+    /* 0x03xxxxxx 为响应，其余（0x02xxxxxx）为通知 */
     ROE_SIZE min_size = (msgType >= MSG_4_REQ_RES_INIT)
                             ? response_min_size(msgType, &known)
                             : notify_min_size(msgType, &known);
@@ -311,6 +353,7 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
         if(actual_len != min_size) return ROE_FAILURE;
         const UiNotificationDeviceInitConfig * cfg =
             (const UiNotificationDeviceInitConfig *)raw_data->data;
+        /* 唯一的帧内业务值域校验：语言/卫星制式枚举上界为 3 */
         return (cfg->language <= 3U && cfg->satelliteSystem <= 3U) ? ROE_SUCCESS : ROE_FAILURE;
     }
     case MSG_4_NOTIFY_RESOURCE_PATH_INFO:

@@ -1,9 +1,15 @@
+/*
+ * media_paging 实现：分页/筛选纯函数状态机。
+ * 状态流转（pending_req 消费复位）见 media_paging.h 文件头。
+ * 无全局状态、无 LVGL 依赖；所有函数对 NULL 入参静默容错。
+ */
 #include "ui/kit/media_browser/media_paging.h"
 #include "ui/ipc/protocol/protocol.h"
 
 #include <stdio.h>
 #include <string.h>
 
+/* 当月天数：month 非法（含 0=不限）时按 31 处理，供筛选「日」字段做上限夹取。 */
 int8_t ui_media_days_in_month(int16_t year, int8_t month)
 {
     switch(month) {
@@ -42,6 +48,8 @@ void ui_media_state_init(ui_media_browser_state_t * st, uint32_t page_rows)
                                : UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
 }
 
+/* 构造 9.3 列表请求。日期筛选是「前缀式」：协议要求上级字段不限时，
+ * 下级字段必须一并置不限，因此逐级判断、遇不限即提前 return。 */
 void ui_media_build_list_request(const ui_media_browser_state_t * st,
                                  uint32_t start_index,
                                  UiRequestGetMediaFileList * out_req)
@@ -57,10 +65,10 @@ void ui_media_build_list_request(const ui_media_browser_state_t * st,
     out_req->second = -1;
     out_req->requestedFileType = st->filter.file_type;
     out_req->startIndex = start_index;
-    out_req->requestCount = (ROE_U8)(st->paging.page_rows > 0U ? st->paging.page_rows : 12U);
+    out_req->requestCount = (ROE_U8)(st->paging.page_rows > 0U ? st->paging.page_rows : 12U); /* 12 = 协议单页上限 UI_MAX_MEDIA_FILE_NUM_ONE_PAGE */
 
     if(!st->filter_enabled) return;
-    if(st->filter.year == UI_MEDIA_YEAR_ALL) return;
+    if(st->filter.year == UI_MEDIA_YEAR_ALL) return; /* 年不限 => 月/日/时/分保持默认不限 */
     out_req->year = st->filter.year;
     if(st->filter.month == 0) return;
     out_req->month = st->filter.month;
@@ -72,6 +80,9 @@ void ui_media_build_list_request(const ui_media_browser_state_t * st,
     out_req->minute = st->filter.minute;
 }
 
+/* 状态机核心：列表响应到达后先更新总数/页数，再按 pending_req 推进页码，
+ * 最后消费复位为 INITIAL —— 迟到或重复的响应不会再触发翻页。
+ * 页码约定：0=空列表；非空时夹取到 [1, page_count]。 */
 void ui_media_apply_page_response(ui_media_browser_state_t * st,
                                   uint32_t total_files,
                                   uint32_t item_count)
@@ -81,7 +92,7 @@ void ui_media_apply_page_response(ui_media_browser_state_t * st,
 
     st->paging.total_files = total_files;
     st->paging.item_count = item_count;
-    st->paging.page_count = (total_files == 0U) ? 0U : ((total_files + rows - 1U) / rows);
+    st->paging.page_count = (total_files == 0U) ? 0U : ((total_files + rows - 1U) / rows); /* 向上取整求页数 */
 
     switch(st->pending_req) {
     case UI_MEDIA_REQ_PREV:
@@ -92,7 +103,7 @@ void ui_media_apply_page_response(ui_media_browser_state_t * st,
         break;
     case UI_MEDIA_REQ_REFRESH:
         if(st->paging.page > st->paging.page_count && st->paging.page_count > 0U) {
-            st->paging.page = st->paging.page_count;
+            st->paging.page = st->paging.page_count; /* 刷新/删除后总页数可能缩水，夹到最后一页 */
         }
         break;
     case UI_MEDIA_REQ_INITIAL:
@@ -120,6 +131,8 @@ uint32_t ui_media_page_start_index(const ui_media_browser_state_t * st)
     return (st->paging.page - 1U) * rows;
 }
 
+/* 删除一条后重拉列表的起始序号：本页只剩这一条且不是第一页时回退一页，
+ * 避免停在空页；用 int32 中间量并夹 0，杜绝 page=0/1 时无符号下溢回绕。 */
 uint32_t ui_media_delete_start_index(int32_t page, uint32_t page_rows,
                                      uint32_t cur_items, int32_t * out_page)
 {
@@ -133,6 +146,8 @@ uint32_t ui_media_delete_start_index(int32_t page, uint32_t page_rows,
     return (uint32_t)start;
 }
 
+/* 步进调整筛选字段：月/日/时/分在「不限档 + 合法值」构成的环上回绕，
+ * 年份在 [2024, 2199] 边界钳位不回绕；上级变不限时级联清空下级（与请求构造的前缀式筛选保持一致）。 */
 void ui_media_adjust_filter_field(ui_media_browser_state_t * st,
                                   ui_media_filter_field_t field,
                                   int step)
@@ -143,7 +158,7 @@ void ui_media_adjust_filter_field(ui_media_browser_state_t * st,
     case UI_MEDIA_FIELD_YEAR: {
         int y = st->filter.year + step;
         if(y > UI_MEDIA_YEAR_MAX) y = UI_MEDIA_YEAR_MAX;
-        if(y < UI_MEDIA_YEAR_ALL) y = UI_MEDIA_YEAR_ALL;
+        if(y < UI_MEDIA_YEAR_ALL) y = UI_MEDIA_YEAR_ALL; /* 年份不回绕：2024 既是「不限」也是下限 */
         st->filter.year = (int16_t)y;
         if(y == UI_MEDIA_YEAR_ALL) {
             st->filter.month = 0;
@@ -152,13 +167,13 @@ void ui_media_adjust_filter_field(ui_media_browser_state_t * st,
             st->filter.minute = -1;
         } else if(st->filter.month > 0) {
             int8_t max_d = ui_media_days_in_month(st->filter.year, st->filter.month);
-            if(st->filter.day > max_d) st->filter.day = max_d;
+            if(st->filter.day > max_d) st->filter.day = max_d; /* 换年后 2/29 之类日期夹到当月末 */
         }
         break;
     }
     case UI_MEDIA_FIELD_MONTH: {
         int m = st->filter.month + step;
-        if(m > 12) m = 0;
+        if(m > 12) m = 0;  /* 0 = 不限，参与环形回绕：12 -> 不限 -> 1 */
         if(m < 0) m = 12;
         st->filter.month = (int8_t)m;
         if(m == 0) {
@@ -185,7 +200,7 @@ void ui_media_adjust_filter_field(ui_media_browser_state_t * st,
     }
     case UI_MEDIA_FIELD_HOUR: {
         int h = st->filter.hour + step;
-        if(h > 23) h = -1;
+        if(h > 23) h = -1; /* -1 = 不限，环形：23 -> 不限 -> 0 */
         if(h < -1) h = 23;
         st->filter.hour = (int8_t)h;
         if(h == -1) st->filter.minute = -1;
@@ -203,6 +218,8 @@ void ui_media_adjust_filter_field(ui_media_browser_state_t * st,
     }
 }
 
+/* 生成筛选字段的显示文本：不限档用 all_label（产品传入已翻译的「全部」），
+ * 年份完整 4 位，其余字段补零两位（%02d）。 */
 void ui_media_filter_text(const ui_media_browser_state_t * st,
                           ui_media_filter_field_t field,
                           const char * all_label,

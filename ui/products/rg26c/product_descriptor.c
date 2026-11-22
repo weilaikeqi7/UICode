@@ -1,3 +1,11 @@
+/*
+ * product_descriptor.c —— rg26c 产品接入点（ui/app 统一契约的唯一导出）
+ *
+ * 职责：定义 3 键键位映射（含 IPC 键码→slot 转换表）、持有 rg_app_ctx_t
+ * 单例，并在 init 中按依赖顺序装配：状态 → 主题/字体 → 焦点组 → i18n →
+ * IPC 接线 → 视图 → 控制器绑定 → 时钟。deinit 按依赖顺序回收资源。
+ * 描述符在 ui_product_get_descriptor 中补挂 sim_hooks（其中的钩子回调仅在模拟器入口下被调用）。
+ */
 #include "ui/app/product_descriptor.h"
 #include "ui/base/keypad_indev.h"
 #include "ui/kit/i18n.h"
@@ -48,6 +56,7 @@ static const ui_keypad_config_t k_rg_keymap = {
     .ipc_code_count = (uint8_t)(sizeof(k_rg_ipc_slots) / sizeof(k_rg_ipc_slots[0])),
 };
 
+/* 语言切换监听：i18n 广播时统一刷新全部视图文案 */
 static void on_relocalize_observer(void * user_data)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_data;
@@ -63,6 +72,10 @@ static void on_clock_tick(const ui_datetime_t * now, void * user_data)
     rg_osd_set_datetime(&ctx->views.osd, now);
 }
 
+/* 产品装配（顺序敏感）：状态先于视图（视图读画布/形态），字体先于视图
+ * （控件创建即引用字体指针）；IPC 回调只在 UI tick 派发，init 期间不会
+ * 触发，故接线与建视图先后皆可，这里保持先接线后建视图的固定顺序；
+ * 焦点组 wrap=true 允许 UP/DOWN 环形回绕，editing 由控制器按层管理 */
 static ROE_S32 rg_product_init(const ui_app_args_t * args)
 {
     memset(&s_ctx, 0, sizeof(s_ctx));
@@ -95,6 +108,7 @@ static ROE_S32 rg_product_init(const ui_app_args_t * args)
     rg_ipc_bridge_init(&s_ctx);
     rg_views_init(&s_ctx.views, &s_ctx.state);
 
+    /* 控制器绑定要在视图建好之后（回调挂到具体对象上） */
     rg_menu_ctrl_bind(&s_ctx);
     rg_playback_ctrl_bind(&s_ctx);
 
@@ -105,6 +119,7 @@ static ROE_S32 rg_product_init(const ui_app_args_t * args)
     return ROE_SUCCESS;
 }
 
+/* 按依赖顺序回收资源：先停时钟/注销 IPC 回调（防销毁中再触发），再注销 i18n、拆视图与字体 */
 static void rg_product_deinit(void)
 {
     ui_clock_timer_stop(&s_ctx.clock_timer);
@@ -127,6 +142,8 @@ static const ui_product_descriptor_t k_rg_product_desc = {
     .sim_hooks           = NULL,
 };
 
+/* 统一导出入口：静态模板拷贝到可写副本后补挂 sim 钩子再返回
+ * （const 模板不能直接改；懒初始化保证只拷贝一次） */
 const ui_product_descriptor_t * ui_product_get_descriptor(void)
 {
     static ui_product_descriptor_t s_desc;

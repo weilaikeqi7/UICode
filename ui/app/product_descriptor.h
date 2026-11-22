@@ -1,3 +1,10 @@
+/*
+ * Layer 3b 产品描述符契约：宿主入口（linux_main.c / sim_main.c）与产品层
+ * （ui/products/<name>/）之间唯一的接口边界。宿主只 include 本头文件，
+ * 通过链接期选定的 ui_product_get_descriptor() 实现多态，因此同一份宿主
+ * 代码可驱动 zk1756 / bs7535 / rg26c 三款产品而零产品条件编译。
+ * 产品侧在自己的 product_descriptor.c 中填充静态常量描述符并导出该函数。
+ */
 #ifndef UI_APP_PRODUCT_DESCRIPTOR_H
 #define UI_APP_PRODUCT_DESCRIPTOR_H
 
@@ -24,26 +31,37 @@ typedef struct {
     bool sim_keys_bottom_left;
 } ui_sim_hooks_t;
 
-/* 所有产品唯一的统一接入契约：每个产品导出 ui_product_get_descriptor()。 */
+/* 所有产品唯一的统一接入契约：每个产品导出 ui_product_get_descriptor()。
+ * 可空性约束：display_name 与 init 必非 NULL；on_ipc_ready / deinit / sim_hooks 可为 NULL。 */
 typedef struct {
     const char *               id;
-    const char *               display_name;
+    const char *               display_name; /* 必非 NULL */
+    /* 逻辑画布默认尺寸；实际 fb 尺寸由宿主运行期探测，二者可不同（rg26c 边条）。 */
     uint16_t                   default_width;
     uint16_t                   default_height;
     int                        default_language_id;
+    /* 产品按键表（键槽/LVGL 键值/IPC keyCode 映射），宿主据此初始化 keypad 驱动。 */
     const ui_keypad_config_t * keymap;
 
-    /* 生命周期（均在单线程 UI 主线程调用） */
-    ROE_S32 (*init)(const ui_app_args_t * args);
+    /* 生命周期回调按时间严格串行（无并发；Linux 下 init/deinit 在 main 线程、
+     * on_ipc_ready 在 ui_thread 入口调用）。 */
+    ROE_S32 (*init)(const ui_app_args_t * args); /* 必非 NULL */
+    /* IPC 通道就绪后回调（可为 NULL）：真机在 ui_thread 入口、模拟器在 init 成功后立即调用。 */
     void (*on_ipc_ready)(void);
-    void (*deinit)(void);
+    void (*deinit)(void);                        /* 可为 NULL */
 
-    const ui_sim_hooks_t *     sim_hooks;
+    const ui_sim_hooks_t *     sim_hooks;        /* 可为 NULL */
 } ui_product_descriptor_t;
 
-/* 由当前编译选定的产品唯一实现。 */
+/* 由当前编译选定的产品唯一实现，返回静态生命周期描述符指针。 */
 const ui_product_descriptor_t * ui_product_get_descriptor(void);
 
+/*
+ * Linux 真机运行时（runtime_linux.c 实现）：打开 SysV 通道并启动三线程，
+ * 阻塞至退出后回收。成功返回 ROE_SUCCESS。仅真机构建声明，模拟器不参与链接。
+ * 前置条件：调用线程已通过 pthread_sigmask 屏蔽 SIGINT/SIGTSTP/SIGTERM；
+ * runtime 的队列 id 已初始化为 -1、quit 已初始化为 0。
+ */
 #if !defined(_WIN32)
 ROE_S32 ui_runtime_run_linux(const ui_product_descriptor_t * desc,
                              const ui_app_args_t * args,

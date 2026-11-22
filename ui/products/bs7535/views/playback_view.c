@@ -1,3 +1,14 @@
+/*
+ * playback_view.c —— BS7535 回放列表屏与播放条屏的 LVGL 构建/刷新实现。
+ *
+ * 呈现内容：过滤栏（ALL + 年月日时分数字框 + Search）、预览/删除模式按钮、
+ *           表格或缩略图列表（启动参数二选一）、分页栏、底部半透明播放条。
+ * 交互关系：features/playback_ctrl.c 在 IPC 文件列表/分页响应（0x03）与按键处理后
+ *           调用 set_items / sync_filters / update_pager / rebuild_focus 刷新；
+ *           焦点高亮由本文件 LV_EVENT_FOCUSED/DEFOCUSED 回调自维护。
+ * 生命周期：init 创建两块独立 screen 与全部行池；deinit 先释放缩略图
+ *           解码缓冲再删屏；relocalize 只重译文案。
+ */
 #include "ui/products/bs7535/views/playback_view.h"
 #include "ui/base/image_path.h"
 #include "ui/base/log.h"
@@ -11,6 +22,8 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 按钮配色：焦点=青字+青边框；模式选中(highlighted)=仅青边框。
+ * 文字色同时写 DEFAULT 与 FOCUSED 两个选择器，覆盖旧的状态级样式防残留 */
 static void apply_btn_style(bs_pb_btn_t * btn)
 {
     if(btn == NULL || btn->root == NULL) return;
@@ -26,6 +39,7 @@ static void apply_btn_style(bs_pb_btn_t * btn)
     }
 }
 
+/* 注册 LV_EVENT_ALL 但只响应焦点得失：其余事件（按键等）交给控制器回调 */
 static void pb_btn_focus_cb(lv_event_t * e)
 {
     lv_event_code_t code = lv_event_get_code(e);
@@ -74,6 +88,8 @@ static void pb_spin_focus_cb(lv_event_t * e)
     }
 }
 
+/* 过滤数字框：上下箭头用 opa=0 隐藏而非 hidden —— 保持 flex 占位，
+ * 进入/退出编辑态时数字框位置不跳动；箭头不可点击，焦点只落在 value 上 */
 static void init_pb_spin(bs_pb_spin_t * spin,
                          lv_obj_t * parent,
                          const char * init_val,
@@ -114,6 +130,7 @@ static void init_pb_spin(bs_pb_spin_t * spin,
     lv_obj_add_event_cb(spin->value, pb_spin_focus_cb, LV_EVENT_ALL, spin);
 }
 
+/* 日期分隔符 "-" / ":"：显式不可点击，纯显示不参与焦点导航 */
 static void create_sep_label(lv_obj_t * parent, const char * text, int32_t w)
 {
     lv_obj_t * lbl = lv_label_create(parent);
@@ -125,6 +142,7 @@ static void create_sep_label(lv_obj_t * parent, const char * text, int32_t w)
     lv_obj_set_clickable(lbl, false);
 }
 
+/* 过滤栏分组间的小空隙占位（同样不可点击） */
 static void create_spacer(lv_obj_t * parent, int32_t w)
 {
     lv_obj_t * sp = bs_panel_create(parent);
@@ -132,6 +150,7 @@ static void create_spacer(lv_obj_t * parent, int32_t w)
     lv_obj_set_clickable(sp, false);
 }
 
+/* 表格行焦点：整行高亮（底色 + 4 格文字同步变青），焦点在 root 而非单元格 */
 static void table_row_focus_cb(lv_event_t * e)
 {
     lv_event_code_t code = lv_event_get_code(e);
@@ -148,6 +167,8 @@ static void table_row_focus_cb(lv_event_t * e)
     }
 }
 
+/* 表格行：只画底边框作分隔线；单元格不可点击，整行作为焦点/按键目标；
+ * 预建时隐藏，set_items 按页数据显隐 */
 static void init_table_row(bs_pb_table_row_t * row, lv_obj_t * parent)
 {
     static const int32_t k_col_w[4] = {
@@ -202,6 +223,8 @@ static void thumb_card_focus_cb(lv_event_t * e)
     else if(code == LV_EVENT_DEFOCUSED) apply_thumb_focus(card, false);
 }
 
+/* 缩略图卡片：图片 COVER 等比铺满卡片，clip_corner + 禁止溢出
+ * 让放大后的图像被圆角卡片裁剪；文件名条在卡片外下方，时长角标在卡内右下 */
 static void init_thumb_card(bs_pb_thumb_card_t * card, lv_obj_t * parent)
 {
     memset(card, 0, sizeof(*card));
@@ -233,6 +256,7 @@ static void init_thumb_card(bs_pb_thumb_card_t * card, lv_obj_t * parent)
     lv_obj_set_style_text_color(card->caption, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
     lv_obj_set_style_text_opa(card->caption, BS_OPA_CAPTION_IDLE, 0);
 
+    /* 角标内边距 ≈ 卡宽/32（整数运算随分辨率自适应，+96 为四舍五入偏置） */
     int32_t badge_pad = (BS_PB_THUMB_W * 6 + 96) / 192;
     card->duration = lv_label_create(card->card);
     lv_obj_set_size(card->duration, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -246,6 +270,8 @@ static void init_thumb_card(bs_pb_thumb_card_t * card, lv_obj_t * parent)
     lv_obj_add_event_cb(card->root, thumb_card_focus_cb, LV_EVENT_ALL, card);
 }
 
+/* 回放视图构建：列表形态由启动参数 playback_view 决定（表格/缩略图只建其一）；
+ * 列表屏与播放条屏均为独立 screen，由 playback_ctrl 按需 lv_screen_load 切换 */
 void bs_playback_view_init(bs_playback_view_t * v, const bs_state_t * st)
 {
     if(v == NULL || st == NULL) return;
@@ -294,6 +320,7 @@ void bs_playback_view_init(bs_playback_view_t * v, const bs_state_t * st)
     /* 列表区域 + 预分配池 */
     v->list_container = bs_panel_create(v->screen);
     if(v->is_thumb_view) {
+        /* 网格间距：剩余宽均分 (列数+1) 份、剩余高均分 (行数+1) 份，四周与行列等距 */
         int32_t h_gap = (BS_PB_LIST_W - BS_PB_THUMB_W * BS_PB_THUMB_COLS) / (BS_PB_THUMB_COLS + 1);
         int32_t rows_h = BS_PB_THUMB_H * BS_PB_THUMB_ROWS;
         int32_t v_gap = (BS_PB_THUMB_GRID_H > rows_h)
@@ -360,6 +387,7 @@ void bs_playback_view_init(bs_playback_view_t * v, const bs_state_t * st)
     init_pb_btn(&v->btn_next, v->pager_bar, ui_i18n_tr_literal("Next"), BS_PB_NEXT_W, BS_PB_BTN_H);
 
     /* ---- 2. 播放条屏 (PlayBar) ---- */
+    /* 屏背景全透明：全屏播放时视频在下层渲染，LVGL 只叠加底部半透明控制条 */
     v->playbar_screen = lv_obj_create(NULL);
     lv_obj_set_scrollable(v->playbar_screen, false);
     lv_obj_set_style_bg_color(v->playbar_screen, lv_color_hex(BS_COLOR_TRANSPARENT), 0);
@@ -390,6 +418,8 @@ void bs_playback_view_init(bs_playback_view_t * v, const bs_state_t * st)
     bs_playback_view_update_pager(v, &st->playback);
 }
 
+/* 销毁顺序关键：先 ui_thumb_release 解绑并释放解码缓冲，再删屏；
+ * lv_obj_delete 只销毁控件，不会释放 img_slot 持有的堆像素 */
 void bs_playback_view_deinit(bs_playback_view_t * v)
 {
     if(v == NULL) return;
@@ -416,6 +446,7 @@ void bs_playback_view_set_btn_highlight(bs_pb_btn_t * btn, bool highlighted)
     apply_btn_style(btn);
 }
 
+/* 编辑态切换：箭头用 opa 显隐（保 flex 占位），USER_1 位记录编辑态供控制器查询 */
 void bs_playback_view_set_spin_editing(bs_pb_spin_t * spin, bool editing)
 {
     if(spin == NULL) return;
@@ -443,6 +474,7 @@ void bs_playback_view_update_pager(bs_playback_view_t * v, const ui_media_browse
     if(v == NULL || pb == NULL || v->indicator.label == NULL) return;
     uint32_t page = pb->paging.page;
     uint32_t page_count = pb->paging.page_count;
+    /* 兜底：已有页号但总页数未回（IPC 首页数据未到）时按 1 页显示，避免 "1/0" */
     if(page > 0U && page_count == 0U) page_count = 1U;
     lv_label_set_text_fmt(v->indicator.label, "%u/%u", (unsigned)page, (unsigned)page_count);
 }
@@ -454,6 +486,7 @@ void bs_playback_view_refresh_modes(bs_playback_view_t * v, const ui_media_brows
     bs_playback_view_set_btn_highlight(&v->btn_mode_delete, pb->mode == UI_MEDIA_MODE_DELETE);
 }
 
+/* 过滤值文本由 kit 纯函数统一生成：未设过滤显示 ALL，否则显示数字 */
 void bs_playback_view_sync_filters(bs_playback_view_t * v, const ui_media_browser_state_t * pb)
 {
     if(v == NULL || pb == NULL) return;
@@ -486,6 +519,8 @@ void bs_playback_view_relocalize(bs_playback_view_t * v, const bs_state_t * st)
         for(int i = 0; i < 4; i++) {
             if(v->table_header_cells[i] == NULL) continue;
             const char * t = k_col_titles[i];
+            /* 非源语言下 Time 列优先用 "Date Created" 词条（语义更明确），
+             * 词条缺失时回退 "Time"；源语言直接翻译 Time */
             if(i == 3 && !ui_i18n_is_source_lang()) {
                 t = ui_i18n_text_or("Date Created", t);
             } else {
@@ -496,6 +531,8 @@ void bs_playback_view_relocalize(bs_playback_view_t * v, const bs_state_t * st)
     }
 }
 
+/* 一页数据填充预分配池：超出 count 的槽位隐藏（缩略图槽同时释放解码缓冲）；
+ * 缩略图优先走 TJPGD 整图解码，失败时回退 LVGL 文件系统按路径直接加载 */
 void bs_playback_view_set_items(bs_playback_view_t * v,
                                 const bs_pb_view_item_t * items,
                                 uint16_t count)
@@ -522,6 +559,7 @@ void bs_playback_view_set_items(bs_playback_view_t * v,
             } else {
                 ui_thumb_release(card->thumb, &card->img_slot);
             }
+            /* 照片（media_type==0U）隐藏时长角标，仅视频/音频显示时长 */
             if(it->media_type == 0U) {
                 lv_label_set_text(card->duration, "");
                 lv_obj_set_hidden(card->duration, true);
@@ -564,6 +602,9 @@ int16_t bs_playback_view_index_of_obj(const bs_playback_view_t * v, const lv_obj
     return -1;
 }
 
+/* 焦点组事务重建（ui_focus_set_list 一次性换组）：
+ * 顺序 = ALL → 5 个过滤数字框 → Search → 预览/删除模式 → 数据行 → Back/Prev/Next；
+ * 页码指示器纯显示不入组。容量 32 ≥ 固定 9 + 最多 12 行 + 分页 3 */
 void bs_playback_view_rebuild_focus(const bs_playback_view_t * v, lv_obj_t * focus_target)
 {
     if(v == NULL) return;

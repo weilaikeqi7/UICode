@@ -1,3 +1,11 @@
+/*
+ * 【传输层｜Linux SysV 实现】非 Windows（Linux / Hi3519 ARM）编译，双消息队列模型：
+ *   send 队列：UI 线程业务请求 -> 组帧 -> msgsnd -> 固件；
+ *   recv 队列：固件通知/响应 -> rx 线程 msgrcv -> 事件队列 -> UI 线程派发。
+ * 队列由固件侧创建（key 由启动参数传入），UI 只 msgget 附着，不 IPC_CREAT。
+ * 线程分工：open/unregister 在主线程（启动/退出流程），sysv_tx_send 在
+ * UI 线程（业务发送路径），receiver_thread 是独立 rx 线程。
+ */
 #include "ui/ipc/transport/transport.h"
 #include "ui/base/log.h"
 #include "ui/ipc/client/client.h"
@@ -10,6 +18,10 @@
 #include <sys/msg.h>
 #include <unistd.h>
 
+/* tx 实现（UI 线程同步调用）：UiIpcMessageBuffer 布局即 SysV msgbuf
+ * （首成员 msgType 为 mtype），message_bytes 只算 mtext。
+ * IPC_NOWAIT：send 队列满时立即失败记日志，绝不阻塞 UI 线程——
+ * 宁可丢一条请求（业务可重发），也不能冻结界面。 */
 static ROE_S32 sysv_tx_send(const UiIpcMessageBuffer * msg, ROE_SIZE message_bytes, void * ctx)
 {
     const ui_runtime_ctx_t * runtime = (const ui_runtime_ctx_t *)ctx;
@@ -26,6 +38,14 @@ static ROE_S32 sysv_tx_send(const UiIpcMessageBuffer * msg, ROE_SIZE message_byt
     return ROE_SUCCESS;
 }
 
+/*
+ * 打开 SysV 通道（主线程，启动流程，先于任何线程创建）。
+ * msgget 权限 0666 且不带 IPC_CREAT：队列必须由固件先建好，
+ * 打开失败即视为固件未就绪，整个启动流程失败退出。
+ * 成功后绑定 tx 并立即发 register(1)——固件只对已注册 UI 推送通知；
+ * 注册帧发送失败只记日志不致命（固件可能稍后才处理）。
+ * ipc_ready 原子标志供其他线程/产品钩子查询通道状态。
+ */
 ROE_S32 ui_ipc_sysv_open(ui_runtime_ctx_t * runtime, int send_key, int recv_key)
 {
     if(runtime == NULL) return ROE_FAILURE;
@@ -57,6 +77,9 @@ ROE_S32 ui_ipc_sysv_open(ui_runtime_ctx_t * runtime, int send_key, int recv_key)
     return ROE_SUCCESS;
 }
 
+/* 退出注销（主线程，退出流程）：发 register(0) 让固件停止推送。
+ * 不 msgctl 删除队列：SysV 队列是内核持久对象，生命周期归固件所有，
+ * UI 重启后还要附着同一对队列。 */
 void ui_ipc_sysv_unregister(ui_runtime_ctx_t * runtime)
 {
     if(runtime == NULL || runtime->send_msg_queue_id < 0) return;
@@ -67,6 +90,26 @@ void ui_ipc_sysv_unregister(ui_runtime_ctx_t * runtime)
     atomic_store(&runtime->ipc_ready, 0);
 }
 
+/*
+ * rx 线程主循环（pthread 入口，唯一生产者）。
+ *
+ * msgrcv 参数详解：
+ *   msgsz  = sizeof(msgData)：mtext 上限 640B；
+ *   msgtyp = -MSG_4_REQ_RES_BUTT：负值语义为"接收 mtype ≤ |msgtyp| 的
+ *            最小 mtype 消息"，即放行全部协议消息（0x02 通知与 0x03 响应
+ *            都小于 BUTT）；注意：队列堆积时会优先出队较小 mtype
+ *            （0x02 通知优先于 0x03 响应），非严格 FIFO；
+ *   MSG_NOERROR：超长帧截断收取而非报错（截断帧随后被长度校验丢弃）；
+ *   IPC_NOWAIT：非阻塞。WHY 不用阻塞 msgrcv：阻塞中的 msgrcv 无法被
+ *            runtime->quit 标志打断（只能靠信号或删队列唤醒），会拖死
+ *            退出流程；非阻塞 + ENOMSG 时 usleep(10ms) 轮询，保证退出
+ *            标志最迟 ~10ms 内被观察到，代价是空转时每秒 100 次轻量系统调用。
+ *
+ * 退出路径：quit 置位（信号线程）-> 循环条件不满足自然退出；
+ *           msgrcv 硬错误 -> 主动置 quit + event_queue_stop 联动唤醒 UI 线程；
+ *           push 失败（队列已 stop）-> 直接 break。
+ * message 为栈缓冲区，事件按值拷贝入队后即可复用。
+ */
 void * ui_ipc_sysv_receiver_thread(void * arg)
 {
     ui_runtime_ctx_t * runtime = (ui_runtime_ctx_t *)arg;
@@ -81,11 +124,12 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
                                   MSG_NOERROR | IPC_NOWAIT);
         if(received < 0) {
             if(errno == ENOMSG) {
-                usleep(10000);
+                usleep(10000); /* 队列空：小睡 10ms 再轮询，兼顾退出响应与 CPU 占用 */
                 continue;
             }
-            if(errno == EINTR) continue;
+            if(errno == EINTR) continue; /* 被信号打断：立即重试，不算错误 */
 
+            /* 其余 errno（队列被删/EIDRM 等）视为通道损坏：联动全局退出 */
             UI_LOG_ERROR("[IPC][RECV] msgrcv failed queue:%d errno:%d",
                          runtime->recv_msg_queue_id, errno);
             atomic_store(&runtime->quit, 1);
@@ -93,6 +137,8 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
             break;
         }
 
+        /* 粗过滤：mtext 至少含 4B dataLength、至多 sizeof(UiIpcRawData)；
+         * 细粒度校验（版本/类型/逐消息长度）留给 UI 线程的 validator。 */
         if((ROE_SIZE)received < sizeof(ROE_S32) || (ROE_SIZE)received > sizeof(UiIpcRawData)) {
             UI_LOG_WARN("[IPC][DROP] raw frame out of bounds type:%ld bytes:%zd",
                         message.msgType, received);
@@ -104,6 +150,7 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
         event.received_bytes = (ROE_SIZE)received;
         memcpy(&event.raw_data, message.msgData, (ROE_SIZE)received);
 
+        /* push 失败只可能是队列已 stop（满会阻塞而非失败）：随全局退出 */
         if(ui_ipc_event_queue_push(&event) != ROE_SUCCESS) {
             break;
         }

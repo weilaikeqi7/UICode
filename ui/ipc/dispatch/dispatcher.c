@@ -1,3 +1,11 @@
+/*
+ * 【派发层｜实现】入站单点分发器，全部运行在 UI 主线程：
+ *   ui_ipc_process_pending_events：每 UI tick 从事件队列非阻塞取帧（限批 8 条）；
+ *   ui_ipc_dispatch_frame：先 validator 整帧校验，再按 0x03/0x02 前缀分流；
+ *   dispatch_response / dispatch_notification：消息号 -> 回调槽位的 switch 表，
+ *     定长报文零拷贝强转回调，5 类变长报文先解码成栈上 DTO 再回调。
+ * 未订阅（槽位 NULL）的消息静默跳过并视为消费成功；未知类型丢弃记日志。
+ */
 #include "ui/ipc/dispatch/dispatcher.h"
 #include "ui/base/log.h"
 #include "ui/ipc/codec/decoder.h"
@@ -6,8 +14,11 @@
 
 #include <string.h>
 
+/* 每 tick 消费上限：IPC 风暴时保证 LVGL 渲染仍能获得时间片（公平性）。 */
 #define UI_IPC_MAX_EVENTS_PER_TICK 8U
 
+/* 回调表按值快照 + 借用 ctx；仅 UI 线程读写，注册须先于派发（启动时序保证），
+ * 故无需加锁。 */
 static ui_ipc_handlers_t s_handlers;
 static void * s_user_ctx;
 static int s_has_handlers;
@@ -25,6 +36,8 @@ void ui_ipc_register_handlers(const ui_ipc_handlers_t * handlers, void * user_ct
     s_has_handlers = 1;
 }
 
+/* 定长通知派发模板：强转 wire 指针直接回调；未订阅返回 SUCCESS
+ * （消息已被"消费"，不算错误，与未知类型的 FAILURE 区分）。 */
 #define DISPATCH_NOTIFY_FIXED(CaseEnum, WireType, CbField)                       \
     case CaseEnum:                                                               \
         if(s_has_handlers && s_handlers.notify.CbField != NULL) {                \
@@ -32,6 +45,10 @@ void ui_ipc_register_handlers(const ui_ipc_handlers_t * handlers, void * user_ct
         }                                                                        \
         return ROE_SUCCESS;
 
+/* 定长响应派发模板：适用于 result 为 ROE_U8 的定长响应（按成员名 res->result
+ * 访问，不要求紧跟 header）；result 非 0 只记 WARN 仍照常回调——失败结果
+ * 交由业务层决定 UI 呈现，SDK 不吞消息。唯一例外是测距操作响应
+ * （result 为有符号 ROE_S8），单独展开。 */
 #define DISPATCH_RESP_U8(CaseEnum, WireType, CbField)                            \
     case CaseEnum: {                                                             \
         const WireType * res = (const WireType *)data;                           \
@@ -45,6 +62,8 @@ void ui_ipc_register_handlers(const ui_ipc_handlers_t * handlers, void * user_ct
         return ROE_SUCCESS;                                                      \
     }
 
+/* 通知分发表（0x02xxxxxx）。两个变长 case 在栈上构造 DTO 后回调，
+ * DTO 生命周期仅限本 case 作用域。 */
 static ROE_S32 dispatch_notification(ROE_SL msg_type, const ROE_U8 * data)
 {
     switch(msg_type) {
@@ -113,6 +132,7 @@ static ROE_S32 dispatch_notification(ROE_SL msg_type, const ROE_U8 * data)
     }
 }
 
+/* 响应分发表（0x03xxxxxx），与请求共用消息号；变长 case 同通知侧处理。 */
 static ROE_S32 dispatch_response(ROE_SL msg_type, const ROE_U8 * data)
 {
     switch(msg_type) {
@@ -273,6 +293,8 @@ static ROE_S32 dispatch_response(ROE_SL msg_type, const ROE_U8 * data)
     }
 }
 
+/* 单帧入口：校验失败即丢弃（只记日志，不向固件回错误）。
+ * ">= MSG_4_REQ_RES_INIT" 即 0x03 前缀判响应，其余为通知。 */
 ROE_S32 ui_ipc_dispatch_frame(ROE_SL msg_type,
                               const UiIpcRawData * raw_data,
                               ROE_SIZE received_bytes)
@@ -289,6 +311,9 @@ ROE_S32 ui_ipc_dispatch_frame(ROE_SL msg_type,
     return dispatch_notification(msg_type, raw_data->data);
 }
 
+/* UI 主循环每 tick 调用：非阻塞 pop（空队列立即结束），限批消费。
+ * event 为栈上值副本，dispatch 期间 rx 线程可继续复用队列槽位。
+ * 单帧失败不影响后续帧（返回 FAILURE 只丢弃该帧）。 */
 ROE_SIZE ui_ipc_process_pending_events(void)
 {
     ui_ipc_event_t event;

@@ -1,3 +1,18 @@
+/*
+ * menu_view.h —— ZK1756 四级层叠菜单视图（L1 主菜单 → L2 子菜单 → L3 面板 → L4 校准）。
+ *
+ * 呈现内容：21 项顶层菜单（3 页窗口）及 LRF/伪彩/待机/罗盘校准/设置/分划板/
+ *           坏点修复等全部子层的 LVGL 对象句柄。
+ * 交互关系：被动视图 —— 层显隐与焦点导航由 features/menu_nav.c 驱动，
+ *           各 feature 控制器（video_ctrl / settings_ctrl / reticle_ctrl /
+ *           compass_badpixel_ctrl）操作句柄完成业务刷新；
+ *           IPC 通知经 ipc/zk_ipc_bridge.c 刷新动态行（LRF/伪彩等）。
+ * 生命周期：zk_views_init 时一次性预建全部层（默认隐藏），
+ *           对象挂 main_screen 子树，随主屏销毁，无独立 deinit。
+ *
+ * 文案约定：*_src 缓冲保存英文源串（i18n 以英文为 key），
+ *           语言切换 relocalize 时用源串重译，避免"译文再翻译"。
+ */
 #ifndef ZK1756_MENU_VIEW_H
 #define ZK1756_MENU_VIEW_H
 
@@ -48,6 +63,7 @@ typedef struct {
     lv_obj_t * main_screen;
 
     /* ---- 一级主菜单 (L1: 21 行 / 3 窗口) ---- */
+    /* 3 个分页窗口同一时刻至多一个可见；top_roots 按枚举索引供焦点组绑定 */
     lv_obj_t * l1_container;
     lv_obj_t * l1_title;
     char       l1_title_src[64];
@@ -108,7 +124,7 @@ typedef struct {
     zk_row_item_t compass_declination;
     zk_row_item_t compass_return;
 
-    /* ---- 二级 设置 (L2: 6 项，顺序 1/2/3/4/6/5) ---- */
+    /* ---- 二级 设置 (L2: 6 项，对应 setitem*.png 图标号顺序 1/2/3/4/6/5) ---- */
     lv_obj_t *     settings_container;
     lv_obj_t *     settings_title;
     char           settings_title_src[64];
@@ -121,6 +137,7 @@ typedef struct {
     zk_row_enter_t settings_system_info;
 
     /* ---- 二级 分划板 (L2: 8 固定行 + 20 预建距离槽) ---- */
+    /* 距离槽预建后只做显隐/改文本，翻页与增删距离零动态分配 */
     lv_obj_t *      reticle_container;
     lv_obj_t *      reticle_title;
     char            reticle_title_src[64];
@@ -183,16 +200,24 @@ typedef struct {
 void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_state_t * st);
 void zk_menu_view_relocalize(zk_menu_view_t * v, const zk_state_t * st);
 
+/* 设置标题：先把英文源串存入 src_buf（供重译），再按当前语言翻译显示 */
 void zk_menu_view_set_title(lv_obj_t * title_lbl, char * src_buf, size_t buf_sz, const char * english_source);
+/* 刷新顶层动态行文案：仅处理 ZK_TOP_LRF 与 ZK_TOP_IMAGE_MODE 两项（其余 id 忽略），
+ * 同时缓存 english_source 供语言切换时重译 */
 void zk_menu_view_set_top_item(zk_menu_view_t * v, zk_top_row_id_t id, const char * english_source);
+/* 待机分钟数文案：经 i18n 复数规则格式化（1 minute / n minutes） */
 void zk_menu_view_refresh_standby_minutes(const zk_menu_view_t * v, int minutes);
+/* 任一分页窗口可见即视为顶层菜单打开（供姿态刻度避让等判断） */
 bool zk_menu_view_is_top_open(const zk_menu_view_t * v);
 
+/* 层叠布局核心：L1 固定左侧，L2/L3/L4 可见层依次右排，弹框跟随最右层；
+ * 由控制器在每次层显隐变化后调用（zk_menu_relayout） */
 void zk_menu_layout_apply(zk_menu_view_t * v,
                           zk_dialogs_view_t * dlgs,
                           zk_attitude_view_t * att,
                           const zk_state_t * st);
 
+/* 伪彩模式号(0..7) → 英文名；英文名同时是 i18n 词条 key，越界回落 White Hot */
 const char * zk_pseudo_color_name(uint8_t mode);
 
 #ifdef __cplusplus

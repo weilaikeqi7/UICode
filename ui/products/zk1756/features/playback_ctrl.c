@@ -1,3 +1,29 @@
+/*
+ * playback_ctrl.c — 回放页控制器：媒体列表浏览、筛选、分页、播放与删除
+ *
+ * 业务职责：
+ *   - enter：以当前系统时间初始化筛选条件（默认不启用筛选、Play 模式），
+ *     发 9.3 列表请求后切到回放屏幕；同时隐藏主屏分划叠加层（leave 时恢复）。
+ *   - 列表交互：All/Search 按钮触发查询（Search 才启用日期筛选）；
+ *     5 个年/月/日/时/分 spinner 编辑态内 UP/DOWN 步进筛选字段（月/日/时/分
+ *     环形回绕含"不限"档，年份在 [2024, 2199] 钳位不回绕，级联/夹取由 kit 的
+ *     media_paging 处理）；Play/Delete 模式切换决定行 ENTER 是发播放还是发删除。
+ *   - 焦点链与按键约定：回放列表与全屏播放条均不处理 LV_KEY_ESC（列表通过 Back
+ *     按钮退出，播放条通过 ENTER 停止）；列表完整焦点链顺序为：
+ *     ALL -> 5 个筛选框（年/月/日/时/分）-> Search -> Preview Mode -> Delete Mode ->
+ *     当前页数据行/缩略卡 -> Back -> Previous -> Next。
+ *   - 分页：页码推进完全由响应驱动（pending_req 状态机，见 media_paging.h），
+ *     Prev/Next 只发请求并预置焦点落点，本地不改页码。
+ *   - 全屏播放：播放成功响应才切 playbar 屏幕；playbar 上 UP=下一个文件、
+ *     DOWN=上一个（协议 direction 0 上一个/1 下一个），ENTER 停止；
+ *     停止成功响应切回列表并恢复 restore_row 记录的选中行。
+ *   - 删除：删除成功响应后按 delete_start_index 计算重拉起点（末页删空
+ *     自动回退一页），发 REFRESH 查询回刷列表。
+ *
+ * 与其他层关系：文件名缓存于 state.playback_files（行 ENTER 按页内下标取名），
+ * 列表/缩略图渲染由 playback_view 完成，缩略图路径解析走 kit/thumb_loader；
+ * 4 条响应经 zk_ipc_bridge 适配后调本文件 on_rsp_* 实现。
+ */
 #include "ui/products/zk1756/features/playback_ctrl.h"
 #include "ui/base/log.h"
 #include "ui/ipc/client/client.h"
@@ -12,6 +38,7 @@
 #include <string.h>
 #include <time.h>
 
+/* 取按键值：优先事件参数（可编程注入），退回事件 indev / 当前活动 indev */
 static uint32_t get_event_key(lv_event_t * e)
 {
     uint32_t * k = (uint32_t *)lv_event_get_param(e);
@@ -20,6 +47,7 @@ static uint32_t get_event_key(lv_event_t * e)
     return (indev != NULL) ? lv_indev_get_key(indev) : lv_indev_get_key(lv_indev_active());
 }
 
+/* 字节数按 1024 进制格式化（B..EB，保留两位小数）；u<6 防单位表越界 */
 static void format_file_size(int64_t bytes, char * buf, size_t buf_size)
 {
     static const char * const k_units[] = { "B", "KB", "MB", "GB", "TB", "PB", "EB" };
@@ -41,6 +69,8 @@ static void format_duration_hms(int32_t seconds, char * buf, size_t buf_size)
     snprintf(buf, buf_size, "%02u:%02u:%02u", (unsigned)h, (unsigned)m, (unsigned)s);
 }
 
+/* 创建时间 epoch 秒 → 本地时区 "YYYY-MM-DD HH:MM:SS"；失败显示 ---- 占位。
+ * Windows/POSIX 分别用线程安全的 localtime_s / localtime_r */
 static void format_create_time(uint32_t epoch_sec, char * buf, size_t buf_size)
 {
     time_t t = (time_t)epoch_sec;
@@ -57,6 +87,8 @@ static void format_create_time(uint32_t epoch_sec, char * buf, size_t buf_size)
     }
 }
 
+/* 统一的列表查询发送口：记录筛选开关 + pending_req + 响应后焦点落点，
+ * INITIAL 查询回到第 1 页；start_index 为协议起始条目序号（0-based） */
 static void send_list_query(zk_app_ctx_t * ctx,
                             bool filter_enabled,
                             ui_media_req_kind_t req_kind,
@@ -76,6 +108,8 @@ static void send_list_query(zk_app_ctx_t * ctx,
     (void)ui_ipc_send_get_media_file_list(&req);
 }
 
+/* 进入回放页：筛选条件预填当前时间（仅作 Search 编辑起点，filter_enabled=false
+ * 时协议忽略日期部分）、file_type=-1 不限类型；重置分页并首发列表请求 */
 void zk_playback_enter(zk_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -123,6 +157,8 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     zk_playback_view_rebuild_focus(pv, pv->btn_all.root);
 }
 
+/* 退出回放页：恢复分划叠加层显隐，切回主屏并把焦点还给顶层 Playback 行
+ * （page_idx=2 即第 3 窗，0-based） */
 void zk_playback_leave(zk_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -163,6 +199,8 @@ static void top_playback_event_cb(lv_event_t * e)
     }
 }
 
+/* All/Search 共用回调（user_data 非 0=Search）：All 查全部，
+ * Search 启用日期筛选；查询后焦点分别落首行 / Search 按钮 */
 static void pb_all_search_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -182,6 +220,9 @@ static void pb_all_search_cb(lv_event_t * e)
     }
 }
 
+/* 年/月/日/时/分 5 个筛选 spinner 回调（user_data=zk_pb_spin_t*）：ENTER 切换编辑态，
+ * 编辑态内 UP/DOWN 步进字段（月/日/时/分环形回绕含"不限"档，年份在 [2024, 2199] 钳位不回绕，
+ * 大小月夹取由 kit 处理），只改本地筛选条件，按 Search 才真正生效 */
 static void pb_spin_key_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -208,6 +249,8 @@ static void pb_spin_key_cb(lv_event_t * e)
     }
 }
 
+/* Play/Delete 模式按钮（user_data=ui_media_mode_t）：纯本地切换，
+ * 决定文件行 ENTER 的行为是播放还是删除 */
 static void pb_mode_btn_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -224,6 +267,8 @@ static void pb_mode_btn_cb(lv_event_t * e)
     }
 }
 
+/* 文件行/缩略卡 ENTER（user_data=页内下标）：按当前模式发播放或删除；
+ * 播放前记 restore_row 供停止后恢复选中行，删除的列表回刷在删除响应里做 */
 static void pb_item_row_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -249,6 +294,9 @@ static void pb_item_row_cb(lv_event_t * e)
     }
 }
 
+/* Back/Prev/Next 共用回调（user_data=0/1/2）。翻页只发 PREV/NEXT 请求
+ * （start_index=目标页首条序号），页码推进在列表响应里完成；
+ * Back 退出回放页并通知主控退出回放列表（9.4） */
 static void pb_pager_btn_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -284,6 +332,9 @@ static void pb_pager_btn_cb(lv_event_t * e)
     }
 }
 
+/* 全屏播放条按键：UP=下一个、DOWN=上一个（协议 direction 0 上一个/1 下一个，
+ * 9.7 相邻播放请求发后由主控驱动播放切换，本桥未订阅 on_play_adjacent_media）；
+ * ENTER 发停止播放（9.8）；不处理 LV_KEY_ESC */
 static void playbar_key_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -299,6 +350,8 @@ static void playbar_key_cb(lv_event_t * e)
     }
 }
 
+/* 绑定回放相关全部回调；表格视图与缩略图视图二选一绑定行回调
+ * （is_thumb_view 由启动参数 -v/--playview 决定，每页行数不同） */
 void zk_playback_ctrl_bind(zk_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -338,6 +391,10 @@ void zk_playback_ctrl_bind(zk_app_ctx_t * ctx)
 }
 
 /* ---- 2. 4 条媒体响应实现 ---- */
+/* 9.3 列表响应：截断到本页容量 → 缓存文件名到 state.playback_files →
+ * 格式化大小/时长/时间 → 缩略图视图解析缩略图路径 → apply_page_response
+ * 推进页码 → 刷视图 → 按预置落点重建焦点环并消费 playback_pending_focus。
+ * 回放页未激活时只更新数据不动焦点（后台迟到响应） */
 ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();
@@ -430,6 +487,10 @@ ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view)
     return ROE_SUCCESS;
 }
 
+/* 9.5 删除成功响应：按删除后本页剩余条数计算重拉起点（末页删空回退一页），
+ * 发 REFRESH 查询回刷列表，焦点落首行。
+ * 注意：UI_MEDIA_REQ_REFRESH 响应到达时 apply_page_response 会保持当前页码不再推进/回退，
+ * 因此必须在发送 REFRESH 请求前先更新 pb->paging.page = next_page。 */
 ROE_S32 zk_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();
@@ -450,6 +511,8 @@ ROE_S32 zk_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
     return ROE_SUCCESS;
 }
 
+/* 9.6 播放成功响应：切到全屏播放条屏幕，焦点环只含屏幕本身
+ * （全部按键由 playbar_key_cb 统一处理，无子控件导航） */
 ROE_S32 zk_playback_on_rsp_play(const UiResponsePlayMediaFile * res)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();
@@ -465,6 +528,8 @@ ROE_S32 zk_playback_on_rsp_play(const UiResponsePlayMediaFile * res)
     return ROE_SUCCESS;
 }
 
+/* 9.8 停止播放成功响应：切回列表屏幕，焦点恢复 restore_row 记录的选中行；
+ * 行越界（如播放期间被删）退回首行，空列表退回 All 按钮 */
 ROE_S32 zk_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();

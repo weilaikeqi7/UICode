@@ -1,3 +1,11 @@
+/*
+ * layout_metrics.h —— rg26c 全部布局坐标/尺寸的唯一定义处
+ *
+ * 坐标约定：均相对各屏 page 根容器（canvas_w × content_h，顶部居中），
+ * 负值表示从右/下缘向内偏移（LV_ALIGN_*_RIGHT/BOTTOM 的 offset）。
+ * *_FULL / *_FRAMED 成对宏对应两种画布形态；改布局只动这里，
+ * 视图代码不写裸坐标（少量行内微调除外）。
+ */
 #ifndef RG26C_LAYOUT_METRICS_H
 #define RG26C_LAYOUT_METRICS_H
 
@@ -6,8 +14,8 @@
 #define RG_DEFAULT_H              768
 #define RG_FRAMED_CANVAS_W        960
 #define RG_FRAMED_CANVAS_H        720
-#define RG_FRAME_SIDE_W           160
-#define RG_FRAME_BOTTOM_H         48
+#define RG_FRAME_SIDE_W           160  /* (1280-960)/2：左右边条各 160px */
+#define RG_FRAME_BOTTOM_H         48   /* 底部横条高，content_h = canvas_h - 48 */
 
 /* ---- 状态栏与主屏 OSD ---- */
 #define RG_TIME_X                 10
@@ -33,7 +41,7 @@
 #define RG_RECORD_W               114
 #define RG_RECORD_H               30
 #define RG_RECORD_X_FULL          10
-#define RG_RECORD_X_FRAMED        170
+#define RG_RECORD_X_FRAMED        170  /* 160 边条 + 10：录制盒在 layer_top 上按屏幕绝对坐标 */
 #define RG_RECORD_Y               71
 #define RG_SNAP_X                 10
 #define RG_SNAP_Y                 101
@@ -45,8 +53,8 @@
 #define RG_ROLL_BOX_Y             184
 #define RG_ROLL_BOX_W             120
 #define RG_ROLL_BOX_H             392
-#define RG_ROLL_ARC_D             1125
-#define RG_ROLL_ARC_X             30
+#define RG_ROLL_ARC_D             1125 /* 大圆弧直径：只露左缘弧段近似竖直刻度带 */
+#define RG_ROLL_ARC_X             30   /* 弧左缘相对裁剪窗的 X 偏移 */
 #define RG_ROLL_LABEL_W           130
 #define RG_ROLL_LABEL_H           32
 #define RG_ROLL_LABEL_GAP_Y       20
@@ -56,7 +64,7 @@
 #define RG_PITCH_BOX_W            120
 #define RG_PITCH_BOX_H            392
 #define RG_PITCH_SCALE_W          35
-#define RG_PITCH_SCALE_H          1690
+#define RG_PITCH_SCALE_H          1690 /* 竖尺总高：181 刻度(-90..90)，≈9px/度，平移滚尺 */
 #define RG_PITCH_LABEL_W          120
 #define RG_PITCH_LABEL_H          32
 #define RG_PITCH_LABEL_GAP_Y      20
@@ -76,11 +84,11 @@
 #define RG_MENU_Y                 125
 #define RG_MENU_ICON_SIZE         48
 #define RG_MENU_ICON_GAP          8
-#define RG_MENU_ICON_STEP         56
-#define RG_MENU_VISIBLE_SLOTS     7
+#define RG_MENU_ICON_STEP         56   /* 图标 48 + 间隙 8：环形窗槽位步进 */
+#define RG_MENU_VISIBLE_SLOTS     7    /* 顶层环形菜单可视槽数（域总数可达 12） */
 #define RG_MENU_SLOTS_BOX_H       400
 #define RG_MENU_TOOLTIP_X         (-80)
-#define RG_MENU_TOOLTIP_ABS_CY    204
+#define RG_MENU_TOOLTIP_ABS_CY    204  /* tooltip 期望的绝对中心 Y；视图换算成相对 RIGHT_MID 偏移 */
 
 #define RG_SUBMENU_X              (-80)
 #define RG_SUBMENU_Y              182

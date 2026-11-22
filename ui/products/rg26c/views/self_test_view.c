@@ -1,3 +1,7 @@
+/*
+ * self_test_view.c —— 自检面板实现：一次性建 7 行，之后只换状态文本/颜色。
+ * 中文文案即 i18n 源语言键，经 ui_i18n_tr 查表翻译。
+ */
 #include "ui/products/rg26c/views/self_test_view.h"
 #include "ui/base/image_path.h"
 #include "ui/kit/i18n.h"
@@ -18,6 +22,7 @@ static const char * const k_self_icons[RG_SELF_TEST_ITEMS] = {
     IMAGES_PATH "selfItem7.png",
 };
 
+/* 7 项顺序必须与协议 selfItem[7] 严格一致；下标 2（存储卡）在 on_self_test 中联动 OSD 存储卡图标 */
 static const char * const k_self_names[RG_SELF_TEST_ITEMS] = {
     "可见光",
     "红外",
@@ -28,12 +33,16 @@ static const char * const k_self_names[RG_SELF_TEST_ITEMS] = {
     "卫星定位",
 };
 
+/* 状态文案表：下标即协议状态值 0/1/2 */
 static const char * const k_self_states[3] = {
     "正在自检",
     "正常",
     "异常",
 };
 
+/* 建自检屏：透明底 + 居中面板；确定按钮初始隐藏，
+ * 由 ipc/rg_ipc_bridge.c（on_self_test）在自检结束且有异常时点亮并入焦点组
+ * （menu_ctrl.c 仅负责确认键回调与退出收尾） */
 void rg_self_test_view_init(rg_self_test_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
@@ -94,6 +103,7 @@ void rg_self_test_view_init(rg_self_test_view_t * v, const rg_state_t * st)
         lv_label_set_text(v->state_labels[i], ui_i18n_tr(k_self_states[0]));
     }
 
+    /* confirm_box 容器直接作为焦点目标入焦点组并挂确认键回调（而非内部 confirm_label） */
     v->confirm_box = rg_panel_create(v->panel);
     lv_obj_set_size(v->confirm_box, lv_pct(100), RG_SELF_HEADER_H);
     lv_obj_set_hidden(v->confirm_box, true);
@@ -115,6 +125,7 @@ void rg_self_test_view_deinit(rg_self_test_view_t * v)
     memset(v, 0, sizeof(*v));
 }
 
+/* 刷新 7 项状态：越界值兜底按"正在自检"；异常(2)标红 */
 void rg_self_test_view_apply_states(rg_self_test_view_t * v, const uint8_t states[RG_SELF_TEST_ITEMS])
 {
     if(v == NULL || states == NULL) return;

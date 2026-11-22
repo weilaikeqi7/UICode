@@ -1,3 +1,11 @@
+/*
+ * bs7535 视频/图像域业务控制器：顶层亮度/对比度/锐度调节、LRF 测距
+ * 子菜单、图像模式（8 伪彩 + 返回）子菜单，以及 Extend/PIP/WiFi/蓝牙/
+ * 倾斜仪/罗盘/状态栏七个开关行。
+ * 开关分两类：WiFi/蓝牙及 LRF 总开关（lrf_switch）等主控通知回刷，UI 只发请求
+ * 不做本地乐观翻转；LRF 连续测距（lrf_continuous）、Extend/PIP 及纯显示类
+ * （倾斜仪/罗盘/状态栏）在本地立即翻转勾选态与状态。
+ */
 #include "ui/products/bs7535/features/menu_nav.h"
 #include "ui/products/bs7535/features/bs_features.h"
 #include "ui/ipc/client/client.h"
@@ -10,6 +18,12 @@ typedef enum {
     BS_ADJ_SHARPNESS,
 } bs_adjust_kind_t;
 
+/*
+ * 亮度/对比度/锐度三行共用回调（user_data=bs_adjust_kind_t）。
+ * ENTER 进编辑态后 UP/DOWN 做 0..10 环形步进（非编辑态的 UP/DOWN 被
+ * menu_nav 预处理拦截为翻页导航），本地乐观更新显示；
+ * 协议值域是 0..100，故发送 val*10。锐度走图像增强请求的 strength 字段。
+ */
 static void top_adjust_event_cb(lv_event_t * e)
 {
     bs_app_ctx_t * ctx = bs_app_ctx();
@@ -93,6 +107,14 @@ static void top_lrf_event_cb(lv_event_t * e)
     }
 }
 
+/*
+ * LRF 二级子菜单（user_data 0=开关 1=单次 2=连续 3=单位 4=返回）。
+ * 单次/连续测距都要求测距仪已开（rangefinder_on），否则静默忽略。
+ * 协议组合：单次 = freq 0 + duration 0 + rangeSwitch 1；
+ * 连续开 = freq 1 + duration -1（9341 协议约定 -1 表示一直/不限时持续测距，并非“不修改”哨兵）+ rangeSwitch 1；
+ * 连续关/总开关走 rangeSwitch/sw 翻转，仅 sw/rangeSwitch 字段的 -1 为“该字段不修改”哨兵。
+ * 单位行编辑态 UP/DOWN 翻转 M/Y 并即时持久化到通用配置。
+ */
 static void lrf_sub_event_cb(lv_event_t * e)
 {
     bs_app_ctx_t * ctx = bs_app_ctx();
@@ -222,6 +244,10 @@ static void top_image_mode_event_cb(lv_event_t * e)
     }
 }
 
+/*
+ * 图像模式子菜单 9 行（0..7=伪彩模式，8=返回）：ENTER 先收起子菜单，
+ * 伪彩行再发模式切换请求；实际生效以 pseudo_color 通知回刷为准。
+ */
 static void image_mode_item_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -247,6 +273,12 @@ static void image_mode_item_event_cb(lv_event_t * e)
 }
 
 /* ---- 4. 顶层开关项：Extend / PIP / Wi-Fi / Bluetooth / Tilt / Compass / Status Bar ---- */
+/*
+ * 七个顶层开关行共用回调（user_data=bs_top_row_id_t）：
+ * Extend/PIP 本地翻转 + 发请求；WiFi/蓝牙只发请求等 device_status 通知
+ * 回刷（硬件开关可能失败或被主控拒绝）；倾斜仪/罗盘/状态栏是纯 UI
+ * 显隐开关，本地生效、不发 IPC。
+ */
 static void top_switch_event_cb(lv_event_t * e)
 {
     bs_app_ctx_t * ctx = bs_app_ctx();
@@ -338,6 +370,7 @@ static void top_switch_event_cb(lv_event_t * e)
     }
 }
 
+/* 绑定视频/图像域全部行回调；user_data 编码调节种类/行 id/子行下标 */
 void bs_video_ctrl_bind(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;

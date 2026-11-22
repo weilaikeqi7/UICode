@@ -1,3 +1,13 @@
+/*
+ * i18n 实现：语言包扫描/解析、词表加载与三级回退取词、复数格式化、观察者。
+ * 目录优先级、回退链、所有权与线程约束详见 i18n.h 文件头。
+ *
+ * 内部数据流：
+ *   scan_directory_and_merge_builtins() 扫目录生成 s_packs[]（仅元数据），
+ *   ui_i18n_load_index() 把选中包展开成 s_entries[]（内置打底+外部 txt 覆盖），
+ *   s_hash[] 是 s_entries 的开放寻址索引，取词 O(1)。
+ * 所有全局状态无锁，仅 UI 线程访问。
+ */
 #include "ui/kit/i18n.h"
 #include "ui/base/log.h"
 
@@ -11,15 +21,15 @@
 #define I18N_PATH_MAX      256U
 #define I18N_KEY_MAX       128U
 #define I18N_TEXT_MAX      256U
-#define I18N_FILE_MAX      65536U
-#define I18N_SCAN_MAX      64U
+#define I18N_FILE_MAX      65536U  /* 单个语言 txt 读取上限 64KB，防异常大文件耗尽内存 */
+#define I18N_SCAN_MAX      64U     /* 目录扫描最多暂存 64 个候选文件名（再筛到 16 个包） */
 #define I18N_FILE_NAME_MAX 64U
-#define I18N_HASH_SIZE     1024U
+#define I18N_HASH_SIZE     1024U   /* 词条上限 512 的 2 倍：负载因子 <=0.5，线性探测必能遇到空槽终止 */
 #define I18N_HASH_MASK     (I18N_HASH_SIZE - 1U)
 
 typedef struct {
-    uint32_t key_hash;
-    uint8_t  customized;
+    uint32_t key_hash;   /* 预存 FNV-1a 哈希，探测时先比哈希再 strcmp，减少字符串比较 */
+    uint8_t  customized; /* 1=值被外部 txt 定制过（区别于内置默认值），tr_literal 依赖此标记 */
     char     key[I18N_KEY_MAX];
     char     text[I18N_TEXT_MAX];
 } i18n_entry_t;
@@ -39,18 +49,18 @@ typedef struct {
     void *                ctx;
 } i18n_listener_t;
 
-static const ui_i18n_catalog_t * s_catalog;
+static const ui_i18n_catalog_t * s_catalog;   /* 产品静态目录，只存指针不拷贝（须静态生命周期） */
 static i18n_pack_t s_packs[UI_I18N_MAX_PACKS];
 static int s_pack_count;
-static char s_dir[I18N_PATH_MAX];
+static char s_dir[I18N_PATH_MAX];             /* 当前生效目录（原生路径，无 "A:" 前缀，带尾 '/'） */
 static char s_default_dir[I18N_PATH_MAX];
-static int s_explicit_dir;
+static int s_explicit_dir;                    /* 1=explicit_dir 锁定目录，IPC 重扫被忽略 */
 
-static i18n_entry_t * s_entries;
+static i18n_entry_t * s_entries;              /* 当前语言词表，load 时整表 calloc/替换/free */
 static int s_entry_count;
-static int16_t s_hash[I18N_HASH_SIZE];
-static int s_current = -1;
-static int s_pending_lang_id = -1;
+static int16_t s_hash[I18N_HASH_SIZE];        /* 开放寻址索引：槽存词条下标，-1 为空 */
+static int s_current = -1;                    /* 当前包索引，-1 未加载 */
+static int s_pending_lang_id = -1;            /* 语言意向：IPC 设置先于目录就绪时暂存，扫描成功后兑现 */
 static bool s_is_source_lang;
 
 static i18n_listener_t s_listeners[UI_I18N_MAX_LISTENERS];
@@ -58,6 +68,7 @@ static size_t s_listener_count;
 
 /* ---- 基础字符串与哈希工具 ---- */
 
+/* FNV-1a 32 位哈希：2166136261/16777619 为算法标准常量（offset basis / prime）。 */
 static uint32_t fnv1a_hash(const char * s)
 {
     uint32_t h = 2166136261U;
@@ -68,6 +79,7 @@ static uint32_t fnv1a_hash(const char * s)
     return h;
 }
 
+/* 截断安全的字符串拷贝：永不溢出，保证 NUL 结尾；src==NULL 视作空串。 */
 static void str_copy(char * dst, size_t cap, const char * src)
 {
     if(dst == NULL || cap == 0U) return;
@@ -81,6 +93,7 @@ static void str_copy(char * dst, size_t cap, const char * src)
     dst[n] = '\0';
 }
 
+/* 重建开放寻址哈希索引（线性探测）。表大小 1024 > 2*最大词条数 512，必有空槽。 */
 static void hash_rebuild(const i18n_entry_t * entries, int count)
 {
     for(size_t i = 0; i < I18N_HASH_SIZE; i++) s_hash[i] = -1;
@@ -92,6 +105,7 @@ static void hash_rebuild(const i18n_entry_t * entries, int count)
     }
 }
 
+/* 当前词表 O(1) 查词：遇空槽即不存在；哈希命中后仍需 strcmp 防哈希碰撞误命中。 */
 static const i18n_entry_t * find_loaded_entry(const char * key)
 {
     if(s_entries == NULL || s_entry_count <= 0 || key == NULL || key[0] == '\0') return NULL;
@@ -108,6 +122,7 @@ static const i18n_entry_t * find_loaded_entry(const char * key)
     return NULL;
 }
 
+/* 内置包内线性查词（仅加载/回退路径使用，词量小且调用频度低，不值得建索引）。 */
 static const char * lookup_builtin_pack_entry(int builtin_idx, const char * key)
 {
     if(s_catalog == NULL || builtin_idx < 0 ||
@@ -130,6 +145,7 @@ static int find_builtin_by_lang_id(int lang_id)
     return -1;
 }
 
+/* 源码原文 -> 规范 key：查产品 source_map；未命中时原文本身即 key（允许直接以原文作 key）。 */
 static const char * resolve_canonical_key(const char * source)
 {
     if(source == NULL || source[0] == '\0' || s_catalog == NULL || s_catalog->source_map == NULL) {
@@ -156,6 +172,8 @@ static char * trim_inplace(char * s)
     return s;
 }
 
+/* 解析值字段：剥成对包围引号，展开 \n \r \t \\ \" 转义；
+ * 未知转义（如 \%）原样保留反斜杠+字符，避免吞掉语言包里有意写入的序列。 */
 static void unescape_value(const char * src, char * dst, size_t cap)
 {
     size_t out = 0U;
@@ -191,6 +209,8 @@ static void unescape_value(const char * src, char * dst, size_t cap)
     dst[out] = '\0';
 }
 
+/* 经 lv_fs（"A:" 盘符驱动，真机/模拟器统一走 LVGL 文件系统抽象）整读文件。
+ * 最多读 I18N_FILE_MAX 字节；成功时 *out_buf 为 malloc 缓冲，所有权交调用方 free。 */
 static bool read_file_bytes(const char * lv_path, char ** out_buf, size_t * out_len)
 {
     lv_fs_file_t f;
@@ -230,6 +250,8 @@ static bool has_txt_ext(const char * name)
             (ext[2] == 'x' || ext[2] == 'X') && (ext[3] == 't' || ext[3] == 'T'));
 }
 
+/* 复数规则推断优先级：先判断 lang_id==2（俄语 SLAVIC）/ 3（阿拉伯语 ARABIC）优先于名称嗅探；
+ * 其次按语言显示名关键字嗅探（西里尔/阿拉伯文或英文名）；最后兜底 lang_id==1 -> EN，其余 OTHER。 */
 static ui_i18n_plural_rule_t infer_plural_rule(int lang_id, const char * lang_name)
 {
     if(lang_id == 2) return UI_I18N_PLURAL_SLAVIC;
@@ -246,6 +268,9 @@ static ui_i18n_plural_rule_t infer_plural_rule(int lang_id, const char * lang_na
     return (lang_id == 1) ? UI_I18N_PLURAL_EN : UI_I18N_PLURAL_OTHER;
 }
 
+/* 只解析语言包元数据（langId/language/langType 三个保留 key），不加载词条。
+ * fallback_id：文件缺 langId 时用扫描序号兜底。无任何合法 kv 行视为无效包返回 -1。
+ * lang_name 与 pack_name 互相补齐，保证 UI 语言列表总有可显示的名字。 */
 static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pack_t * out_pack, int fallback_id)
 {
     char * buf = NULL;
@@ -261,7 +286,7 @@ static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pac
     char * p = buf;
     if(len >= 3U && (unsigned char)p[0] == 0xEFU && (unsigned char)p[1] == 0xBBU &&
        (unsigned char)p[2] == 0xBFU) {
-        p += 3;
+        p += 3; /* 跳过 UTF-8 BOM（Windows 记事本另存的 txt 常带） */
     }
 
     int has_any_kv = 0;
@@ -277,7 +302,7 @@ static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pac
         char * trimmed = trim_inplace(line);
         if(trimmed[0] == '\0' || trimmed[0] == '#' || trimmed[0] == ';' ||
            (trimmed[0] == '/' && trimmed[1] == '/') || trimmed[0] == '[') {
-            continue;
+            continue; /* 兼容多种注释风格（# ; //）与 INI 节头 [section] */
         }
         char * eq = strchr(trimmed, '=');
         if(eq == NULL) continue;
@@ -293,7 +318,7 @@ static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pac
         if(strcmp(k, "langId") == 0) {
             char * endptr = NULL;
             long id = strtol(val, &endptr, 10);
-            if(endptr != val && *endptr == '\0' && id >= 0 && id <= 255) {
+            if(endptr != val && *endptr == '\0' && id >= 0 && id <= 255) { /* langId 线上协议为 u8，超范围视为未写 */
                 out_pack->lang_id = (int)id;
             }
         } else if(strcmp(k, "language") == 0) {
@@ -321,11 +346,14 @@ static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pac
     return 0;
 }
 
+/* qsort 比较器：names 是定长行二维数组，每行本身就是 C 字符串，直接 strcmp。 */
 static int cmp_str_ptr(const void * a, const void * b)
 {
     return strcmp((const char *)a, (const char *)b);
 }
 
+/* 目录规范化：统一存「原生路径 + 尾 '/'」，剥掉 LVGL 盘符前缀，
+ * 便于与 IPC 下发目录做 strcmp 判等、以及后续统一拼 "A:" 前缀。 */
 static void normalize_dir(const char * src, char * dst, size_t cap)
 {
     if(src == NULL || src[0] == '\0') {
@@ -342,6 +370,8 @@ static void normalize_dir(const char * src, char * dst, size_t cap)
     }
 }
 
+/* 扫描目录下全部 *.txt 生成语言包元数据表；一个有效包都没有时整表回落内置包。
+ * 成功时原子替换 s_packs/s_dir。native_dir 为无 "A:" 前缀、带尾 '/' 的原生目录。 */
 static int scan_directory_and_merge_builtins(const char * native_dir)
 {
     i18n_pack_t scanned[UI_I18N_MAX_PACKS];
@@ -364,8 +394,8 @@ static int scan_directory_and_merge_builtins(const char * native_dir)
             size_t name_count = 0U;
             char entry[256];
             while(lv_fs_dir_read(&dir, entry, sizeof(entry)) == LV_FS_RES_OK) {
-                if(entry[0] == '\0') break;
-                if(entry[0] == '.' || entry[0] == '/') continue;
+                if(entry[0] == '\0') break; /* 空串 = 枚举结束 */
+                if(entry[0] == '.' || entry[0] == '/') continue; /* 跳过隐藏文件与目录项 */
                 if(!has_txt_ext(entry)) continue;
                 if(name_count < I18N_SCAN_MAX) {
                     str_copy(names[name_count++], I18N_FILE_NAME_MAX, entry);
@@ -374,7 +404,7 @@ static int scan_directory_and_merge_builtins(const char * native_dir)
             lv_fs_dir_close(&dir);
 
             if(name_count > 1U) {
-                qsort(names, name_count, I18N_FILE_NAME_MAX, cmp_str_ptr);
+                qsort(names, name_count, I18N_FILE_NAME_MAX, cmp_str_ptr); /* 文件系统枚举顺序跨平台不稳定，按文件名排序保证语言列表顺序一致 */
             }
 
             for(size_t i = 0; i < name_count && scanned_count < (int)UI_I18N_MAX_PACKS; i++) {
@@ -383,7 +413,7 @@ static int scan_directory_and_merge_builtins(const char * native_dir)
                                       (int)(I18N_PATH_MAX - 1U), native_dir,
                                       (int)(I18N_FILE_NAME_MAX - 1U), names[i]);
                 if(full_n < 0 || (size_t)full_n >= sizeof(full_lv)) continue;
-                if(parse_pack_meta(full_lv, names[i], &scanned[scanned_count], scanned_count) == 0) {
+                if(parse_pack_meta(full_lv, names[i], &scanned[scanned_count], scanned_count) == 0) { /* 缺 langId 时以扫描序号兜底 */
                     scanned_count++;
                 }
             }
@@ -412,6 +442,7 @@ static int scan_directory_and_merge_builtins(const char * native_dir)
     return 0;
 }
 
+/* 插入或覆盖词条：同 key 后写覆盖先写（外部 txt 借此覆盖内置底包）；表满静默丢弃。 */
 static void upsert_entry(i18n_entry_t * arr, int * count, const char * key,
                          const char * text, uint8_t customized)
 {
@@ -431,6 +462,9 @@ static void upsert_entry(i18n_entry_t * arr, int * count, const char * key,
     str_copy(e->text, sizeof(e->text), text);
 }
 
+/* 加载第 index 个包为当前词表：内置底包打底 -> 外部 txt 覆盖 -> 原子提交。
+ * 全程在新分配的 next_entries 上操作，任一步失败直接释放新表返回 -1，
+ * 旧词表/索引/当前语言完全不受影响（切换失败不会白屏）。index 越界自动夹取。 */
 int ui_i18n_load_index(int index)
 {
     if(s_pack_count <= 0) return -1;
@@ -497,6 +531,8 @@ int ui_i18n_load_index(int index)
 
             uint8_t customized = 1U;
             if(is_source) {
+                /* 源语言时：外部值与内置默认值逐字相同 => 不算定制，
+                 * tr_literal 才能继续走「字面量保真」直接返回源码原文。 */
                 const char * def_val = lookup_builtin_pack_entry(pack->builtin_index, k);
                 if(def_val != NULL && strcmp(def_val, val) == 0) {
                     customized = 0U;
@@ -517,9 +553,15 @@ int ui_i18n_load_index(int index)
     return 0;
 }
 
+/* 初始化/重初始化：若尚未初始化（s_pack_count == 0），暂存 init 前预置的
+ * s_pending_lang_id，调 ui_i18n_deinit() 清场后再恢复，使预置语言意向能在扫描成功后兑现；
+ * 已初始化后的重新 init 仍彻底清场（含清空旧 pending）以保证可重入。
+ * explicit_dir 非空则锁定目录（此后 sync_ipc_dir 变 no-op）；否则用 default_dir 并允许 IPC 后续重扫。 */
 int ui_i18n_init(const ui_i18n_catalog_t * catalog, const char * explicit_dir, const char * default_dir)
 {
+    int pre_init_pending = (s_pack_count == 0) ? s_pending_lang_id : -1;
     ui_i18n_deinit();
+    s_pending_lang_id = pre_init_pending;
     s_catalog = catalog;
     normalize_dir(default_dir != NULL ? default_dir : "./assets/lang/", s_default_dir, sizeof(s_default_dir));
 
@@ -540,6 +582,8 @@ int ui_i18n_init(const ui_i18n_catalog_t * catalog, const char * explicit_dir, c
     return rc;
 }
 
+/* IPC 下发翻译目录后重扫：explicit 锁定时直接忽略；目录未变化则免扫。
+ * 重扫会重建包表（索引可能变化），因此按 lang_id 而非旧索引保持当前语言。 */
 int ui_i18n_sync_ipc_dir(const char * ipc_translate_dir)
 {
     if(s_explicit_dir) return s_pack_count > 0 ? 0 : -1;
@@ -556,7 +600,7 @@ int ui_i18n_sync_ipc_dir(const char * ipc_translate_dir)
     }
 
     int keep_lang_id = ui_i18n_current_lang_id();
-    if(keep_lang_id < 0) keep_lang_id = s_pending_lang_id;
+    if(keep_lang_id < 0) keep_lang_id = s_pending_lang_id; /* 尚未加载过语言时退而保持意向语言 */
     int rc = scan_directory_and_merge_builtins(target);
     if(rc == 0 && keep_lang_id >= 0) {
         int idx = ui_i18n_find_by_lang_id(keep_lang_id);
@@ -617,10 +661,11 @@ int ui_i18n_find_by_lang_id(int lang_id)
     for(int i = 0; i < s_pack_count; i++) {
         if(s_packs[i].lang_id == lang_id) return i;
     }
-    if(lang_id < s_pack_count) return lang_id;
+    if(lang_id < s_pack_count) return lang_id; /* 兼容旧语义：主控可能直接下发列表索引而非 langId */
     return -1;
 }
 
+/* 选择语言：无论包是否就绪都先记录意向（pending），目录后到时由 init/重扫兑现。 */
 int ui_i18n_select_by_lang_id(int lang_id)
 {
     s_pending_lang_id = lang_id;
@@ -630,6 +675,7 @@ int ui_i18n_select_by_lang_id(int lang_id)
     return idx;
 }
 
+/* 第二级回退：查内置「源语言」包（zk/bs 英文、rg26c 中文），与当前语言无关。 */
 static const char * lookup_default_fallback(const char * key)
 {
     if(s_catalog == NULL) return NULL;
@@ -637,6 +683,8 @@ static const char * lookup_default_fallback(const char * key)
     return lookup_builtin_pack_entry(src_bi, key);
 }
 
+/* 三级回退取词：当前词表 -> 内置源语言包 -> fallback（无则 key 本身）。
+ * 返回指针指向内部词表或 catalog，下次 load/deinit 后失效，调用方不得缓存/释放。 */
 const char * ui_i18n_text_or(const char * key, const char * fallback)
 {
     if(key == NULL || key[0] == '\0') return fallback != NULL ? fallback : "";
@@ -652,6 +700,7 @@ const char * ui_i18n_text(const char * key)
     return ui_i18n_text_or(key, key);
 }
 
+/* 按源码原文取词：source_map 命中则换规范 key，最终回退是原文本身（界面永不空白）。 */
 const char * ui_i18n_tr(const char * source)
 {
     if(source == NULL || source[0] == '\0') return "";
@@ -659,6 +708,8 @@ const char * ui_i18n_tr(const char * source)
     return ui_i18n_text_or(key, source);
 }
 
+/* 字面量保真版 tr：当前即源语言时，只有被外部 txt 真正改过的词条才用词表值，
+ * 否则原样返回源码原文 —— 避免内置包与源码措辞的细微差异改变源语言界面。 */
 const char * ui_i18n_tr_literal(const char * source)
 {
     if(source == NULL || source[0] == '\0') return "";
@@ -674,6 +725,9 @@ const char * ui_i18n_tr_literal(const char * source)
     return source;
 }
 
+/* 格式串安全校验：只允许恰好一个整数占位符 %d/%i/%u（可带 flags/宽度），%% 转义放行。
+ * 词条来自可被用户替换的外部 txt，若混入 %s/%n 等，snprintf(buf,..,fmt,count)
+ * 会把 int 当指针解引用导致崩溃甚至任意写 —— 因此不合法一律拒用。 */
 static bool is_safe_int_format(const char * fmt)
 {
     if(fmt == NULL) return false;
@@ -692,6 +746,8 @@ static bool is_safe_int_format(const char * fmt)
     return int_specs == 1;
 }
 
+/* 按 CLDR 复数类别返回 key 后缀。用 abs_n 统一负数；俄语/阿语按 mod10/mod100
+ * 分段（如俄语 11..14 属 many 而非 one/few，是 CLDR 规定的特例区间）。 */
 static const char * plural_suffix(ui_i18n_plural_rule_t rule, int n)
 {
     int abs_n = n < 0 ? -n : n;
@@ -718,6 +774,9 @@ static const char * plural_suffix(ui_i18n_plural_rule_t rule, int n)
     }
 }
 
+/* 复数计数格式化：优先查 "<base_key><复数后缀>" 词条，缺失退查裸 base_key，
+ * 再退 default_fmt（须过安全校验），最终兜底 "%d"。所有候选都必须通过
+ * is_safe_int_format 才会被 snprintf 使用（防外部 txt 格式串注入）。 */
 void ui_i18n_format_count(char * buf, size_t buf_size,
                           const char * base_key, int count,
                           const char * default_fmt)
@@ -734,7 +793,7 @@ void ui_i18n_format_count(char * buf, size_t buf_size,
 
         char suffixed[I18N_KEY_MAX];
         int suf_n = snprintf(suffixed, sizeof(suffixed), "%.*s%s",
-                             (int)(sizeof(suffixed) - 8U), base_key, plural_suffix(rule, count));
+                             (int)(sizeof(suffixed) - 8U), base_key, plural_suffix(rule, count)); /* 预留 8 字节：最长后缀 "_other" 6 字符 + NUL，防拼接截断 */
         const i18n_entry_t * e = (suf_n > 0 && (size_t)suf_n < sizeof(suffixed))
                                  ? find_loaded_entry(suffixed)
                                  : NULL;
@@ -749,6 +808,7 @@ void ui_i18n_format_count(char * buf, size_t buf_size,
     }
 
     if(chosen == NULL) chosen = fallback;
+    /* chosen 为运行时字符串，编译器无法静态核对格式；安全性已由 is_safe_int_format 保证 */
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-nonliteral"
@@ -759,6 +819,8 @@ void ui_i18n_format_count(char * buf, size_t buf_size,
 #endif
 }
 
+/* 注册语言切换观察者：同 (cb,ctx) 幂等去重；固定 8 槽，满则拒绝（返回 false）。
+ * 视图销毁时须自行 clear/重注册，引擎不校验 ctx 生命周期。 */
 bool ui_i18n_add_listener(ui_i18n_listener_cb_t cb, void * ctx)
 {
     if(cb == NULL) return false;

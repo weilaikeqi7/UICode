@@ -1,8 +1,16 @@
+/*
+ * 【客户端层｜出站业务校验】出站链路中"发送 API -> [本文件] -> 组帧"的
+ * 闸门：仅 5 条取值域复杂的请求带 UI_IPC_REQF_VALIDATE 标志，在 UI 线程
+ * 发送路径上同步调用，非法参数在组帧前就被拒绝（避免固件收到未定义值）。
+ * 与 codec/validator.c 的方向相反：那边校验"收到的帧"，这边校验"要发的参数"。
+ */
 #include "ui/ipc/client/client.h"
 #include "ui/base/log.h"
 
 #include <limits.h>
 
+/* 曝光参数：三个增益合法域 0-100，0xFF(UCHAR_MAX) 为协议"不修改"哨兵，
+ * 故用 ">100 且 != UCHAR_MAX" 而非简单上界判断。 */
 ROE_S32 ui_ipc_validate_camera_exposure(const void * payload)
 {
     const UiRequestAdjustCameraExposure * req = (const UiRequestAdjustCameraExposure *)payload;
@@ -22,6 +30,8 @@ ROE_S32 ui_ipc_validate_record_media_file(const void * payload)
     return ROE_SUCCESS;
 }
 
+/* 手动去坏点：operationType 1功能/2光标/3坏点（0 非法）；
+ * cursorOperation 0-4 对应光标移动方向枚举上界。 */
 ROE_S32 ui_ipc_validate_infrared_manual_remove_bad_pixel(const void * payload)
 {
     const UiRequestInfraredManualRemoveBadPixel * req =
@@ -40,6 +50,8 @@ ROE_S32 ui_ipc_validate_infrared_sd_nuc(const void * payload)
     return ROE_SUCCESS;
 }
 
+/* 媒体列表请求：本页条数不得超过一页容量 12（否则响应必超 636B 帧上限）；
+ * 顺带打印请求参数，回放联调时可与固件日志对账。 */
 ROE_S32 ui_ipc_validate_get_media_file_list(const void * payload)
 {
     const UiRequestGetMediaFileList * req = (const UiRequestGetMediaFileList *)payload;

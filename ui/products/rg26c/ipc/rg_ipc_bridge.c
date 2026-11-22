@@ -1,3 +1,12 @@
+/*
+ * rg_ipc_bridge.c —— IPC 回调接线实现
+ *
+ * 模式：多数通知直接调 osd/frame_bar 的 setter 刷新 HUD，需要持久状态/菜单同步的项
+ * 写入 rg_state_t（状态唯一真源）；若相关子菜单正开着，
+ * 额外 populate 一次让菜单行文本同步（值以设备通知为准，非 UI 猜测）。
+ * 复杂业务（弹窗/校准/回放）转发给 menu_ctrl / playback_ctrl。
+ * 所有回调运行在 LVGL 主循环线程（dispatcher 已投递），无需加锁。
+ */
 #include "ui/products/rg26c/ipc/rg_ipc_bridge.h"
 #include "ui/base/keypad_indev.h"
 #include "ui/ipc/dispatch/dispatcher.h"
@@ -8,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 自检自动退出定时器：全过 1s / 有异常 60s 兜底，到点走同一退出路径 */
 static void self_test_timer_cb(lv_timer_t * timer)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)lv_timer_get_user_data(timer);
@@ -16,6 +26,9 @@ static void self_test_timer_cb(lv_timer_t * timer)
 }
 
 /* ---- 1. 系统与菜单导航通知 ---- */
+/* 开机初始配置：卫星制式/目标识别开关/语言。
+ * 注意 UI 开关索引与协议相反：协议非 0=开 → UI idx 0=开；
+ * 语言只在变化时切换并广播 i18n 监听（触发各视图 relocalize） */
 static void on_device_init_config(void * user_ctx, const UiNotificationDeviceInitConfig * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -25,12 +38,13 @@ static void on_device_init_config(void * user_ctx, const UiNotificationDeviceIni
     ctx->state.detect_sw_idx = (msg->targetRecognitionSwitch != 0U) ? 0U : 1U;
     if(msg->language <= 3U && msg->language != ctx->state.lang_idx) {
         ctx->state.lang_idx = msg->language;
-        if(ui_i18n_select_by_lang_id((int)msg->language) == 0) {
+        if(ui_i18n_select_by_lang_id((int)msg->language) >= 0) {
             ui_i18n_notify_listeners();
         }
     }
 }
 
+/* 业务端下发相册/缩略图目录（可能带 "A:" 盘符），落库供回放拼路径 */
 static void on_resource_path(void * user_ctx, const ui_ipc_resource_paths_t * paths)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -38,6 +52,8 @@ static void on_resource_path(void * user_ctx, const ui_ipc_resource_paths_t * pa
     rg_state_set_thumbnail_dir(&ctx->state, paths->album, paths->thumbnail);
 }
 
+/* 物理按键通知：inMenu=1 时把协议键码转成 LVGL 键值注入输入设备
+ * （与模拟器键盘走同一 keypad 路径）；否则只刷边条按键图标 */
 static void on_key_event(void * user_ctx, const UiNotificationKeyEventInfo * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -51,6 +67,8 @@ static void on_key_event(void * user_ctx, const UiNotificationKeyEventInfo * msg
     }
 }
 
+/* 业务端遥控菜单：action 0+option 1=关闭全部菜单（代发 exit 请求），
+ * action 1=打开顶层菜单（等效按 M 键） */
 static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOperate * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -76,6 +94,8 @@ static void on_main_display_status(void * user_ctx, const UiNotificationMainDisp
     rg_frame_bar_set_oled_status(&ctx->views.frame_bar, msg->state);
 }
 
+/* 变倍通知：倍率由设备异步回报（UI 只发方向），除刷 HUD 外，
+ * 显示子菜单开着时同步第 3 行（下标 2）的倍率文本 */
 static void on_video_zoom(void * user_ctx, const UiNotificationVideoZoomInfo * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -90,6 +110,7 @@ static void on_video_zoom(void * user_ctx, const UiNotificationVideoZoomInfo * m
     }
 }
 
+/* 观察模式通知：%3 防御越界（0/1/2 三模式循环） */
 static void on_observe_mode(void * user_ctx, const UiNotificationObserveMode * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -112,6 +133,8 @@ static void on_record_status(void * user_ctx, const UiNotificationRecordStatus *
     rg_osd_set_record(&ctx->views.osd, &ctx->state, msg->countUpTime);
 }
 
+/* 设备能力通知：决定融合模式数（有无 MCF 多光谱通道 3/2 种）与
+ * GNSS/罗盘/云台域是否存在；能力变化须重建顶层域表和菜单图标环 */
 static void on_device_ability(void * user_ctx, const UiNotificationDeviceAbility * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -127,6 +150,10 @@ static void on_device_ability(void * user_ctx, const UiNotificationDeviceAbility
     rg_menu_view_rebuild_top_icons(&ctx->views.menu, &ctx->state);
 }
 
+/* 自检进度通知：selfCheckState==0 表示仍在自检，只刷 7 项标签就返回；
+ * 非 0 为终态——sum==7（7 项全"正常"=1）则 1s 后自动退出，
+ * 否则亮"确定"按钮并独占焦点组，60s 无人确认也兜底退出。
+ * 每次终态都先删旧定时器，防止重复通知叠加多个定时器。 */
 static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTestInfo * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -139,7 +166,7 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
 
     if(msg->selfCheckState == 0U) return;
 
-    rg_osd_set_sd_state(&ctx->views.osd, ctx->state.self_test_items[2] == 1U);
+    rg_osd_set_sd_state(&ctx->views.osd, ctx->state.self_test_items[2] == 1U); /* 下标 2=存储卡 */
 
     int sum = 0;
     for(uint32_t i = 0; i < RG_SELF_TEST_ITEMS; i++) {
@@ -182,6 +209,8 @@ static void on_battery_info(void * user_ctx, const UiNotificationPeripheralBatte
     rg_osd_set_ext_battery(&ctx->views.osd, msg->deviceType, msg->batteryPercent);
 }
 
+/* 坏点阈值通知：min/max 供菜单编辑钳位，default 为当前阈值；
+ * 坏点面板开着时同步第 2 行（下标 1=阈值行）文本 */
 static void on_bad_pixel_threshold(void * user_ctx, const UiNotificationInfraredBadPixelThreshold * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -195,6 +224,7 @@ static void on_bad_pixel_threshold(void * user_ctx, const UiNotificationInfrared
     }
 }
 
+/* 坏点数量通知：刷面板第 1 行（下标 0=只读数量行） */
 static void on_bad_pixel_count(void * user_ctx, const UiNotificationInfraredBadPixelCount * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -215,6 +245,8 @@ static void on_compass_data(void * user_ctx, const UiNotificationCompassData * m
     rg_osd_set_compass_angles(&ctx->views.osd, msg->yaw, msg->pitch, msg->roll);
 }
 
+/* 初始磁偏角通知：协议浮点度数 ×100 转成 0.01° 整数落库（菜单两行
+ * 整度/小数编辑共用该整数）；罗盘子菜单开着时重新 populate */
 static void on_magnetic_declination(void * user_ctx, const UiNotificationInitialMagneticDeclination * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -237,6 +269,8 @@ static void on_gnss_data(void * user_ctx, const UiNotificationGnssData * msg)
     rg_osd_set_gnss_data(&ctx->views.osd, &ctx->state, msg);
 }
 
+/* 测距机开关状态：协议非 0=开 → UI idx 0=开（索引相反）；
+ * 同步 HUD 图标与开着的测距子菜单 */
 static void on_range_finder_status(void * user_ctx, const UiNotificationRangeFinderStatus * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -262,6 +296,9 @@ static void on_range_countdown(void * user_ctx, const UiNotificationRangeCountdo
     rg_osd_set_range_countdown(&ctx->views.osd, msg->countDown);
 }
 
+/* 云台水平运行状态：state 1=右转中 2=左转中 其它=停止。
+ * idx 语义为"下一步可执行动作"：运行中的方向 idx=0（菜单行显示"停止"），
+ * 另一方向 idx=1（显示可启动）；停止时两行都显示可启动 */
 static void on_pantilt_h_running(void * user_ctx, const UiNotificationPanTiltHorizontalRunningStatus * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -281,6 +318,7 @@ static void on_pantilt_h_running(void * user_ctx, const UiNotificationPanTiltHor
     }
 }
 
+/* 云台垂直运行状态：state 1=上仰中 2=下俯中 其它=停止；idx 语义同水平 */
 static void on_pantilt_v_running(void * user_ctx, const UiNotificationPanTiltVerticalRunningStatus * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
@@ -358,6 +396,8 @@ static void on_rsp_stop_media_play(void * user_ctx, const UiResponseStopMediaFil
     rg_playback_on_rsp_stop((rg_app_ctx_t *)user_ctx, res);
 }
 
+/* 注册全部通知/响应回调：handlers 表按值拷贝进 dispatcher，
+ * user_ctx 借用 ctx 单指针，生命周期须覆盖整个注册期 */
 void rg_ipc_bridge_init(rg_app_ctx_t * ctx)
 {
     ui_ipc_handlers_t h;
@@ -403,6 +443,8 @@ void rg_ipc_bridge_init(rg_app_ctx_t * ctx)
     ui_ipc_register_handlers(&h, ctx);
 }
 
+/* 注销：先删自检定时器（回调捕获了 ctx，晚于 ctx 销毁会悬垂），
+ * 再清空 dispatcher 注册表 */
 void rg_ipc_bridge_deinit(rg_app_ctx_t * ctx)
 {
     if(ctx != NULL && ctx->self_test_timer != NULL) {

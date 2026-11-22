@@ -26,6 +26,7 @@ CompileFlags:
 If:
   PathMatch:
     - ui/app/linux_.*
+    - ui/app/runtime_linux\.c
     - ui/ipc/transport/sysv_transport\.c
 CompileFlags:
   CompilationDatabase: build/bs7535

@@ -1,3 +1,18 @@
+/*
+ * 【协议层｜消息号空间 + 18B 帧头】9341 协议的"字典"，被 IPC 全链路共享：
+ *   出站：业务请求 -> client 查本文件消息号 -> codec 组帧(填入 UiIpcMessageHeader) -> transport 发送；
+ *   入站：transport 收包 -> codec 按消息号校验长度/帧头 -> dispatch 按消息号派发。
+ *
+ * 消息号编码约定（与对端固件逐值对应，禁止重排/改值）：
+ *   - 0x02xxxxxx：通知（固件主动推送，UI 只收）；
+ *   - 0x03xxxxxx：请求/响应（UI 发出请求，固件以【同一个消息号】回响应，
+ *     因此请求与响应一一对应，无需序列号字段）；
+ *   - 高 24 位按大类 / 一级域 / 二级子域分段（系统/分划/视频/媒体/外设...），段首 *_OFFSET、
+ *     段尾 *_BUTT 作半开区间 [OFFSET, BUTT) 哨兵，供 validator 做类型合法性判断；
+ *   - 最低字节即帧头 concreteMsgType（见 ui_ipc_concrete_type），校验时两者必须一致。
+ * 版本兼容：新增消息只能插在对应段 BUTT 之前，且需同步更新固件协议文档、
+ * wire_*.h、validator 尺寸表与 protocol_static_asserts.h。
+ */
 #ifndef UI_IPC_PROTOCOL_H
 #define UI_IPC_PROTOCOL_H
 
@@ -17,13 +32,18 @@ extern "C" {
 #define UI_MAX_MEDIA_FILE_NAME_LENGTH  33U
 #define UI_MAX_DIVIDING_PLATES_NUM     3U
 #define UI_IPC_SELF_TEST_ITEM_NUM      7U
+/* 帧头协议版本号：当前唯一合法值 0；validator 对不匹配的帧直接丢弃。
+ * 与固件升级需同步协商，不可单端改动。 */
 #define UI_IPC_MESSAGE_VERSION         0U
 
+/* pack(1)：消除编译器填充，结构体内存布局与固件线上字节流逐字节一致，
+ * 可直接 memcpy/指针强转收发。多字节字段按主机字节序（两端均为小端 ARM）
+ * 原样传输，协议不做 hton/ntoh 转换——跨大端平台移植时需整体重新审视。 */
 #pragma pack(push, 1)
 
 typedef enum {
     /* ==================== 通知类型 (0x02xxxxxx) ==================== */
-    MSG_4_NOTIFY_INIT = 0x02000000,
+    MSG_4_NOTIFY_INIT = 0x02000000, /* 通知号段基值：小于它的消息号非法 */
 
     /* 系统功能 */
     MSG_4_NOTIFY_SYSTEM_OFFSET = 0x02010000,
@@ -117,7 +137,7 @@ typedef enum {
     MSG_4_NOTIFY_PERIPHERAL_PANTILT_BUTT,
 
     /* ==================== 请求响应类型 (0x03xxxxxx) ==================== */
-    MSG_4_REQ_RES_INIT = 0x03000000,
+    MSG_4_REQ_RES_INIT = 0x03000000, /* 请求/响应号段基值：dispatch 以 ">= 此值" 区分响应与通知 */
 
     /* 系统功能 */
     MSG_4_REQ_RES_SYSTEM_OFFSET = 0x03010000,
@@ -296,14 +316,22 @@ typedef enum {
     MSG_4_REQ_RES_PANTILT_MOVING_SPEED_ADJUST,
     MSG_4_REQ_RES_PERIPHERAL_PANTILT_BUTT,
 
-    MSG_4_REQ_RES_BUTT
+    MSG_4_REQ_RES_BUTT /* 全协议消息号上界：sysv 收包用 -MSG_4_REQ_RES_BUTT 作 msgrcv 类型过滤上界 */
 } UiIpcMessageType;
 
+/* 帧内时间戳（16B）：由发送方组帧时取本机墙钟填入，仅供对端日志/调试参考。 */
 typedef struct {
     int64_t seconds;
     int64_t microseconds;
 } UiIpcTimestamp;
 
+/*
+ * 18B 线上帧头 = version(1) + concreteMsgType(1) + timestamp(16)。
+ * 位于每帧 dataLength(4B) 之后、业务载荷之前，通知/响应结构体都以内嵌
+ * header 开头；出站请求结构体不含 header，由 ui_ipc_encode_frame 统一补上。
+ * concreteMsgType 必须等于外层 SysV msgType 的低 8 位，validator 据此
+ * 拦截"消息号与内容不符"的错帧。
+ */
 typedef struct {
     ROE_U8         version;
     ROE_U8         concreteMsgType;
@@ -312,6 +340,7 @@ typedef struct {
 
 #pragma pack(pop)
 
+/* 取消息号最低字节作为帧头 concreteMsgType（组帧与校验共用同一实现）。 */
 static inline ROE_U8 ui_ipc_concrete_type(ROE_SL msgType)
 {
     return (ROE_U8)((ROE_U64)msgType & 0xFFU);

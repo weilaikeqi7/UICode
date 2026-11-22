@@ -1,3 +1,15 @@
+/*
+ * zk1756 IPC 回调桥（产品层 <-> 9341 协议 SDK 的适配层）。
+ *
+ * 职责：把纯协议 SDK 分发来的强类型通知/响应（Wire 结构体）翻译成本产品的
+ * 业务动作——写 zk_state_t、直接刷新简单视图（状态栏/菜单行/弹窗）、或转发给
+ * features/ 控制器（分划板 zk_reticle_on_*、回放 zk_playback_on_*、设置
+ * zk_settings_apply_*）。桥本身不做业务决策，复杂状态机都在 features 内。
+ *
+ * 线程模型：所有回调由分发器在 LVGL 主循环线程泵出，可直接操作 LVGL 对象。
+ * 订阅方式：zk_ipc_bridge_init() 填 ui_ipc_handlers_t 按需订阅表，未填的
+ * 消息号被分发器直接丢弃（零产品分支的 SDK 设计）。
+ */
 #include "ui/products/zk1756/ipc/zk_ipc_bridge.h"
 #include "ui/base/keypad_indev.h"
 #include "ui/base/log.h"
@@ -11,6 +23,7 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 自检全项通过后延时 1 秒自动回主屏（给用户留出看到“全部通过”的时间） */
 static void self_test_auto_pass_cb(lv_timer_t * timer)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)lv_timer_get_user_data(timer);
@@ -25,6 +38,8 @@ static void self_test_auto_pass_cb(lv_timer_t * timer)
 }
 
 /* ---- 1. 系统与导航通知 ---- */
+/* 开机初始化配置：目前只消费语言字段。msg->language 优先按协议语言 id 查
+ * 已安装语言包；查不到时把该值直接当包下标兜底（兼容旧固件直接传下标）。 */
 static void on_device_init_config(void * user_ctx, const UiNotificationDeviceInitConfig * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -42,6 +57,7 @@ static void on_device_init_config(void * user_ctx, const UiNotificationDeviceIni
     }
 }
 
+/* 主控下发资源根路径（语言包/媒体等）；translate 目录非空时重扫语言包并全量重译 */
 static void on_resource_path(void * user_ctx, const ui_ipc_resource_paths_t * paths)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -57,6 +73,8 @@ static void on_resource_path(void * user_ctx, const ui_ipc_resource_paths_t * pa
     }
 }
 
+/* 物理按键经主控 IPC 转发：仅 inMenu==1（菜单态）才注入 LVGL 键，
+ * 非菜单态按键由主控自行处理（如拍照/录像），UI 不响应 */
 static void on_key_event(void * user_ctx, const UiNotificationKeyEventInfo * msg)
 {
     (void)user_ctx;
@@ -64,6 +82,8 @@ static void on_key_event(void * user_ctx, const UiNotificationKeyEventInfo * msg
     ui_keypad_inject_ipc_code(msg->keyCode);
 }
 
+/* 主控远程操纵菜单：action 0=关闭（option 0 模拟 ESC 逐级退，1 一键收起全部），
+ * action 1=打开顶层菜单第 1 页 */
 static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOperate * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -80,6 +100,11 @@ static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOp
     }
 }
 
+/*
+ * 主控控制弹窗显隐：dialogType 0=关闭（option 0 弹栈顶一层，1 清空整个弹窗栈），
+ * 2=显示关机确认弹窗。弹窗栈清空后须回发 exit_dialog_box 请求，
+ * 通知主控 UI 已退出对话框态（主控据此恢复按键路由）。
+ */
 static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBoxDisplay * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -111,11 +136,18 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
 }
 
 /* ---- 2. 分划板与 OSD 通知 ---- */
+/* 分划板总体配置（枪数/样式数/颜色数/开关等）转交 reticle_ctrl 状态机处理 */
 static void on_reticle_overall(void * user_ctx, const UiNotificationReticleOverallInfo * msg)
 {
     zk_reticle_on_notify_overall((zk_app_ctx_t *)user_ctx, msg);
 }
 
+/*
+ * 分划板叠加图更新通知：主控已把整幅分划位图渲染好，UI 只负责按
+ * (display_x/y + cutting_x/y) 把裁剪窗口摆到屏幕正确位置。
+ * box 是裁剪视口（尺寸=cutting_w/h），img 在 box 内反向平移 -cutting_x/y，
+ * 使整图中的裁剪区域恰好落在视口内。
+ */
 static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_t * update)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -142,18 +174,22 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         lv_obj_set_pos(box, e->display_x + e->cutting_x, e->display_y + e->cutting_y);
         lv_obj_set_pos(img, -e->cutting_x, -e->cutting_y);
 
+        /* 主控每次写临时 bmp 文件；rename 到按槽位固定的 /run/reticleUiN.bmp
+         * 路径约定，既避免临时文件堆积，也保证 LVGL 按稳定路径重载新图 */
         char bmp_path[64];
         snprintf(bmp_path, sizeof(bmp_path), "/run/reticleUi%u.bmp", (unsigned)e->item_index);
         if(e->name[0] != '\0') {
             (void)rename(e->name, bmp_path);
         }
         char lv_src[80];
+        /* "A:" 为 LVGL 文件系统驱动盘符前缀，指向 POSIX 路径 */
         snprintf(lv_src, sizeof(lv_src), "A:%s", bmp_path);
         lv_image_set_src(img, lv_src);
         lv_obj_update_layout(box);
     }
 }
 
+/* OSD 总开关：all=0 时切到专用“纯净屏”（只留测距等最少元素），而非逐个隐藏控件 */
 static void on_osd_show_switch(void * user_ctx, const UiNotificationOsdShowSwitch * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -177,6 +213,7 @@ static void on_osd_show_switch(void * user_ctx, const UiNotificationOsdShowSwitc
 }
 
 /* ---- 3. 视频 / 媒体 / 外设通知 ---- */
+/* 变倍通知：precision 为小数位数，同步格式化更新分划校准缩放标签（无像素比例换算） */
 static void on_video_zoom(void * user_ctx, const UiNotificationVideoZoomInfo * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -188,6 +225,7 @@ static void on_video_zoom(void * user_ctx, const UiNotificationVideoZoomInfo * m
     zk_reticle_refresh_calib_zoom(ctx);
 }
 
+/* 画面冻结通知：校枪归零时主控会冻结画面，校准界面需同步冻结提示 */
 static void on_video_freezing(void * user_ctx, const UiNotificationVideoOutputFreezing * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -197,6 +235,7 @@ static void on_video_freezing(void * user_ctx, const UiNotificationVideoOutputFr
     zk_reticle_refresh_calib_freeze(ctx);
 }
 
+/* 红外伪彩（极性）模式切换：mode 合法域 0..7，同步菜单行文案与状态栏图标 */
 static void on_infrared_pseudo_color(void * user_ctx, const UiNotificationInfraredPseudoColorMode * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -209,6 +248,7 @@ static void on_infrared_pseudo_color(void * user_ctx, const UiNotificationInfrar
     zk_status_bar_set_polarity(&ctx->views.status_bar, msg->mode);
 }
 
+/* 拍照状态：action 1=拍照中显示快门图标，其余隐藏 */
 static void on_capture_status(void * user_ctx, const UiNotificationCaptureStatus * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -216,6 +256,7 @@ static void on_capture_status(void * user_ctx, const UiNotificationCaptureStatus
     lv_obj_set_hidden(ctx->views.status_bar.snapshot_image, msg->action != 1U);
 }
 
+/* 录像状态：countUpTime 为已录秒数，协议约定 <0 表示未录像（隐藏指示器） */
 static void on_record_status(void * user_ctx, const UiNotificationRecordStatus * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -239,6 +280,7 @@ static void on_record_status(void * user_ctx, const UiNotificationRecordStatus *
     }
 }
 
+/* WiFi/蓝牙开关状态：同步菜单开关行勾选态与状态栏 WiFi 图标 */
 static void on_device_status(void * user_ctx, const UiNotificationDeviceStatus * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -251,6 +293,12 @@ static void on_device_status(void * user_ctx, const UiNotificationDeviceStatus *
     zk_status_bar_set_wifi(&ctx->views.status_bar, ctx->state.wifi_on);
 }
 
+/*
+ * 外设自检通知：selfItem[i] 每项 0/1/2（越界值兜底为 0），先缓存到 state
+ * 以支持语言切换时重译。selfCheckState==1 表示自检流程结束：
+ * 自检完成态下协议约定各项仅取 1(通过)/2(失败)，故 7 项之和 sum==7 等价全通过 ->
+ * 1 秒后自动回主屏；否则弹自检结果屏 + 确认弹窗，等用户按键确认。
+ */
 static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTestInfo * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -282,6 +330,10 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
         (void)ui_popup_stack_push(&ctx->views.popup_stack, &ctx->views.self_test.popup);
     }
 
+    /*
+     * 自检下标 2（第 3 项，Memory Card）：通过(1)时以 LV_OPA_100 更新状态栏 SD 图标
+     * （注意 sd_icon 未设自定义 recolor 色，沿用历史渲染逻辑）。
+     */
     if(ctx->views.status_bar.sd_icon != NULL) {
         lv_obj_set_style_image_recolor_opa(ctx->views.status_bar.sd_icon,
                                            ctx->state.self_test_items[2] == 1U ? LV_OPA_100 : LV_OPA_0,
@@ -289,6 +341,7 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
     }
 }
 
+/* 外设实时信息：SD 剩余容量与电量百分比（充电态/电量显示模式两参本实现未消费，传 0） */
 static void on_peripheral_realtime(void * user_ctx, const UiNotificationPeripheralRealTimeInfo * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -300,6 +353,7 @@ static void on_peripheral_realtime(void * user_ctx, const UiNotificationPeripher
     zk_status_bar_set_battery(&ctx->views.status_bar, 0U, 0U, msg->batteryPercent);
 }
 
+/* 坏点检测阈值范围通知：min/default/max 供坏点校准界面做步进边界 */
 static void on_bad_pixel_threshold(void * user_ctx, const UiNotificationInfraredBadPixelThreshold * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -311,6 +365,7 @@ static void on_bad_pixel_threshold(void * user_ctx, const UiNotificationInfrared
     lv_label_set_text_fmt(ctx->views.menu.bp_threshold.value_label, "%u", (unsigned)msg->defaultValue);
 }
 
+/* 已标记坏点数量通知：缓存并刷新菜单行数值 */
 static void on_bad_pixel_count(void * user_ctx, const UiNotificationInfraredBadPixelCount * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -320,6 +375,7 @@ static void on_bad_pixel_count(void * user_ctx, const UiNotificationInfraredBadP
     lv_label_set_text_fmt(ctx->views.menu.bp_count.value_label, "%u", (unsigned)msg->badPixelCount);
 }
 
+/* 热像素修正值通知：缓存并刷新菜单行数值 */
 static void on_hot_pixel_correction(void * user_ctx, const UiNotificationInfraredHotPixelRepairCorrection * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -329,6 +385,7 @@ static void on_hot_pixel_correction(void * user_ctx, const UiNotificationInfrare
     lv_label_set_text_fmt(ctx->views.menu.hp_correction.value_label, "%u", (unsigned)msg->value);
 }
 
+/* 罗盘姿态实时数据（yaw/roll/pitch）：驱动姿态仪视图，不入 state（高频瞬态） */
 static void on_compass_data(void * user_ctx, const UiNotificationCompassData * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -336,6 +393,7 @@ static void on_compass_data(void * user_ctx, const UiNotificationCompassData * m
     zk_attitude_update(&ctx->views.attitude, msg->yaw, msg->roll, msg->pitch);
 }
 
+/* 磁偏角初始值通知：作为“已提交值”写入六位编辑模型并同步弹窗数字 */
 static void on_magnetic_declination(void * user_ctx, const UiNotificationInitialMagneticDeclination * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -345,6 +403,10 @@ static void on_magnetic_declination(void * user_ctx, const UiNotificationInitial
     zk_dialogs_sync_declination_digits(&ctx->views.dialogs, &ctx->state.declination);
 }
 
+/*
+ * 激光测距仪开关状态：state 0=关（隐藏读数、菜单置 OFF），1=开（显示 "----"
+ * 占位读数等待首次测距）。打开时同时显示主屏与 OSD 纯净屏两处读数框。
+ */
 static void on_range_finder_status(void * user_ctx, const UiNotificationRangeFinderStatus * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -372,6 +434,7 @@ static void on_range_finder_status(void * user_ctx, const UiNotificationRangeFin
     }
 }
 
+/* 测距结果：targetCount==0 时视图显示 "----"，单位换算（米/码）在视图内完成 */
 static void on_range_data(void * user_ctx, const UiNotificationRangeData * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -383,6 +446,13 @@ static void on_range_data(void * user_ctx, const UiNotificationRangeData * msg)
 }
 
 /* ---- 4. 响应适配 ---- */
+/*
+ * 以下均为出站请求的响应适配器：与 ui/ipc/client 的 send API 一一对应。
+ * 查询类（version/wifi/config）在这里过滤 result!=0 后交 settings_ctrl 回填；
+ * 分划板/回放类直接转发给 features 控制器——它们的响应携带操作上下文
+ * （pending_mark_op / pending_dist_op / save_pending 等），必须由控制器
+ * 状态机结合在途操作解释成败，桥不做任何判断。
+ */
 static void on_rsp_get_app_version(void * user_ctx, const ui_ipc_version_info_t * info)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -495,6 +565,10 @@ static void on_rsp_stop_media_play(void * user_ctx, const UiResponseStopMediaFil
     (void)zk_playback_on_rsp_stop(res);
 }
 
+/*
+ * 注册本产品订阅表：只填关心的通知/响应槽位，其余保持 NULL（分发器跳过）。
+ * user_ctx 统一传 zk_app_ctx_t*，所有回调据此访问 state 与 views。
+ */
 void zk_ipc_bridge_init(zk_app_ctx_t * ctx)
 {
     ui_ipc_handlers_t h;
@@ -546,6 +620,7 @@ void zk_ipc_bridge_init(zk_app_ctx_t * ctx)
     ui_ipc_register_handlers(&h, ctx);
 }
 
+/* 注销订阅并清理桥内定时器，防止退出后回调访问已销毁视图 */
 void zk_ipc_bridge_deinit(zk_app_ctx_t * ctx)
 {
     if(ctx != NULL && ctx->self_test_timer != NULL) {

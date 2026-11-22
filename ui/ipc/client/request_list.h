@@ -1,4 +1,14 @@
 /*
+ * 【客户端层｜请求清单】出站链路的"单一真源"：本清单四处展开——
+ * client.h 生成枚举与函数声明，client.c 生成描述表与函数体。
+ * flags 列：0 = 不校验；UI_IPC_REQF_VALIDATE = 发送前调用
+ * ui_ipc_validate_<snake>（须与 snake 名严格一致，宏拼接依赖此约定）。
+ * 行序可重排（描述表用指定初始化器对齐枚举），但消息号/载荷类型
+ * 必须与 wire_requests.h、protocol.h 及固件协议文档一致。
+ * 新增请求-响应需同步改动：protocol.h、protocol_static_asserts.h、
+ * wire_requests.h / wire_responses.h、request_list.h、validator.c、handlers.h、dispatcher.c。
+ */
+/*
  * 9341 协议 93 条出站请求单一真源清单（X-Macro，故意不设 include guard）。
  *
  *   UI_REQ(snake_name, PascalName, msgType, flags, PayloadType)  // 60 条定长载荷

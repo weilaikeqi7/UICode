@@ -1,3 +1,9 @@
+/*
+ * font_table.c —— 字体规格表与加载入口（实现见 ui/kit/font_loader）
+ *
+ * 每行规格 = {输出指针槽, 主 TTF, 回退 1, 回退 2, 像素字号}；
+ * 同一 TTF 不同字号是独立 lv_font_t 实例（freetype 按 size 建实例）。
+ */
 #include "ui/products/rg26c/resources/font_table.h"
 #include "ui/kit/font_loader.h"
 

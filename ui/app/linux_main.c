@@ -1,3 +1,10 @@
+/*
+ * Layer 3b 宿主入口：Linux/Hi3519 真机唯一 main()。
+ * 职责：解析命令行 -> 初始化 LVGL/FBDEV 显示与逻辑按键 -> 通过产品描述符
+ * ui_product_get_descriptor() 多态调用产品 init/deinit，本文件不包含任何
+ * 具体产品头文件。初始化完成后把控制权交给 runtime_linux.c 的三线程运行时
+ * （ui/rx/signal），自身阻塞至退出再按序回收。仅在真机构建中编译。
+ */
 #include "ui/app/product_descriptor.h"
 #include "ui/base/app_args.h"
 #include "ui/base/image_path.h"
@@ -14,6 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* 严格十进制整数解析：拒绝空串、尾随垃圾字符、溢出 long 或超出 int 范围，
+ * 失败返回 -1 且不写 out_val。真机参数错误直接退出，避免带着错误配置运行。 */
 static int parse_int_arg(const char * optstr, int * out_val)
 {
     if(optstr == NULL || out_val == NULL) return -1;
@@ -49,6 +58,8 @@ static void print_usage(const ui_product_descriptor_t * desc)
         (unsigned)desc->default_width, (unsigned)desc->default_height);
 }
 
+/* 创建 /dev/fb0 显示后端（LVGL lv_linux_fbdev.c，当前 lv_conf.h 配为单缓冲 192 行局部渲染 PARTIAL）。
+ * 注：lv_linux_fbdev_set_file() 当前不返回打开失败状态。 */
 static int init_linux_fbdev(void)
 {
     lv_display_t * disp = lv_linux_fbdev_create();
@@ -63,6 +74,8 @@ static int init_linux_fbdev(void)
     return 0;
 }
 
+/* 真机入口：单线程完成全部初始化后进入 ui_runtime_run_linux() 阻塞运行，
+ * 返回后按 产品 deinit -> 按键 -> LVGL 的逆序回收。退出码 0=正常，1=失败。 */
 int main(int argc, char * argv[])
 {
     const ui_product_descriptor_t * desc = ui_product_get_descriptor();
@@ -72,6 +85,7 @@ int main(int argc, char * argv[])
     memset(&args, 0, sizeof(args));
     args.language_index = desc->default_language_id;
     args.self_pass_index = 0;
+    /* 9341 协议约定的默认 SysV 队列 Key：UI 发往 2027、从 2026 收，与业务进程配对。 */
     args.send_key = 2027;
     args.recv_key = 2026;
     args.canvas_w = (int)desc->default_width;
@@ -145,6 +159,8 @@ int main(int argc, char * argv[])
         }
     }
 
+    /* 必须在创建任何线程之前屏蔽这三个信号：pthread 新线程继承本线程掩码，
+     * 从而保证只有 runtime 的 signal_thread 通过 sigwait 同步接收它们。 */
     sigset_t sig_set;
     sigemptyset(&sig_set);
     sigaddset(&sig_set, SIGINT);
@@ -159,6 +175,8 @@ int main(int argc, char * argv[])
     }
 
     lv_display_t * disp = lv_display_get_default();
+    /* fb 尺寸取自驱动实际分辨率，可能大于逻辑画布（如 rg26c 960x720 画布
+     * 居中显示在 1280x720 屏上，两侧留给硬件按键边条）。 */
     args.fb_w = (int)lv_display_get_horizontal_resolution(disp);
     args.fb_h = (int)lv_display_get_vertical_resolution(disp);
 
@@ -166,6 +184,7 @@ int main(int argc, char * argv[])
     ui_keypad_set_config(desc->keymap);
     ui_keypad_init();
 
+    /* 产品 init 内部完成字体/i18n/首屏构建及按键分组绑定；失败按逆序回收。 */
     if(desc->init(&args) != ROE_SUCCESS) {
         UI_LOG_ERROR("[APP][INIT] product init failed (%s)", desc->display_name);
         ui_keypad_deinit();
@@ -173,6 +192,7 @@ int main(int argc, char * argv[])
         return 1;
     }
 
+    /* 队列 id 置 -1 表示尚未打开，由 ui_ipc_sysv_open() 填充。 */
     ui_runtime_ctx_t runtime = {
         .send_msg_queue_id = -1,
         .recv_msg_queue_id = -1,

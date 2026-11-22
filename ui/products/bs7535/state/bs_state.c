@@ -1,7 +1,17 @@
+/*
+ * bs7535 应用状态初始化与纯函数工具（对应 state/bs_state.h）。
+ * 只提供默认值装配和磁偏角/分划板模型的数据换算，不含 IPC 与 LVGL 逻辑；
+ * IPC 桥收到真实配置后会覆盖这里的出厂默认值。
+ */
 #include "ui/products/bs7535/state/bs_state.h"
 
 #include <string.h>
 
+/*
+ * 角度 -> 六位逐位编辑表示（符号 + 百十个位 + 两位小数）。
+ * update_committed=true 表示这是“已生效值”（初始化/保存成功），同时更新
+ * committed_deg 基准；false 仅刷新编辑草稿位，供 ESC 还原用。
+ */
 void bs_declination_from_deg(bs_declination_state_t * dec, float deg, bool update_committed)
 {
     if(dec == NULL) return;
@@ -13,10 +23,12 @@ void bs_declination_from_deg(bs_declination_state_t * dec, float deg, bool updat
     dec->hundreds = ((int)(abs_v / 100.0f)) % 10;
     dec->tens = ((int)(abs_v / 10.0f)) % 10;
     dec->ones = ((int)abs_v) % 10;
+    /* +0.0001f：补偿 float 乘 10/100 的截断误差，避免 0.29 被拆成 0.28 */
     dec->tenths = ((int)(abs_v * 10.0f + 0.0001f)) % 10;
     dec->hundredths = ((int)(abs_v * 100.0f + 0.0001f)) % 10;
 }
 
+/* 六位逐位表示 -> 角度；数值为 0 时统一返回 +0，避免 "-0.00" 显示 */
 float bs_declination_to_deg(const bs_declination_state_t * dec)
 {
     if(dec == NULL) return 0.0f;
@@ -26,6 +38,7 @@ float bs_declination_to_deg(const bs_declination_state_t * dec)
     return (dec->sign == '-') ? -mag : mag;
 }
 
+/* 出厂默认值装配：在 IPC 用户配置响应到达前，界面按这里的兜底值显示 */
 void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
 {
     if(st == NULL) return;
@@ -58,6 +71,7 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     st->reticle.gun_count = 1U;
     st->reticle.style_count = 1U;
     st->reticle.color_count = 1U;
+    /* 0xFF 是 pending_*_op 的“无在途操作”哨兵值（0/1/2/3 为合法操作码） */
     st->reticle.pending_mark_op = 0xFFU;
     st->reticle.pending_dist_op = 0xFFU;
     for(uint8_t g = 0; g < BS_RETICLE_GUN_COUNT; g++) {
@@ -70,6 +84,7 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
         gun->items[0].dist = 100U;
     }
 
+    /* 回放分页行数随视图形态而定：表格视图 10 行/页，缩略图网格 12 项/页 */
     uint32_t pb_rows = (st->args.playback_view == UI_PLAYBACK_VIEW_TABLE) ? 10U : 12U;
     ui_media_state_init(&st->playback, pb_rows);
 }

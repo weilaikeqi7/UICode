@@ -1,3 +1,11 @@
+/*
+ * self_test_view.c —— ZK1756 开机自检结果屏的 LVGL 构建/刷新实现。
+ *
+ * 界面构建：透明独立屏 + 居中 flex 纵排面板（标题 / 7 行结果 / Confirm）。
+ * 状态刷新：bridge 的自检通知 → apply_states；本文件不读 IPC、不发 IPC。
+ * 词条约定：k_self_names/k_self_states 存英文源串，兼作 i18n 查表 key，
+ *           relocalize 时以源串重译并按 state 恢复结果。
+ */
 #include "ui/products/zk1756/views/self_test_view.h"
 #include "ui/base/image_path.h"
 #include "ui/kit/i18n.h"
@@ -8,6 +16,7 @@
 
 #include <string.h>
 
+/* 7 项外设图标，与 k_self_names 按下标一一对应 */
 static const char * const k_self_icons[ZK_SELF_TEST_ITEMS] = {
     IMAGES_PATH "selfItem1.png",
     IMAGES_PATH "selfItem2.png",
@@ -28,6 +37,7 @@ static const char * const k_self_names[ZK_SELF_TEST_ITEMS] = {
     "Satellite Positioning",
 };
 
+/* 状态文案（英文源串=i18n key）：下标即协议状态值 0/1/2 */
 static const char * const k_self_states[3] = {
     "Self-check in progress",
     "Normal",
@@ -39,6 +49,7 @@ void zk_self_test_view_init(zk_self_test_view_t * v)
     if(v == NULL) return;
     memset(v, 0, sizeof(*v));
 
+    /* 独立屏全透明：自检期间底层视频仍可见 */
     v->screen = lv_obj_create(NULL);
     lv_obj_set_style_bg_color(v->screen, lv_color_hex(ZK_COLOR_TRANSPARENT), 0);
     lv_obj_set_style_bg_opa(v->screen, 0, 0);
@@ -100,8 +111,10 @@ void zk_self_test_view_init(zk_self_test_view_t * v)
     lv_obj_set_style_text_align(v->confirm_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_top(v->confirm_label, 7, 0);
     lv_label_set_text(v->confirm_label, ui_i18n_tr_literal("Confirm"));
+    /* 默认隐藏：自检结束且存在异常项时才由 bridge 置显并压入弹窗栈 */
     lv_obj_set_hidden(v->confirm_label, true);
 
+    /* 组装弹窗描述符：焦点组只含 Confirm，压栈后按键直达确认行 */
     v->popup.root = v->screen;
     v->popup.group = lv_group_create();
     if(v->popup.group != NULL) {
@@ -113,6 +126,7 @@ void zk_self_test_view_init(zk_self_test_view_t * v)
 void zk_self_test_view_deinit(zk_self_test_view_t * v)
 {
     if(v == NULL) return;
+    /* 先删焦点组再删屏：组内对象随屏销毁，组本身需显式释放 */
     if(v->popup.group != NULL) {
         lv_group_delete(v->popup.group);
         v->popup.group = NULL;
@@ -124,6 +138,8 @@ void zk_self_test_view_deinit(zk_self_test_view_t * v)
     memset(v, 0, sizeof(*v));
 }
 
+/* 状态刷新：越界值兜底为"进行中"；仅异常(2)染红，其余白色。
+ * 结果由 bridge 缓存于 state.self_test_items，供语言切换时恢复 */
 void zk_self_test_view_apply_states(zk_self_test_view_t * v, const uint8_t states[ZK_SELF_TEST_ITEMS])
 {
     if(v == NULL || states == NULL) return;
@@ -137,6 +153,8 @@ void zk_self_test_view_apply_states(zk_self_test_view_t * v, const uint8_t state
     }
 }
 
+/* 语言切换：静态词条按英文源串重译；状态行复用 apply_states 从 state 恢复，
+ * 避免重译把已出的自检结果抹回"进行中" */
 void zk_self_test_view_relocalize(zk_self_test_view_t * v, const zk_state_t * st)
 {
     if(v == NULL) return;

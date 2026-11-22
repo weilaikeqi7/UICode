@@ -1,3 +1,20 @@
+/*
+ * playback_ctrl.c —— 回放页控制器（导航状态机 + IPC 编排）
+ *
+ * 焦点槽线性模型（pb_focus_index，见 rg_playback_view_focus_count）：
+ *   0=全部  1..5=年/月/日/时/分步进框  6=搜索  7=播放模式  8=删除模式
+ *   9..9+cnt-1=媒体条目  随后依次=返回/上一页/下一页
+ *
+ * 两态导航（pb_item_state）：
+ *   0=NAV：全部槽位入焦点组，UP/DOWN 环形移动焦点，ENTER 按槽位分派；
+ *   1=SELECT：仅当前步进框入组（单对象组技巧），UP/DOWN 变为调值键，
+ *     ENTER 退回 NAV。每次切换都经 restore_focus 清空组重建。
+ *
+ * IPC 对应：列表 GetMediaFileList（分页 pending_req 由 kit 的
+ * ui_media_apply_page_response 消费复位）、播放/删除/停止走请求-响应驱动
+ * （响应到达才切屏/刷列表，非乐观更新），相邻切换仅发请求
+ * （本桥未订阅 on_play_adjacent_media）。
+ */
 #include "ui/products/rg26c/features/playback_ctrl.h"
 #include "ui/base/keypad_indev.h"
 #include "ui/ipc/client/client.h"
@@ -8,6 +25,8 @@
 #include <string.h>
 #include <time.h>
 
+/* 按当前过滤条件与起始条号发列表查询；pending_req 须由调用方先置好，
+ * 响应回来时 kit 据此推算页码/总页数 */
 static void send_media_query(rg_app_ctx_t * ctx, uint32_t start_index)
 {
     if(ctx == NULL) return;
@@ -16,6 +35,10 @@ static void send_media_query(rg_app_ctx_t * ctx, uint32_t start_index)
     (void)ui_ipc_send_get_media_file_list(&req);
 }
 
+/* 重建回放焦点组（所有导航态切换的唯一入口）：
+ * 视频播放中→只挂 video_page；SELECT→只挂当前步进框；
+ * NAV→全部槽位入组后手动 focus 到 pb_focus_index（lv_group 默认焦点
+ * 不一定落在期望槽位，必须显式 focus_obj）。 */
 void rg_playback_restore_focus(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -33,6 +56,7 @@ void rg_playback_restore_focus(rg_app_ctx_t * ctx)
     }
 
     uint8_t total_slots = rg_playback_view_focus_count(st);
+    /* 列表刷新后条目数可能变少，旧焦点槽越界则回到"全部" */
     if(st->pb_focus_index >= total_slots) st->pb_focus_index = 0U;
 
     for(int f = 0; f < 5; f++) {
@@ -57,6 +81,8 @@ void rg_playback_restore_focus(rg_app_ctx_t * ctx)
     }
 }
 
+/* 从菜单"回放"域进入：过滤条件复位为"全部"、播放模式、首页查询；
+ * 先切屏建焦点再发请求，列表响应到达后填充条目 */
 void rg_playback_enter_from_menu(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -81,6 +107,8 @@ void rg_playback_enter_from_menu(rg_app_ctx_t * ctx)
     send_media_query(ctx, 0U);
 }
 
+/* 回放页统一按键回调：所有槽位对象共用，按 pb_focus_index 分派，
+ * 而非按事件 target 区分（target 只用来接收 KEY 事件） */
 static void pb_slot_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -93,6 +121,7 @@ static void pb_slot_event_cb(lv_event_t * e)
     uint16_t item_cnt = (uint16_t)st->playback.paging.item_count;
 
     if(st->pb_item_state == 0U) {
+        /* NAV 态：UP/DOWN 在 total_slots 上环形移动（模运算回绕） */
         if(key == LV_KEY_UP) {
             st->pb_focus_index = (uint8_t)((st->pb_focus_index + total_slots - 1U) % total_slots);
             lv_obj_t * foc = rg_playback_view_focus_obj_at(pv, st, st->pb_focus_index);
@@ -110,9 +139,11 @@ static void pb_slot_event_cb(lv_event_t * e)
                 rg_playback_view_sync_filters(pv, &st->playback);
                 send_media_query(ctx, 0U);
             } else if(idx >= 1U && idx <= 5U) { /* 日期步进框 */
+                /* 进入 SELECT 单对象编辑态：UP/DOWN 从此变为调值键 */
                 st->pb_item_state = 1U;
                 rg_playback_restore_focus(ctx);
             } else if(idx == 6U) { /* 搜索 */
+                /* 按当前步进框日期条件过滤查询 */
                 st->playback.filter_enabled = true;
                 st->playback.pending_req = UI_MEDIA_REQ_INITIAL;
                 send_media_query(ctx, 0U);
@@ -123,6 +154,8 @@ static void pb_slot_event_cb(lv_event_t * e)
                 st->playback.mode = UI_MEDIA_MODE_DELETE;
                 rg_playback_view_refresh_modes(pv, &st->playback);
             } else if(idx >= 9U && idx < 9U + item_cnt) { /* 媒体条目 */
+                /* 槽位号-9 = 页内条目下标；按当前模式发播放或删除请求，
+                 * 切屏/刷新等响应到达再执行 */
                 uint16_t k = (uint16_t)(idx - 9U);
                 const char * fn = st->playback_files[k];
                 if(fn[0] != '\0') {
@@ -133,25 +166,33 @@ static void pb_slot_event_cb(lv_event_t * e)
                     }
                 }
             } else if(idx == 9U + item_cnt) { /* 返回 */
+                /* 回主屏并让菜单控制器恢复顶层焦点（携带来源域 PLAYBACK），
+                 * 同时通知业务端退出回放列表 */
                 st->in_playback_list = false;
                 lv_screen_load(ctx->views.osd.main_screen);
                 rg_menu_return_to_top(ctx, RG_MENU_PLAYBACK);
                 (void)ui_ipc_send_exit_playback_list();
             } else if(idx == 9U + item_cnt + 1U) { /* 上一页 */
+                /* 边界内才发请求；按目标页计算 0-based startIndex */
                 if(st->playback.paging.page > 1U) {
+                    uint32_t target_page = st->playback.paging.page - 1U;
+                    uint32_t rows = st->playback.paging.page_rows > 0U ? st->playback.paging.page_rows : 12U;
                     st->playback.pending_req = UI_MEDIA_REQ_PREV;
-                    uint32_t start_idx = ui_media_page_start_index(&st->playback);
-                    send_media_query(ctx, start_idx);
+                    send_media_query(ctx, (target_page - 1U) * rows);
                 }
             } else if(idx == 9U + item_cnt + 2U) { /* 下一页 */
-                if(st->playback.paging.page < st->playback.paging.page_count) {
+                if(st->playback.paging.page > 0U && st->playback.paging.page < st->playback.paging.page_count) {
+                    uint32_t target_page = st->playback.paging.page + 1U;
+                    uint32_t rows = st->playback.paging.page_rows > 0U ? st->playback.paging.page_rows : 12U;
                     st->playback.pending_req = UI_MEDIA_REQ_NEXT;
-                    uint32_t start_idx = ui_media_page_start_index(&st->playback);
-                    send_media_query(ctx, start_idx);
+                    send_media_query(ctx, (target_page - 1U) * rows);
                 }
             }
         }
     } else {
+        /* SELECT 态：UP/DOWN 调当前步进框字段值（槽位 1..5 → 字段 0..4，
+         * 年/月/日/时/分的进位与钳位由 kit 的 adjust_filter_field 处理），
+         * ENTER 确认并退回 NAV */
         if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
             int delta = (key == LV_KEY_DOWN) ? 1 : -1;
             ui_media_adjust_filter_field(&st->playback,
@@ -165,6 +206,8 @@ static void pb_slot_event_cb(lv_event_t * e)
     }
 }
 
+/* 视频播放页按键：UP=上一个(direction 0)、DOWN=下一个(1)、ENTER=停止；
+ * 停止后等 Stop 响应才切回列表页 */
 static void video_play_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -192,6 +235,8 @@ static void format_file_size(int64_t bytes, char * out, size_t cap)
     snprintf(out, cap, "%.2f%s", val, k_units[u]);
 }
 
+/* GetMediaFileList 响应：截断到页容量 → 交给 kit 消费 pending_req 推算
+ * 页码/总页数 → 组装视图行（大小/时长/时间/缩略图路径）→ 刷新并重建焦点 */
 void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t * list)
 {
     if(ctx == NULL || list == NULL) return;
@@ -215,6 +260,7 @@ void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t 
         dst->media_type = src->type;
 
         format_file_size(src->size, dst->size, sizeof(dst->size));
+        /* duration <= 0（如照片）：缩略图模式设 "" 以隐藏角标，表格模式设 "00:00:00" 占位 */
         if(src->duration > 0) {
             int hrs = src->duration / 3600;
             int mins = (src->duration % 3600) / 60;
@@ -231,6 +277,8 @@ void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t 
         }
 
         /* 拼接缩略图路径：<thumb_path>/<stem>.jpg */
+        /* "A:" 是 LVGL 文件系统盘符前缀：业务端下发的路径可能已带，
+         * 不能重复加；模拟器未下发时退回产品 mock 目录 */
         char stem[64];
         snprintf(stem, sizeof(stem), "%s", src->filename);
         char * dot = strrchr(stem, '.');
@@ -250,6 +298,9 @@ void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t 
     }
 }
 
+/* DeleteMediaFile 响应：不看结果码，直接按 kit 契约重算删除后的起始条号
+ * 与页码（末页删空会自动回退一页）；先将 new_page 回填 paging.page，
+ * 再以 UI_MEDIA_REQ_REFRESH（而非 PREV）发请求，防止列表响应到达时再次翻页 */
 void rg_playback_on_rsp_delete(rg_app_ctx_t * ctx, const UiResponseDeleteMediaFile * res)
 {
     (void)res;
@@ -265,6 +316,8 @@ void rg_playback_on_rsp_delete(rg_app_ctx_t * ctx, const UiResponseDeleteMediaFi
     send_media_query(ctx, start_idx);
 }
 
+/* PlayMediaFile 响应：播放已启动，切到全屏视频页（透明底，视频硬件直出），
+ * 焦点组只留 video_page 接收切换/停止按键 */
 void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile * res)
 {
     (void)res;
@@ -274,6 +327,7 @@ void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile *
     rg_playback_restore_focus(ctx);
 }
 
+/* StopMediaFilePlay 响应：回到列表页并恢复 NAV/SELECT 焦点 */
 void rg_playback_on_rsp_stop(rg_app_ctx_t * ctx, const UiResponseStopMediaFilePlay * res)
 {
     (void)res;
@@ -284,6 +338,9 @@ void rg_playback_on_rsp_stop(rg_app_ctx_t * ctx, const UiResponseStopMediaFilePl
     rg_playback_restore_focus(ctx);
 }
 
+/* 一次性对非 NULL 槽位挂统一按键回调（实际仅挂已创建的那一套条目池，
+ * 未创建池的 root 为 NULL 会自动跳过）；
+ * 步进框挂在 num_label 上——入焦点组的是 label 而非容器 */
 void rg_playback_ctrl_bind(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;

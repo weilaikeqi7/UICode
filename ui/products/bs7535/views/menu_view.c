@@ -1,3 +1,16 @@
+/*
+ * menu_view.c —— BS7535 四级层叠菜单的 LVGL 构建与布局实现。
+ *
+ * 呈现内容：L1 主菜单（21 行 / 3 分页窗口）、L2 各子菜单、L3 距离操作/坏点面板、
+ *           L4 分划板校准，全部一次性预建、默认隐藏。
+ * 交互关系：features/menu_nav.c 负责显隐与焦点导航，各 feature 控制器改写行内容；
+ *           ipc/bs_ipc_bridge.c 在 IPC 通知到达时刷新 LRF/伪彩等动态行。
+ * 生命周期：bs_views_init 调用本文件 init 构建；对象挂 main_screen，随主屏销毁；
+ *           语言切换走 relocalize，只重译文案不重建对象。
+ *
+ * 布局机制：各层初始 X 只是占位，bs_menu_layout_apply() 在每次显隐变化后
+ *           按"当前可见层"从左到右重新排开，并把弹框顶到最右层之后。
+ */
 #include "ui/products/bs7535/views/menu_view.h"
 #include "ui/base/image_path.h"
 #include "ui/kit/i18n.h"
@@ -7,6 +20,7 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 8 种伪彩模式英文名：既是显示源串也是 i18n 词条 key，顺序与协议模式号一致 */
 static const char * const k_pseudo_names[8] = {
     "White Hot", "Black Hot", "Iron Red", "Desert Yellow",
     "Green Hot", "Red Hot",   "Highlight", "Outline",
@@ -17,6 +31,8 @@ const char * bs_pseudo_color_name(uint8_t mode)
     return (mode < 8U) ? k_pseudo_names[mode] : k_pseudo_names[0];
 }
 
+/* 层标题挂 main_screen 而非层容器内：容器高度 CONTENT 随行数变化，
+ * 标题独立定位才能稳定悬在行区上方；CLIP 模式防长译文撑宽布局 */
 static lv_obj_t * create_menu_title(lv_obj_t * main_screen, int32_t x, int32_t y)
 {
     lv_obj_t * lbl = lv_label_create(main_screen);
@@ -32,6 +48,8 @@ static lv_obj_t * create_menu_title(lv_obj_t * main_screen, int32_t x, int32_t y
     return lbl;
 }
 
+/* 带标题层的三件套：外容器 + 独立标题 + 行底板；
+ * 行底板下移 ROWS_Y 为标题留位，整层默认隐藏 */
 static void create_titled_layer(lv_obj_t * main_screen,
                                 int32_t x,
                                 int32_t width,
@@ -57,6 +75,7 @@ static void create_titled_layer(lv_obj_t * main_screen,
     *out_rows_box = rows;
 }
 
+/* 用 image_recolor 给白色 PNG 图标染色，复用同一素材得到灰色/暗色变体 */
 static void recolor_icon(lv_obj_t * icon, uint32_t hex_color, uint8_t opa)
 {
     if(icon == NULL) return;
@@ -64,6 +83,8 @@ static void recolor_icon(lv_obj_t * icon, uint32_t hex_color, uint8_t opa)
     lv_obj_set_style_image_recolor_opa(icon, opa, 0);
 }
 
+/* src_buf==english_source 时跳过拷贝：relocalize 直接传自身缓冲重译，
+ * 避免 snprintf 源/目标重叠的未定义行为 */
 void bs_menu_view_set_title(lv_obj_t * title_lbl, char * src_buf, size_t buf_sz, const char * english_source)
 {
     if(title_lbl == NULL || english_source == NULL) return;
@@ -108,6 +129,9 @@ bool bs_menu_view_is_top_open(const bs_menu_view_t * v)
     return false;
 }
 
+/* 一次性预建全部 4 级层与行控件（含 20 个距离槽），初始全部隐藏；
+ * 运行期控制器只做显隐/焦点/文本切换，菜单导航零 malloc。
+ * 各层初始 X（210/400/590）仅为占位，实际位置由 bs_menu_layout_apply 重排 */
 void bs_menu_view_init(bs_menu_view_t * v, lv_obj_t * main_screen, const bs_state_t * st)
 {
     if(v == NULL || main_screen == NULL || st == NULL) return;
@@ -119,6 +143,7 @@ void bs_menu_view_init(bs_menu_view_t * v, lv_obj_t * main_screen, const bs_stat
     lv_obj_set_size(v->l1_container, BS_MENU_L1_W, BS_MENU_L1_H);
     lv_obj_set_align(v->l1_container, LV_ALIGN_TOP_LEFT);
     lv_obj_set_pos(v->l1_container, BS_MENU_L1_X, BS_MENU_TOP_Y);
+    /* 允许子对象溢出容器：焦点高亮/滚动行不被 L1 固定高度裁剪 */
     lv_obj_set_overflow_visible(v->l1_container, true);
 
     v->l1_title = create_menu_title(main_screen, BS_MENU_L1_X, BS_MENU_TOP_Y + BS_MENU_TITLE_DY);
@@ -162,6 +187,7 @@ void bs_menu_view_init(bs_menu_view_t * v, lv_obj_t * main_screen, const bs_stat
     /* Window 1 (Page 2: 7..13) */
     v->row_wifi = bs_row_switch_create(v->l1_windows[1], IMAGES_PATH "Wi-Fi.png");
     v->row_bluetooth = bs_row_switch_create(v->l1_windows[1], IMAGES_PATH "Bluetooth.png");
+    /* 蓝牙图标单独压到 60% 不透明度弱化显示（其余图标均全亮） */
     lv_obj_set_style_opa(v->row_bluetooth.icon, LV_OPA_60, LV_PART_MAIN);
     v->row_tilt = bs_row_switch_create(v->l1_windows[1], IMAGES_PATH "Tilt.png");
     bs_row_switch_set_checked(&v->row_tilt, st->tilt_on);
@@ -287,10 +313,12 @@ void bs_menu_view_init(bs_menu_view_t * v, lv_obj_t * main_screen, const bs_stat
     v->reticle_add_dist = bs_row_enter_create(v->reticle_rows_box, IMAGES_PATH "adddistance.png");
     v->reticle_save = bs_row_label_create(v->reticle_rows_box, IMAGES_PATH "save.png",
                                           IMAGES_PATH "Dots.png", "");
+    /* 保存图标染黑 40/255（≈16% recolor），与其他浅灰图标形成深浅区分 */
     recolor_icon(v->reticle_save.icon, 0x000000U, 40U);
 
     for(uint32_t i = 0; i < BS_RETICLE_MAX_DIST_ITEMS; i++) {
         v->reticle_dist_rows[i] = bs_dist_row_create(v->reticle_rows_box, "100");
+        /* 距离行超出可视区时，焦点移动自动滚动容器跟随（scroll_on_focus） */
         lv_obj_set_scroll_on_focus(v->reticle_dist_rows[i].root, true);
         lv_obj_set_hidden(v->reticle_dist_rows[i].root, true);
     }
@@ -361,6 +389,8 @@ void bs_menu_view_init(bs_menu_view_t * v, lv_obj_t * main_screen, const bs_stat
     v->cal_freeze = bs_row_switch_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow5.png");
 }
 
+/* 语言切换全量重译：标题用各 *_src 保存的英文源串（自拷贝被 set_title 跳过），
+ * 开关只刷 ON/OFF 文案不改 CHECKED 位，动态行按 state 当前值重写 */
 void bs_menu_view_relocalize(bs_menu_view_t * v, const bs_state_t * st)
 {
     if(v == NULL || st == NULL) return;
@@ -436,6 +466,7 @@ static lv_obj_t * find_first_visible(lv_obj_t * const * objs, size_t count)
     return NULL;
 }
 
+/* 容器 → 标题映射：仅"带标题层"有独立标题，无标题面板返回 NULL */
 static lv_obj_t * title_for_container(const bs_menu_view_t * v, lv_obj_t * container)
 {
     if(container == v->l1_container) return v->l1_title;
@@ -447,6 +478,9 @@ static lv_obj_t * title_for_container(const bs_menu_view_t * v, lv_obj_t * conta
     return NULL;
 }
 
+/* 摆放一个菜单层：同层各候选互斥（至多一个可见），取第一个可见者
+ * 排到游标右侧 GAP 处；先 update_layout 强制结算 CONTENT 尺寸，
+ * 再取实际右边界推进游标，供下一层/弹框接续 */
 static void position_layer(const bs_menu_view_t * v,
                            lv_obj_t * const * candidates,
                            size_t count,
@@ -466,6 +500,7 @@ static void position_layer(const bs_menu_view_t * v,
     }
 }
 
+/* 标题显隐跟随所属容器；L1 标题特殊：只看 3 个分页窗口是否有可见者 */
 static void sync_all_titles(const bs_menu_view_t * v)
 {
     bool top_open = bs_menu_view_is_top_open(v);
@@ -477,6 +512,11 @@ static void sync_all_titles(const bs_menu_view_t * v)
     lv_obj_set_hidden(v->calibration_title, lv_obj_is_hidden(v->calibration_container));
 }
 
+/* 层叠布局总入口（每次层显隐变化后由控制器调用）：
+ * 1) L1 固定左侧；菜单打开时隐藏左侧 Roll 刻度避免与 L1 重叠（Pitch 在右侧不受影响）；
+ * 2) 以 L1 右缘为游标，L2 → L3 → L4 依次把"当前可见层"向右排开；
+ * 3) 可见弹框统一顶到最右层之后，形成 菜单→弹框 的连续级联；
+ * 4) 同步各层标题显隐与位置 */
 void bs_menu_layout_apply(bs_menu_view_t * v,
                           bs_dialogs_view_t * dlgs,
                           bs_attitude_view_t * att,
@@ -524,6 +564,8 @@ void bs_menu_layout_apply(bs_menu_view_t * v,
     position_layer(v, layer4, sizeof(layer4) / sizeof(layer4[0]), &cursor_right);
 
     if(dlgs != NULL) {
+        /* 仅包含需跟随最右菜单层的弹框；不含 declination（固定 X=BS_DLG_DECL_X）、
+         * zero_action（屏幕居中）与 power_off（lv_layer_top() 居中模态弹窗） */
         lv_obj_t * const follow_dialogs[] = {
             dlgs->date_editor.root,
             dlgs->time_editor.root,
@@ -535,6 +577,7 @@ void bs_menu_layout_apply(bs_menu_view_t * v,
             dlgs->format_sd.root,
             dlgs->compass_calib.root,
         };
+        /* 弹框只改 X 跟随最右层，Y 保持各自锚点；同屏至多一个弹框可见 */
         int32_t dlg_x = cursor_right + BS_MENU_LAYER_GAP;
         for(size_t i = 0; i < sizeof(follow_dialogs) / sizeof(follow_dialogs[0]); i++) {
             if(follow_dialogs[i] != NULL && !lv_obj_is_hidden(follow_dialogs[i])) {

@@ -1,8 +1,14 @@
+/*
+ * rg_views.c —— 视图总装实现：创建顺序、首屏选择与底层背景策略。
+ */
 #include "ui/products/rg26c/views/rg_views.h"
 #include "ui/products/rg26c/views/theme_tokens.h"
 
 #include <string.h>
 
+/* 建全部视图并选首屏：带 -p / --selfpass 启动参数时直接进自检屏
+ * （点亮 SELFTEST 弹窗层位，退出前不发 exit_dialog_box），否则进主屏。
+ * 菜单建在 osd.main_page 上，故必须先 init OSD 再 init 菜单。 */
 void rg_views_init(rg_views_t * views, rg_state_t * st)
 {
     if(views == NULL || st == NULL) return;
@@ -22,12 +28,16 @@ void rg_views_init(rg_views_t * views, rg_state_t * st)
     }
 
 #if defined(_WIN32) || defined(_WIN64)
+    /* 模拟器没有视频底层，给 lv_layer_bottom 铺深色底模拟画面；
+     * 真机 bottom 层全透明，让硬件视频直出 */
     lv_obj_set_style_bg_color(lv_layer_bottom(), lv_color_hex(RG_COLOR_SIM_BG), LV_PART_MAIN);
 #else
     lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, LV_PART_MAIN);
 #endif
 }
 
+/* 按依赖顺序释放：先拆 lv_layer_top() 上的边条与菜单弹窗/提示框，
+ * 再删其余独立屏（回放/自检），最后删主屏 OSD（级联释放 main_page 下的菜单子树） */
 void rg_views_deinit(rg_views_t * views)
 {
     if(views == NULL) return;

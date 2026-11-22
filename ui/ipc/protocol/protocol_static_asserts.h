@@ -1,16 +1,25 @@
+/*
+ * 【协议层｜编译期护栏】不参与运行链路，专防"结构体布局漂移"：
+ * wire 结构体是直接 memcpy/强转收发的，任何字段增删、类型改宽、
+ * 编译器填充变化都会造成与对端固件的字节流错位——本文件把协议文档
+ * 规定的每条报文字节数固化为静态断言，让这类错误在编译期爆炸而非
+ * 运行时错位解析。下方魔数全部来自 9341 协议文档，不得"顺手修正"。
+ *
+ * 覆盖范围：18B 帧头、40 条通知、62 条有载荷请求、93 条响应；
+ * 变长结构体（柔性数组结尾）只断言其定长头尺寸。
+ * 由 codec/validator.c 与单测包含校验，任何构建路径都会触发检查。
+ */
 #ifndef UI_IPC_PROTOCOL_STATIC_ASSERTS_H
 #define UI_IPC_PROTOCOL_STATIC_ASSERTS_H
 
-/*
- * 9341 协议二进制尺寸静态断言护栏（pack(1)，跨平台严格一致）。
- * 无循环包含：由校验层、编解码层及单测统一包含校验。
- */
+/* 无循环包含：仅由 codec/validator.c 与单测包含校验。 */
 #include "ui/ipc/protocol/message.h"
 #include "ui/ipc/protocol/protocol.h"
 #include "ui/ipc/protocol/wire_notifications.h"
 #include "ui/ipc/protocol/wire_requests.h"
 #include "ui/ipc/protocol/wire_responses.h"
 
+/* C11 _Static_assert 与 C++ static_assert 双兼容包装（单测可能以 C++ 编译）。 */
 #if defined(__cplusplus)
 #define UI_IPC_STATIC_ASSERT(expr, msg) static_assert((expr), msg)
 #else
@@ -22,6 +31,8 @@ UI_IPC_STATIC_ASSERT(sizeof(UiIpcTimestamp) == 16, "UiIpcTimestamp size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiIpcMessageHeader) == 18, "UiIpcMessageHeader size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiMediaFileInfo) == 18, "UiMediaFileInfo size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiReticleEntry) == 18, "UiReticleEntry size drift");
+/* 满页媒体列表必须装得进 636B 数据区——这是 MAX_ROE_IPC_DATA_LENGTH
+ * 取值的依据，改动分页大小/文件名上限时此断言会先报错。 */
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetMediaFileList) +
                          (ROE_SIZE)UI_MAX_MEDIA_FILE_NUM_ONE_PAGE *
                              (sizeof(UiMediaFileInfo) + (ROE_SIZE)UI_MAX_MEDIA_FILE_NAME_LENGTH) <=

@@ -1,3 +1,16 @@
+/*
+ * 【协议层｜出站请求载荷】数据流向：业务请求 -> client 校验 -> codec 组帧 -> transport 发送。
+ * 本文件结构体只描述"载荷"部分：不含 18B 帧头（由 ui_ipc_encode_frame 统一前置），
+ * 与 wire_responses.h 中同章节号的响应共用同一 0x03xxxxxx 消息号。
+ *
+ * 与对端固件的对应约束：
+ *   - pack(1) + 主机字节序（小端），字段顺序/宽度即线上字节流，增删字段必须双端同步；
+ *   - 各结构体尺寸由 protocol_static_asserts.h 编译期锁死；
+ *   - 带符号"设置类"字段普遍用 -1 表示"不修改该项"（见各字段注释），
+ *     这是固件配置协议的通用哨兵值，UI 下发时不得随意清零；
+ *   - 变长文件名请求（Delete/Play）用柔性数组 fileName[]：sizeof 只含 1B 定长头，
+ *     实际发送时文件名走组帧器的 length-prefixed strings 通道（长度前缀含 '\0'）。
+ */
 #ifndef UI_IPC_PROTOCOL_WIRE_REQUESTS_H
 #define UI_IPC_PROTOCOL_WIRE_REQUESTS_H
 
@@ -14,7 +27,8 @@ extern "C" {
  */
 #pragma pack(push, 1)
 
-/* 4.1.1 注册/注销 */
+/* 4.1.1 注册/注销：IPC 握手首帧。sysv_open 成功后立即发 reg=1，
+ * 固件只对已注册的 UI 推送通知；退出流程发 reg=0 让固件停推。 */
 typedef struct {
     ROE_U8 reg; /* 0:注销 1:注册 */
 } UiRequestRegister;
@@ -41,7 +55,7 @@ typedef struct {
     ROE_S16 standbyTimeout;  /* -1不修改 0永不待机 单位秒 */
     ROE_S16 shutdownTimeout; /* -1不修改 0永不关机 单位秒 */
     ROE_S8  distanceUnit;    /* -1不修改 0米 1码 */
-    ROE_S8  batteryLevel;
+    ROE_S8  batteryLevel;    /* -1不修改 */
 } UiRequestSetUserCommonConfig;
 
 /* 4.2.6 用户媒体配置修改 */
@@ -56,13 +70,20 @@ typedef struct {
 
 /* 5.1.1 分划板通用配置修改 */
 typedef struct {
-    ROE_U8 saveFlag;
-    ROE_S8 showReticle;
-    ROE_S8 rotateReticle;
-    ROE_S8 brightnessBall;
-    ROE_S8 ballisticSolve;
+    ROE_U8 saveFlag;       /* 0不保存 1保存 */
+    ROE_S8 showReticle;    /* -1不修改 0关 1开 */
+    ROE_S8 rotateReticle;  /* -1不修改 0关 1开 */
+    ROE_S8 brightnessBall; /* -1不修改 0关 1开 */
+    ROE_S8 ballisticSolve; /* -1不修改 0关 1开 */
 } UiRequestSetReticleCommonConfig;
 
+/*
+ * 以下 5.1.2~5.1.10 武器/分划板 8 个结构体索引约定：
+ *   - weaponIndex、reticleTypeIndex、reticleColorIndex、defaultDistanceIndex、
+ *     distanceIndex 在协议侧均为 1-based（从 1 起算）；
+ *   - videoChannel 为 0-based；
+ *   - 例外：5.1.8 中 opType=1（新增距离）时 distanceIndex 填 0。
+ */
 /* 5.1.2 武器分划板类型设置 */
 typedef struct {
     ROE_U8 videoChannel;
@@ -111,7 +132,7 @@ typedef struct {
     ROE_U8 videoChannel;
     ROE_U8 weaponIndex;
     ROE_U8 distanceIndex;
-    ROE_S8 moveDir; /* 0上 1下 2左 3右 */
+    ROE_S8 moveDir; /* -1退出校准 0进入校准 1上(Y+) 2下(Y-) 3左(X-) 4右(X+) */
 } UiRequestWeaponSetShootPosition;
 
 /* 5.1.10 武器射击零位设置 */
@@ -202,7 +223,10 @@ typedef struct {
     ROE_U8 intensity;
 } UiRequestAdjustFogIntensity;
 
-/* 7.2.9 可见光曝光调节 */
+/* 7.2.9 可见光曝光调节（8B，含非对齐 U32 字段 exposureTimeUs（偏移 1），
+ * 靠 pack(1) 保证直接 memcpy 不错位）。
+ * 三个增益字段 0xFF(UCHAR_MAX) 为"不修改"哨兵，其余合法域 0-100，
+ * 由 request_validators.c 出站前校验。 */
 typedef struct {
     ROE_U8  exposureType; /* 0手动 1自动 */
     ROE_U32 exposureTimeUs;
@@ -246,26 +270,31 @@ typedef struct {
     ROE_U8 recordSwitch; /* 0关 1开 */
 } UiRequestRecordMediaFile;
 
-/* 9.3 获取媒体文件列表 */
+/* 9.3 获取媒体文件列表：分页拉取回放列表。startIndex 为起始条目索引，
+ * requestCount 为本页条数（≤12，出站校验强制），requestedFileType 过滤类型；
+ * year/month/day/hour/minute/second 为查询筛选时间（与固件 9.3 节定义一致），
+ * 各时间字段传 -1 表示不限对应筛选条件。 */
 typedef struct {
-    ROE_S16 year;
-    ROE_S8  month;
-    ROE_S8  day;
-    ROE_S8  hour;
-    ROE_S8  minute;
-    ROE_S8  second;
+    ROE_S16 year;              /* -1不限 */
+    ROE_S8  month;             /* -1不限 */
+    ROE_S8  day;               /* -1不限 */
+    ROE_S8  hour;              /* -1不限 */
+    ROE_S8  minute;            /* -1不限 */
+    ROE_S8  second;            /* -1不限 */
     ROE_U32 startIndex;
     ROE_U8  requestCount;
     ROE_S8  requestedFileType; /* -1全部 0照片 1视频 2音频 */
 } UiRequestGetMediaFileList;
 
-/* 9.5 媒体文件删除（变长定长头） */
+/* 9.5 媒体文件删除（变长定长头）：fileNameLength 含结尾 '\0'；
+ * 实际由 ui_ipc_send_delete_media_file(filename) 经 strings 通道组帧，
+ * 业务层不需要手工拼装本结构体。 */
 typedef struct {
     ROE_U8 fileNameLength;
     ROE_U8 fileName[];
 } UiRequestDeleteMediaFile;
 
-/* 9.6 媒体文件播放（变长定长头） */
+/* 9.6 媒体文件播放（变长定长头）：同 9.5，走 ui_ipc_send_play_media_file。 */
 typedef struct {
     ROE_U8 fileNameLength;
     ROE_U8 fileName[];
@@ -293,10 +322,10 @@ typedef struct {
 
 /* 10.5.2 红外手动去坏点 */
 typedef struct {
-    ROE_U8 operationType; /* 1功能 2光标 3坏点 */
-    ROE_U8 functionOperation;
-    ROE_U8 cursorOperation;
-    ROE_U8 badPixelOperation;
+    ROE_U8 operationType;     /* 1功能 2光标 3坏点 */
+    ROE_U8 functionOperation; /* 功能启停（0/1，operationType=1 时有效） */
+    ROE_U8 cursorOperation;   /* 光标移动方向（0~4，operationType=2 时有效） */
+    ROE_U8 badPixelOperation; /* 坏点增删/确认（0/1，operationType=3 时有效） */
 } UiRequestInfraredManualRemoveBadPixel;
 
 /* 10.5.3 设置红外坏点校正阈值 */
@@ -329,7 +358,8 @@ typedef struct {
     ROE_FLOAT declination; /* -180.0 ~ 180.0 */
 } UiRequestSetCompassDeclination;
 
-/* 10.7.5 电子罗盘开始校准 */
+/* 10.7.5 电子罗盘开始校准：method 为校准方式；number 为采样点数，
+ * 仅当固件能力 supportsSampleCountDuringCalibration 置位时有意义。 */
 typedef struct {
     ROE_U8  method;
     ROE_S16 number;
@@ -357,30 +387,30 @@ typedef struct {
 
 /* 10.9.2 测距机操作 */
 typedef struct {
-    ROE_S8 sw;
-    ROE_S8 rangeSwitch;
+    ROE_S8 sw;          /* 测距机电源开关：-1不修改 0关 1开 */
+    ROE_S8 rangeSwitch; /* 测距启停开关：-1不修改 0关 1开 */
 } UiRequestRangeFinderOperate;
 
 /* 10.9.3 测距频率调节 */
 typedef struct {
-    ROE_U8 freq;
+    ROE_U8 freq; /* 0单次 1连续1Hz */
 } UiRequestAdjustRangeFrequency;
 
 /* 10.9.4 测距时长调节 */
 typedef struct {
-    ROE_S8 duration;
+    ROE_S8 duration; /* 0单次 -1一直持续 正数为持续秒数 */
 } UiRequestAdjustRangeDuration;
 
 /* 10.10.2 云台运动控制 */
 typedef struct {
     ROE_U8 direction; /* 0水平 1垂直 */
-    ROE_U8 ctrlType;
+    ROE_U8 ctrlType;  /* 0停止；水平：1右 2左；垂直：1上 2下 */
 } UiRequestPanTiltMoveControl;
 
 /* 10.10.3 云台运动速率调节 */
 typedef struct {
-    ROE_U8 direction;
-    ROE_U8 ctrlType; /* 0-100 */
+    ROE_U8 direction; /* 0水平 1垂直 */
+    ROE_U8 ctrlType;  /* 速度值（产品侧可按档位换算，如 RG26C 1~8 档发 12~103，出站校验不限上限） */
 } UiRequestPanTiltSpeedControl;
 
 #pragma pack(pop)

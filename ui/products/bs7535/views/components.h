@@ -1,3 +1,17 @@
+/*
+ * components.h —— BS7535 视图层可复用 LVGL 组件（菜单行 / 弹框 / 数字格）。
+ *
+ * 呈现内容：menu_view 与 dialogs_view 的各类行控件与弹框骨架。
+ * 交互关系：不直接对接控制器；由 menu_view/dialogs_view 在 init 时创建，
+ *           控制器通过返回的强类型句柄读写状态。
+ * 生命周期：全部挂在调用方传入的 parent 下，随 parent（main_screen 等）销毁，
+ *           组件自身无独立 deinit。
+ *
+ * 状态位约定（LVGL 样式级联）：
+ *   LV_STATE_FOCUSED = 焦点态（普通行为灰底 30%，数字格/弹框按钮为青底 30%，无青边框）；
+ *   LV_STATE_USER_1  = 编辑态（青底，如数字格/距离编辑）；
+ *   LV_STATE_USER_2  = 主距离标记（金底，仅 bs_dist_row_t 使用）。
+ */
 #ifndef BS7535_COMPONENTS_H
 #define BS7535_COMPONENTS_H
 
@@ -12,11 +26,13 @@ extern "C" {
 
 /* 强类型组件句柄：彻底取代旧 SquareLine 的 ui_comp_get_child() 运行时事件查表！ */
 
+/* 纯文本行：子菜单项 / 弹框按钮 */
 typedef struct {
     lv_obj_t * root;
     lv_obj_t * label;
 } bs_row_item_t;
 
+/* 左右箭头夹值行：待机时长、日期/时间编辑格 */
 typedef struct {
     lv_obj_t * root;
     lv_obj_t * left_arrow;
@@ -24,6 +40,7 @@ typedef struct {
     lv_obj_t * right_arrow;
 } bs_row_item1_t;
 
+/* 图标 + 间隔图 + 文本值行：一级菜单带值项（亮度/对比度等） */
 typedef struct {
     lv_obj_t * root;
     lv_obj_t * icon;
@@ -31,6 +48,7 @@ typedef struct {
     lv_obj_t * label;
 } bs_row_label_t;
 
+/* 图标 + 开关行；sw_label 是叠在开关上的 ON/OFF 文字（LVGL switch 无内置文字） */
 typedef struct {
     lv_obj_t * root;
     lv_obj_t * icon;
@@ -39,6 +57,7 @@ typedef struct {
     lv_obj_t * sw_label;
 } bs_row_switch_t;
 
+/* 图标 + 进入箭头行：表示该项有子菜单 */
 typedef struct {
     lv_obj_t * root;
     lv_obj_t * icon;
@@ -46,6 +65,7 @@ typedef struct {
     lv_obj_t * enter_icon;
 } bs_row_enter_t;
 
+/* 分划板距离行：距离牌 + Dots + 进入箭头；USER_2 金底标记主距离 */
 typedef struct {
     lv_obj_t * root;
     lv_obj_t * label;
@@ -53,6 +73,10 @@ typedef struct {
     lv_obj_t * enter_icon;
 } bs_dist_row_t;
 
+/*
+ * 数字编辑格：上下箭头默认隐藏，进入编辑态(USER_1)才显示。
+ * 注意：焦点入组、按键回调与 LV_STATE_USER_1 编辑态均作用于 .box（内盒），而非 .root。
+ */
 typedef struct {
     lv_obj_t * root;
     lv_obj_t * up_arrow;
@@ -61,6 +85,7 @@ typedef struct {
     lv_obj_t * down_arrow;
 } bs_num_cell_t;
 
+/* 提示文本 + OK/Cancel 双按钮标准弹框 */
 typedef struct {
     lv_obj_t *    root;
     lv_obj_t *    text_panel;
@@ -69,6 +94,7 @@ typedef struct {
     bs_row_item_t cancel_btn;
 } bs_dialog_box_t;
 
+/* 坏点/热像素面板行：定宽名称列 + 值列（可选左右箭头） */
 typedef struct {
     lv_obj_t * root;
     lv_obj_t * name_label;
@@ -83,6 +109,14 @@ lv_obj_t * bs_panel_create(lv_obj_t * parent);
 /* 菜单容器底板（flex column, r=8, bg #2E2D2F 40%） */
 lv_obj_t * bs_menu_box_create(lv_obj_t * parent, int32_t width);
 
+/*
+ * 组件工厂接口：
+ * - i18n 约定：所有 *_create 中仅 bs_dialog_box_create() 在内部对传入的 prompt/按钮文案
+ *   执行 i18n 翻译（以及 bs_row_switch_create() 内部自动本地化 ON/OFF 文字），其余工厂均
+ *   原样展示调用方传入文本，如需多语言须由调用方预先翻译或在 relocalize 重刷。
+ * - standby_wide：为 true 时加宽 label 并右移右箭头，用于容纳 "xx minutes" 长文案。
+ * - spacer_src：允许为 NULL，为 NULL 时隐藏间隔图（如 Return 行）。
+ */
 bs_row_item_t bs_row_item_create(lv_obj_t * parent, const char * text);
 bs_row_item1_t bs_row_item1_create(lv_obj_t * parent, const char * initial_text, bool standby_wide);
 bs_row_label_t bs_row_label_create(lv_obj_t * parent, const char * icon_src,

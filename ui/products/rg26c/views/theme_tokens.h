@@ -1,3 +1,10 @@
+/*
+ * theme_tokens.h —— rg26c 视觉 Token（产品层，仅本目录视图引用）
+ *
+ * 颜色以 0xRRGGBB 宏 + 配套 opa 宏成对定义（LVGL 的 bg_opa 与 bg_color
+ * 分离，半透明底须两者同时设置）；同一色值按用途拆成多个 Token
+ * （如 BG2 与 BG3/BG4、BG1 与 BG6 同色不同 opa），改主题时按语义批量调整。
+ */
 #ifndef RG26C_THEME_TOKENS_H
 #define RG26C_THEME_TOKENS_H
 

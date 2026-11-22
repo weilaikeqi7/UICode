@@ -1,3 +1,8 @@
+/*
+ * Layer 1 基础层：全工程统一的线程安全日志接口（实现在 log.c）。
+ * 提供 UI_LOG_INFO/WARN/ERROR/USER 四级宏，自动附带 函数名/文件名/行号。
+ * 被 base/ipc/kit/app/products 所有层使用；不依赖 LVGL，rx 线程也可安全调用。
+ */
 #ifndef UI_BASE_LOG_H
 #define UI_BASE_LOG_H
 
@@ -12,11 +17,13 @@ typedef enum {
     UI_LOG_LEVEL_USER,
 } ui_log_level_t;
 
-/* 线程安全日志输出：通过互斥锁串行化格式化与打印，
- * 避免 receiver_thread 与 ui_thread 并发写 LVGL 日志状态或导致日志行撕裂。 */
+/* 线程安全日志输出（输出到 stdout，完全不依赖 LVGL）：格式化在锁外栈缓冲完成，
+ * 互斥锁仅串行化 fputs+fflush 输出，避免多线程日志行撕裂。
+ * 截断上限：单条消息 1024B（含 NUL）、整行输出 1200B（含 NUL），超长自动截断。 */
 void ui_log_write(ui_log_level_t level, const char * file, int line, const char * func,
                   const char * fmt, ...)
 #if defined(__GNUC__) || defined(__clang__)
+    /* 让编译器按 printf 规则检查第 5 个参数起的格式串与可变参数是否匹配。 */
     __attribute__((format(printf, 5, 6)))
 #endif
     ;

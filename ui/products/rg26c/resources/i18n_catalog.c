@@ -1,5 +1,19 @@
+/*
+ * i18n_catalog.c —— rg26c 内置四语词条包（纯数据，无逻辑）
+ *
+ * 结构：k_rg_entries_0..3 为中文/英文/俄文/阿拉伯语译文表（键 k000..k118，
+ * 四表键集必须一致）；k_rg_source_map 把中文源文案映射到键 ID——
+ * 业务代码 ui_i18n_tr("中文") 即查此表，中文本身就是源语言键；
+ * 末尾少数英文/别名条目是兼容旧文案的补充映射。
+ * k_rg_builtin_packs 声明各语言 lang_id/语言名/纯内置包显示名(pack_name)/复数规则
+ * （中=OTHER 无复数、英=EN、俄=SLAVIC 三形式、阿=ARABIC 六形式）；
+ * 第 3 字段 pack_name 仅作纯内置包显示名，不用于拼外挂文件名，外挂目录扫描全部 .txt
+ * 并按 lang_id 关联内置词条打底。
+ * 新增词条：四表 + source_map 同步加，键号只增不改（外挂文件依赖键号）。
+ */
 #include "ui/products/rg26c/resources/i18n_catalog.h"
 
+/* 中文表（源语言 lang_id=0）：键序即 k000..k118 */
 static const ui_i18n_entry_kv_t k_rg_entries_0[] = {
     {"k000", "图像模式"},
     {"k001", "图像参数（可见光）"},
@@ -122,6 +136,7 @@ static const ui_i18n_entry_kv_t k_rg_entries_0[] = {
     {"k118", "俯仰角"},
 };
 
+/* 英文表（lang_id=1） */
 static const ui_i18n_entry_kv_t k_rg_entries_1[] = {
     {"k000", "Image Mode"},
     {"k001", "Image Parameters (Visible Light)"},
@@ -244,6 +259,7 @@ static const ui_i18n_entry_kv_t k_rg_entries_1[] = {
     {"k118", "Pitch angle"},
 };
 
+/* 俄文表（lang_id=2） */
 static const ui_i18n_entry_kv_t k_rg_entries_2[] = {
     {"k000", "Режим изображения"},
     {"k001", "Параметры изображения (видимый свет)"},
@@ -366,6 +382,7 @@ static const ui_i18n_entry_kv_t k_rg_entries_2[] = {
     {"k118", "Угол тангажа"},
 };
 
+/* 阿拉伯语表（lang_id=3） */
 static const ui_i18n_entry_kv_t k_rg_entries_3[] = {
     {"k000", "وضع الصورة"},
     {"k001", "معلمات الصورة (الضوء المرئي)"},
@@ -488,6 +505,8 @@ static const ui_i18n_entry_kv_t k_rg_entries_3[] = {
     {"k118", "زاوية الميل"},
 };
 
+/* 源文案→键 ID 映射：ui_i18n_tr 的查找入口；
+ * 表尾少量英文/别名条目兼容非中文源写法 */
 static const ui_i18n_source_map_t k_rg_source_map[] = {
     {"图像模式", "k000"},
     {"图像参数（可见光）", "k001"},
@@ -615,6 +634,9 @@ static const ui_i18n_source_map_t k_rg_source_map[] = {
     {"创建时间", "k097"},
 };
 
+/* 内置语言包：{lang_id, 语言名, 纯内置包显示名(pack_name), 复数规则, 词条表, 条数}；
+ * 第 3 字段 pack_name 仅作纯内置包显示名，不用于拼外挂文件名（外挂目录扫描全部 .txt 并按 lang_id 关联内置词条打底）；
+ * lang_id 与协议 language 字段一致（IPC 初始化配置直接用它选语言） */
 static const ui_i18n_builtin_pack_t k_rg_builtin_packs[] = {
     {0, "Chinese", "0chinese", UI_I18N_PLURAL_OTHER, k_rg_entries_0, sizeof(k_rg_entries_0) / sizeof(k_rg_entries_0[0])},
     {1, "English", "1english", UI_I18N_PLURAL_EN, k_rg_entries_1, sizeof(k_rg_entries_1) / sizeof(k_rg_entries_1[0])},

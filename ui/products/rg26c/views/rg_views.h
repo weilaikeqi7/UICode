@@ -1,3 +1,11 @@
+/*
+ * rg_views.h —— rg26c 视图总装
+ *
+ * 聚合五块视图（边条/OSD/自检/菜单/回放）并统一 init/deinit/relocalize。
+ * 注意层级关系：菜单视图直接建在 OSD 的 main_page 上（同屏叠加，
+ * 不是独立 screen）；边条与录制盒在 lv_layer_top() 跨屏常驻。
+ * 由 features 层的 rg_app_ctx_t 持有，产品装配层只调这三个入口。
+ */
 #ifndef RG26C_VIEWS_RG_VIEWS_H
 #define RG26C_VIEWS_RG_VIEWS_H
 
@@ -19,6 +27,8 @@ typedef struct {
     rg_playback_view_t  playback;
 } rg_views_t;
 
+/* 初始化全部视图并加载首屏：st 非 const 因自检启动时需置位 st->dialog_layer_mask；
+ * Win 模拟器会给 lv_layer_bottom() 铺深灰底模拟视频画面，真机则置全透明供硬件视频直出 */
 void rg_views_init(rg_views_t * views, rg_state_t * st);
 void rg_views_deinit(rg_views_t * views);
 void rg_views_relocalize(rg_views_t * views, const rg_state_t * st);

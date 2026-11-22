@@ -1,3 +1,11 @@
+/*
+ * RG26C 产品层——菜单视图实现。
+ * 创建右侧环形主菜单、L2/L3 面板、确认/日期弹窗与全局弹窗/提示条，
+ * 并提供按状态填充文本的 populate 系列函数。样式色值/不透明度统一取自
+ * theme_tokens.h，坐标尺寸统一取自 layout_metrics.h（双画布真源）。
+ * 所有中文文案都是 i18n 源语言键：先查 resources/i18n_catalog.c 的
+ * source_map 得到 kXXX，再按当前语言取内置/外挂语言包译文。
+ */
 #include "ui/products/rg26c/views/menu_view.h"
 #include "ui/base/image_path.h"
 #include "ui/kit/i18n.h"
@@ -65,6 +73,8 @@ const char * rg_menu_domain_icon_focused(rg_menu_domain_t domain)
     }
 }
 
+/* 弹窗按钮：直接用 label 充当按钮——LVGL 的 label 可入焦点组并响应
+ * LV_STATE_FOCUSED 样式（聚焦底色/青字），无需 lv_button 额外开销 */
 static lv_obj_t * create_window_btn(lv_obj_t * parent, const char * text)
 {
     lv_obj_t * lbl = lv_label_create(parent);
@@ -112,6 +122,8 @@ static void create_date_sep(lv_obj_t * parent, const char * text)
     lv_obj_set_style_text_color(lbl, lv_color_hex(RG_COLOR_TEXT1), 0);
 }
 
+/* 创建全部菜单对象（初始全部隐藏，由控制器按导航状态显隐）。
+ * main_page 为 OSD 主屏内容根，菜单内面板都挂它；全局弹窗/提示条挂 layer_top。 */
 void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_t * st)
 {
     if(v == NULL || main_page == NULL || st == NULL) return;
@@ -129,6 +141,7 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_image_set_src(v->up_btn, IMAGES_PATH "menuup-1.png");
 
     v->slots_box = rg_panel_create(v->menu_box);
+    /* SLOTS_BOX_H=400 由来：7 个可见槽按 56px 步进（6*56+48=384px）+ 上下 pad_ver 各 8px */
     lv_obj_set_size(v->slots_box, RG_MENU_ICON_SIZE, RG_MENU_SLOTS_BOX_H);
     lv_obj_set_style_pad_ver(v->slots_box, 8, 0);
 
@@ -144,6 +157,8 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_image_set_src(v->down_btn, IMAGES_PATH "menudown-1.png");
 
     v->tooltip_box = rg_panel_create(main_page);
+    /* 设计稿给出的是绝对 Y（RG_MENU_TOOLTIP_ABS_CY），而 RIGHT_MID 对齐原点在
+     * 垂直中心，故减去 content_h/2 换算成相对偏移 */
     lv_obj_align(v->tooltip_box, LV_ALIGN_RIGHT_MID,
                  RG_MENU_TOOLTIP_X, RG_MENU_TOOLTIP_ABS_CY - st->content_h / 2);
     lv_obj_set_style_radius(v->tooltip_box, 4, 0);
@@ -204,7 +219,7 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
         v->badpixel_rows[i] = rg_mc_row_create(v->badpixel_box);
     }
 
-    /* ---- 4. 菜单通用确认/信息弹窗 (ui_window) ---- */
+    /* ---- 4. 菜单通用确认/信息弹窗（window_box，对应原工程 ui_window） ---- */
     v->window_box = rg_panel_create(main_page);
     lv_obj_set_flex_flow(v->window_box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(v->window_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -225,7 +240,7 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     v->window_ok = create_window_btn(v->window_box, ui_i18n_tr("确定"));
     v->window_cancel = create_window_btn(v->window_box, ui_i18n_tr("取消"));
 
-    /* ---- 5. 日期时间设置弹窗 (ui_Setdate) ---- */
+    /* ---- 5. 日期时间设置弹窗（date_box，对应原工程 ui_Setdate） ---- */
     v->date_box = rg_panel_create(main_page);
     lv_obj_set_flex_flow(v->date_box, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(v->date_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -238,6 +253,7 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_style_pad_column(v->date_box, 5, 0);
     lv_obj_set_hidden(v->date_box, true);
 
+    /* 日期 6 槽宽：年为 4 位数字取 60px，月/日/时/分/秒各为 2 位数字取 40px */
     v->date_spins[0] = rg_date_spin_create(v->date_box, "2026", 60, false, false);
     create_date_sep(v->date_box, "-");
     v->date_spins[1] = rg_date_spin_create(v->date_box, "01", 40, false, false);
@@ -303,6 +319,7 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     rg_menu_view_rebuild_top_icons(v, st);
 }
 
+/* 仅释放 layer_top 上的全局对象；main_page 子对象随 osd 主屏删除一并销毁 */
 void rg_menu_view_deinit(rg_menu_view_t * v)
 {
     if(v == NULL) return;
@@ -320,6 +337,7 @@ int rg_menu_view_find_domain_slot(const rg_state_t * st, rg_menu_domain_t domain
     return -1;
 }
 
+/* 高亮切换：换 *-2.png 源图并叠加 10% 青色 recolor（轻微着色提示焦点） */
 void rg_menu_view_set_top_icon_hot(rg_menu_view_t * v, const rg_state_t * st, uint8_t slot, bool hot)
 {
     if(v == NULL || st == NULL || slot >= st->top_icon_count || v->top_icons[slot] == NULL) return;
@@ -344,6 +362,9 @@ void rg_menu_view_rebuild_top_icons(rg_menu_view_t * v, const rg_state_t * st)
     rg_menu_view_update_ring_positions(v, st);
 }
 
+/* 环形窗口布局：pos=(i-当前槽+count)%count 即图标相对当前槽的环形距离，
+ * 前 7 个按 56px 步进纵排（绝对定位，非 flex），其余隐藏——
+ * 视觉上当前项恒在顶端，上下键移动时整列图标"滚动"。 */
 void rg_menu_view_update_ring_positions(rg_menu_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL || st->top_icon_count == 0U) return;
@@ -360,6 +381,7 @@ void rg_menu_view_update_ring_positions(rg_menu_view_t * v, const rg_state_t * s
     }
 }
 
+/* 配置单行：名称走 i18n 翻译，值串原样显示（数字/型号等不翻译） */
 static void setup_submenu_row(rg_menu_view_t * v,
                               uint8_t idx,
                               const char * icon_src,
@@ -379,6 +401,11 @@ static void setup_submenu_row(rg_menu_view_t * v,
                         show_arrows);
 }
 
+/* 按功能域填充 L2：先隐藏全部 8 行池再点亮所需行，行数必须与
+ * menu_ctrl.c 的 submenu_row_count_for 一致；且各域行序与 menu_ctrl.c
+ * 的 idx 分支以及 rg_ipc_bridge.c（如显示域下标 2 放大倍率直写
+ * submenu_rows[2]）按裸索引强耦合，改序须同步检查三处。
+ * 静态字符串表均为 i18n 源键；纯数字/协议代号（BD、GPS、1HZ、10/30/60）刻意不翻译。 */
 void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg_menu_domain_t domain)
 {
     if(v == NULL || st == NULL) return;
@@ -442,6 +469,8 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
         break;
 
     case RG_MENU_COMPASS:
+        /* 磁偏角拆两行显示：row2 整数段、row3 小数段；
+         * row3 用透明图标占位保持与上行对齐 */
         rg_state_format_declination(st->declination_total, buf1, sizeof(buf1), buf2, sizeof(buf2));
         setup_submenu_row(v, 0, IMAGES_PATH "modecompassitem1.png", false, "开关",
                           ui_i18n_tr(k_on_off[st->compass_power_idx & 1U]), true);
@@ -520,6 +549,8 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
     }
 }
 
+/* L3 坏点面板固定 6 行：row0 数量只读（无箭头），row1 阈值可调，
+ * row2..4 清除/恢复/保存动作行，row5 返回 */
 void rg_menu_view_populate_badpixel(rg_menu_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
@@ -558,6 +589,8 @@ void rg_menu_view_show_window(rg_menu_view_t * v,
     lv_obj_set_hidden(v->window_ok, !show_ok);
     lv_obj_set_hidden(v->window_cancel, !show_cancel);
     lv_obj_set_hidden(v->window_box, false);
+    /* LVGL 坑：文本变化后尺寸未重算，须先 update_layout 再 OUT_LEFT_MID 对齐，
+     * 否则弹窗按旧尺寸定位导致偏移 */
     lv_obj_update_layout(v->window_box);
     lv_obj_align_to(v->window_box, v->submenu_box, LV_ALIGN_OUT_LEFT_MID, offset_x, RG_HINT_OFFSET_Y);
 }
@@ -568,6 +601,9 @@ void rg_menu_view_hide_window(rg_menu_view_t * v)
     lv_obj_set_hidden(v->window_box, true);
 }
 
+/* 语言切换后重翻译所有可见固定文案与 L2/L3 菜单（populate 会清掉编辑态高亮，
+ * 故按状态恢复当前选中行的青色样式）；不重译 window_text/hint_label 等动态弹窗，
+ * 前提是菜单内切换语言位于设置域且此时无业务弹窗打开 */
 void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;

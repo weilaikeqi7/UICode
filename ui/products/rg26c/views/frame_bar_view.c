@@ -1,3 +1,10 @@
+/*
+ * frame_bar_view.c —— framed 边条实现
+ *
+ * 左/右/底三条 bar 挂 lv_layer_top() 跨屏常驻；按键与云台图标用
+ * "按下/释放两套 PNG 换图"表达状态（无动画）。非 framed 形态下
+ * init 直接返回，所有 set_* 因 enabled=false 变成空操作。
+ */
 #include "ui/products/rg26c/views/frame_bar_view.h"
 #include "ui/base/image_path.h"
 #include "ui/products/rg26c/resources/font_table.h"
@@ -25,9 +32,12 @@ static const char * const k_key_press_imgs[6] = {
     IMAGES_PATH "imagePress-06.png",
 };
 
+/* 6 键字母与三档 Y 坐标：左条 X/P/R、右条 +/-/M 共用同一组高度 */
 static const char * const k_key_texts[6] = { "X", "P", "R", "+", "-", "M" };
 static const int32_t k_key_ys[3] = { 145, 305, 530 };
 
+/* 仅 framed 形态创建边条；边条宽按实际屏宽与画布宽之差均分
+ * （1280-960)/2=160，取不到屏宽时退回宏默认值 */
 void rg_frame_bar_view_init(rg_frame_bar_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
@@ -73,6 +83,7 @@ void rg_frame_bar_view_init(rg_frame_bar_view_t * v, const rg_state_t * st)
     lv_obj_set_style_bg_color(v->bottom_bar, lv_color_hex(RG_COLOR_BG6), 0);
     lv_obj_set_style_bg_opa(v->bottom_bar, RG_OPA_BOTTOM_BAR, 0);
 
+    /* 底条 6 图标按 162px 步进水平均布（x=56, 218, 380, 542, 704, 866） */
     v->ptz_up = lv_image_create(v->bottom_bar);
     lv_image_set_src(v->ptz_up, IMAGES_PATH "terUpRelease.png");
     lv_obj_align(v->ptz_up, LV_ALIGN_LEFT_MID, 56, 0);
@@ -98,6 +109,7 @@ void rg_frame_bar_view_init(rg_frame_bar_view_t * v, const rg_state_t * st)
     lv_obj_align(v->ptz_right, LV_ALIGN_LEFT_MID, 866, 0);
 }
 
+/* 三条 bar 在 layer_top 上不随任何 screen 级联删除，须逐一手动删 */
 void rg_frame_bar_view_deinit(rg_frame_bar_view_t * v)
 {
     if(v == NULL) return;
@@ -107,6 +119,10 @@ void rg_frame_bar_view_deinit(rg_frame_bar_view_t * v)
     memset(v, 0, sizeof(*v));
 }
 
+/* 协议键码→边条图标下标映射（键码与图标序号不一致，须查表）：
+ * 其中 0(+)/1(-)/4(M) 对应 product_descriptor.c 的 k_rg_ipc_slots（分别映到
+ * UP/DOWN/ENTER 槽）；2(R)/3(P) 在 k_rg_ipc_slots 中为 NONE，6(X) 超出其表长，
+ * 仅在非菜单态由此处刷边条图标。key_event 1=按下换 Press 图，其余一律按释放处理 */
 void rg_frame_bar_set_key_status(rg_frame_bar_view_t * v, uint8_t key_code, uint8_t key_event)
 {
     if(v == NULL || !v->enabled) return;

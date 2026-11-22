@@ -1,3 +1,15 @@
+/*
+ * components.c —— ZK1756 可复用组件的 LVGL 构建实现。
+ *
+ * 呈现内容：菜单行（文本/箭头值/开关/进入/距离）、数字编辑格、标准弹框、
+ *           坏点面板行等控件的样式与布局。
+ * 交互关系：被 menu_view.c / dialogs_view.c 在 init 阶段调用；
+ *           运行期控制器经句柄调用 set_checked / set_editing 等刷新接口。
+ * 生命周期：对象全部挂 parent 子树，随 parent 销毁；本文件无独立销毁逻辑。
+ *
+ * 样式约定：行级三态底色 = DEFAULT 透明 / FOCUSED 灰 30% / USER_1 编辑青 30%；
+ *           所有尺寸取自 layout_metrics.h，颜色取自 theme_tokens.h。
+ */
 #include "ui/products/zk1756/views/components.h"
 #include "ui/base/image_path.h"
 #include "ui/kit/i18n.h"
@@ -5,6 +17,7 @@
 #include "ui/products/zk1756/views/layout_metrics.h"
 #include "ui/products/zk1756/views/theme_tokens.h"
 
+/* 行级三态底色：焦点高亮靠背景色而非边框；USER_1 由控制器置位表示"编辑中" */
 static void style_row_focus_and_edit(lv_obj_t * obj)
 {
     lv_obj_set_scrollable(obj, false);
@@ -18,6 +31,7 @@ static void style_row_focus_and_edit(lv_obj_t * obj)
     lv_obj_set_style_bg_opa(obj, ZK_OPA_ROW_EDIT, LV_PART_MAIN | LV_STATE_USER_1);
 }
 
+/* 带图标菜单行的统一 flex 横向布局：左图标、中间隔图、右值区 */
 static void style_flex_menu_row(lv_obj_t * obj)
 {
     lv_obj_set_width(obj, lv_pct(100));
@@ -33,6 +47,8 @@ static void style_flex_menu_row(lv_obj_t * obj)
     lv_obj_set_style_pad_column(obj, ZK_ROW_PAD_COL, LV_PART_MAIN | LV_STATE_DEFAULT);
 }
 
+/* 裸容器：LVGL 默认主题会给 lv_obj 加背景/边框/内边距，
+ * 这里全部清零，否则子控件绝对坐标会被默认 pad 偏移 */
 lv_obj_t * zk_panel_create(lv_obj_t * parent)
 {
     lv_obj_t * p = lv_obj_create(parent);
@@ -48,6 +64,7 @@ lv_obj_t * zk_panel_create(lv_obj_t * parent)
     return p;
 }
 
+/* 半透明菜单底板：高度 CONTENT 随行数自适应，层叠布局据此取实际宽度 */
 lv_obj_t * zk_menu_box_create(lv_obj_t * parent, int32_t width)
 {
     lv_obj_t * box = zk_panel_create(parent);
@@ -61,6 +78,7 @@ lv_obj_t * zk_menu_box_create(lv_obj_t * parent, int32_t width)
     return box;
 }
 
+/* 纯文本行（子菜单项/弹框按钮）：label 绝对定位左对齐垂直居中，行本身无 flex */
 zk_row_item_t zk_row_item_create(lv_obj_t * parent, const char * text)
 {
     zk_row_item_t out;
@@ -79,6 +97,7 @@ zk_row_item_t zk_row_item_create(lv_obj_t * parent, const char * text)
     return out;
 }
 
+/* 箭头夹值行：standby_wide=true 时用加宽 label 容纳 "xx minutes" 长文案 */
 zk_row_item1_t zk_row_item1_create(lv_obj_t * parent, const char * initial_text, bool standby_wide)
 {
     zk_row_item1_t out;
@@ -108,6 +127,8 @@ zk_row_item1_t zk_row_item1_create(lv_obj_t * parent, const char * initial_text,
     return out;
 }
 
+/* 图标+值行：spacer_src 传 NULL 时隐藏间隔图（如 Return 行）；
+ * 值文本放在 pill 裸容器内居中，与图标行 flex 排布解耦 */
 zk_row_label_t zk_row_label_create(lv_obj_t * parent, const char * icon_src,
                                    const char * spacer_src, const char * initial_text)
 {
@@ -135,6 +156,7 @@ zk_row_label_t zk_row_label_create(lv_obj_t * parent, const char * icon_src,
     return out;
 }
 
+/* 按当前 CHECKED 位同步 ON/OFF 文案与文字 X 位置（文字是独立 label 叠在开关上） */
 void zk_row_switch_refresh_text(const zk_row_switch_t * row)
 {
     if(row == NULL || row->sw == NULL || row->sw_label == NULL) return;
@@ -143,6 +165,8 @@ void zk_row_switch_refresh_text(const zk_row_switch_t * row)
     lv_label_set_text(row->sw_label, ui_i18n_tr_literal(checked ? "ON" : "OFF"));
 }
 
+/* 用 lv_obj_set_state 直接置位而非模拟点击：不派发 VALUE_CHANGED 事件，
+ * 避免 "IPC 通知 → 视图刷新 → 事件回调 → 再发 IPC" 的递归回写 */
 void zk_row_switch_set_checked(const zk_row_switch_t * row, bool checked)
 {
     if(row == NULL || row->sw == NULL) return;
@@ -155,6 +179,9 @@ bool zk_row_switch_is_checked(const zk_row_switch_t * row)
     return (row != NULL && row->sw != NULL) ? lv_obj_has_state(row->sw, LV_STATE_CHECKED) : false;
 }
 
+/* 开关行：lv_switch 三个部件分别造型 —— MAIN=轨道、INDICATOR=开启填充、KNOB=旋钮；
+ * 圆角给大值（LVGL 绘制时钳制到高度之半）形成胶囊形；
+ * ON/OFF 文字 label 叠在最上层，创建末尾先按 OFF 同步一次 */
 zk_row_switch_t zk_row_switch_create(lv_obj_t * parent, const char * icon_src)
 {
     zk_row_switch_t out;
@@ -210,6 +237,7 @@ zk_row_switch_t zk_row_switch_create(lv_obj_t * parent, const char * icon_src)
     return out;
 }
 
+/* 进入子菜单行：右侧 Enter 箭头提示"按 OK 进入下一级" */
 zk_row_enter_t zk_row_enter_create(lv_obj_t * parent, const char * icon_src)
 {
     zk_row_enter_t out;
@@ -230,6 +258,8 @@ zk_row_enter_t zk_row_enter_create(lv_obj_t * parent, const char * icon_src)
     return out;
 }
 
+/* 距离行：USER_2=主距离金底。额外注册 USER_1|USER_2 组合态同色样式：
+ * LVGL 样式级联中组合态优先级高于单态，保证"编辑中的主距离行"仍是金底而非青底 */
 zk_dist_row_t zk_dist_row_create(lv_obj_t * parent, const char * initial_text)
 {
     zk_dist_row_t out;
@@ -258,6 +288,8 @@ zk_dist_row_t zk_dist_row_create(lv_obj_t * parent, const char * initial_text)
     return out;
 }
 
+/* 数字编辑格：上下箭头默认隐藏仅编辑态显示；内盒 FOCUSED 与 USER_1 同为青色，
+ * 焦点落格即呈现编辑预览色；label 负 DY 做光学居中 */
 zk_num_cell_t zk_num_cell_create(lv_obj_t * parent, const char * initial_text)
 {
     zk_num_cell_t out;
@@ -296,6 +328,7 @@ zk_num_cell_t zk_num_cell_create(lv_obj_t * parent, const char * initial_text)
     return out;
 }
 
+/* 编辑态记录在内盒的 USER_1 状态位上（不另设布尔字段），is_editing 据此查询 */
 void zk_num_cell_set_editing(const zk_num_cell_t * cell, bool editing)
 {
     if(cell == NULL || cell->box == NULL) return;
@@ -309,6 +342,7 @@ bool zk_num_cell_is_editing(const zk_num_cell_t * cell)
     return (cell != NULL && cell->box != NULL) ? lv_obj_has_state(cell->box, LV_STATE_USER_1) : false;
 }
 
+/* 标准弹框双按钮：各占 50% 宽、撑满按钮区高度，焦点态青底 */
 static void style_dialog_button(const zk_row_item_t * btn)
 {
     lv_obj_set_size(btn->root, lv_pct(50), lv_pct(100));
@@ -321,6 +355,8 @@ static void style_dialog_button(const zk_row_item_t * btn)
     lv_obj_set_style_text_font(btn->label, zk_fonts()->regular_20, 0);
 }
 
+/* 标准弹框：上 65% 提示文本区 + 下 35% 按钮区；创建即隐藏，文案在内部统一走 i18n。
+ * 显隐与焦点管理：仅 power_off 走 popup_stack，其余 6 个主屏弹框由控制器直接显隐和切换焦点组 */
 zk_dialog_box_t zk_dialog_box_create(lv_obj_t * parent, int32_t w, int32_t h,
                                      const char * prompt, const char * ok_text,
                                      const char * cancel_text)
@@ -364,6 +400,8 @@ zk_dialog_box_t zk_dialog_box_create(lv_obj_t * parent, int32_t w, int32_t h,
     return out;
 }
 
+/* 坏点/热像素面板行：名称列定宽使多行值列纵向对齐；
+ * 只读行隐藏箭头（LVGL flex 布局中隐藏对象不占位，值列自动左移） */
 zk_mc_row_t zk_mc_row_create(lv_obj_t * parent, const char * name,
                              const char * initial_value, bool show_arrows)
 {
@@ -406,6 +444,8 @@ zk_mc_row_t zk_mc_row_create(lv_obj_t * parent, const char * name,
     return out;
 }
 
+/* 弹框文本自适应：源语言(英文)按内容自适应宽；非源语言译文普遍更长，
+ * 强制占满父宽并换行，防止长译文溢出弹框边界 */
 void zk_apply_dialog_text(lv_obj_t * label, const char * source_text)
 {
     if(label == NULL) return;

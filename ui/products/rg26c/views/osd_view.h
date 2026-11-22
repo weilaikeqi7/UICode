@@ -1,3 +1,11 @@
+/*
+ * RG26C 产品层——主屏 OSD 叠加视图（HUD）。
+ * 主屏背景全透明：真机上视频由底层视频通道直出，LVGL 只叠加仪表信息；
+ * 模拟器则用底层灰色模拟视频画面。包含时间/观察模式、罗盘方位、综合状态栏、
+ * 录像/抓拍/测距图标、Roll/Pitch 姿态刻度尺、双目标测距卡与底部定位坐标栏。
+ * 所有 rg_osd_set_* 为被动刷新接口，由 ipc 桥接层的通知回调与控制器调用；
+ * record_box 挂 lv_layer_top()，切到回放/自检屏时录像计时仍可见。
+ */
 #ifndef RG26C_VIEWS_OSD_VIEW_H
 #define RG26C_VIEWS_OSD_VIEW_H
 
@@ -9,6 +17,7 @@
 extern "C" {
 #endif
 
+/* 单张测距结果卡：距离 + 可选的目标定位三行（海拔/经纬度+高斯坐标） */
 typedef struct {
     lv_obj_t * root;
     lv_obj_t * title_label;
@@ -102,20 +111,31 @@ void rg_osd_view_deinit(rg_osd_view_t * v);
 void rg_osd_view_relocalize(rg_osd_view_t * v);
 
 void rg_osd_set_datetime(rg_osd_view_t * v, const ui_datetime_t * dt);
+/* 观察模式图标：mode 0=可见光(mode1.png) 1=红外(mode2.png) 2=融合(mode3.png) */
 void rg_osd_set_observe_mode(rg_osd_view_t * v, uint8_t mode);
 void rg_osd_set_wifi(rg_osd_view_t * v, bool on);
 void rg_osd_set_zoom(rg_osd_view_t * v, float val, uint8_t precision);
 void rg_osd_set_gnss_switch(rg_osd_view_t * v, bool on);
+/* GNSS 数据通知落地：首个有效定位才显示底部坐标栏；
+ * 副作用：会写 st->gnss_first_fix 置位门控（故 st 非 const） */
 void rg_osd_set_gnss_data(rg_osd_view_t * v, rg_state_t * st, const UiNotificationGnssData * gnss);
 void rg_osd_set_sd_state(rg_osd_view_t * v, bool ok);
 void rg_osd_set_realtime(rg_osd_view_t * v, uint8_t sd_pct, uint8_t ext_pwr, uint8_t bat_pct);
+/* 外接电池刷新：dev_type 1=外接电池1号盒 2=外接电池2号盒（其它值忽略） */
 void rg_osd_set_ext_battery(rg_osd_view_t * v, uint8_t dev_type, uint8_t bat_pct);
+/* menu_open=true 时隐藏右侧 Pitch 尺（给菜单让位），Roll 尺不受影响 */
 void rg_osd_set_compass_visible(rg_osd_view_t * v, bool visible, bool menu_open);
+/* 姿态刻度尺刷新：yaw→16 方位+方位角文本，roll→圆弧尺旋转，pitch→竖尺平移；
+ * 橙色 section 恒标记当前角度刻度 */
 void rg_osd_set_compass_angles(rg_osd_view_t * v, float yaw, float pitch, float roll);
 void rg_osd_set_rangefinder_on(rg_osd_view_t * v, bool on);
+/* 测距结果通知：targetCount 1/2 决定显示一/两张卡，0 显示 FFFFm 失败占位 */
 void rg_osd_set_range_data(rg_osd_view_t * v, const UiNotificationRangeData * data);
+/* 连续测距倒计时：seconds==0 时隐藏倒计时盒，非 0 按 HH:MM:SS 显示 */
 void rg_osd_set_range_countdown(rg_osd_view_t * v, uint16_t seconds);
+/* 抓拍图标显隐：action==0 隐藏，非 0 显示 */
 void rg_osd_set_capture(rg_osd_view_t * v, uint8_t action);
+/* 录像计时刷新：seconds<0 表示停止隐藏；位置随当前屏幕/画布形态自适应 */
 void rg_osd_set_record(rg_osd_view_t * v, const rg_state_t * st, int32_t seconds);
 
 #ifdef __cplusplus

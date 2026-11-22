@@ -1,3 +1,29 @@
+/*
+ * media_paging —— 回放浏览器分页/筛选纯函数状态机（Layer 3 media_browser）。
+ *
+ * 职责：维护回放文件列表的筛选条件（年/月/日/时/分 + 文件类型）、分页信息
+ * 与「待决请求」状态，构造 9341 协议 9.3 获取媒体文件列表请求，并在响应
+ * 到达时推进页码。零 LVGL 依赖、零全局状态（状态全在调用方结构体里），
+ * 可在 tools/tests/ui_kit 中脱离目标板单测。
+ *
+ * 状态机（pending_req 驱动，页码只在响应到达时推进，显示与数据严格一致）：
+ *   init/筛选变更 -> pending_req=INITIAL/REFRESH -> build_list_request 发 IPC
+ *   翻页键        -> pending_req=PREV/NEXT      -> 调用方按目标页计算 start_index 发 IPC
+ *   响应到达      -> apply_page_response 按 pending_req 推进/夹取页码并复位
+ *                    为 INITIAL（消费复位，迟到/重复响应不会再翻一页）。
+ *
+ * 对外 API：state_init / filter_reset / build_list_request /
+ *           apply_page_response / page_start_index / delete_start_index /
+ *           adjust_filter_field / filter_text / days_in_month。
+ *
+ * 产品层用法：products/<name>/features/playback_ctrl.c 把
+ * ui_media_browser_state_t 内嵌在回放状态里；按键翻页时置 pending_req 并发
+ * 请求，IPC 桥收到列表响应后调 apply_page_response 再刷新视图。
+ * restore_row 由产品维护（进入全屏播放前记下的行号，返回时恢复选中行）。
+ *
+ * 线程约束：纯函数、无内部共享状态，本身可在任意线程调用；
+ * 但产品状态结构通常在 UI 线程读写，IPC 响应须经事件队列转投 UI 线程处理。
+ */
 #ifndef UI_KIT_MEDIA_PAGING_H
 #define UI_KIT_MEDIA_PAGING_H
 
@@ -56,16 +82,16 @@ typedef struct {
     ui_media_filter_t   filter;
     ui_media_paging_t   paging;
     ui_media_mode_t     mode;
-    ui_media_req_kind_t pending_req;
-    bool                filter_enabled;
-    uint16_t            restore_row;
+    ui_media_req_kind_t pending_req;    /* 已发出未消费的请求类型；响应到达后复位 INITIAL */
+    bool                filter_enabled; /* false 时忽略 filter 的日期部分，仅按类型查全部 */
+    uint16_t            restore_row;    /* 产品用：退出全屏播放后恢复的页内选中行 */
 } ui_media_browser_state_t;
 
 /* 闰年天数计算（同步供日期设置编辑器复用）。 */
 int8_t ui_media_days_in_month(int16_t year, int8_t month);
 
-void ui_media_state_init(ui_media_browser_state_t * st, uint32_t page_rows);
-void ui_media_filter_reset(ui_media_filter_t * f);
+void ui_media_state_init(ui_media_browser_state_t * st, uint32_t page_rows); /* page_rows 越界回落协议上限 12 */
+void ui_media_filter_reset(ui_media_filter_t * f);                           /* 全部字段置「不限」哨兵值 */
 
 /* 构造 9.3 获取媒体文件列表请求（保证请求体零初始化）。 */
 void ui_media_build_list_request(const ui_media_browser_state_t * st,
@@ -77,12 +103,18 @@ void ui_media_apply_page_response(ui_media_browser_state_t * st,
                                   uint32_t total_files,
                                   uint32_t item_count);
 
+/* 仅按当前 paging.page 计算起始序号（不看 pending_req），适用于刷新当前页；
+ * 翻页请求需由调用方按目标页自行计算 start_index。 */
 uint32_t ui_media_page_start_index(const ui_media_browser_state_t * st);
 
-/* 删除当前页一条记录后计算重新拉取的起始序号，并按需回退页码（绝不回绕下溢）。 */
+/* 删除当前页一条记录后计算重新拉取的起始序号，并按需回退页码（绝不回绕下溢）。
+ * cur_items 为删除前的当前页条目数；out_page 可为 NULL。 */
 uint32_t ui_media_delete_start_index(int32_t page, uint32_t page_rows,
                                      uint32_t cur_items, int32_t * out_page);
 
+/* 步进调整筛选字段（step=±1）：月/日/时/分环形回绕（含「不限」档），
+ * 年份在 [2024, 2199] 边界钳位不回绕（2024 即「不限」）；
+ * 上级字段变「不限」时级联清空下级；年/月变化时按当月天数夹取「日」。 */
 void ui_media_adjust_filter_field(ui_media_browser_state_t * st,
                                   ui_media_filter_field_t field,
                                   int step);

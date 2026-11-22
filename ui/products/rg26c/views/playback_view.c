@@ -1,3 +1,15 @@
+/*
+ * playback_view.c —— 回放页视图实现
+ *
+ * 列表屏支持两种形态（启动参数 playback_view 决定，运行期不切换）：
+ * 缩略图网格（flex ROW_WRAP，间距按画布宽动态均分）或表格（4 列定宽）。
+ * 按启动参数 is_thumb_view 仅预创建缩略图卡或表格行其中一套条目池，
+ * set_items 复用填充、多余项隐藏；缩略图经 kit ui_thumb_load_to_image
+ * 在 UI 线程同步 TJPGD 解码为 RGB888 堆缓冲，隐藏/销毁前须 ui_thumb_release
+ * 先解绑图像源再释放堆内存，防 UAF 与泄漏。
+ * 焦点槽位→对象映射见文件尾 focus_obj_at（与 playback_ctrl 的
+ * 线性槽位模型一一对应）。
+ */
 #include "ui/products/rg26c/views/playback_view.h"
 #include "ui/base/image_path.h"
 #include "ui/kit/i18n.h"
@@ -16,6 +28,8 @@ static void create_filter_sep(lv_obj_t * parent, const char * text)
     lv_obj_set_style_text_color(lbl, lv_color_hex(RG_COLOR_TEXT1), 0);
 }
 
+/* 表格行焦点回调：整行 4 个 cell 一起染色（焦点在行 root 上，
+ * 子 label 不会自动继承文本色）；普通态与 FOCUSED 态都写防状态样式覆盖 */
 static void table_row_focus_cb(lv_event_t * e)
 {
     lv_event_code_t code = lv_event_get_code(e);
@@ -52,6 +66,8 @@ static void init_table_row(rg_pb_table_row_t * row, lv_obj_t * parent)
     lv_obj_add_event_cb(row->root, table_row_focus_cb, LV_EVENT_ALL, row);
 }
 
+/* 缩略图卡焦点在 root 上，子对象 card/caption 不会自动继承焦点状态，
+ * 须借 FOCUSED/DEFOCUSED 事件手动转染 card 边框与 caption 文本色 */
 static void apply_thumb_focus(rg_pb_thumb_card_t * card, bool focused)
 {
     if(card == NULL || card->card == NULL) return;
@@ -71,6 +87,8 @@ static void thumb_card_focus_cb(lv_event_t * e)
     else if(code == LV_EVENT_DEFOCUSED) apply_thumb_focus(card, false);
 }
 
+/* 预创建一张缩略图卡：圆角裁剪的图片区 + 右下角时长 + 底部文件名。
+ * COVER 对齐让任意比例缩略图铺满卡片不变形（裁边） */
 static void init_thumb_card(rg_pb_thumb_card_t * card, lv_obj_t * parent)
 {
     memset(card, 0, sizeof(*card));
@@ -112,6 +130,8 @@ static void init_thumb_card(rg_pb_thumb_card_t * card, lv_obj_t * parent)
     lv_obj_add_event_cb(card->root, thumb_card_focus_cb, LV_EVENT_ALL, card);
 }
 
+/* 建列表屏 + 视频播放屏；st 提供画布尺寸/framed 形态/视图形态与初始过滤值。
+ * framed 形态各区块 Y 坐标单独一套（让开边条与底部信息带） */
 void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
@@ -137,6 +157,8 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     lv_obj_set_style_pad_column(v->filter_bar, RG_PB_FILTER_GAP, 0);
 
     rg_pb_btn_init(&v->btn_all, v->filter_bar, ui_i18n_tr("全部"), RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
+    /* 步进框统一 keep_arrow_space=true：编辑切换时过滤栏布局不跳动；
+     * 分隔符用 label 文本（" - "/" : "）而非线条，随 flex 排布 */
     create_filter_sep(v->filter_bar, "   ");
     v->spins[UI_MEDIA_FIELD_YEAR] = rg_date_spin_create(v->filter_bar, "2026", RG_PB_SPIN_W, true, true);
     create_filter_sep(v->filter_bar, " - ");
@@ -150,6 +172,8 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     create_filter_sep(v->filter_bar, "   ");
     rg_pb_btn_init(&v->btn_search, v->filter_bar, ui_i18n_tr("搜索"), RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
 
+    /* 右侧两模式按钮独立挂在 page 上：左侧 filter_bar 因步进框含占位箭头总高比
+     * RG_PB_BTN_H 多约 14px，flex 居中后左侧按钮下移约 7px，故取 filter_y + 7 保持水平对齐 */
     rg_pb_btn_init(&v->btn_mode_play, v->page, ui_i18n_tr("播放模式"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
     lv_obj_align(v->btn_mode_play.root, LV_ALIGN_TOP_RIGHT, RG_PB_MODE_PLAY_X, filter_y + 7);
     rg_pb_btn_init(&v->btn_mode_delete, v->page, ui_i18n_tr("删除模式"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
@@ -158,6 +182,8 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     /* 中间内容容器 */
     v->list_container = rg_panel_create(v->page);
     if(v->is_thumb_view) {
+        /* 网格间距动态计算：水平间隙 = 剩余宽度均分到 COLS+1 份，
+         * 垂直居中垫 top pad，适配 1024/960 两种画布宽 */
         int32_t grid_w = st->canvas_w - 32;
         int32_t grid_h = st->content_h - grid_y - pager_b - RG_PB_BTN_H;
         int32_t h_gap  = (grid_w - RG_PB_THUMB_W * RG_PB_THUMB_COLS) / (RG_PB_THUMB_COLS + 1);
@@ -216,10 +242,13 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
 
     rg_pb_btn_init(&v->btn_back, v->pager_bar, ui_i18n_tr("返回"), RG_PB_BTN_BACK_W, RG_PB_BTN_H);
     rg_pb_btn_init(&v->btn_prev, v->pager_bar, ui_i18n_tr("上一页"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
+    /* btn_page 仅为只读页码显示，不入焦点组（focus_obj_at 跳过） */
     rg_pb_btn_init(&v->btn_page, v->pager_bar, "1/1", RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
     rg_pb_btn_init(&v->btn_next, v->pager_bar, ui_i18n_tr("下一页"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
 
     /* ---- 2. 视频播放屏 ---- */
+    /* 全透明：视频由底层硬件直出，这里只叠底部操作提示条；
+     * video_page 兼作按键接收对象（入焦点组） */
     v->video_screen = lv_obj_create(NULL);
     lv_obj_set_scrollable(v->video_screen, false);
     lv_obj_set_style_bg_color(v->video_screen, lv_color_hex(RG_COLOR_TRANSPARENT), 0);
@@ -234,6 +263,7 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     lv_obj_set_style_bg_color(v->play_bar, lv_color_hex(RG_COLOR_BG1), 0);
     lv_obj_set_style_bg_opa(v->play_bar, RG_OPA_BG1, 0);
 
+    /* 三个操作图标坐标基于 RG_PLAYBAR_W=750 居中硬编码，调整播放条宽度需同步修改 */
     v->play_prev = lv_image_create(v->play_bar);
     lv_image_set_src(v->play_prev, IMAGES_PATH "playleft.png");
     lv_obj_set_pos(v->play_prev, 328, 35);
@@ -251,6 +281,8 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     rg_playback_view_update_pager(v, &st->playback);
 }
 
+/* 销毁：先对全部缩略图槽调 ui_thumb_release 先解绑图像源再释放 RGB888 堆内存
+ * （防 UAF 与泄漏），再删两棵屏树 */
 void rg_playback_view_deinit(rg_playback_view_t * v)
 {
     if(v == NULL) return;
@@ -270,6 +302,7 @@ void rg_playback_view_deinit(rg_playback_view_t * v)
     memset(v, 0, sizeof(*v));
 }
 
+/* 过滤栏数值同步：字段文本（含"全部"占位）由 kit 统一格式化 */
 void rg_playback_view_sync_filters(rg_playback_view_t * v, const ui_media_browser_state_t * pb)
 {
     if(v == NULL || pb == NULL) return;
@@ -299,6 +332,9 @@ void rg_playback_view_update_pager(rg_playback_view_t * v, const ui_media_browse
                           (unsigned)pb->paging.page_count);
 }
 
+/* 填充当前页条目：前 count 个池对象复用显示，其余隐藏；
+ * 缩略图经 kit ui_thumb_load_to_image 在 UI 线程同步 TJPGD 解码为 RGB888 堆缓冲，
+ * 隐藏前须 ui_thumb_release 先解绑图像源再释放堆内存，防 UAF 与泄漏 */
 void rg_playback_view_set_items(rg_playback_view_t * v,
                                 const rg_pb_view_item_t * items,
                                 uint16_t count)
@@ -312,6 +348,7 @@ void rg_playback_view_set_items(rg_playback_view_t * v,
 
             (void)ui_thumb_load_to_image(card->thumb, &card->img_slot, it->thumb_path);
             lv_label_set_text(card->caption, it->file);
+            /* 时长角标只对有duration的视频显示；照片隐藏 */
             if(it->media_type == 1U && it->duration[0] != '\0') {
                 lv_label_set_text(card->duration, it->duration);
                 lv_obj_set_hidden(card->duration, false);
@@ -344,12 +381,16 @@ void rg_playback_view_set_items(rg_playback_view_t * v,
     }
 }
 
+/* 槽位总数 = 固定前 9 槽 + 页内条目数 + 返回/上一页/下一页 3 槽 */
 uint8_t rg_playback_view_focus_count(const rg_state_t * st)
 {
     if(st == NULL) return 12U;
     return (uint8_t)(9U + st->playback.paging.item_count + 3U);
 }
 
+/* 槽位→对象查表（与 playback_ctrl 的 NAV 分派顺序严格一致）：
+ * 步进框返回 num_label（入组对象），条目按当前视图形态取卡/行 root；
+ * 越界兜底回"全部"按钮，避免焦点丢失 */
 lv_obj_t * rg_playback_view_focus_obj_at(rg_playback_view_t * v,
                                          const rg_state_t * st,
                                          uint8_t focus_idx)
@@ -371,6 +412,7 @@ lv_obj_t * rg_playback_view_focus_obj_at(rg_playback_view_t * v,
     return v->btn_all.root;
 }
 
+/* 语言切换：重译按钮/表头，并重新同步过滤文本（"全部"占位随语言变） */
 void rg_playback_view_relocalize(rg_playback_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;

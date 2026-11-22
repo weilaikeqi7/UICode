@@ -1,3 +1,12 @@
+/*
+ * components.c —— rg26c 可复用小控件实现
+ *
+ * 设计要点：
+ *  - 所有控件预创建、configure/set_* 复用刷新，避免菜单翻页反复建删对象；
+ *  - "隐藏但占位"统一用 opa=0 而非 hidden（箭头、透明图标），保证行列对齐；
+ *  - 高亮双通道：LVGL FOCUSED 状态样式管键盘焦点底色，手动 recolor/描边
+ *    管业务选中态（菜单行选中、回放模式激活），二者叠加互不覆盖。
+ */
 #include "ui/products/rg26c/views/components.h"
 #include "ui/base/image_path.h"
 #include "ui/products/rg26c/resources/font_table.h"
@@ -6,6 +15,7 @@
 
 #include <string.h>
 
+/* 透明裸容器：抹掉 lv_obj 默认的背景/边框/padding/滚动，只留布局能力 */
 lv_obj_t * rg_panel_create(lv_obj_t * parent)
 {
     lv_obj_t * p = lv_obj_create(parent);
@@ -29,6 +39,8 @@ lv_obj_t * rg_page_root_create(lv_obj_t * screen, int32_t w, int32_t h)
     return page;
 }
 
+/* 菜单行骨架：横向 flex；名称/值列定宽保证多行纵向对齐；
+ * FOCUSED 态底色即"当前焦点行"高亮（行 root 直接入焦点组） */
 rg_mc_row_t rg_mc_row_create(lv_obj_t * parent)
 {
     rg_mc_row_t out;
@@ -72,6 +84,8 @@ rg_mc_row_t rg_mc_row_create(lv_obj_t * parent)
     return out;
 }
 
+/* 复用行对象重配置内容；末尾统一清选中色——populate 后由控制器
+ * 对当前焦点行重新 set_selected(true)，否则翻页会残留旧高亮 */
 void rg_mc_row_configure(rg_mc_row_t * row,
                          const char * icon_src,
                          bool transparent_icon,
@@ -86,6 +100,7 @@ void rg_mc_row_configure(rg_mc_row_t * row,
     if(icon_src != NULL) {
         lv_image_set_src(row->icon, icon_src);
         lv_obj_set_hidden(row->icon, false);
+        /* 透明图标占位：无图标的行也保留图标列宽度，名称列不左串 */
         lv_obj_set_style_image_opa(row->icon, transparent_icon ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     } else {
         lv_obj_set_hidden(row->icon, true);
@@ -93,12 +108,15 @@ void rg_mc_row_configure(rg_mc_row_t * row,
 
     lv_label_set_text(row->name_label, name_text ? name_text : "");
     lv_label_set_text(row->value_label, val_text ? val_text : "");
+    /* 箭头用 opa 隐藏而非 hidden：hidden 会让 flex 重排、值列位置跳动 */
     lv_obj_set_style_image_opa(row->left_arrow, show_arrows ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     lv_obj_set_style_image_opa(row->right_arrow, show_arrows ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 
     rg_mc_row_set_selected(row, false);
 }
 
+/* 业务选中态染色：文字换高亮色，图标/箭头用 recolor 整体罩色
+ * （单色 PNG 无需备高亮版图片）；与 FOCUSED 底色高亮相互独立 */
 void rg_mc_row_set_selected(const rg_mc_row_t * row, bool selected)
 {
     if(row == NULL || row->root == NULL) return;
@@ -122,6 +140,10 @@ void rg_mc_row_set_selected(const rg_mc_row_t * row, bool selected)
     }
 }
 
+/* 创建步进框（上箭头/数字/下箭头竖排）。数字用 label 而非 spinbox：
+ * 入焦点组后由控制器在 SELECT 态用 UP/DOWN 改值，FOCUSED 样式即编辑高亮。
+ * keep_arrow_space 变体：箭头放大 1.5x（scale 384，256=1x）后透明占位，
+ * 使编辑/非编辑切换时整体高度不变（回放日期栏要求布局稳定）。 */
 rg_date_spin_t rg_date_spin_create(lv_obj_t * parent,
                                    const char * init_text,
                                    int32_t box_w,
@@ -180,6 +202,8 @@ rg_date_spin_t rg_date_spin_create(lv_obj_t * parent,
     return out;
 }
 
+/* 编辑态切换箭头可见性：占位变体只切 opa（布局不动）；
+ * 普通变体根高度固定 45px，隐藏箭头时仅内部子项在盒内重排居中 */
 void rg_date_spin_set_editing(const rg_date_spin_t * spin, bool editing, bool keep_arrow_space)
 {
     if(spin == NULL) return;
@@ -193,6 +217,9 @@ void rg_date_spin_set_editing(const rg_date_spin_t * spin, bool editing, bool ke
     }
 }
 
+/* 回放按钮描边/文字色合成：边框 = 焦点或模式高亮任一成立即亮；
+ * 文字只随焦点变。普通态与 FOCUSED 态都写一遍，防止 LVGL 状态样式
+ * 覆盖手动设置导致失焦后颜色回不去 */
 static void apply_pb_btn_style(rg_pb_btn_t * btn)
 {
     if(btn == NULL || btn->root == NULL) return;
@@ -208,6 +235,7 @@ static void apply_pb_btn_style(rg_pb_btn_t * btn)
     }
 }
 
+/* 监听焦点得失事件重算样式（LV_EVENT_ALL 注册，只关心 FOCUSED/DEFOCUSED） */
 static void pb_btn_focus_cb(lv_event_t * e)
 {
     lv_event_code_t code = lv_event_get_code(e);

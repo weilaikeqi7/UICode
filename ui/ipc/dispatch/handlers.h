@@ -1,3 +1,15 @@
+/*
+ * 【派发层｜回调契约】IPC 链路的最后一跳：dispatcher 在 UI 线程按消息号
+ * 查本表并调用产品注册的回调（收包 -> 校验 -> 解码 -> 派发 -> [本表] -> 业务）。
+ * 回调参数约定：
+ *   - ctx：注册时传入的 user_ctx 原样透传（通常是产品状态对象）；
+ *   - msg/res：定长报文指向 pop 到 ui_ipc_process_pending_events 栈上的局部副本
+ *     （非队列内部槽位），变长报文指向 dispatcher 栈上的解码 DTO——两者都只在
+ *     回调期间有效，需保留必须拷贝；
+ *   - 失败响应（result != 0）同样会回调，由业务层决定如何呈现错误；
+ *   - 重入约定：回调内可调用 ui_ipc_send_xxx 发请求，禁止递归调用
+ *     ui_ipc_process_pending_events。
+ */
 #ifndef UI_IPC_DISPATCH_HANDLERS_H
 #define UI_IPC_DISPATCH_HANDLERS_H
 

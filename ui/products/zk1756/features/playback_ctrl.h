@@ -1,3 +1,11 @@
+/*
+ * playback_ctrl.h — zk1756 回放（媒体浏览/播放/删除）控制器对外接口
+ *
+ * bind：装配回放页与顶层 Playback 行的按键回调；
+ * enter/leave：切入/切出回放屏幕（含分划叠加层的隐藏与恢复）；
+ * on_rsp_*：由 zk_ipc_bridge 转投的 4 条媒体响应
+ * （文件列表 9.3 / 删除 9.5 / 播放 9.6 / 停止播放 9.8）。
+ */
 #ifndef ZK1756_PLAYBACK_CTRL_H
 #define ZK1756_PLAYBACK_CTRL_H
 
@@ -9,12 +17,14 @@
 extern "C" {
 #endif
 
+/* 列表响应到达后焦点落点：发请求时预置（playback_pending_focus），
+ * 响应处理时消费一次后复位 KEEP，避免迟到响应抢焦点 */
 typedef enum {
-    ZK_PB_FOCUS_KEEP = 0,
-    ZK_PB_FOCUS_FIRST_ROW,
-    ZK_PB_FOCUS_SEARCH,
-    ZK_PB_FOCUS_PREV,
-    ZK_PB_FOCUS_NEXT,
+    ZK_PB_FOCUS_KEEP = 0,   /* 维持当前焦点（默认/已消费） */
+    ZK_PB_FOCUS_FIRST_ROW,  /* 首行（空列表则落 All 按钮） */
+    ZK_PB_FOCUS_SEARCH,     /* Search 按钮（筛选查询后） */
+    ZK_PB_FOCUS_PREV,       /* 上一页按钮（翻页后停留在原按钮） */
+    ZK_PB_FOCUS_NEXT,       /* 下一页按钮 */
 } zk_pb_focus_target_t;
 
 void zk_playback_ctrl_bind(zk_app_ctx_t * ctx);

@@ -1,3 +1,14 @@
+/*
+ * bs7535 多语言静态目录（i18n 引擎的产品数据源，全部字符串须静态生命周期）。
+ *
+ * 三张表：
+ * - s_source_map：视图代码里的英文原文 -> 规范词条 key。视图统一写英文原文，
+ *   经此表归一化后查词，因此同义词/大小写变体（On/ON、Setting/Settings、
+ *   甚至历史拼写错误 Langauge/Digtal）都映射到同一 key，不必改视图代码。
+ * - s_en_entries：内置英文底包（key -> 文案）。外挂 lang/ 下的 .txt 语言包缺失或未覆盖
+ *   某 key 时的兜底，保证裸固件可用；含 *_one/_other 复数词条。
+ * - s_catalog：组装为 ui_i18n_catalog_t，源语言固定英文(lang_id=1)。
+ */
 #include "ui/products/bs7535/resources/i18n_catalog.h"
 
 static const ui_i18n_source_map_t s_source_map[] = {

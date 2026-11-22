@@ -1,3 +1,11 @@
+/*
+ * rg_ipc_bridge.h —— IPC 通知/响应 → 产品层的接线板
+ *
+ * 把 ui/ipc dispatcher 的回调表接到 rg26c 的 features/views：
+ * init 注册全部 handler（user_ctx = rg_app_ctx_t 单例），
+ * deinit 注销并清理自检定时器。业务处理都在 features 层，
+ * 本层只做薄转发与状态落库。
+ */
 #ifndef RG26C_IPC_BRIDGE_H
 #define RG26C_IPC_BRIDGE_H
 

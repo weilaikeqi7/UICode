@@ -1,3 +1,11 @@
+/*
+ * dialogs_view.c —— ZK1756 全部模态弹框与数字编辑器的构建实现。
+ * 12 个弹框/编辑器均在 init 创建即隐藏，且构建时已直接经 i18n 完成首帧翻译
+ * （语言切换后由 relocalize 重刷）；其中仅 power_off 挂 lv_layer_top() 且在
+ * 本文件 init 自带焦点组、由 ipc_bridge 压入 popup_stack，其余 11 个由
+ * settings_ctrl / compass_badpixel_ctrl / reticle_ctrl 通过隐藏切换与
+ * ui_focus_set_list 管理，按键回调均在控制器侧注册。
+ */
 #include "ui/products/zk1756/views/dialogs_view.h"
 #include "ui/kit/i18n.h"
 #include "ui/products/zk1756/resources/font_table.h"
@@ -7,6 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 弹框底部动作按钮统一样式：宽度按百分比分配，获焦时青色高亮。 */
 static void style_action_btn(const zk_row_item_t * btn, int32_t width_pct)
 {
     lv_obj_set_size(btn->root, lv_pct(width_pct), lv_pct(100));
@@ -19,6 +28,7 @@ static void style_action_btn(const zk_row_item_t * btn, int32_t width_pct)
     lv_obj_set_style_text_font(btn->label, zk_fonts()->regular_20, 0);
 }
 
+/* 弹框外壳统一样式：深色底 + 青色描边，纵向 flex 布局，创建即隐藏。 */
 static void style_dialog_shell(lv_obj_t * box, int32_t w, int32_t h, int32_t x, int32_t y)
 {
     lv_obj_set_size(box, w, h);
@@ -34,6 +44,8 @@ static void style_dialog_shell(lv_obj_t * box, int32_t w, int32_t h, int32_t x, 
     lv_obj_set_hidden(box, true);
 }
 
+/* 构建全部弹框与编辑器（均默认隐藏）。power_off 挂 top 层并自带焦点组，
+ * 默认焦点落在 Cancel 上，防止关机误触。 */
 void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen)
 {
     if(v == NULL || main_screen == NULL) return;
@@ -177,6 +189,7 @@ void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen)
     style_action_btn(&v->distance_editor.cancel_btn, 50);
 }
 
+/* 只需显式释放 top 层的关机弹框（不随主屏销毁）；其余控件随 main_screen 删除。 */
 void zk_dialogs_view_deinit(zk_dialogs_view_t * v)
 {
     if(v == NULL) return;
@@ -191,6 +204,7 @@ void zk_dialogs_view_deinit(zk_dialogs_view_t * v)
     memset(v, 0, sizeof(*v));
 }
 
+/* 系统信息框内容：有 WiFi 时显示名称/密码/视频地址/版本四行，否则仅版本号。 */
 void zk_dialogs_refresh_info_text(zk_dialogs_view_t * v, const zk_state_t * st)
 {
     if(v == NULL || st == NULL || v->info.text_label == NULL) return;
@@ -205,6 +219,7 @@ void zk_dialogs_refresh_info_text(zk_dialogs_view_t * v, const zk_state_t * st)
     }
 }
 
+/* 把磁偏角状态同步到 6 个数字格：符号 + 百/十/个位 + 小数点后十分/百分位。 */
 void zk_dialogs_sync_declination_digits(zk_dialogs_view_t * v, const zk_declination_state_t * dec)
 {
     if(v == NULL || dec == NULL) return;
@@ -223,6 +238,8 @@ void zk_dialogs_sync_declination_digits(zk_dialogs_view_t * v, const zk_declinat
     lv_label_set_text(v->declination.digits[5].label, buf);
 }
 
+/* 语言切换后重刷全部弹框文案。罗盘校准弹框按校准步骤三态切换：
+ * step 0 未开始(Start)、step 1 校准中(Stop)、step 2 待确认保存(Ok)。 */
 void zk_dialogs_view_relocalize(zk_dialogs_view_t * v, const zk_state_t * st)
 {
     if(v == NULL) return;

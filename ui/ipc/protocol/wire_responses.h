@@ -1,3 +1,19 @@
+/*
+ * 【协议层｜入站响应载荷】数据流向：transport 收包 -> validator 按本文件
+ * sizeof 校验长度 -> dispatch 强转为本文件结构体 -> 业务回调（变长的先经 codec 解码）。
+ *
+ * 与对端固件的对应约束：
+ *   - 响应与请求共用同一 0x03xxxxxx 消息号（见 protocol.h），UI 只收不发；
+ *   - 每个结构体都以内嵌 18B UiIpcMessageHeader 开头，随后通常是
+ *     1B result（0=成功，非 0 失败但仍会回调业务层）。三个例外需注意：
+ *       UiResponseRecordMediaFile：recordSwitch 在 result 之前；
+ *       UiResponsePanTiltMoveControl/SpeedControl：result 在末尾；
+ *       UiResponseRangeFinderOperate：result 为有符号 ROE_S8（负值错误码）；
+ *   - pack(1) + 主机字节序（小端），布局即线上字节流，尺寸由
+ *     protocol_static_asserts.h 编译期锁死；
+ *   - 变长字符串/条目的长度前缀均含结尾 '\0'（与组帧器约定一致），
+ *     柔性数组成员 sizeof 不计入，校验时按"定长头 + 变长尾"精确核长。
+ */
 #ifndef UI_IPC_PROTOCOL_WIRE_RESPONSES_H
 #define UI_IPC_PROTOCOL_WIRE_RESPONSES_H
 
@@ -22,7 +38,9 @@ typedef struct {
     ROE_U8             result;
 } UiResponseShutdown;
 
-/* 4.1.3 版本信息获取 */
+/* 4.1.3 版本信息获取（变长）：version 为长度前缀字符串，
+ * 由 ui_ipc_decode_version_info 解码为 ui_ipc_version_info_t 后回调。
+ * 注意：即使 result != 0，变长尾段仍须满足合法长度编码，否则校验层会整帧丢弃。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             result;
@@ -120,6 +138,12 @@ typedef struct {
     ROE_U8             currentBallisticSolve;
 } UiResponseSetReticleCommonConfig;
 
+/*
+ * 以下 5.1.2~5.1.10 武器/分划板响应索引约定：
+ *   - defaultWeaponIndex、weaponIndex、reticleTypeIndex、reticleColorIndex、
+ *     defaultDistanceIndex、distanceIndex 在协议侧均为 1-based（从 1 起算）；
+ *   - videoChannel 为 0-based。
+ */
 /* 5.1.2 武器分划板类型设置 */
 typedef struct {
     UiIpcMessageHeader header;
@@ -150,7 +174,10 @@ typedef struct {
     ROE_U8             result;
 } UiResponseWeaponSaveConfig;
 
-/* 5.1.6 武器型号配置操作 */
+/* 5.1.6 武器型号配置操作：固件回带整套武器配置快照。
+ * shootDistances 为定长 20 槽数组，有效个数以 shootDistanceCount 为准，
+ * 尾部槽位内容无意义；defaultWeaponIndex 是固件保存的默认武器，
+ * weaponIndex 是本次操作针对的武器。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             result;
@@ -164,7 +191,9 @@ typedef struct {
     ROE_U16            shootDistances[20];
 } UiResponseWeaponMarkConfigOperate;
 
-/* 5.1.7 武器默认射击距离设置 */
+/* 5.1.7 武器默认射击距离设置：absX/absY 为绝对零位偏移、relX/relY 为
+ * 相对零位偏移（5.1.8~5.1.10 各响应中的同名字段含义相同），
+ * 校枪界面据此绘制分划落点。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             result;
@@ -289,7 +318,8 @@ typedef struct {
     ROE_U8             result;
 } UiResponseSwitchPipObserveMode;
 
-/* 7.2.1 可见光设备参数获取 */
+/* 7.2.1 可见光设备参数获取：min/max 曝光时间（微秒）界定手动曝光
+ * 滑条的取值范围，UI 据此约束 UiRequestAdjustCameraExposure。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             result;
@@ -413,14 +443,19 @@ typedef struct {
     ROE_U8             result;
 } UiResponseCaptureMediaFile;
 
-/* 9.2 录制 */
+/* 9.2 录制：注意字段顺序——recordSwitch（固件确认后的开关状态）在 result 之前，
+ * 与其余响应的"result 紧跟 header"布局不同，勿按惯性排版。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             recordSwitch;
     ROE_U8             result;
 } UiResponseRecordMediaFile;
 
-/* 9.3 获取媒体文件列表 */
+/* 9.3 获取媒体文件列表（变长，全协议最大帧）：
+ * totalCount 为满足条件的总条数（分页 UI 用），fileCount 为本页条数（≤12）；
+ * fileData = fileCount 个 [UiMediaFileInfo(18B) + 变长文件名] 连续排列。
+ * 满页 24 + 12*(18+33) = 636B，正是 MAX_ROE_IPC_DATA_LENGTH 的由来。
+ * 注意：即使 result != 0，变长尾段仍须满足合法长度编码，否则校验层会整帧丢弃。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             result;
@@ -429,12 +464,13 @@ typedef struct {
     ROE_U8             fileData[];
 } UiResponseGetMediaFileList;
 
-/* 9.3 变长媒体条目头 */
+/* 9.3 变长媒体条目头（18B，无 header，嵌在 fileData 中逐条排列）：
+ * size 为文件字节数（S64 容纳大视频），nameLength 含结尾 '\0'（≤33）。 */
 typedef struct {
-    ROE_U8  type; /* 0照片 1视频 2音频 */
+    ROE_U8  type;       /* 0照片 1视频 2音频 */
     ROE_S64 size;
-    ROE_S32 duration;
-    ROE_U32 createTime;
+    ROE_S32 duration;   /* 单位：秒（照片为 0） */
+    ROE_U32 createTime; /* Unix 时间戳（单位：秒） */
     ROE_U8  nameLength;
     ROE_U8  name[];
 } UiMediaFileInfo;
@@ -487,7 +523,9 @@ typedef struct {
     ROE_U8             result;
 } UiResponseAdjustWifiSwitch;
 
-/* 10.2.3 WIFI 信息获取 */
+/* 10.2.3 WIFI 信息获取（变长）：wifiData 为 3 段长度前缀字符串，
+ * 顺序固定 ssid/password/video_url（解码器按此硬编码顺序拆分）。
+ * 注意：即使 result != 0，变长尾段仍须满足合法长度编码，否则校验层会整帧丢弃。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             result;
@@ -518,7 +556,8 @@ typedef struct {
     ROE_U8             result;
 } UiResponseGetPeripheralLowLightModuleParameters;
 
-/* 10.5.1 红外模组参数获取 */
+/* 10.5.1 红外模组参数获取：supports* 为固件能力位（0/1），
+ * UI 依此决定坏点校正/热像素修复等菜单项是否出现，避免下发固件不支持的操作。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             result;
@@ -568,7 +607,8 @@ typedef struct {
     ROE_U8             result;
 } UiResponseGetPeripheralRemoteVideoModuleParameters;
 
-/* 10.7.1 电子罗盘参数获取 */
+/* 10.7.1 电子罗盘参数获取：supports* 能力位决定校准方式/评分/采样点数
+ * 等校准 UI 选项是否可用。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             result;
@@ -661,7 +701,7 @@ typedef struct {
     ROE_U8             result;
 } UiResponseGetPeripheralPanTiltParameters;
 
-/* 10.10.2 云台运动控制 */
+/* 10.10.2 云台运动控制：先回显 direction/ctrlType，result 在末尾（非标准布局）。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             direction;
@@ -669,7 +709,7 @@ typedef struct {
     ROE_U8             result;
 } UiResponsePanTiltMoveControl;
 
-/* 10.10.3 云台运动速率调节 */
+/* 10.10.3 云台运动速率调节：同 10.10.2，result 在末尾。 */
 typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             direction;

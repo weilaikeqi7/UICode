@@ -1,3 +1,8 @@
+/*
+ * RG26C 产品层——全局状态初始化与纯数据换算工具。
+ * 本文件不触碰 LVGL 对象：只做默认值填充、顶层功能域裁剪、
+ * 路径拼接与角度/坐标格式化，供 views/ 与 features/ 共用。
+ */
 #include "ui/products/rg26c/state/rg_state.h"
 #include "ui/base/log.h"
 #include "ui/products/rg26c/views/layout_metrics.h"
@@ -7,6 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* 初始化全部业务默认值（与老工程出厂态一致）。
+ * args 为空时回退到 1024x768 全屏 + 中文 + 缩略图回放视图。 */
 void rg_state_init(rg_state_t * st, const ui_app_args_t * args)
 {
     if(st == NULL) return;
@@ -24,12 +31,14 @@ void rg_state_init(rg_state_t * st, const ui_app_args_t * args)
     st->canvas_w = (st->args.canvas_w > 0) ? st->args.canvas_w : RG_DEFAULT_W;
     st->canvas_h = (st->args.canvas_h > 0) ? st->args.canvas_h : RG_DEFAULT_H;
     st->framed_mode = (st->canvas_w == RG_FRAMED_CANVAS_W && st->canvas_h == RG_FRAMED_CANVAS_H);
+    /* 带边条形态底部 48px 被硬件状态横条占用，内容区相应缩短 */
     st->content_h = st->framed_mode ? (st->canvas_h - RG_FRAME_BOTTOM_H) : st->canvas_h;
 
     ui_clock_now(&st->now);
     st->edit_dt = st->now;
 
-    /* 默认外设全开（可由 MSG_4_NOTIFY_PERIPHERALS 或 --no-gnss / --no-compass 裁剪） */
+    /* 默认外设全开（可由 MSG_4_NOTIFY_DEVICE_ABILITY 或 --no-gnss / --no-compass 裁剪） */
+    /* 硬件上 GNSS 与罗盘同模组，故 --no-compass 同时关闭 GNSS */
     st->has_mcf     = true;
     st->has_gnss    = !st->args.sim_no_gnss && !st->args.sim_no_compass;
     st->has_compass = !st->args.sim_no_compass;
@@ -106,6 +115,8 @@ void rg_state_init(rg_state_t * st, const ui_app_args_t * args)
     rg_state_rebuild_top_domains(st);
 }
 
+/* 按固定顺序重建顶层功能域表：GNSS/罗盘/云台按能力位裁剪，RETURN 恒为末槽。
+ * 外设能力通知到达时调用；槽位数变化后需同步 rg_menu_view_rebuild_top_icons。 */
 void rg_state_rebuild_top_domains(rg_state_t * st)
 {
     if(st == NULL) return;
@@ -134,6 +145,8 @@ void rg_state_rebuild_top_domains(rg_state_t * st)
     }
 }
 
+/* 拼接缩略图目录：album + 子目录（去掉前导 '/'，避免双斜杠）。
+ * 子目录为空时退化为 album 本身；album 为空时直接采用子目录原值。 */
 void rg_state_set_thumbnail_dir(rg_state_t * st, const char * album, const char * sub_thumb)
 {
     if(st == NULL) return;
@@ -159,6 +172,8 @@ void rg_state_set_thumbnail_dir(rg_state_t * st, const char * album, const char 
                 sub_thumb ? sub_thumb : "");
 }
 
+/* total 单位 0.01°：拆为整数段与 ". %02d" 小数段（中间空格为版式刻意留白）。
+ * (-1,0) 区间整除得 0，需特判输出 "-0" 以保留负号语义。 */
 void rg_state_format_declination(int32_t total,
                                  char * int_buf, size_t int_cap,
                                  char * frac_buf, size_t frac_cap)
@@ -177,6 +192,8 @@ void rg_state_format_declination(int32_t total,
     }
 }
 
+/* 十进制度 → "度°分'秒.xx\" 方向" 文本。秒四舍五入到 0.01"，
+ * 舍入可能进位到 60"，需逐级向分、度进位，否则会显示 60.00"。 */
 void rg_state_coord_to_dms(float coord, bool is_lon, char * out, size_t cap)
 {
     if(out == NULL || cap == 0U) return;

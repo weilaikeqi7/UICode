@@ -1,3 +1,12 @@
+/*
+ * bs7535 应用状态定义（产品层唯一业务数据真源）。
+ *
+ * bs_state_t 汇总所有 UI 可见业务数据：视频/图像参数、设备开关、用户配置、
+ * 坏点校准、罗盘/磁偏角、系统信息缓存，以及分划板(reticle)与回放(playback)
+ * 两个子域状态。数据流：ipc/bs_ipc_bridge.c 收到 9341 响应/通知后写入本结构，
+ * features/ 各控制器读写本结构做业务决策，views/ 只读本结构渲染界面。
+ * 本文件为纯数据定义 + 少量纯函数，不含 LVGL 依赖。
+ */
 #ifndef BS7535_STATE_H
 #define BS7535_STATE_H
 
@@ -15,12 +24,14 @@
 extern "C" {
 #endif
 
+/* 协议容量上限：20 把枪 x 每枪 20 条距离档，与 9341 分划板协议字段一致 */
 #define BS_RETICLE_GUN_COUNT      20U
 #define BS_RETICLE_MAX_DIST_ITEMS 20U
 #define BS_RETICLE_STYLE_MAX      255U
 #define BS_RETICLE_COLOR_MAX      255U
 #define BS_SELF_TEST_ITEMS        UI_IPC_SELF_TEST_ITEM_NUM
 
+/* 单个距离档的校枪归零偏移：abs=绝对坐标偏移，rel=相对默认档的偏移（像素） */
 typedef struct {
     int16_t abs_x;
     int16_t abs_y;
@@ -42,6 +53,10 @@ typedef struct {
     bs_reticle_dist_t items[BS_RETICLE_MAX_DIST_ITEMS];
 } bs_reticle_gun_t;
 
+/*
+ * 分划板子域状态： guns[] 为持久化模型（由 IPC 查询/保存同步），
+ * 下半部分为面板交互状态机（opened/dirty/pending_*），详见 features/reticle_ctrl.c。
+ */
 typedef struct {
     uint8_t          gun_count;
     uint8_t          style_count;
@@ -64,6 +79,11 @@ typedef struct {
     uint8_t save_pending;     /* 0=无 1=保存行 2=退出保存 */
 } bs_reticle_state_t;
 
+/*
+ * 磁偏角编辑状态：按 符号/百/十/个/十分/百分 六位逐位编辑（面板无小数键盘），
+ * 6 位独立模 10 步进，未在 UI 侧钳位到 [-180, 180]（由协议/主控侧校验）；
+ * committed_deg 与 editing_deg 分离，保证 ESC 取消能还原到进入编辑前的值。
+ */
 typedef struct {
     int   sign;            /* '+' / '-' */
     int   hundreds;
@@ -75,6 +95,7 @@ typedef struct {
     float editing_deg;     /* 编辑中草稿值 */
 } bs_declination_state_t;
 
+/* 产品全局状态聚合体：由 product_descriptor.c 持有唯一实例，指针贯穿桥/控制器/视图 */
 typedef struct {
     ui_app_args_t          args;
     ui_ipc_resource_paths_t resources;
@@ -104,11 +125,11 @@ typedef struct {
 
     /* 用户配置 */
     bool    standby_on;
-    int     standby_min;      /* 1, 5..60 */
+    int     standby_min;      /* 协议回填支持 1..60 任意整数；UI 步进序列为 1, 5, 10..60 */
     uint8_t distance_unit;    /* 0=M, 1=Y */
     bool    mic_on;
     bool    rav_on;
-    uint8_t battery_level_mode;
+    uint8_t battery_level_mode; /* 预留字段，当前 UI 侧未消费 */
 
     /* 坏点 / 热像素 */
     uint32_t bad_pixel_count;
@@ -131,23 +152,28 @@ typedef struct {
     /* 自检状态缓存（支持语言切换重译） */
     uint8_t self_test_items[BS_SELF_TEST_ITEMS];
 
-    /* 分划板叠加层显隐缓存与回放占用标记 */
+    /* 分划板叠加层显隐缓存与回放占用标记（与 playback_page_active 同步维护） */
     uint8_t reticle_overlay_state[UI_MAX_DIVIDING_PLATES_NUM];
-    bool    in_playback_page;
+    bool    in_playback_page; /* 供 bs_ipc_bridge 判断是否在回放页以避让分划叠加层，与 playback_page_active 同步维护 */
 
     /* 子域状态 */
     bs_reticle_state_t       reticle;
     ui_media_browser_state_t playback;
     uint8_t                  playback_pending_focus;
     char                     playback_files[UI_MAX_MEDIA_FILE_NUM_ONE_PAGE][UI_IPC_FILENAME_MAX];
-    bool                     playback_page_active;
+    bool                     playback_page_active; /* 供 playback_ctrl 过滤后台列表响应及 sim 断言，与 in_playback_page 同步维护 */
 } bs_state_t;
 
+/* 初始化 state 为出厂默认值（IPC 配置到达前的兜底显示），并拷贝启动参数 */
 void bs_state_init(bs_state_t * st, const ui_app_args_t * args);
+/* 角度 -> 六位逐位编辑表示；update_committed=true 同时刷新“已提交值”基准 */
 void bs_declination_from_deg(bs_declination_state_t * dec, float deg, bool update_committed);
+/* 六位逐位表示 -> 角度（取编辑中草稿位，不含 committed） */
 float bs_declination_to_deg(const bs_declination_state_t * dec);
+/* 取当前枪模型（cur_gun 越界时钳位到 0 号枪，保证永不返回野指针） */
 bs_reticle_gun_t * bs_reticle_cur_gun(bs_reticle_state_t * r);
 const bs_reticle_gun_t * bs_reticle_cur_gun_const(const bs_reticle_state_t * r);
+/* 按协议距离身份下标 tag_idx 在枪内查距离档；未命中返回 NULL */
 bs_reticle_dist_t * bs_reticle_find_dist(bs_reticle_gun_t * gun, uint8_t tag_idx);
 
 #ifdef __cplusplus

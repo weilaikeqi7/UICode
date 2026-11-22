@@ -1,3 +1,21 @@
+/*
+ * bs7535 设置业务控制器：顶层 Mic/RAV/Standby/Setting 四行、设置二级
+ * 菜单（日期/时间/语言/恢复出厂/格式化 SD/系统信息）及其下挂的全部
+ * 弹框与逐位编辑器，另兜底关机确认与自检确认弹窗的按键。
+ *
+ * 设置项持久化流程（理解重点）：
+ * - 所有设置项的真源与落盘都在主控。UI 修改时发 set_user_common_config /
+ *   set_user_media_config，saveFlag=1 表示主控收到即持久化；结构体中
+ *   -1 为协议“该字段不修改”哨兵，实现按字段部分更新（见 send_*_partial）。
+ * - 开关类（Mic/RAV）不做本地乐观翻转，只发 set_user_media_config 请求
+ *   （注：当前桥仅订阅 on_get_user_media_config，未订阅 on_set_user_media_config）；
+ *   待机分钟数等步进编辑则先改本地草稿再发请求（编辑体验优先）。
+ * - 启动时 on_ipc_ready 拉取 get_user_common/media_config，响应经桥调
+ *   bs_settings_apply_user_* 回填 state 并刷视图（覆盖出厂默认值）。
+ * - 语言切换走 save_language_config 持久化 lang_id；系统时间走
+ *   set_system_time；恢复出厂/格式化/关机为无参数请求（对应响应未在桥侧订阅，
+ *   UI 侧发后即忘）。
+ */
 #include "ui/products/bs7535/features/menu_nav.h"
 #include "ui/products/bs7535/features/bs_features.h"
 #include "ui/ipc/client/client.h"
@@ -9,9 +27,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* 米<->码换算系数（1 码=0.9144 米，国际定义精确值） */
 #define BS_YARDS_PER_METER 1.09361
 #define BS_METERS_PER_YARD 0.9144
 
+/*
+ * 单位切换时就地换算已显示的测距读数：从文案尾字符识别当前单位，
+ * 数值部分 atof 解析后乘系数重格式化；"----" 占位只换单位后缀。
+ */
 static void convert_distance_label_unit(lv_obj_t * label, uint8_t target_unit)
 {
     if(label == NULL) return;
@@ -32,6 +55,7 @@ static void convert_distance_label_unit(lv_obj_t * label, uint8_t target_unit)
     }
 }
 
+/* 协议待机秒数 -> UI 分钟数：向上取整并钳到 1..60；0=待机关闭保持当前显示 */
 static int standby_sec_to_min(uint16_t sec, int current_min)
 {
     if(sec == 0U) return (current_min > 0) ? current_min : 5;
@@ -41,6 +65,10 @@ static int standby_sec_to_min(uint16_t sec, int current_min)
     return m;
 }
 
+/*
+ * 待机分钟步进序列：1, 5, 10, ... 60 环形（协议允许 1 分钟特例 + 5 的倍数）。
+ * 非对齐值先吸附到相邻 5 的倍数；60 再增回绕到 1，1 再减回绕到 60。
+ */
 static int step_standby_minutes(int cur_min, int dir)
 {
     if(dir > 0) {
@@ -58,6 +86,7 @@ static int step_standby_minutes(int cur_min, int dir)
     }
 }
 
+/* 通用配置部分更新：saveFlag=1 主控即时落盘；-1 字段=保持不变 */
 static void send_common_cfg_partial(int8_t show_dt, int16_t standby_sec, int8_t dist_unit)
 {
     UiRequestSetUserCommonConfig req = {
@@ -71,6 +100,7 @@ static void send_common_cfg_partial(int8_t show_dt, int16_t standby_sec, int8_t 
     (void)ui_ipc_send_set_user_common_config(&req);
 }
 
+/* 媒体配置部分更新：同上，只动 RAV 预录开关与麦克风开关 */
 static void send_media_cfg_partial(int8_t rav_sw, int8_t mic_sw)
 {
     UiRequestSetUserMediaConfig req = {
@@ -84,6 +114,11 @@ static void send_media_cfg_partial(int8_t rav_sw, int8_t mic_sw)
     (void)ui_ipc_send_set_user_media_config(&req);
 }
 
+/*
+ * get_user_common_config 响应回填（桥在开机初始化查询 get_user_common_config 响应时调用）：
+ * 距离单位（越界兜底米）、OSD 日期时间显隐、待机开关与分钟数；
+ * 单位变化时同步换算状态栏两处测距读数的显示。
+ */
 void bs_settings_apply_user_common(bs_app_ctx_t * ctx, const UiResponseGetUserCommonConfig * cfg)
 {
     if(ctx == NULL || cfg == NULL) return;
@@ -105,6 +140,7 @@ void bs_settings_apply_user_common(bs_app_ctx_t * ctx, const UiResponseGetUserCo
     bs_menu_view_refresh_standby_minutes(m, ctx->state.standby_min);
 }
 
+/* get_user_media_config 响应回填：麦克风与 RAV（后坐力预录）开关勾选态 */
 void bs_settings_apply_user_media(bs_app_ctx_t * ctx, const UiResponseGetUserMediaConfig * cfg)
 {
     if(ctx == NULL || cfg == NULL) return;
@@ -115,6 +151,9 @@ void bs_settings_apply_user_media(bs_app_ctx_t * ctx, const UiResponseGetUserMed
 }
 
 /* ---- 1. 顶层 Mic / RAV / Standby / Setting ---- */
+/* Mic/RAV 两行共用回调（user_data 0=Mic 1=RAV）：不做本地乐观翻转，
+ * ENTER 只发 set_user_media_config 请求（注：当前桥仅订阅 on_get_user_media_config，
+ * 未订阅 on_set_user_media_config） */
 static void top_mic_rav_event_cb(lv_event_t * e)
 {
     bs_app_ctx_t * ctx = bs_app_ctx();
@@ -136,7 +175,7 @@ static void top_mic_rav_event_cb(lv_event_t * e)
         lv_obj_set_state(row, LV_STATE_USER_1, false);
         bs_menu_hide_top(ctx);
     } else if(key == LV_KEY_ENTER) {
-        /* 不改本地 UI，发 IPC 等待通知/响应回刷 */
+        /* 不做本地乐观翻转，只发 set_user_media_config 请求（桥当前未订阅 on_set_user_media_config） */
         if(is_rav) {
             bool cur = bs_row_switch_is_checked(&m->row_rav);
             send_media_cfg_partial(cur ? 0 : 1, -1);
@@ -171,6 +210,12 @@ static void top_standby_event_cb(lv_event_t * e)
     }
 }
 
+/*
+ * 待机子菜单（user_data 0=开关 1=分钟数 2=返回）：
+ * 开关 ENTER 立即翻转并发请求（关=standbyTimeout 0）；分钟行 ENTER 进出
+ * 编辑态，编辑态 UP/DOWN 按 1/5/10..60 序列步进，仅在待机开启时才发请求
+ * （关闭状态下改分钟只改草稿，避免误开启待机）。
+ */
 static void standby_sub_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -215,6 +260,7 @@ static void standby_sub_event_cb(lv_event_t * e)
 }
 
 /* ---- 2. 设置二级菜单与 5 个下挂弹框/编辑器 ---- */
+/* 打开日期编辑器：以当前时钟为草稿（秒清零，编辑器只开放到分钟精度） */
 static void show_date_editor(bs_app_ctx_t * ctx)
 {
     bs_dialogs_view_t * d = &ctx->views.dialogs;
@@ -276,6 +322,7 @@ static void hide_time_editor(bs_app_ctx_t * ctx)
     (void)ui_focus_obj(m->settings_time.root);
 }
 
+/* 通用设置弹窗展示：双按钮默认焦点落在 Cancel（危险操作防误触），单按钮落 OK */
 static void show_settings_dialog(bs_app_ctx_t * ctx, lv_obj_t * dlg_root,
                                  lv_obj_t * ok_root, lv_obj_t * cancel_root)
 {
@@ -298,6 +345,12 @@ static void hide_settings_dialog(bs_app_ctx_t * ctx, lv_obj_t * dlg_root, lv_obj
     if(owner_row != NULL) (void)ui_focus_obj(owner_row);
 }
 
+/*
+ * get_wifi_info 响应：缓存 SSID/密码/取流地址，置 info_has_wifi=true 并弹出系统信息框。
+ * 隐式时序约束：System Info 行顺序发送 get_app_version + get_wifi_info 双请求，
+ * 依赖 get_app_version 先于 get_wifi_info 到达（若乱序，后到达的 show_app_version
+ * 会把 info_has_wifi 覆写为 false，冲掉已展示的 WIFI 信息形态）。
+ */
 void bs_settings_show_wifi_info(bs_app_ctx_t * ctx, const ui_ipc_wifi_info_t * wifi)
 {
     if(ctx == NULL || wifi == NULL) return;
@@ -312,6 +365,11 @@ void bs_settings_show_wifi_info(bs_app_ctx_t * ctx, const ui_ipc_wifi_info_t * w
                          NULL);
 }
 
+/*
+ * get_app_version 响应：缓存版本号并置 info_has_wifi=false 刷新文本，但不弹窗；
+ * 信息框依赖随后到达的 get_wifi_info 响应统一弹出（隐式要求本响应先于 wifi 到达，
+ * 见上方 bs_settings_show_wifi_info 注释）。
+ */
 void bs_settings_show_app_version(bs_app_ctx_t * ctx, const char * version)
 {
     if(ctx == NULL || version == NULL) return;
@@ -344,6 +402,11 @@ static void top_settings_event_cb(lv_event_t * e)
     }
 }
 
+/*
+ * 语言环形切换：加载相邻语言包成功后立即持久化 lang_id 到主控
+ * （save_language_config），并广播观察者让全部视图重译。
+ * lang_id 无效时兜底传包下标（与桥侧开机语言解析的兜底一致）。
+ */
 static void step_language(bs_app_ctx_t * ctx, int delta)
 {
     int count = ui_i18n_pack_count();
@@ -363,6 +426,11 @@ static void step_language(bs_app_ctx_t * ctx, int delta)
     ui_i18n_notify_listeners();
 }
 
+/*
+ * 设置二级菜单统一回调（user_data=行下标 0..5，见 k_set_titles）：
+ * 日期/时间开编辑器；语言 ENTER 进编辑态后 UP/DOWN 环形切语言；
+ * 恢复出厂/格式化弹确认框；系统信息并发版本+WIFI 两条查询。
+ */
 static void settings_sub_event_cb(lv_event_t * e)
 {
     bs_app_ctx_t * ctx = bs_app_ctx();
@@ -425,6 +493,7 @@ static void settings_sub_event_cb(lv_event_t * e)
 }
 
 /* ---- 3. 日期 / 时间编辑器回调 ---- */
+/* 确认编辑后把草稿整包下发主控设置系统时间 */
 static void send_system_time(const ui_datetime_t * dt)
 {
     UiRequestSetSystemTime req = {
@@ -438,6 +507,12 @@ static void send_system_time(const ui_datetime_t * dt)
     (void)ui_ipc_send_set_system_time(&req);
 }
 
+/*
+ * 日期编辑器（user_data 0=年 1=月 2=日 3=确认）：各字段 ENTER 进出编辑态，
+ * 编辑态 UP/DOWN 环形步进；年域固定 2026..2099，日域随大小月/闰月动态
+ * 取天数，改年/月后把越界的日钳回当月末（如 1/31 -> 2/28）。
+ * 确认行 ENTER：下发 set_system_time 并立即用草稿刷新本地时钟显示。
+ */
 static void date_editor_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -462,6 +537,7 @@ static void date_editor_event_cb(lv_event_t * e)
         ui_datetime_t * dt = &ctx->state.edit_dt;
         if(field == 0U) {
             dt->year += step;
+            /* 年份环形域 2026..2099：产品定义的合法设置范围 */
             if(dt->year > 2099) dt->year = 2026;
             if(dt->year < 2026) dt->year = 2099;
         } else if(field == 1U) {
@@ -494,6 +570,7 @@ static void date_editor_event_cb(lv_event_t * e)
     }
 }
 
+/* 时间编辑器（0=时 1=分 2=确认）：模 24/60 环形步进，确认逻辑同日期 */
 static void time_editor_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -538,6 +615,7 @@ static void time_editor_event_cb(lv_event_t * e)
 }
 
 /* ---- 4. FactoryReset / FormatSD / SystemInfo / PowerOff / SelfTest 弹框 ---- */
+/* 恢复出厂确认：OK 先关弹窗再发无参数请求（对应响应未在桥侧订阅，UI 侧发后即忘） */
 static void factory_reset_btn_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -558,6 +636,7 @@ static void factory_reset_btn_cb(lv_event_t * e)
     }
 }
 
+/* 格式化 SD 确认：OK 关弹窗并发格式化请求 */
 static void format_sd_btn_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -590,6 +669,11 @@ static void info_ok_btn_cb(lv_event_t * e)
     }
 }
 
+/*
+ * 关机确认（由主控 dialog_box_display 通知弹出，走 popup_stack 而非
+ * 菜单焦点链）：OK 发 shutdown；无论确认/取消都弹栈，栈空时回发
+ * exit_dialog_box 通知主控恢复按键路由。
+ */
 static void power_off_btn_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -614,6 +698,7 @@ static void power_off_btn_cb(lv_event_t * e)
     }
 }
 
+/* 自检异常结果确认：任意确认键弹栈回主屏，栈空同样回发 exit_dialog_box */
 static void self_test_confirm_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -629,6 +714,7 @@ static void self_test_confirm_cb(lv_event_t * e)
     }
 }
 
+/* 绑定设置域全部行/弹窗按钮回调；user_data 编码行下标或按钮身份(1=OK) */
 void bs_settings_ctrl_bind(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;

@@ -1,3 +1,10 @@
+/*
+ * zk1756 菜单导航实现（结构见 menu_nav.h）。
+ * 顶层 21 行 = 3 窗口 x 7 行；UP/DOWN 在预处理阶段拦截做全 21 行环形
+ * 导航（跨窗口自动翻页），编辑态（USER_1）行不拦截，把 UP/DOWN 留给
+ * 行自己的业务回调（切值）。各 show/hide_*_submenu 成对维护容器显隐、
+ * 焦点链与发起行的编辑高亮。
+ */
 #include "ui/products/zk1756/features/menu_nav.h"
 #include "ui/ipc/client/client.h"
 #include "ui/kit/focus_mgr.h"
@@ -32,6 +39,13 @@ void zk_menu_focus_top_page(zk_app_ctx_t * ctx, uint8_t page_idx, lv_obj_t * foc
     zk_menu_relayout(ctx);
 }
 
+/*
+ * 顶层导航预处理（LV_EVENT_PREPROCESS，先于各行的业务 KEY 回调）：
+ * 全产品统一导航方向约定：LV_KEY_UP = 下一项/下标 +1，LV_KEY_DOWN = 上一项/下标 -1。
+ * 非编辑态 UP/DOWN 在此计算全 21 行环形目标，跨窗口时切换窗口并重建焦点链，
+ * 然后 stop_processing 阻止事件继续传给行回调；
+ * 编辑态行直接放行，由行回调把 UP/DOWN 解释为切值。
+ */
 static void top_nav_preprocess_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -76,6 +90,7 @@ void zk_menu_show_top_page1(zk_app_ctx_t * ctx)
     zk_menu_focus_top_page(ctx, 0U, ctx->views.menu.top_roots[0]);
 }
 
+/* 关闭顶层菜单：清空焦点并通知主控退出菜单态（ESC 逐级退出的终点） */
 void zk_menu_hide_top(zk_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -209,6 +224,12 @@ void zk_menu_hide_settings_submenu(zk_app_ctx_t * ctx)
     zk_menu_focus_top_page(ctx, 2U, m->row_setting.root);
 }
 
+/*
+ * 一键收起全部菜单/子菜单/弹窗（主控远程关菜单等场景）。
+ * 除批量隐藏与清编辑态外，还须收尾两类“进行中”的业务：
+ * 罗盘校准发停止请求（saveFlag=0 不保存），磁偏角编辑器回滚草稿到
+ * committed_deg——强制关闭不能把半途状态留给下一次打开。
+ */
 void zk_menu_hide_all(zk_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -222,7 +243,7 @@ void zk_menu_hide_all(zk_app_ctx_t * ctx)
         ctx->state.compass_calib_step = 0U;
     }
 
-    /* 若磁偏角编辑器尚未保存被强制收起，回滚到 committed_deg */
+    /* 若磁偏角编辑器尚未保存被强制收起，仅本地回滚草稿到 committed_deg，不回发 IPC */
     if(!lv_obj_is_hidden(d->declination.root)) {
         zk_declination_from_deg(&ctx->state.declination,
                                 ctx->state.declination.committed_deg,

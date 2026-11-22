@@ -1,3 +1,20 @@
+/*
+ * osd_view.c —— 主观察屏 HUD 叠加层（被动视图）
+ *
+ * 职责：在透明主屏上创建全部常驻 HUD 控件（时间/模式、罗盘方位、状态栏、
+ * 录制/拍照/测距图标、Roll/Pitch 姿态刻度尺、测距结果卡、自身定位坐标栏），
+ * 之后只通过 rg_osd_set_* 系列 setter 做局部刷新，从不重建控件树。
+ * 数据来源：绝大多数 setter 由 ipc/rg_ipc_bridge.c 直接调用，少量开关由
+ * menu_ctrl.c 乐观刷新，时间由 product_descriptor.c 时钟回调驱动；
+ * 本文件不发起任何 IPC 请求，也不处理按键。
+ *
+ * 关键视觉机制：
+ *  - 主屏背景全透明：真机上视频由底层硬件直出，LVGL 只画叠加信息；
+ *  - record_box 挂 lv_layer_top()，切到回放屏/自检屏时录制计时仍可见（菜单在主屏同屏叠加）；
+ *  - Roll 尺 = 直径 1125px 的大圆弧放进 120x392 裁剪窗，只露左缘弧段，
+ *    靠旋转尺身把当前横滚刻度转到窗口中部（详见 rg_osd_set_compass_angles）；
+ *  - Pitch 尺 = 1690px 高竖尺放进 120x392 窗，靠上下平移滚动刻度。
+ */
 #include "ui/products/rg26c/views/osd_view.h"
 #include "ui/base/image_path.h"
 #include "ui/kit/i18n.h"
@@ -9,11 +26,18 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 16 方位罗盘表：每方位占 22.5°，索引 0=N，顺时针递增 */
 static const char * const k_dir16[16] = {
     "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
     "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"
 };
 
+/*
+ * Roll 圆弧主刻度标签（361 刻度、每 10 一个主刻度 → 37 个标签）。
+ * 前导空格把文字推离刻度线；标签值 = 刻度值 - 170，即刻度值 170 对应 "0"。
+ * 末尾重复 "-170" 是 0°/360° 接缝：第 37 个主刻度(值 360)与第 1 个(值 0)
+ * 在圆上重合，标签也必须一致，否则接缝处文字跳变。
+ */
 static const char * k_roll_scale_labels[] = {
     "   -170", "   -160", "   -150", "   -140", "   -130", "   -120", "   -110", "   -100", "   -90",
     "   -80",  "   -70",  "   -60",  "   -50",  "   -40",  "   -30",  "   -20",  "   -10",  "   0",
@@ -22,6 +46,7 @@ static const char * k_roll_scale_labels[] = {
     "   -170", NULL
 };
 
+/* Pitch 竖尺主刻度标签：-90..90 每 10° 一个；尾随空格把文字推离刻度线 */
 static const char * k_pitch_scale_labels[] = {
     "-90  ", "-80  ", "-70  ", "-60  ", "-50  ", "-40  ", "-30  ", "-20  ", "-10  ",
     "0  ",   "10  ",  "20  ",  "30  ",  "40  ",  "50  ",  "60  ",  "70  ",  "80  ",  "90  ", NULL
@@ -45,6 +70,8 @@ static void create_state_sep(lv_obj_t * parent)
     lv_obj_set_style_bg_opa(sep, 255, 0);
 }
 
+/* 创建一张测距结果卡：标题 + 距离大字 + 海拔/经度/纬度三行坐标。
+ * 坐标行内容留空，收到测距通知后由 populate_plate 按 hasLocation 填充/隐藏。 */
 static void init_range_plate(rg_range_plate_t * p, lv_obj_t * parent, int32_t y, const char * title_zh)
 {
     memset(p, 0, sizeof(*p));
@@ -104,6 +131,8 @@ static void init_range_plate(rg_range_plate_t * p, lv_obj_t * parent, int32_t y,
     lv_label_set_text(p->gauss_x_label, "");
 }
 
+/* 一次性创建主屏全部 HUD 控件；st 只用于取画布尺寸与 framed 形态，
+ * 各信息栏初始为占位值/隐藏态，等 IPC 通知到达后由 setter 点亮。 */
 void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
@@ -111,6 +140,7 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
 
     v->main_screen = lv_obj_create(NULL);
     lv_obj_set_scrollable(v->main_screen, false);
+    /* 背景全透明：真机视频由底层硬件直出，LVGL 仅叠加 HUD 信息 */
     lv_obj_set_style_bg_color(v->main_screen, lv_color_hex(RG_COLOR_TRANSPARENT), 0);
     lv_obj_set_style_bg_opa(v->main_screen, 0, 0);
 
@@ -237,6 +267,8 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_image_set_src(v->ext_bat2_icon, IMAGES_PATH "bty-1.png");
 
     /* ---- 4. 录制、拍照、测距图标与倒计时 ---- */
+    /* 录制计时盒挂全局顶层 layer_top：切到回放屏/自检屏时依然可见（菜单在主屏同屏叠加）；
+     * framed 形态 x=170（左边条 160 + 10），保证落在视频内容区内 */
     v->record_box = rg_panel_create(lv_layer_top());
     lv_obj_set_size(v->record_box, RG_RECORD_W, RG_RECORD_H);
     lv_obj_align(v->record_box, LV_ALIGN_TOP_LEFT,
@@ -278,6 +310,8 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_label_set_text(v->range_countdown_label, "00:00:00");
 
     /* ---- 5. 左横滚 Roll 与右俯仰 Pitch 刻度尺 ---- */
+    /* Roll：直径 1125px 的整圆刻度尺放进 120x392 裁剪窗，LEFT_MID+x=30
+     * 只露出圆弧最左缘一小段（角度 180° 附近），视觉上近似竖直刻度带 */
     v->roll_clip_box = rg_panel_create(v->main_page);
     lv_obj_set_size(v->roll_clip_box, RG_ROLL_BOX_W, RG_ROLL_BOX_H);
     lv_obj_align(v->roll_clip_box, LV_ALIGN_TOP_LEFT, RG_ROLL_BOX_X, RG_ROLL_BOX_Y);
@@ -290,6 +324,8 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_scale_set_total_tick_count(v->roll_scale, 361);
     lv_scale_set_major_tick_every(v->roll_scale, 10);
     lv_scale_set_angle_range(v->roll_scale, 360);
+    /* 初始 rotation=10：刻度值 v 画在角度 v+10，窗口露出的 180° 处
+     * 恰为值 170（标签 "0"），即 roll=0 时 "0" 刻度对准窗口中部 */
     lv_scale_set_rotation(v->roll_scale, 10);
     lv_scale_set_text_src(v->roll_scale, k_roll_scale_labels);
 
@@ -310,7 +346,7 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_obj_add_style(v->roll_scale, &v->roll_minor_style, LV_PART_ITEMS);
 
     lv_style_init(&v->roll_main_style);
-    lv_style_set_arc_width(&v->roll_main_style, 0);
+    lv_style_set_arc_width(&v->roll_main_style, 0); /* 隐藏圆弧本体，只留刻度线 */
     lv_obj_add_style(v->roll_scale, &v->roll_main_style, LV_PART_MAIN);
 
     lv_style_init(&v->roll_sec_style);
@@ -318,6 +354,9 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_style_set_line_opa(&v->roll_sec_style, LV_OPA_100);
     lv_style_set_line_width(&v->roll_sec_style, 2);
     v->roll_section = lv_scale_add_section(v->roll_scale);
+    /* 橙色单刻度 section 作固定指针：初始指向值 170（标签 "0"）。
+     * 刷新时 section=roll+170 与 rotation=10-roll 联动，其角度恒为
+     * (roll+170)+(10-roll)=180°，即始终钉在窗口中部不动，尺身相对它旋转 */
     lv_scale_set_section_range(v->roll_scale, v->roll_section, 170, 170);
     lv_scale_set_section_style_indicator(v->roll_scale, v->roll_section, &v->roll_sec_style);
     lv_scale_set_section_style_items(v->roll_scale, v->roll_section, &v->roll_sec_style);
@@ -333,6 +372,9 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_label_set_text(v->roll_label, "R 0°");
 
     /* 右侧 Pitch */
+    /* 1690px 高竖尺居中放进 120x392 裁剪窗。
+     * VERTICAL_LEFT 模式下刻度值 -90 在尺底、+90 在尺顶（LVGL 自下而上画），
+     * 181 个刻度 = 每 1° 一格；初始居中使 0° 刻度落在窗口中部 */
     v->pitch_clip_box = rg_panel_create(v->main_page);
     lv_obj_set_size(v->pitch_clip_box, RG_PITCH_BOX_W, RG_PITCH_BOX_H);
     lv_obj_align(v->pitch_clip_box, LV_ALIGN_TOP_RIGHT, RG_PITCH_BOX_X, RG_PITCH_BOX_Y);
@@ -363,7 +405,7 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_obj_add_style(v->pitch_scale, &v->pitch_minor_style, LV_PART_ITEMS);
 
     lv_style_init(&v->pitch_main_style);
-    lv_style_set_line_width(&v->pitch_main_style, 0);
+    lv_style_set_line_width(&v->pitch_main_style, 0); /* 隐藏尺身主竖线，只留刻度 */
     lv_obj_add_style(v->pitch_scale, &v->pitch_main_style, LV_PART_MAIN);
 
     lv_style_init(&v->pitch_sec_style);
@@ -385,7 +427,7 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_obj_set_style_text_color(v->pitch_label, lv_color_hex(RG_COLOR_TEXT2), 0);
     lv_label_set_text(v->pitch_label, "P 0°");
 
-    v->scales_inited = true;
+    v->scales_inited = true; /* 标记 8 个 lv_style_t 已初始化，deinit 时才需 reset */
 
     /* ---- 6. 双目标测距结果卡 ---- */
     init_range_plate(&v->plate1, v->main_page, RG_PLATE1_Y, "首目标距离");
@@ -439,6 +481,8 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_label_set_text(v->lc_gauss_x_label, "");
 }
 
+/* 销毁 HUD：record_box 挂在 layer_top 上不随 main_screen 级联删除，须先单独删；
+ * lv_style_reset 释放样式内部堆内存（只删对象不回收 style 会泄漏）。 */
 void rg_osd_view_deinit(rg_osd_view_t * v)
 {
     if(v == NULL) return;
@@ -464,6 +508,7 @@ void rg_osd_view_deinit(rg_osd_view_t * v)
     memset(v, 0, sizeof(*v));
 }
 
+/* 语言切换后重译固定中文标题；数值/坐标/方位缩写与语言无关，无需刷新 */
 void rg_osd_view_relocalize(rg_osd_view_t * v)
 {
     if(v == NULL) return;
@@ -503,6 +548,8 @@ void rg_osd_set_zoom(rg_osd_view_t * v, float val, uint8_t precision)
     lv_label_set_text_fmt(v->zoom_label, "X%.*f", (int)precision, (double)val);
 }
 
+/* GNSS 开关：关闭时图标用 recolor 整体罩灰而非换图/隐藏（保留布局宽度），
+ * 卫星数用空格占位防止状态栏抖动；同时收起底部坐标栏 */
 void rg_osd_set_gnss_switch(rg_osd_view_t * v, bool on)
 {
     if(v == NULL) return;
@@ -519,6 +566,9 @@ void rg_osd_set_gnss_switch(rg_osd_view_t * v, bool on)
     }
 }
 
+/* GNSS 数据通知刷新：valid==0 直接丢弃；首个有效定位才点亮底部坐标栏
+ * （gnss_first_fix 一次性门控，避免开机显示 0 坐标），此后常驻。
+ * 注意 st 非 const：这里会写 gnss_first_fix 标志。 */
 void rg_osd_set_gnss_data(rg_osd_view_t * v, rg_state_t * st, const UiNotificationGnssData * gnss)
 {
     if(v == NULL || st == NULL || gnss == NULL || gnss->valid == 0U) return;
@@ -548,6 +598,7 @@ void rg_osd_set_sd_state(rg_osd_view_t * v, bool ok)
     lv_image_set_src(v->sd_icon, ok ? IMAGES_PATH "sd-1.png" : IMAGES_PATH "sd-2.png");
 }
 
+/* 实时状态刷新：SD 剩余 <10% 时百分比标红警示；主电池图标按电量/供电状态选图 */
 void rg_osd_set_realtime(rg_osd_view_t * v, uint8_t sd_pct, uint8_t ext_pwr, uint8_t bat_pct)
 {
     if(v == NULL) return;
@@ -564,6 +615,8 @@ void rg_osd_set_realtime(rg_osd_view_t * v, uint8_t sd_pct, uint8_t ext_pwr, uin
     }
 }
 
+/* 外接电池通知：dev_type 1/2 分别对应外接电池 1/2 号盒；
+ * 收到通知即显示对应盒（初始隐藏），图标按电量档位选图 */
 void rg_osd_set_ext_battery(rg_osd_view_t * v, uint8_t dev_type, uint8_t bat_pct)
 {
     if(v == NULL) return;
@@ -578,6 +631,8 @@ void rg_osd_set_ext_battery(rg_osd_view_t * v, uint8_t dev_type, uint8_t bat_pct
     }
 }
 
+/* 罗盘/姿态整体显隐：visible 由罗盘开关决定；菜单打开时 Pitch 尺额外让位
+ * （右侧菜单会遮挡右缘竖尺），Roll 尺在左缘不受影响故保留 */
 void rg_osd_set_compass_visible(rg_osd_view_t * v, bool visible, bool menu_open)
 {
     if(v == NULL) return;
@@ -589,6 +644,7 @@ void rg_osd_set_compass_visible(rg_osd_view_t * v, bool visible, bool menu_open)
     if(v->pitch_label != NULL) lv_obj_set_hidden(v->pitch_label, !(visible && !menu_open));
 }
 
+/* 姿态三通道刷新（罗盘通知驱动）：yaw→顶部方位带、roll→左圆弧尺、pitch→右竖尺 */
 void rg_osd_set_compass_angles(rg_osd_view_t * v, float yaw, float pitch, float roll)
 {
     if(v == NULL) return;
@@ -597,6 +653,7 @@ void rg_osd_set_compass_angles(rg_osd_view_t * v, float yaw, float pitch, float 
     float norm_yaw = yaw;
     while(norm_yaw < 0.0f) norm_yaw += 360.0f;
     while(norm_yaw >= 360.0f) norm_yaw -= 360.0f;
+    /* +11.25° 为半扇区，实现四舍五入取最近方位；&15 等价 %16 处理 360° 回绕 */
     int center_idx = (int)((norm_yaw + 11.25f) / 22.5f) & 15;
     int prev_idx = (center_idx + 15) & 15;
     int next_idx = (center_idx + 1) & 15;
@@ -608,8 +665,12 @@ void rg_osd_set_compass_angles(rg_osd_view_t * v, float yaw, float pitch, float 
     /* Roll -> R %.2f° */
     if(v->roll_label != NULL) lv_label_set_text_fmt(v->roll_label, "R %.2f°", (double)roll);
     if(v->roll_scale != NULL) {
+        /* 两分支等价于 10-(int)roll：旋转尺身使当前 roll 刻度转到窗口
+         * 露出的 180° 弧段（标签值=刻度值-170，故 roll 标签恰在窗口中部） */
         int dst_rot = (roll >= 10.0f) ? -((int)roll - 10) : (10 - (int)roll);
         lv_scale_set_rotation(v->roll_scale, dst_rot);
+        /* 橙色指针刻度值 = roll+170，叠加 rotation 后角度恒 180°（钉在窗口
+         * 中部）；负值 +360 回绕到 [0,360) 以落在尺的量程内 */
         float sec = roll + 170.0f;
         if(sec < 0.0f) sec += 360.0f;
         if(v->roll_section != NULL) {
@@ -620,6 +681,9 @@ void rg_osd_set_compass_angles(rg_osd_view_t * v, float yaw, float pitch, float 
     /* Pitch -> P %.2f° */
     if(v->pitch_label != NULL) lv_label_set_text_fmt(v->pitch_label, "P %.2f°", (double)pitch);
     if(v->pitch_scale != NULL) {
+        /* 平移滚尺：竖尺 -90 在底、+90 在顶，每度约 9px（1690px/180° 的
+         * 像素标定）。pitch>0 时整尺下移 pitch*9，使当前俯仰刻度保持在
+         * 392px 窗口中部；橙色 section 同步指向该刻度 */
         int32_t dy = (int32_t)pitch * 9;
         lv_obj_set_y(v->pitch_scale, dy);
         int32_t p_sec = (int32_t)pitch;
@@ -641,6 +705,8 @@ void rg_osd_set_rangefinder_on(rg_osd_view_t * v, bool on)
     }
 }
 
+/* 填充一张结果卡并显示；has_loc=false（目标无定位解算）时只亮距离行，
+ * 海拔/经纬度/高斯坐标三行整体隐藏 */
 static void populate_plate(rg_range_plate_t * p,
                            bool has_loc,
                            float dist,
@@ -665,6 +731,8 @@ static void populate_plate(rg_range_plate_t * p,
     }
 }
 
+/* 测距结果通知：targetCount 1=只显示首目标卡，2=首末两卡都显示；
+ * 其它值（含 0）视为测距失败——首卡显示 "FFFFm" 哨兵占位并隐藏坐标行 */
 void rg_osd_set_range_data(rg_osd_view_t * v, const UiNotificationRangeData * data)
 {
     if(v == NULL || data == NULL) return;
@@ -691,6 +759,7 @@ void rg_osd_set_range_data(rg_osd_view_t * v, const UiNotificationRangeData * da
     }
 }
 
+/* 连续测距倒计时：seconds==0 表示倒计时结束/未开启，隐藏整个盒 */
 void rg_osd_set_range_countdown(rg_osd_view_t * v, uint16_t seconds)
 {
     if(v == NULL || v->range_countdown_box == NULL) return;
@@ -711,6 +780,9 @@ void rg_osd_set_capture(rg_osd_view_t * v, uint8_t action)
     lv_obj_set_hidden(v->snap_icon, action == 0U);
 }
 
+/* 录制计时刷新：record_box 在 layer_top 上跨屏可见，每次按"当前活动屏"
+ * 重定位——主屏用 HUD 坐标（framed 让开左边条），其它屏退到左上角 (10,10)；
+ * seconds<0 约定为"未在录制"，隐藏计时盒 */
 void rg_osd_set_record(rg_osd_view_t * v, const rg_state_t * st, int32_t seconds)
 {
     if(v == NULL || st == NULL || v->record_box == NULL) return;

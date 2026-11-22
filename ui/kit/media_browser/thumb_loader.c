@@ -1,3 +1,9 @@
+/*
+ * thumb_loader 实现：目录索引、路径解析与 TJPGD 解码。
+ * 组件职责/所有权/线程约束见 thumb_loader.h 文件头。
+ * 解码临时对象（JDEC/工作缓冲）用 lv_malloc 分配、函数内即释放；
+ * 只有整图像素缓冲存活到 ui_thumb_release。
+ */
 #include "ui/kit/media_browser/thumb_loader.h"
 #include "ui/base/log.h"
 
@@ -6,7 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define UI_THUMB_WORKBUF_SIZE 4096U
+#define UI_THUMB_WORKBUF_SIZE 4096U /* TJPGD 工作缓冲：官方建议 >=3KB，取 4KB 兼顾 Huffman 表较大的 JPEG */
 
 typedef struct {
     lv_fs_file_t file;
@@ -24,6 +30,8 @@ static const char * path_basename(const char * path)
     return base;
 }
 
+/* 主文件名（去扩展名）相等判定：缩略图与媒体文件扩展名可能不同
+ * （如 IMG_0001.MP4 的缩略图是 IMG_0001.jpg），故只比较 stem。 */
 static bool same_stem(const char * a, const char * b)
 {
     const char * a_dot = strrchr(a, '.');
@@ -33,6 +41,9 @@ static bool same_stem(const char * a, const char * b)
     return a_len == b_len && strncmp(a, b, a_len) == 0;
 }
 
+/* 拼 LVGL 缩略图目录："A:<album>/<thumb_sub>"。
+ * 兼容 album 已带盘符、thumb_sub 带前导斜杠、album 无尾斜杠等组合；
+ * 任一步拼接会溢出 out_size 都返回 false，绝不产出截断路径。 */
 bool ui_thumb_build_dir(const char * album_dir,
                         const char * thumb_sub,
                         char * out_dir,
@@ -63,6 +74,9 @@ bool ui_thumb_build_dir(const char * album_dir,
     return true;
 }
 
+/* 单次扫描目录建内存索引：定长文件名池从 32 条起倍增扩容，封顶 512 条。
+ * 目录打不开不算失败（返回 true，count=0），让 resolve 走 .jpg 猜测路径兜底。
+ * 成功后 names 池归调用方，须配对 ui_thumb_dir_index_free。 */
 bool ui_thumb_dir_index_build(ui_thumb_dir_index_t * idx, const char * lv_dir)
 {
     if(idx == NULL || lv_dir == NULL || lv_dir[0] == '\0') return false;
@@ -91,8 +105,8 @@ bool ui_thumb_dir_index_build(ui_thumb_dir_index_t * idx, const char * lv_dir)
 
     char entry[256];
     while(lv_fs_dir_read(&dir, entry, sizeof(entry)) == LV_FS_RES_OK) {
-        if(entry[0] == '\0') break;
-        if(entry[0] == '.') continue;
+        if(entry[0] == '\0') break; /* 空串 = 枚举结束 */
+        if(entry[0] == '.') continue; /* 跳过 "." / ".." 与隐藏文件 */
         if(idx->count >= UI_THUMB_INDEX_LIMIT) {
             idx->truncated = true;
             break;
@@ -102,14 +116,14 @@ bool ui_thumb_dir_index_build(ui_thumb_dir_index_t * idx, const char * lv_dir)
             if(new_cap > UI_THUMB_INDEX_LIMIT) new_cap = UI_THUMB_INDEX_LIMIT;
             char * grown = (char *)lv_realloc(idx->names, new_cap * UI_THUMB_NAME_MAX);
             if(grown == NULL) {
-                idx->truncated = true;
+                idx->truncated = true; /* 扩容失败按截断处理：已收条目仍可用，未命中再兜底扫盘 */
                 break;
             }
             idx->names = grown;
             cap = new_cap;
         }
         size_t elen = strlen(entry);
-        if(elen >= UI_THUMB_NAME_MAX) continue;
+        if(elen >= UI_THUMB_NAME_MAX) continue; /* 超长文件名不入池（未置 truncated，resolve 时仅走 <dir>/<stem>.jpg 猜测路径） */
         char * dst = idx->names + idx->count * UI_THUMB_NAME_MAX;
         memcpy(dst, entry, elen + 1U);
         idx->count++;
@@ -130,6 +144,8 @@ void ui_thumb_dir_index_free(ui_thumb_dir_index_t * idx)
     idx->dir[0] = '\0';
 }
 
+/* 解析缩略图真实路径，三级策略：内存索引按 stem 匹配 -> 索引截断时单次兜底
+ * 扫盘 -> 都未命中则猜测 "<dir>/<stem>.jpg"（主控生成的缩略图默认 jpg 命名）。 */
 bool ui_thumb_resolve_path(const ui_thumb_dir_index_t * idx,
                            const char * media_file,
                            char * out_path,
@@ -173,6 +189,8 @@ bool ui_thumb_resolve_path(const ui_thumb_dir_index_t * idx,
     return w > 0 && (size_t)w < out_size;
 }
 
+/* TJPGD 输入回调：buff!=NULL 读 nbyte 字节；buff==NULL 是 TJPGD 约定的
+ * 「跳过 nbyte 字节」语义（用 seek 实现），返回实际处理字节数，0 表示出错中止。 */
 static size_t jpeg_input_cb(JDEC * jd, uint8_t * buff, size_t nbyte)
 {
     jpeg_decode_ctx_t * ctx = (jpeg_decode_ctx_t *)jd->device;
@@ -186,6 +204,9 @@ static size_t jpeg_input_cb(JDEC * jd, uint8_t * buff, size_t nbyte)
     return lv_fs_seek(&ctx->file, (uint32_t)nbyte, LV_FS_SEEK_CUR) == LV_FS_RES_OK ? nbyte : 0U;
 }
 
+/* TJPGD 输出回调：解码按 MCU 矩形块（rect）分块回调，这里把每块拷入整图
+ * RGB888 缓冲的对应位置。rect 是闭区间（right/bottom 含端点），故 +1 求宽。
+ * 返回 1 继续解码，0 中止。 */
 static int jpeg_output_cb(JDEC * jd, void * bitmap, JRECT * rect)
 {
     jpeg_decode_ctx_t * ctx = (jpeg_decode_ctx_t *)jd->device;
@@ -211,6 +232,8 @@ static int jpeg_output_cb(JDEC * jd, void * bitmap, JRECT * rect)
     return 1;
 }
 
+/* 整图解码 JPEG 到 ctx->buffer（RGB888，原尺寸不缩放，scale=0）。
+ * 成功时 buffer 所有权交调用方；失败时内部已释放，ctx->buffer 保证为 NULL。 */
 static bool decode_jpeg_rgb888(const char * lv_path, jpeg_decode_ctx_t * ctx)
 {
     memset(ctx, 0, sizeof(*ctx));
@@ -231,10 +254,10 @@ static bool decode_jpeg_rgb888(const char * lv_path, jpeg_decode_ctx_t * ctx)
         ctx->width = jd->width;
         ctx->height = jd->height;
         uint32_t bytes = ctx->width * ctx->height * 3U;
-        if(bytes > 0U && ctx->width <= 4096U && ctx->height <= 4096U) {
+        if(bytes > 0U && ctx->width <= 4096U && ctx->height <= 4096U) { /* 尺寸上限：4096*4096*3=48MB，防损坏文件报超大宽高导致巨额分配/乘法溢出 */
             ctx->buffer = (uint8_t *)lv_malloc(bytes);
             if(ctx->buffer != NULL) {
-                rc = jd_decomp(jd, jpeg_output_cb, 0);
+                rc = jd_decomp(jd, jpeg_output_cb, 0); /* scale=0：1:1 整图解码，缩放交给 LVGL 控件 COVER */
                 if(rc == JDR_OK) {
                     ok = true;
                 } else {
@@ -257,6 +280,8 @@ static bool decode_jpeg_rgb888(const char * lv_path, jpeg_decode_ctx_t * ctx)
     return ok;
 }
 
+/* 安全释放：必须先 lv_image_set_src(NULL) 解除控件对 dsc/pixels 的引用，
+ * 再 free 像素 —— 顺序颠倒会让 LVGL 下一次重绘访问已释放缓冲（UAF）。 */
 void ui_thumb_release(lv_obj_t * img_obj, ui_thumb_image_t * slot)
 {
     if(img_obj != NULL && lv_obj_is_valid(img_obj)) {
@@ -271,6 +296,8 @@ void ui_thumb_release(lv_obj_t * img_obj, ui_thumb_image_t * slot)
     memset(&slot->dsc, 0, sizeof(slot->dsc));
 }
 
+/* 解码并上屏：先 release 旧图（解绑+释放），再解码新图填充槽位 dsc 并绑定控件。
+ * 失败时控件保持隐藏，槽位为空，可安全重试下一张。 */
 bool ui_thumb_load_to_image(lv_obj_t * img_obj, ui_thumb_image_t * slot, const char * lv_path)
 {
     if(img_obj == NULL || slot == NULL || lv_path == NULL || lv_path[0] == '\0') return false;
@@ -280,11 +307,11 @@ bool ui_thumb_load_to_image(lv_obj_t * img_obj, ui_thumb_image_t * slot, const c
     if(!decode_jpeg_rgb888(lv_path, &ctx)) return false;
 
     slot->pixels = ctx.buffer;
-    slot->dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+    slot->dsc.header.magic = LV_IMAGE_HEADER_MAGIC; /* LVGL9 坑：运行时构造的 dsc 必须填 magic，否则 set_src 拒收 */
     slot->dsc.header.cf = LV_COLOR_FORMAT_RGB888;
     slot->dsc.header.w = ctx.width;
     slot->dsc.header.h = ctx.height;
-    slot->dsc.header.stride = ctx.width * 3U;
+    slot->dsc.header.stride = ctx.width * 3U; /* RGB888 每像素 3 字节，无行对齐填充 */
     slot->dsc.data_size = ctx.width * ctx.height * 3U;
     slot->dsc.data = ctx.buffer;
 

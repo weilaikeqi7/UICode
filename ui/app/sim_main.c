@@ -1,3 +1,12 @@
+/*
+ * Layer 3b 宿主入口：Windows SDL2 模拟器唯一 main()（当前构建系统仅支持 Windows UCRT64 模拟器）。
+ * 与真机 linux_main.c 平行：同样通过 ui_product_get_descriptor() 驱动产品
+ * 生命周期，但用 SDL 窗口代替 FBDEV、用 sim_transport（出站帧仅记录/观测，
+ * 入站帧由 --mock/--ipc-selftest 等合成注入）代替 SysV 消息队列。
+ * 全程单线程：IPC 事件与 LVGL 都在主循环内处理，无 rx/signal 线程。
+ * 额外提供屏幕虚拟按键浮层与 --keys 脚本播放器，支撑 headless 回归测试
+ * （tools/tests/sim_regression）。
+ */
 #include "ui/app/product_descriptor.h"
 #include "ui/base/app_args.h"
 #include "ui/base/image_path.h"
@@ -9,6 +18,7 @@
 
 #include "lvgl/lvgl.h"
 
+/* 阻止 SDL 用宏把 main 重定义为 SDL_main（Windows 下 SDLmain 库会劫持入口）。 */
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <stdio.h>
@@ -27,8 +37,12 @@
 #define UI_SIMULATOR_MOCK_DIR NULL
 #endif
 
+/* --keys 脚本最多容纳的按键次数（超出部分静默丢弃）。 */
 #define SIM_MAX_KEYS 64U
 
+/* --keys 脚本播放器：按主循环帧计数定时逐个注入键槽。
+ * frame 为循环帧号；cursor 指向下一个待注入键；done_reported 保证
+ * 完成回调/自动退出只触发一次。 */
 typedef struct {
     uint8_t slots[SIM_MAX_KEYS];
     size_t  count;
@@ -58,6 +72,8 @@ static int parse_fb_size(const char * s, int * out_w, int * out_h)
     return 0;
 }
 
+/* 解析 "2,2,0" 形式的键槽序列：空格/逗号均可作分隔；越界槽号（< 0 或 >= 8）
+ * 静默跳过，遇非法 token 即截断，已解析部分仍生效。 */
 static void parse_key_script(const char * script, sim_key_player_t * player)
 {
     memset(player, 0, sizeof(*player));
@@ -83,6 +99,8 @@ static void sim_button_click_cb(lv_event_t * e)
     ui_keypad_simulate_slot((uint8_t)slot);
 }
 
+/* 在产品界面之上创建虚拟按键浮层（仅模拟器构建调用）。
+ * 挂到 lv_layer_sys()：系统层永远置顶且不随产品切屏销毁。 */
 static void create_sim_key_overlay(const ui_product_descriptor_t * desc)
 {
     if(desc == NULL || desc->keymap == NULL || desc->keymap->keys == NULL) return;
@@ -110,7 +128,9 @@ static void create_sim_key_overlay(const ui_product_descriptor_t * desc)
     for(uint8_t i = 0; i < km->key_count; i++) {
         lv_obj_t * btn = lv_button_create(bar);
         lv_obj_set_size(btn, 64, 30);
+        /* 鼠标点击浮层按钮不得抢走键盘焦点组，否则产品按键导航会失效。 */
         lv_obj_set_click_focusable(btn, false);
+        /* 键槽号经 uintptr_t 塞进指针型 user_data，避免为每个按钮分配堆内存。 */
         lv_obj_add_event_cb(btn, sim_button_click_cb, LV_EVENT_CLICKED,
                             (void *)(uintptr_t)km->keys[i].slot);
 
@@ -120,11 +140,14 @@ static void create_sim_key_overlay(const ui_product_descriptor_t * desc)
     }
 }
 
+/* 填充模拟器启动参数：先取产品默认值再逐项覆盖。与真机不同，这里对非法
+ * 数值采取宽容策略——解析失败静默保留默认值，方便回归脚本拼接命令行。 */
 static void parse_sim_args(int argc, char * argv[], const ui_product_descriptor_t * desc, ui_app_args_t * args)
 {
     memset(args, 0, sizeof(*args));
     args->language_index = desc->default_language_id;
     args->self_pass_index = 0;
+    /* 与 linux_main.c 保持一致的 9341 默认队列 Key（模拟器不真正打开 SysV）。 */
     args->send_key = 2027;
     args->recv_key = 2026;
     args->canvas_w = (int)desc->default_width;
@@ -177,18 +200,21 @@ static void parse_sim_args(int argc, char * argv[], const ui_product_descriptor_
         }
     }
 
+    /* 未指定 -fb 时窗口尺寸 = 逻辑画布；指定后可模拟 rg26c 的带边条大屏。 */
     if(args->fb_w <= 0 || args->fb_h <= 0) {
         args->fb_w = args->canvas_w;
         args->fb_h = args->canvas_h;
     }
 }
 
+/* 模拟器入口：初始化 -> 主循环（IPC 事件 + 键脚本 + LVGL）-> 逆序回收。
+ * SDL 窗口被用户关闭后 lv_display_get_default() 返回 NULL，循环自然结束。 */
 int main(int argc, char * argv[])
 {
     const ui_product_descriptor_t * desc = ui_product_get_descriptor();
     if(desc == NULL) return 1;
 
-    /* 严格先 lv_init()，保证后续任何日志/SDL/UI 初始化合法。 */
+    /* 严格先 lv_init()，保证后续任何 SDL/UI 初始化合法。 */
     lv_init();
 
     ui_app_args_t args;
@@ -212,6 +238,7 @@ int main(int argc, char * argv[])
 
     ui_image_path_init(args.images_path);
     (void)ui_ipc_event_queue_init();
+    /* 用模拟传输出站钩子替换 SysV 发送：请求帧只被记录/观测，不真正发往业务进程。 */
     ui_ipc_sim_transport_init();
 
     ui_keypad_set_config(desc->keymap);
@@ -223,6 +250,7 @@ int main(int argc, char * argv[])
         lv_deinit();
         return 1;
     }
+    /* 模拟器无真实 IPC 握手，init 成功后立即视为通道就绪（真机由 ui_thread 调用）。 */
     if(desc->on_ipc_ready != NULL) desc->on_ipc_ready();
 
     create_sim_key_overlay(desc);
@@ -243,6 +271,9 @@ int main(int argc, char * argv[])
     while(lv_display_get_default() != NULL) {
         ROE_SIZE consumed = ui_ipc_process_pending_events();
 
+        /* 键脚本节奏（循环周期按 SDL_Delay 钳位 1..16ms，约 60fps）：
+         * 首键延迟 15 帧等首屏/自检动画稳定，此后每 8 帧注入一键，
+         * 保证 LVGL 能分辨出独立的 按下->释放 两个读周期。 */
         if(player.count > 0U) {
             player.frame++;
             if(player.cursor < player.count && player.frame >= 15U &&
@@ -253,6 +284,8 @@ int main(int argc, char * argv[])
                 ui_keypad_simulate_slot(slot);
             } else if(player.cursor >= player.count && !player.done_reported &&
                       player.frame >= 15U + (uint32_t)player.count * 8U + 10U) {
+                /* 末键后再留 18 帧余量（首键 15 帧，每 8 帧一键，末键在 15+(count-1)*8，
+                 * 终止于 15+count*8+10），让最后一次按键引发的界面刷新完成。 */
                 player.done_reported = true;
                 if(desc->sim_hooks != NULL && desc->sim_hooks->on_sim_keys_done != NULL) {
                     desc->sim_hooks->on_sim_keys_done(&args);
@@ -260,6 +293,8 @@ int main(int argc, char * argv[])
                 if(args.sim_auto_exit) break;
             }
         } else if(args.sim_auto_exit) {
+            /* 无键脚本的自检模式：累计 20 个无事件空循环即认为注入帧已全部
+             * 消化完毕，触发诊断回调后自动退出（headless 回归依赖此判据）。 */
             if(consumed == 0U) idle_ticks_after_drain++;
             if(idle_ticks_after_drain >= 20U) {
                 if(desc->sim_hooks != NULL && desc->sim_hooks->on_sim_keys_done != NULL) {
@@ -270,6 +305,7 @@ int main(int argc, char * argv[])
         }
 
         uint32_t delay = lv_timer_handler();
+        /* 钳位到 [1,16]ms：0 会忙轮询，过大则键脚本帧节奏失准；16ms ≈ 60fps 上限。 */
         if(delay == 0U) delay = 1U;
         if(delay > 16U) delay = 16U;
         SDL_Delay(delay);

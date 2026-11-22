@@ -1,9 +1,19 @@
+/*
+ * zk_views.c —— ZK1756 视图总装配：创建/销毁/重译全部子视图。
+ *
+ * 呈现内容：主屏（透明底，透出底层视频）+ 自检屏 + 回放屏 + OSD-Off 屏。
+ * 交互关系：product_descriptor.c 在 ui_app 生命周期内调用本文件三个入口；
+ *           子视图创建后由 features 控制器与 ipc/zk_ipc_bridge.c 刷新。
+ * 生命周期：init 一次性构建全部对象（含隐藏层），deinit 按引用依赖顺序释放。
+ */
 #include "ui/products/zk1756/views/zk_views.h"
 #include "ui/base/keypad_indev.h"
 #include "ui/products/zk1756/views/theme_tokens.h"
 
 #include <string.h>
 
+/* 总装配：先建弹窗栈（依赖键盘 indev），再按依赖顺序建各子视图；
+ * 全部层一次性预建（默认隐藏），运行期只做显隐切换，零动态分配 */
 void zk_views_init(zk_views_t * views, const zk_state_t * st)
 {
     if(views == NULL || st == NULL) return;
@@ -11,6 +21,7 @@ void zk_views_init(zk_views_t * views, const zk_state_t * st)
 
     ui_popup_stack_init(&views->popup_stack, ui_keypad_get_indev());
 
+    /* 主屏全透明：真机视频由底层硬件图层渲染，LVGL 只画 OSD 叠加 */
     views->main_screen = lv_obj_create(NULL);
     lv_obj_set_scrollable(views->main_screen, false);
     lv_obj_set_style_bg_color(views->main_screen, lv_color_hex(ZK_COLOR_TRANSPARENT), 0);
@@ -28,12 +39,14 @@ void zk_views_init(zk_views_t * views, const zk_state_t * st)
     zk_attitude_set_tilt_visible(&views->attitude, st->tilt_on, false);
     zk_status_bar_update_reticle_summary(&views->status_bar, st);
 
+    /* 启动参数 self_pass_index==1：开机进自检屏（0 则直接进主屏） */
     if(st->args.self_pass_index == 1) {
         lv_screen_load(views->self_test.screen);
     } else {
         lv_screen_load(views->main_screen);
     }
 
+/* 模拟器无视频底层，bottom 层铺灰底模拟画面；真机保持透明露出视频层 */
 #if defined(_WIN32) || defined(_WIN64)
     lv_obj_set_style_bg_color(lv_layer_bottom(), lv_color_hex(ZK_COLOR_SIM_BG), LV_PART_MAIN);
 #else
@@ -41,6 +54,8 @@ void zk_views_init(zk_views_t * views, const zk_state_t * st)
 #endif
 }
 
+/* 按引用依赖顺序释放（先弹窗栈，再各子视图与样式，最后删主屏）；
+ * menu 无独立 deinit —— 其对象全部挂 main_screen，随主屏删除一并释放 */
 void zk_views_deinit(zk_views_t * views)
 {
     if(views == NULL) return;
@@ -59,6 +74,7 @@ void zk_views_deinit(zk_views_t * views)
     memset(views, 0, sizeof(*views));
 }
 
+/* 语言切换入口：只重译文案不重建对象；状态栏/姿态无文字词条故不参与 */
 void zk_views_relocalize(zk_views_t * views, const zk_state_t * st)
 {
     if(views == NULL || st == NULL) return;

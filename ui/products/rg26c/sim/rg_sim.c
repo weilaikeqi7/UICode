@@ -1,3 +1,13 @@
+/*
+ * rg_sim.c —— rg26c 模拟器钩子实现
+ *
+ * 三条能力：
+ *  1) sim_tx_loopback_cb：观察 UI 发出的请求，对版本/WIFI/伪彩三类
+ *     立即合成应答，让菜单流程在无业务端时可走通；
+ *  2) inject_rg26c_selftest_frames：一次性注入覆盖各 HUD 通道的合成
+ *     通知（能力/配置/姿态/测距/GNSS/自检…），驱动全链路自测；
+ *  3) on_sim_mock / on_sim_keys_done：回放假列表与焦点不变量日志。
+ */
 #include "ui/products/rg26c/sim/rg_sim.h"
 #include "ui/base/keypad_indev.h"
 #include "ui/base/log.h"
@@ -13,12 +23,16 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 注入定长 wire 结构体时跳过 18B UiIpcMessageHeader：
+ * sim_push_frame 只收 payload，头部由组帧层 ui_ipc_encode_frame 重建，派发层仅校验分发 */
 #define RG_SIM_PUSH_WIRE(msg_type, wire_obj) \
     ui_ipc_sim_push_frame((msg_type), \
                           (const uint8_t *)&(wire_obj) + sizeof(UiIpcMessageHeader), \
                           sizeof(wire_obj) - sizeof(UiIpcMessageHeader), \
                           NULL, 0U)
 
+/* TX 观察回环：无业务端时对三类请求就地合成成功应答；
+ * 其余请求静默丢弃（UI 侧表现为无响应，不影响导航） */
 static void sim_tx_loopback_cb(const UiIpcMessageBuffer * msg,
                                ROE_SIZE message_bytes,
                                void * user_data)
@@ -52,6 +66,8 @@ static void sim_tx_loopback_cb(const UiIpcMessageBuffer * msg,
     }
 }
 
+/* 合成通知自测：按编号覆盖各 HUD/菜单通道；帧只入队，
+ * 由 UI tick 的 process_pending_events 消费（与真机同一入站路径） */
 static void inject_rg26c_selftest_frames(const ui_app_args_t * args)
 {
     bool open_menu = (args != NULL && args->sim_ipc_menu);
@@ -182,6 +198,8 @@ static void on_sim_start(const ui_app_args_t * args)
     }
 }
 
+/* --mock：不发 IPC，直接构造一页假视频列表喂给回放响应处理函数，
+ * 缩略图指向产品 mock_thumbs 目录（可命令行覆盖） */
 static void on_sim_mock(const ui_app_args_t * args, const char * mock_dir)
 {
     (void)args;
@@ -216,6 +234,8 @@ static void on_sim_mock(const ui_app_args_t * args, const char * mock_dir)
     rg_playback_on_rsp_file_list(ctx, &list);
 }
 
+/* 按键脚本跑完后的不变量检查：顶层菜单态要求"唯一 hot 图标 == 焦点对象"，
+ * 其它态只要求存在焦点；hot 计数 >1 说明高亮残留（回归 bug 信号） */
 static void on_sim_keys_done(const ui_app_args_t * args)
 {
     (void)args;
@@ -249,6 +269,8 @@ static void on_sim_keys_done(const ui_app_args_t * args)
                 (int)ctx->state.in_playback_list);
 }
 
+/* sim_keys_bottom_left=true：按键提示浮层放左下角避让边条
+ * （zk/bs 为 false=底部居中） */
 static const ui_sim_hooks_t k_rg_sim_hooks = {
     .on_sim_start         = on_sim_start,
     .on_sim_mock          = on_sim_mock,

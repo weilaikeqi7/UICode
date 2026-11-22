@@ -1,3 +1,22 @@
+/*
+ * RG26C 产品层——菜单控制器（本产品导航状态机核心）。
+ *
+ * 菜单树三层：
+ *   L1 右侧环形顶层菜单：最多 12 个功能域槽位，可视窗口固定 7 槽，
+ *      当前槽置顶、其余按环形顺序下排（rg_menu_view_update_ring_positions）；
+ *   L2 二级子菜单：8 行预分配池，末行恒为"返回"；
+ *   L3 坏点面板 / 确认弹窗（window_box，对应原工程 ui_window） / 日期编辑器（date_box，对应原工程 ui_Setdate）。
+ * 另有全局关机弹窗与轻提示条挂在 lv_layer_top()，用 dialog_layer_mask 位掩码
+ * 管理叠加，全部关闭后才向主控发 exit_dialog_box。
+ *
+ * 3 键导航（ENTER/UP/DOWN，无 ESC）：每层切换都"清空焦点组→重新入组"，
+ * 按键事件派发到焦点对象回调后由本文件手动 lv_group_focus_obj 移动焦点，
+ * 不依赖 LVGL 组内默认导航。行编辑用"单对象焦点组"实现：SELECT 态组内只有
+ * 当前行，UP/DOWN 自然变成调值键（bind_submenu_focus(single_selected=true)）。
+ *
+ * IPC 关系：调值即发对应请求（乐观更新 UI），权威状态再由 rg_ipc_bridge.c
+ * 的通知回调刷新；弹窗类走 ASK→RUN→END 状态机等响应。
+ */
 #include "ui/products/rg26c/features/menu_ctrl.h"
 #include "ui/base/keypad_indev.h"
 #include "ui/ipc/client/client.h"
@@ -8,6 +27,7 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 各功能域 L2 行数（含末尾"返回"行），必须与 menu_view 的 populate 分支一致 */
 static uint8_t submenu_row_count_for(rg_menu_domain_t dom)
 {
     switch(dom) {
@@ -25,6 +45,11 @@ static uint8_t submenu_row_count_for(rg_menu_domain_t dom)
     }
 }
 
+/* 判断某功能域是否应从 L1 焦点组中剔除：单可见光模式隐藏红外参数域，
+ * 单红外模式隐藏可见光参数域，融合模式两域均保留。
+ * 画中画开启且非图像模式返回时不过滤（两路参数都可调）；
+ * from_image_mode_ret 仅在从"图像模式"域返回时为 true——融合模式可能刚被
+ * 切换，此时即使画中画开启也要按新模式立即过滤。 */
 static bool is_domain_skipped_in_top(const rg_state_t * st, rg_menu_domain_t dom, bool from_image_mode_ret)
 {
     if(st == NULL) return false;
@@ -36,6 +61,8 @@ static bool is_domain_skipped_in_top(const rg_state_t * st, rg_menu_domain_t dom
     return false;
 }
 
+/* 重建 L1 焦点组：被过滤域图标仍显示但不可聚焦（不入组），
+ * 焦点落到 target_slot 并刷新环形窗口位置与左侧名称提示框。 */
 static void bind_top_focus_group(rg_app_ctx_t * ctx, uint8_t target_slot, bool from_image_mode_ret)
 {
     lv_group_t * grp = ui_keypad_get_group();
@@ -61,6 +88,8 @@ static void bind_top_focus_group(rg_app_ctx_t * ctx, uint8_t target_slot, bool f
     }
 }
 
+/* 打开 L1 顶层菜单（主控 M 键通知或模拟器触发）：隐藏所有下层面板，
+ * 焦点回到槽 0；menu_open=true 使右侧俯仰刻度尺让位（避免与菜单重叠）。 */
 void rg_menu_open_top(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -77,6 +106,8 @@ void rg_menu_open_top(rg_app_ctx_t * ctx)
     bind_top_focus_group(ctx, 0U, false);
 }
 
+/* 关闭全部菜单层级并清空焦点组。send_exit_req=true 通知主控退出菜单态，
+ * 此后硬件按键通知将走边条图标刷新而非菜单导航（见 on_key_event 二选一）。 */
 void rg_menu_close_all(rg_app_ctx_t * ctx, bool send_exit_req)
 {
     if(ctx == NULL) return;
@@ -106,6 +137,8 @@ void rg_menu_close_all(rg_app_ctx_t * ctx, bool send_exit_req)
     }
 }
 
+/* L2 → L1：聚焦刚才所在功能域槽位。domain==IMAGE_MODE 时置 from_image_mode_ret，
+ * 让刚切换的融合模式立即生效于可见光/红外域过滤。 */
 void rg_menu_return_to_top(rg_app_ctx_t * ctx, rg_menu_domain_t domain)
 {
     if(ctx == NULL) return;
@@ -118,6 +151,9 @@ void rg_menu_return_to_top(rg_app_ctx_t * ctx, rg_menu_domain_t domain)
     bind_top_focus_group(ctx, (uint8_t)slot, domain == RG_MENU_IMAGE_MODE);
 }
 
+/* L2 焦点组重建。single_selected=true 即进入 SELECT 编辑态：
+ * 组内只留当前行并点亮青色选中样式，UP/DOWN 从此变成调值键；
+ * false 恢复 NAV 态：全部行入组、清除选中色、焦点回到 submenu_index。 */
 static void bind_submenu_focus(rg_app_ctx_t * ctx, bool single_selected)
 {
     lv_group_t * grp = ui_keypad_get_group();
@@ -141,6 +177,8 @@ static void bind_submenu_focus(rg_app_ctx_t * ctx, bool single_selected)
     }
 }
 
+/* L1 ENTER 进入某功能域：RETURN 直接关菜单、PLAYBACK 移交回放控制器，
+ * 其余填充 L2 行池并进入 NAV 态。 */
 static void open_submenu(rg_app_ctx_t * ctx, rg_menu_domain_t dom)
 {
     if(ctx == NULL) return;
@@ -175,6 +213,8 @@ static void open_submenu(rg_app_ctx_t * ctx, rg_menu_domain_t dom)
 }
 
 /* ---- 1. 顶层环形菜单按键事件 ---- */
+/* L1 焦点图标回调：FOCUSED/DEFOCUSED 维护 *-2.png 高亮与名称提示；
+ * UP/DOWN 环形移槽（模 count 回绕），ENTER 进入对应功能域。 */
 static void top_icon_event_cb(lv_event_t * e)
 {
     rg_app_ctx_t * ctx = rg_app_ctx();
@@ -209,6 +249,7 @@ static void top_icon_event_cb(lv_event_t * e)
         int dir = (key == LV_KEY_DOWN) ? 1 : -1;
         int next = ((int)st->top_current_slot + dir + count) % count;
         if(is_domain_skipped_in_top(st, st->top_domains[next], false)) {
+            /* 被过滤域最多一个（可见光/红外互斥），再跳一步即可越过 */
             next = (next + dir + count) % count;
         }
         st->top_current_slot = (uint8_t)next;
@@ -225,6 +266,7 @@ static void top_icon_event_cb(lv_event_t * e)
 }
 
 /* ---- 2. L3 坏点子菜单控制 ---- */
+/* 坏点面板行索引：row0 只读"坏点数量"不入焦点组；1=阈值 2=清除 3=恢复 4=保存 5=返回 */
 static void bind_badpixel_focus(rg_app_ctx_t * ctx, bool single_selected)
 {
     lv_group_t * grp = ui_keypad_get_group();
@@ -246,6 +288,8 @@ static void bind_badpixel_focus(rg_app_ctx_t * ctx, bool single_selected)
     }
 }
 
+/* 从红外参数域"坏点清除"行进入 L3：先把当前阈值下发主控同步，
+ * 面板对齐到 L2 左侧（OUT_LEFT_MID），焦点从 row1 阈值开始。 */
 static void open_badpixel_l3(rg_app_ctx_t * ctx)
 {
     rg_state_t * st = &ctx->state;
@@ -259,11 +303,17 @@ static void open_badpixel_l3(rg_app_ctx_t * ctx)
     st->badpixel_item_state = RG_ITEM_NAV_STATE;
     rg_menu_view_populate_badpixel(mv, st);
     lv_obj_set_hidden(mv->badpixel_box, false);
+    /* LVGL 坑：align_to 依赖目标最新尺寸，须先强制布局再对齐，否则用旧尺寸错位 */
     lv_obj_update_layout(mv->badpixel_box);
     lv_obj_align_to(mv->badpixel_box, mv->submenu_box, LV_ALIGN_OUT_LEFT_MID, -20, 0);
     bind_badpixel_focus(ctx, false);
 }
 
+/* L3 行按键：NAV 态 1..5 环形移动；ENTER 按行分派——
+ * row1 进入阈值编辑（SELECT 单对象组），row2..4 发坏点操作请求
+ * （opType = 行号-2：0=清除 1=恢复 2=保存），row5 退回 L2。
+ * SELECT 态 UP/DOWN 在通知给定的 [bp_min, bp_max] 内步进阈值，
+ * 每步即时下发（主控实时预览坏点判定效果）。 */
 static void badpixel_row_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -313,7 +363,8 @@ static void badpixel_row_event_cb(lv_event_t * e)
     }
 }
 
-/* ---- 3. 确认/信息弹窗 (ui_window) 控制 ---- */
+/* ---- 3. 确认/信息弹窗（window_box，对应原工程 ui_window）控制 ---- */
+/* 弹窗按钮焦点组：只显示存在的按钮；init_idx 决定初始焦点（无确定键时落取消） */
 static void bind_window_focus(rg_app_ctx_t * ctx, bool show_ok, bool show_cancel, uint8_t init_idx)
 {
     lv_group_t * grp = ui_keypad_get_group();
@@ -332,6 +383,7 @@ static void bind_window_focus(rg_app_ctx_t * ctx, bool show_ok, bool show_cancel
     }
 }
 
+/* 弹窗关闭统一出口：回到 L2 NAV 态并重建行焦点组 */
 static void close_window_to_submenu(rg_app_ctx_t * ctx)
 {
     ctx->state.hint_mode = RG_HINT_NONE;
@@ -340,6 +392,8 @@ static void close_window_to_submenu(rg_app_ctx_t * ctx)
     bind_submenu_focus(ctx, false);
 }
 
+/* 打开菜单内弹窗并置 hint_mode（后续 ENTER 语义由该模式决定）。
+ * offset_x：相对 L2 面板的水平偏移，校准长文本用 RG_HINT_CALIB_OFFSET_X 右移防遮挡。 */
 static void open_window_dialog(rg_app_ctx_t * ctx, rg_hint_mode_t mode, const char * text,
                                bool show_ok, bool show_cancel, int32_t offset_x)
 {
@@ -348,6 +402,13 @@ static void open_window_dialog(rg_app_ctx_t * ctx, rg_hint_mode_t mode, const ch
     bind_window_focus(ctx, show_ok, show_cancel, show_ok ? 0U : 1U);
 }
 
+/* 弹窗按钮按键：UP/DOWN 在确定/取消间切换；ENTER 按 hint_mode 分派：
+ * CALIB_ASK 确定→发开始校准(method=0,number=-1 不限点数)并转 RUN；
+ * CALIB_RUN 取消→中止校准(saveFlag=0 不保存)；
+ * CALIB_END 确定/取消→停止校准并按 saveFlag=1/0 决定是否保存；
+ * COMPASS_SAVE 确定→发保存罗盘配置；
+ * FACTORY_RESET_ASK / FORMAT_SD_ASK 确定→转 RUN 并清空焦点组（执行期间屏蔽按键），
+ * 等主控响应回调切到 *_END 结果弹窗。 */
 static void window_btn_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -438,7 +499,8 @@ static void window_btn_event_cb(lv_event_t * e)
     }
 }
 
-/* ---- 4. 日期时间设置弹窗 (ui_Setdate) 控制 ---- */
+/* ---- 4. 日期时间设置弹窗（date_box，对应原工程 ui_Setdate）控制 ---- */
+/* 日期编辑器 8 个焦点槽：0..5=年月日时分秒数字框，6=确定，7=取消 */
 static lv_obj_t * date_editor_focus_obj(rg_menu_view_t * mv, uint8_t idx)
 {
     if(idx < 6U) return mv->date_spins[idx].num_label;
@@ -446,6 +508,8 @@ static lv_obj_t * date_editor_focus_obj(rg_menu_view_t * mv, uint8_t idx)
     return mv->date_cancel;
 }
 
+/* single_editing=true：仅当前字段入组并显示上下箭头（调值态）；
+ * false：8 槽全部入组（选字段态），箭头全部隐藏。 */
 static void bind_date_editor_focus(rg_app_ctx_t * ctx, bool single_editing)
 {
     lv_group_t * grp = ui_keypad_get_group();
@@ -469,6 +533,8 @@ static void bind_date_editor_focus(rg_app_ctx_t * ctx, bool single_editing)
     }
 }
 
+/* 打开日期编辑器：以当前时钟为初值（年份下限 2025，防 RTC 未同步的脏值），
+ * 面板对齐到 L2 左侧。 */
 static void open_date_editor(rg_app_ctx_t * ctx)
 {
     rg_state_t * st = &ctx->state;
@@ -487,6 +553,9 @@ static void open_date_editor(rg_app_ctx_t * ctx)
     bind_date_editor_focus(ctx, false);
 }
 
+/* 日期编辑器按键：选字段态 UP/DOWN 在 8 槽环形移动，ENTER 进入字段编辑
+ * 或触发确定/取消；编辑态 UP/DOWN 调值（年 2025..2199 截断、月/日回绕、
+ * 时分秒模回绕），ENTER 退回选字段态。确定槽发 SetSystemTime 后关闭。 */
 static void date_editor_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -559,6 +628,7 @@ static void date_editor_event_cb(lv_event_t * e)
                 break;
             }
             int max_day = (int)ui_media_days_in_month(st->edit_dt.year, st->edit_dt.month);
+            /* 改年/月后钳制日（如 1 月 31 日切到 2 月），避免非法日期下发 */
             if(st->edit_dt.day > max_day) st->edit_dt.day = (int8_t)max_day;
             rg_menu_view_sync_date_spins(mv, &st->edit_dt);
         } else if(key == LV_KEY_ENTER) {
@@ -569,6 +639,7 @@ static void date_editor_event_cb(lv_event_t * e)
 }
 
 /* ---- 5. L2 子菜单行按键处理 ---- */
+/* 亮度/对比度/透雾强度等 0..8 共 9 档，UP/DOWN 环形回绕 */
 static int step_wrap_0_8(int val, uint32_t key)
 {
     int next = val + ((key == LV_KEY_DOWN) ? 1 : -1);
@@ -577,6 +648,14 @@ static int step_wrap_0_8(int val, uint32_t key)
     return next;
 }
 
+/* SELECT 态调值总分派：按 current_menu_state + submenu_index 定位参数，
+ * 本地乐观更新后立即发对应 9341 请求；末尾统一重填 L2 并恢复选中高亮
+ * （populate 会重置行样式）。个别分支提前 return，把刷新交给 IPC 回调。
+ *
+ * 强耦合约束：各域 idx == N 分支与 menu_view.c（populate_submenu 行序）及
+ * rg_ipc_bridge.c:108（显示域下标 2 放大倍率直写 submenu_rows[2]）按裸下标强耦合。
+ * 3 键调值方向约定：常规参数/枚举/档位统一 DOWN +1、UP -1（由 dir 驱动），
+ * 唯独罗盘磁偏角两行（idx 2/3）相反：UP +1°/+0.01°、DOWN -1°/-0.01°。 */
 static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
 {
     rg_state_t * st = &ctx->state;
@@ -586,37 +665,41 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
 
     switch(st->current_menu_state) {
     case RG_MENU_IMAGE_MODE:
-        if(idx == 0U) {
+        if(idx == 0U) { /* 0: 日夜切换 */
             st->day_night_idx ^= 1U;
             UiRequestAdjustDayNight req = { .mode = st->day_night_idx };
             (void)ui_ipc_send_day_night(&req);
-        } else if(idx == 1U) {
+        } else if(idx == 1U) { /* 1: 模式切换 */
+            /* 融合模式档数随 MCF 能力为 3（含融合）或 2；OSD 图标先行切换，
+             * 主控 ObserveMode 通知到达后再次校准 */
             uint8_t cnt = (st->fusion_mode_count >= 2U) ? st->fusion_mode_count : 2U;
             st->fusion_mode_idx = (uint8_t)(((int)st->fusion_mode_idx + dir + (int)cnt) % (int)cnt);
             rg_osd_set_observe_mode(&ctx->views.osd, st->fusion_mode_idx);
             UiRequestSwitchMainObserveMode req = { .mainObserveMode = st->fusion_mode_idx };
             (void)ui_ipc_send_observe_mode(&req);
-        } else if(idx == 2U) {
+        } else if(idx == 2U) { /* 2: 目标识别 */
             st->detect_sw_idx ^= 1U;
+            /* UI 索引与协议开关值相反：UI 0=开，协议 sw 1=开 */
             UiRequestAdjustRecognitionSwitch req = { .sw = (st->detect_sw_idx == 0U) ? 1U : 0U };
             (void)ui_ipc_send_recognition_switch(&req);
         }
         break;
 
     case RG_MENU_VISIBLE_PAR:
-        if(idx == 0U) {
+        /* 0..8 档 × 12.5 = 协议 0..100 百分比（亮度/对比度/透雾强度同此换算） */
+        if(idx == 0U) { /* 0: 亮度 */
             st->vis_brightness = step_wrap_0_8(st->vis_brightness, key);
             UiRequestAdjustCameraBrightness req = { .brightness = (ROE_U8)((float)st->vis_brightness * 12.5f) };
             (void)ui_ipc_send_camera_brightness(&req);
-        } else if(idx == 1U) {
+        } else if(idx == 1U) { /* 1: 对比度 */
             st->vis_contrast = step_wrap_0_8(st->vis_contrast, key);
             UiRequestAdjustCameraContrast req = { .contrast = (ROE_U8)((float)st->vis_contrast * 12.5f) };
             (void)ui_ipc_send_camera_contrast(&req);
-        } else if(idx == 2U) {
+        } else if(idx == 2U) { /* 2: 透雾开关 */
             st->vis_fog_sw_idx ^= 1U;
             UiRequestAdjustFogSwitch req = { .sw = (st->vis_fog_sw_idx == 0U) ? 1U : 0U };
             (void)ui_ipc_send_fog_switch(&req);
-        } else if(idx == 3U) {
+        } else if(idx == 3U) { /* 3: 透雾强度 */
             st->vis_fog_strength = step_wrap_0_8(st->vis_fog_strength, key);
             UiRequestAdjustFogIntensity req = { .intensity = (ROE_U8)((float)st->vis_fog_strength * 12.5f) };
             (void)ui_ipc_send_fog_intensity(&req);
@@ -624,11 +707,11 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
         break;
 
     case RG_MENU_INFRARED_PAR:
-        if(idx == 0U) {
+        if(idx == 0U) { /* 0: 亮度 */
             st->ir_brightness = step_wrap_0_8(st->ir_brightness, key);
             UiRequestAdjustInfraredBrightness req = { .brightness = (ROE_U8)((float)st->ir_brightness * 12.5f) };
             (void)ui_ipc_send_infrared_brightness(&req);
-        } else if(idx == 1U) {
+        } else if(idx == 1U) { /* 1: 对比度 */
             st->ir_contrast = step_wrap_0_8(st->ir_contrast, key);
             UiRequestAdjustInfraredContrast req = { .contrast = (ROE_U8)((float)st->ir_contrast * 12.5f) };
             (void)ui_ipc_send_infrared_contrast(&req);
@@ -636,14 +719,14 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
         break;
 
     case RG_MENU_GNSS:
-        if(idx == 0U) {
+        if(idx == 0U) { /* 0: 开关 */
             st->gnss_power_idx ^= 1U;
             bool on = (st->gnss_power_idx == 0U);
             if(on) st->gnss_first_fix = false;
             rg_osd_set_gnss_switch(&ctx->views.osd, on);
             UiRequestAdjustGnssSwitch req = { .sw = on ? 1U : 0U };
             (void)ui_ipc_send_gnss_switch(&req);
-        } else if(idx == 1U) {
+        } else if(idx == 1U) { /* 1: 定位系统 */
             st->gnss_sys_idx = (uint8_t)(((int)st->gnss_sys_idx + dir + 4) % 4);
             UiRequestAdjustGnssSystem req = { .system = st->gnss_sys_idx };
             (void)ui_ipc_send_gnss_system(&req);
@@ -651,18 +734,21 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
         break;
 
     case RG_MENU_COMPASS:
-        if(idx == 0U) {
+        if(idx == 0U) { /* 0: 开关 */
             st->compass_power_idx ^= 1U;
             bool on = (st->compass_power_idx == 0U);
             rg_osd_set_compass_visible(&ctx->views.osd, on, true);
             UiRequestAdjustCompassSwitch req = { .sw = on ? 1U : 0U };
             (void)ui_ipc_send_compass_switch(&req);
-        } else if(idx == 2U) {
+        } else if(idx == 2U) { /* 2: 磁偏角补偿（整数段，UP +1° / DOWN -1°） */
+            /* 磁偏角整数行：UP 加 1°（total 单位 0.01°，+100）。
+             * 仅 ≤17900 时允许再加，最大恰达 18000（±180°），防止整度步进越界 */
             if(key == LV_KEY_UP && st->declination_total <= 17900) st->declination_total += 100;
             if(key == LV_KEY_DOWN && st->declination_total >= -17900) st->declination_total -= 100;
             UiRequestSetCompassDeclination req = { .declination = (float)st->declination_total / 100.0f };
             (void)ui_ipc_send_set_compass_declination(&req);
-        } else if(idx == 3U) {
+        } else if(idx == 3U) { /* 3: 磁偏角补偿（小数段，UP +0.01° / DOWN -0.01°） */
+            /* 磁偏角小数行：步进 0.01°，硬限幅 ±180.00° */
             if(key == LV_KEY_UP && st->declination_total < 18000) st->declination_total += 1;
             if(key == LV_KEY_DOWN && st->declination_total > -18000) st->declination_total -= 1;
             UiRequestSetCompassDeclination req = { .declination = (float)st->declination_total / 100.0f };
@@ -671,13 +757,14 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
         break;
 
     case RG_MENU_SETTINGS:
-        if(idx == 0U) {
+        if(idx == 0U) { /* 0: 语言 */
+            /* 语言切换三连：切 i18n 引擎 → 持久化到主控 → 通知监听者全视图重翻译 */
             st->lang_idx = (uint8_t)(((int)st->lang_idx + dir + 4) % 4);
             (void)ui_i18n_select_by_lang_id((int)st->lang_idx);
             UiRequestSaveLanguageConfig req = { .langType = st->lang_idx };
             (void)ui_ipc_send_save_language_config(&req);
             ui_i18n_notify_listeners();
-        } else if(idx == 4U) {
+        } else if(idx == 4U) { /* 4: WIFI开关 */
             st->wifi_sw_idx ^= 1U;
             bool on = (st->wifi_sw_idx == 0U);
             rg_osd_set_wifi(&ctx->views.osd, on);
@@ -687,7 +774,8 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
         break;
 
     case RG_MENU_PSEUDOCOLOR:
-        if(idx == 0U) {
+        if(idx == 0U) { /* 0: 类型 */
+            /* 先存旧值：切换失败响应到达时回滚（rg_menu_on_pseudocolor_rsp） */
             st->pseudo_pre_idx = st->pseudo_idx;
             st->pseudo_idx = (uint8_t)(((int)st->pseudo_idx + dir + 8) % 8);
             UiRequestAdjustInfraredPseudoColor req = { .mode = st->pseudo_idx };
@@ -697,13 +785,16 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
         break;
 
     case RG_MENU_RANGEFINDER:
-        if(idx == 0U) {
+        if(idx == 0U) { /* 0: 开关 */
             st->range_power_idx ^= 1U;
             bool on = (st->range_power_idx == 0U);
             rg_osd_set_rangefinder_on(&ctx->views.osd, on);
+            /* rangeSwitch=-1 表示本次只动电源开关、不改测距触发 */
             UiRequestRangeFinderOperate req = { .sw = on ? 1 : 0, .rangeSwitch = -1 };
             (void)ui_ipc_send_range_finder_operate(&req);
-        } else if(idx == 1U) {
+        } else if(idx == 1U) { /* 1: 测距频率 */
+            /* 频率与时长强耦合：切回单次必须把时长归 0；切到 1HZ 且时长为单次时
+             * 默认改为"一直"（协议 duration=-1），两条请求都要发 */
             st->range_freq_idx ^= 1U;
             if(st->range_freq_idx == 0U && st->range_dur_idx != 0U) {
                 st->range_dur_idx = 0U;
@@ -716,7 +807,9 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
             }
             UiRequestAdjustRangeFrequency freq = { .freq = st->range_freq_idx };
             (void)ui_ipc_send_range_frequency(&freq);
-        } else if(idx == 2U) {
+        } else if(idx == 2U) { /* 2: 测距时长（分钟） */
+            /* 时长档位 → 协议值映射：0=单次 10/30/60 分钟 -1=一直；
+             * 反向联动：选单次则频率归单次，选非单次则频率切 1HZ */
             static const ROE_S8 k_dur_vals[5] = { 0, 10, 30, 60, -1 };
             st->range_dur_idx = (uint8_t)(((int)st->range_dur_idx + dir + 5) % 5);
             if(st->range_dur_idx == 0U && st->range_freq_idx != 0U) {
@@ -734,23 +827,24 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
         break;
 
     case RG_MENU_DISPLAY:
-        if(idx == 0U) {
+        if(idx == 0U) { /* 0: 画中画 */
             st->pip_power_idx ^= 1U;
             UiRequestAdjustPipSwitch req = { .sw = (st->pip_power_idx == 0U) ? 1U : 0U };
             (void)ui_ipc_send_pip_switch(&req);
-        } else if(idx == 1U) {
+        } else if(idx == 1U) { /* 1: 扩展 */
             st->exp_power_idx ^= 1U;
             UiRequestAdjustExtendDisplaySwitch req = { .sw = (st->exp_power_idx == 0U) ? 1U : 0U };
             (void)ui_ipc_send_extend_display_switch(&req);
-        } else if(idx == 2U) {
+        } else if(idx == 2U) { /* 2: 放大倍率（与 rg_ipc_bridge.c:108 下标 2 强耦合） */
+            /* 变倍只发方向（0=缩小 1=放大），实际倍率由 VideoZoomInfo 通知异步回填 */
             UiRequestAdjustVideoZoom req = { .direction = (key == LV_KEY_DOWN) ? 1U : 0U };
             (void)ui_ipc_send_video_zoom(&req);
             return;
-        } else if(idx == 3U) {
+        } else if(idx == 3U) { /* 3: 亮度 */
             st->disp_brightness = step_wrap_0_8(st->disp_brightness, key);
             UiRequestAdjustMainDisplayBrightness req = { .brightness = (ROE_U8)((float)st->disp_brightness * 12.5f) };
             (void)ui_ipc_send_main_display_brightness(&req);
-        } else if(idx == 4U) {
+        } else if(idx == 4U) { /* 4: 对比度 */
             st->disp_contrast = step_wrap_0_8(st->disp_contrast, key);
             UiRequestAdjustMainDisplayContrast req = { .contrast = (ROE_U8)((float)st->disp_contrast * 12.5f) };
             (void)ui_ipc_send_main_display_contrast(&req);
@@ -758,7 +852,10 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
         break;
 
     case RG_MENU_PANTILT:
-        if(idx <= 3U) {
+        if(idx <= 3U) { /* 0: 上 / 1: 下 / 2: 左 / 3: 右 */
+            /* 行文本显示"下一步可执行动作"：运行中显示停止、停止时显示开始。
+             * direction：1=垂直轴(上/下) 0=水平轴(左/右)；
+             * ctrlType 与运行状态通知编码一致：垂直 1=上 2=下，水平 1=右 2=左，0=停止 */
             uint8_t * ptrs[4] = { &st->ptz_up_idx, &st->ptz_down_idx, &st->ptz_left_idx, &st->ptz_right_idx };
             uint8_t toggled = (*ptrs[idx]) ^ 1U;
             ROE_U8 p_dir = (idx < 2U) ? 1U : 0U;
@@ -769,7 +866,8 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
             };
             (void)ui_ipc_send_pantilt_move_control(&req);
             return; /* 云台运行状态由 PANTILT_H/V_RUNNING 通知刷新 */
-        } else if(idx == 4U) {
+        } else if(idx == 4U) { /* 4: 水平速度 */
+            /* 速度 1..8 档截断（不回绕）；协议速度码 = 档位*13-1（12..103） */
             st->ptz_h_speed += dir;
             if(st->ptz_h_speed < 1) st->ptz_h_speed = 1;
             if(st->ptz_h_speed > 8) st->ptz_h_speed = 8;
@@ -778,7 +876,7 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
                 .ctrlType  = (ROE_U8)(st->ptz_h_speed * 13 - 1),
             };
             (void)ui_ipc_send_pantilt_speed_control(&req);
-        } else if(idx == 5U) {
+        } else if(idx == 5U) { /* 5: 垂直速度 */
             st->ptz_v_speed += dir;
             if(st->ptz_v_speed < 1) st->ptz_v_speed = 1;
             if(st->ptz_v_speed > 8) st->ptz_v_speed = 8;
@@ -795,9 +893,13 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
     }
 
     rg_menu_view_populate_submenu(mv, st, st->current_menu_state);
+    /* populate 会清除选中样式，这里恢复当前行的青色编辑态高亮 */
     rg_mc_row_set_selected(&mv->submenu_rows[idx], true);
 }
 
+/* L2 行按键：NAV 态 UP/DOWN 环形移行，ENTER 末行返回 L1、其余行进入 SELECT；
+ * 部分特殊行 ENTER 即触发 L3 面板/确认弹窗/日期编辑器/信息查询请求。
+ * SELECT 态 UP/DOWN 交给 handle_submenu_adjust_key 调值，ENTER 退回 NAV。 */
 static void submenu_row_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -822,26 +924,26 @@ static void submenu_row_event_cb(lv_event_t * e)
             st->submenu_item_state = RG_ITEM_SELECT_STATE;
             bind_submenu_focus(ctx, true);
 
-            /* 处理点击即触发 L3 面板或弹窗的特殊行 */
-            if(st->current_menu_state == RG_MENU_INFRARED_PAR && st->submenu_index == 2U) {
+            /* 处理点击即触发 L3 面板或弹窗的特殊行（行下标与 menu_view.c 的 populate_submenu 强耦合） */
+            if(st->current_menu_state == RG_MENU_INFRARED_PAR && st->submenu_index == 2U) { /* 2: 坏点清除 */
                 open_badpixel_l3(ctx);
-            } else if(st->current_menu_state == RG_MENU_COMPASS && st->submenu_index == 1U) {
+            } else if(st->current_menu_state == RG_MENU_COMPASS && st->submenu_index == 1U) { /* 1: 校正 */
                 open_window_dialog(ctx, RG_HINT_COMPASS_CALIB_ASK,
                                    ui_i18n_tr("确定进行电子罗盘校准？"), true, true, RG_HINT_OFFSET_X);
-            } else if(st->current_menu_state == RG_MENU_COMPASS && st->submenu_index == 4U) {
+            } else if(st->current_menu_state == RG_MENU_COMPASS && st->submenu_index == 4U) { /* 4: 保存 */
                 open_window_dialog(ctx, RG_HINT_COMPASS_SAVE,
                                    ui_i18n_tr("确定保存结果？"), true, true, RG_HINT_OFFSET_X);
-            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 1U) {
+            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 1U) { /* 1: 恢复出厂设置 */
                 open_window_dialog(ctx, RG_HINT_FACTORY_RESET_ASK,
                                    ui_i18n_tr("确定恢复出厂设置？"), true, true, RG_HINT_OFFSET_X);
-            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 2U) {
+            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 2U) { /* 2: 格式化 */
                 open_window_dialog(ctx, RG_HINT_FORMAT_SD_ASK,
                                    ui_i18n_tr("确定格式化SD卡？"), true, true, RG_HINT_OFFSET_X);
-            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 3U) {
+            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 3U) { /* 3: 日期时间设置 */
                 open_date_editor(ctx);
-            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 5U) {
+            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 5U) { /* 5: WIFI信息显示 */
                 (void)ui_ipc_send_get_wifi_info();
-            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 6U) {
+            } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 6U) { /* 6: 版本 */
                 (void)ui_ipc_send_get_app_version();
             }
         }
@@ -856,6 +958,8 @@ static void submenu_row_event_cb(lv_event_t * e)
 }
 
 /* ---- 6. 全局关机弹窗、测距提示与自检确认事件 ---- */
+/* 全局弹窗全部关闭后按"最深层优先"恢复焦点：
+ * L3 坏点 > 日期编辑器 > 菜单弹窗 > L2 > L1 > 回放 > 空组（纯 OSD 态） */
 static void restore_focus_after_global_dlg(rg_app_ctx_t * ctx)
 {
     rg_state_t * st = &ctx->state;
@@ -879,6 +983,9 @@ static void restore_focus_after_global_dlg(rg_app_ctx_t * ctx)
     }
 }
 
+/* 关机确认弹窗按键：确定→发关机请求并换成常驻"正在关机"提示（不再可关）；
+ * 取消→清 SHUTDOWN 位。仅当 dialog_layer_mask 归零才发 exit_dialog_box 并
+ * 恢复底层焦点；若测距提示仍叠加则把焦点交还 hint_box。 */
 static void shutdown_dlg_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -900,6 +1007,7 @@ static void shutdown_dlg_event_cb(lv_event_t * e)
         (void)ui_ipc_send_shutdown();
         lv_obj_set_hidden(mv->dialog_box, true);
         lv_label_set_text(mv->hint_label, ui_i18n_tr("正在关机，请勿进行任何操作"));
+        /* 关机提示改挂屏幕中央偏上（-100），区别于测距提示的顶部位置 */
         lv_obj_align(mv->hint_box, LV_ALIGN_CENTER, 0, -100);
         lv_obj_set_hidden(mv->hint_box, false);
     } else {
@@ -917,6 +1025,8 @@ static void shutdown_dlg_event_cb(lv_event_t * e)
     }
 }
 
+/* 轻提示条（如"请先打开测距机"）只响应 ENTER 撤销；层位清零逻辑与关机弹窗对称，
+ * 若关机弹窗仍叠加则焦点回到其取消键（默认安全侧）。 */
 static void hint_tip_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -941,6 +1051,8 @@ static void hint_tip_event_cb(lv_event_t * e)
     }
 }
 
+/* 退出自检：删自动退出定时器、切回主屏。自检若是唯一弹窗层则发 exit_dialog_box
+ * 并恢复焦点；否则仅清 SELFTEST 位（其它全局弹窗仍在，由其自行收尾）。 */
 void rg_menu_exit_self_test(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -969,6 +1081,9 @@ static void self_test_btn_event_cb(lv_event_t * e)
 }
 
 /* ---- 7. IPC 通知/响应驱动的弹窗更新 ---- */
+/* 罗盘校准得分通知：score>100 是"仍在采样"哨兵值（只刷进度，仅取消键可中止）；
+ * score<=100 为终态——<10 判失败，>=10 成功并追加"确定保存结果？"询问行。
+ * 两种终态都切到 CALIB_END，由确定/取消决定 saveFlag。 */
 void rg_menu_on_calibration_score(rg_app_ctx_t * ctx, const UiNotificationCompassCalibrationScore * score)
 {
     if(ctx == NULL || score == NULL) return;
@@ -1005,6 +1120,7 @@ void rg_menu_on_calibration_score(rg_app_ctx_t * ctx, const UiNotificationCompas
     }
 }
 
+/* WIFI 信息响应：缓存三段字符串并弹只读信息窗（仅确定键） */
 void rg_menu_on_wifi_info(rg_app_ctx_t * ctx, const ui_ipc_wifi_info_t * wifi)
 {
     if(ctx == NULL || wifi == NULL) return;
@@ -1043,6 +1159,8 @@ void rg_menu_on_format_disk_rsp(rg_app_ctx_t * ctx, uint8_t result)
     open_window_dialog(ctx, RG_HINT_FORMAT_SD_END, msg, true, false, RG_HINT_OFFSET_X);
 }
 
+/* 伪彩切换响应：非 0 失败则回滚到切换前档位；若伪彩菜单仍打开则重填标签
+ * （调值分支提前 return 未刷新，标签由此处统一落地） */
 void rg_menu_on_pseudocolor_rsp(rg_app_ctx_t * ctx, uint8_t result)
 {
     if(ctx == NULL) return;
@@ -1057,6 +1175,9 @@ void rg_menu_on_pseudocolor_rsp(rg_app_ctx_t * ctx, uint8_t result)
     }
 }
 
+/* 主控弹窗通知：dialogType 2=关机确认（默认焦点在取消，防误关机）、
+ * 4=测距轻提示（顶部 y=100）、0 且 option=1=主控撤销全部弹窗。
+ * 撤销时保留 SELFTEST 位——自检屏有自己的退出路径，不能被主控顺手清掉。 */
 void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBoxDisplay * dlg)
 {
     if(ctx == NULL || dlg == NULL) return;
@@ -1097,6 +1218,11 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
     }
 }
 
+/* 一次性挂接全部菜单事件回调（按池容量全量挂接含隐藏对象，避免重建视图后漏挂）。
+ * 注意：user_data 虽传入槽位/行号/按钮号，但 L2 子菜单行、L3 坏点行、日期编辑器回调
+ * （以及顶层图标 KEY 分支）均直接读取 rg_state_t 中的当前索引而非 user_data
+ * （仅顶层图标 FOCUSED/DEFOCUSED 与确认/关机弹窗按钮读 user_data），
+ * 因此所有手动 lv_group_focus_obj 移焦处都必须与 rg_state_t 索引保持同步。 */
 void rg_menu_ctrl_bind(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;

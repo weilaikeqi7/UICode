@@ -1,3 +1,15 @@
+/*
+ * status_bar_view.h —— BS7535 状态栏与全局 OSD 叠加视图。
+ *
+ * 呈现内容：主屏底部状态栏（SD/伪彩/枪型距离/变倍/WiFi/日期时间/电池）、
+ *           右上角测距读数框、OSD-Off 极简屏，以及 lv_layer_top() 上的
+ *           分划板叠加层 / 录像指示 / 抓拍提示。
+ * 交互关系：ipc/bs_ipc_bridge.c 收到变倍/伪彩/电池/SD/测距/录像/分划板等
+ *           通知后调用对应 set_* 或直写叠加层句柄刷新；
+ *           日期时间由 product_descriptor 的 1 秒时钟回调驱动。
+ * 生命周期：bs_views_init 创建；top 层对象与 OSD-Off 屏不随 main_screen
+ *           销毁，必须在 bs_status_bar_view_deinit 显式释放。
+ */
 #ifndef BS7535_STATUS_BAR_VIEW_H
 #define BS7535_STATUS_BAR_VIEW_H
 
@@ -56,16 +68,25 @@ typedef struct {
     lv_obj_t * snapshot_image;
 } bs_status_bar_view_t;
 
+/* 一次性建齐状态栏、测距框、OSD-Off 屏与 top 层叠加（初始多为隐藏态） */
 void bs_status_bar_view_init(bs_status_bar_view_t * v, lv_obj_t * main_screen);
+/* 显式释放 top 层叠加与 OSD-Off 屏：它们不随 main_screen 销毁 */
 void bs_status_bar_view_deinit(bs_status_bar_view_t * v);
 
+/* 以下 set_* 均为"通知 → 视图"单向刷新接口：只改显示，不回写 state、不发 IPC */
+/* color_mode: 0..7（8 种伪彩模式，越界保持原图） */
 void bs_status_bar_set_polarity(bs_status_bar_view_t * v, uint8_t color_mode);
+/* value: 变倍数值；decimal_places: 小数位数 */
 void bs_status_bar_set_zoom(bs_status_bar_view_t * v, float value, uint8_t decimal_places);
 void bs_status_bar_set_wifi(bs_status_bar_view_t * v, bool enabled);
+/* percent: 电量 0..100 按四档换图(<25 / 25..49 / 50..74 / >=75)；status/level_mode 暂未消费 */
 void bs_status_bar_set_battery(bs_status_bar_view_t * v, uint8_t status, uint8_t level_mode, uint8_t percent);
+/* remain_mb: SD 剩余容量（单位 MB，按 GB 一位小数显示）；card_state 暂未消费，当前接口未调用 */
 void bs_status_bar_set_sd(bs_status_bar_view_t * v, uint8_t card_state, uint32_t remain_mb);
 void bs_status_bar_set_datetime(bs_status_bar_view_t * v, const ui_datetime_t * dt, bool visible);
-void bs_status_bar_set_range(bs_status_bar_view_t * v, uint8_t state, float distance_m, uint8_t unit);
+/* target_count: 有效目标数（0 显示 ----）；distance_m: 距离（单位米）；unit: 0=M, 非 0=Y */
+void bs_status_bar_set_range(bs_status_bar_view_t * v, uint8_t target_count, float distance_m, uint8_t unit);
+/* 枪型编号 + 主距离摘要：分划板状态变化（切换枪型/改距离）后由控制器调用 */
 void bs_status_bar_update_reticle_summary(bs_status_bar_view_t * v, const bs_state_t * st);
 
 #ifdef __cplusplus
