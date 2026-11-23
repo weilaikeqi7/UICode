@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UICode 函数调用关系全景图谱 · 对照源码阅读指南</title>
+<script>
+/* 首屏前应用已保存主题，避免闪烁 */
+(function(){try{var t=localStorage.getItem('ui-docs-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();
+</script>
 <style>
 :root{--bg:#f5f7fb;--surface:#ffffff;--surface2:#eef1f7;--ink:#141922;--muted:#657085;--line:#e2e7ef;--accent:#3f5ae8;--accent-soft:#e8ecfd;--teal:#0f9d8f;--teal-soft:#e2f6f3;--amber:#b9761a;--amber-soft:#fdf2e2;--rose:#c34a44;--rose-soft:#fdecea;--vio:#7048c8;--vio-soft:#efe9fc;--code-bg:#10141c;--code-ink:#dbe3f1;--radius:14px;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 30px -18px rgba(16,24,40,.35);--mono:'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace}
 [data-theme=dark]{--bg:#0c1016;--surface:#141a23;--surface2:#1b2330;--ink:#e9edf5;--muted:#98a3b6;--line:#232c3b;--accent:#8aa0ff;--accent-soft:#1b2440;--teal:#43d7c1;--teal-soft:#10322e;--amber:#e0a45c;--amber-soft:#33260f;--rose:#f08b84;--rose-soft:#3a1d1c;--vio:#bfa2ff;--vio-soft:#261d40;--code-bg:#0a0e14;--code-ink:#d7e0ef;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -18px rgba(0,0,0,.8)}
@@ -78,7 +82,7 @@ p{margin:0 0 12px}
 .who.fw{color:var(--amber);border-color:var(--amber);background:var(--amber-soft)}
 .who.hk{color:var(--vio);border-color:var(--vio);background:var(--vio-soft)}
 
-.fn-link{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:12px;padding:1px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface2);color:var(--accent);cursor:pointer;transition:.12s;vertical-align:baseline;text-decoration:none}
+.fn-link{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:12px;padding:4px 8px;min-height:24px;border-radius:6px;border:1px solid var(--line);background:var(--surface2);color:var(--accent);cursor:pointer;transition:.12s;vertical-align:baseline;text-decoration:none}
 .fn-link:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
 
 .chain-box{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);margin:10px 0}
@@ -94,6 +98,14 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);verti
 th{background:var(--surface2);font-size:11.5px;letter-spacing:.03em;color:var(--muted);font-weight:650}
 tr:last-child td{border-bottom:none}
 td code,th code,p code{font-family:var(--mono);font-size:12px;background:var(--surface2);padding:1px 5px;border-radius:5px}
+
+/* 宽表横向滚动容器：表格再宽也不撑破页面 */
+.tbl-wrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;margin:12px 0 18px;background:var(--surface)}
+.tbl-wrap table{margin:0;border:none;border-radius:0;min-width:660px}
+.tbl-wrap table th:first-child,.tbl-wrap table td:first-child{white-space:nowrap}
+
+/* 键盘可达：所有可交互元素都有可见焦点 */
+:where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 
 /* Edge badges */
 .eb{display:inline-block;font-family:var(--mono);font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:5px;white-space:nowrap}
@@ -158,15 +170,59 @@ td code,th code,p code{font-family:var(--mono);font-size:12px;background:var(--s
 .tnode{padding:3px 0}
 .trow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 6px;border-radius:6px}
 .trow:hover{background:var(--surface2)}
-.ttgl{width:18px;height:18px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:4px;font-size:11px;line-height:1;cursor:pointer;display:inline-grid;place-items:center;padding:0;flex-shrink:0}
+.ttgl{width:22px;height:22px;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:4px;font-size:11px;line-height:1;cursor:pointer;display:inline-grid;place-items:center;padding:0;flex-shrink:0}
 .tchild{margin-left:18px;padding-left:10px;border-left:1px dashed var(--line)}
 
 .filter-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;background:var(--accent);color:#fff;font-family:var(--mono);font-size:12px;padding:7px 14px;border-radius:8px;pointer-events:none;transition:.2s;z-index:120}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.err{background:var(--rose)}
 
 footer{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px;margin-top:30px}
-@media(max-width:1120px){.shell{grid-template-columns:1fr}.toc{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:18px 20px}.toc a{display:inline-block;margin:2px 4px 2px 0;border-left:none}main{padding:24px 18px 70px}.exp-shell{grid-template-columns:1fr}.exp-list{height:320px}.rel-cols{grid-template-columns:1fr}.grid2,.grid3{grid-template-columns:1fr}}
+/* 平板 / 手机：侧栏改为顶部一行可横滑的胶囊导航，首屏不再被目录吃掉 */
+@media(max-width:1120px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .toc{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:14px 16px 12px;overflow:visible;min-width:0}
+  .toc .sub{display:none}
+  .toc-links{display:flex;gap:6px;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding:2px 0 6px;scrollbar-width:thin}
+  .toc-links a{flex:0 0 auto;white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:6px 12px;border-left:1px solid var(--line)}
+  .toc .rel-docs{margin-top:6px;padding-top:8px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+  .toc .rel-docs .lbl{margin:0;padding:0}
+  .toc .rel-docs a{display:inline-block;padding:2px 0}
+  main{padding:22px 16px 76px}
+  .exp-shell{grid-template-columns:1fr}
+  .exp-list{height:320px}
+  .rel-cols{grid-template-columns:1fr}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .theme-btn{width:36px;height:36px;right:12px;bottom:12px;font-size:16px;opacity:.9}
+  .hero h1{font-size:27px}
+  .tbl-wrap table{min-width:720px}
+}
+@media(max-width:640px){
+  .stats{grid-template-columns:1fr 1fr}
+  .hero h1{font-size:23px}
+  .theme-btn{width:34px;height:34px;right:10px;bottom:10px;font-size:15px}
+}
+
+/* 打印：白底黑字、去掉交互外壳、宽表压到版心 */
+@media print{
+  #progress,.theme-btn,#toast,.toc,.exp-controls,#sec-explorer,.seg-btns,.filter-bar{display:none!important}
+  html,body,body *{background:#fff!important;color:#111!important;box-shadow:none!important;border-color:#c3cad6!important}
+  .shell{display:block;max-width:none}
+  main{padding:0!important}
+  body{font-size:10pt;line-height:1.5}
+  a{color:#111!important;text-decoration:none}
+  pre,.sig,code,td code{background:#f4f6f9!important;color:#111!important}
+  .eb,.lb,.who,.chip,.fn-link,.badge{border-color:#c3cad6!important;color:#333!important}
+  .tbl-wrap{overflow:visible!important;border:none!important}
+  .tbl-wrap table{min-width:0!important;width:100%!important;table-layout:fixed;border:1px solid #c3cad6}
+  .tbl-wrap table td,.tbl-wrap table th{overflow-wrap:anywhere;word-break:break-word}
+  .tbl-wrap table th:first-child,.tbl-wrap table td:first-child{white-space:normal}
+  table{page-break-inside:auto}
+  tr,pre,.note,.card,.stat{page-break-inside:avoid}
+  h2,h3{page-break-after:avoid}
+  section{margin-bottom:22px}
+}
 </style>
 </head>
 <body>
@@ -178,6 +234,7 @@ footer{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padd
 <aside class="toc">
   <div class="brand"><i></i>UICode · 调用图谱</div>
   <div class="sub">四层架构 / 三产品函数链路对照</div>
+  <div class="toc-links">
   <a href="#overview" class="active">00 · 新手阅读路线</a>
   <a href="#sec-boot">01 · 启动与装配全链路</a>
   <a href="#sec-threads">02 · 真机三线程与主循环</a>
@@ -187,6 +244,7 @@ footer{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padd
   <a href="#sec-playback">06 · 媒体回放与缩略图</a>
   <a href="#sec-matrix">07 · 三产品模块与 IPC 对照</a>
   <a href="#sec-explorer">08 · 全仓函数调用浏览器</a>
+  </div>
   <div class="rel-docs">
     <div class="lbl">配套架构文档</div>
     <a href="architecture.md" target="_blank">architecture.md · 架构总览</a>
@@ -585,7 +643,7 @@ footer{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padd
 
   <h3>子表 B · 三产品 IPC 订阅对照表（从 <code>dispatcher.c</code> 与各产品 <code>*_ipc_bridge.c</code> 自动提取）</h3>
   <div class="filter-bar">
-    <input class="exp-input" id="ipcFilter" type="search" placeholder="过滤 MSG_4_* 消息号、slot 或回调名（例如 COMPASS / RETICLE / MEDIA）...">
+    <input class="exp-input" id="ipcFilter" type="search" aria-label="过滤 IPC 消息矩阵：消息号、slot 或回调名" placeholder="过滤 MSG_4_* 消息号、slot 或回调名（例如 COMPASS / RETICLE / MEDIA）...">
     <div class="seg-btns" id="ipcKindBtns">
       <button class="on" data-ik="all">全部</button>
       <button data-ik="notify">通知 (0x02)</button>
@@ -635,7 +693,7 @@ footer{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padd
       </div>
     </div>
     <div class="exp-row">
-      <input class="exp-input" id="fnSearch" type="search" placeholder="搜索函数名、文件、注释或 MSG_4_*（如 zk_product_init、ui_thumb、reticle、MSG_4_）...">
+      <input class="exp-input" id="fnSearch" type="search" aria-label="搜索全仓函数：函数名、文件、注释或消息号" placeholder="搜索函数名、文件、注释或 MSG_4_*（如 zk_product_init、ui_thumb、reticle、MSG_4_）...">
       <select class="exp-select" id="fileSelect">
         <option value="all">全部 .c/.h 文件</option>
       </select>
@@ -751,12 +809,35 @@ const GRAPH = {"nodes":[{"id":"ui/app/linux_main.c::parse_int_arg","name":"parse
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
-  function showToast(msg){
+  function showToast(msg, kind){
     const t = document.getElementById('toast');
     t.textContent = msg;
+    t.classList.toggle('err', kind === 'err');
     t.classList.add('show');
     clearTimeout(t._tm);
-    t._tm = setTimeout(() => t.classList.remove('show'), 1800);
+    t._tm = setTimeout(() => t.classList.remove('show'), kind === 'err' ? 3600 : 1800);
+  }
+
+  /* 真正的复制：仅当写入确实成功才提示“已复制”，否则明确告知失败 */
+  function copyText(text, ok, fail){
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:-1000px;left:-1000px;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      let done = false;
+      try{ done = document.execCommand('copy'); }catch(e){ done = false; }
+      document.body.removeChild(ta);
+      done ? ok() : fail();
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(ok, fallback);
+    }else{
+      fallback();
+    }
   }
 
   function nodeInScope(n, sc){
@@ -775,11 +856,16 @@ const GRAPH = {"nodes":[{"id":"ui/app/linux_main.c::parse_int_arg","name":"parse
 
   /* Theme & Progress & TOC */
   const themeBtn = document.getElementById('themeBtn');
+  const syncThemeGlyph = () => {
+    themeBtn.innerHTML = document.documentElement.getAttribute('data-theme') === 'dark' ? '&#9788;' : '&#9789;';
+  };
+  syncThemeGlyph();
   themeBtn.addEventListener('click', () => {
     const html = document.documentElement;
     const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     html.setAttribute('data-theme', next);
-    themeBtn.innerHTML = next === 'dark' ? '&#9788;' : '&#9789;';
+    try{ localStorage.setItem('ui-docs-theme', next); }catch(e){}
+    syncThemeGlyph();
   });
 
   const prog = document.getElementById('progress');
@@ -972,8 +1058,9 @@ const GRAPH = {"nodes":[{"id":"ui/app/linux_main.c::parse_int_arg","name":"parse
 
     document.getElementById('copyLocBtn').addEventListener('click', () => {
       const loc = n.file + ':' + n.line;
-      if(navigator.clipboard) navigator.clipboard.writeText(loc).catch(() => {});
-      showToast('已复制 ' + loc);
+      copyText(loc,
+        () => showToast('已复制 ' + loc),
+        () => showToast('浏览器阻止了剪贴板，请手动选中复制 ' + loc, 'err'));
     });
 
     const ins = getScopedIn(idx);
@@ -1001,6 +1088,32 @@ const GRAPH = {"nodes":[{"id":"ui/app/linux_main.c::parse_int_arg","name":"parse
     if(selEl) selEl.scrollIntoView({block: 'nearest'});
   }
 
+  function syncHash(fnId){
+    const want = '#fn=' + encodeURIComponent(fnId);
+    if(location.hash !== want){
+      try{ history.replaceState(null, '', want); }catch(e){ location.hash = want; }
+    }
+  }
+
+  function openFromHash(){
+    if(location.hash.indexOf('#fn=') !== 0) return false;
+    const id = decodeURIComponent(location.hash.slice(4));
+    if(idToIdx[id] == null) return false;
+    jumpToFnId(id, true);
+    return true;
+  }
+
+  function wrapTables(){
+    document.querySelectorAll('table').forEach(t => {
+      const p = t.parentElement;
+      if(!p || p.classList.contains('tbl-wrap')) return;
+      const w = document.createElement('div');
+      w.className = 'tbl-wrap';
+      p.insertBefore(w, t);
+      w.appendChild(t);
+    });
+  }
+
   function jumpToFnId(fnId, scrollToExplorer){
     const idx = idToIdx[fnId];
     if(idx == null) return;
@@ -1018,6 +1131,7 @@ const GRAPH = {"nodes":[{"id":"ui/app/linux_main.c::parse_int_arg","name":"parse
       fileSelect.value = 'all';
     }
     selectNode(idx, true);
+    syncHash(fnId);
     if(scrollToExplorer){
       document.getElementById('sec-explorer').scrollIntoView({behavior: 'smooth', block: 'start'});
     }
@@ -1157,9 +1271,12 @@ const GRAPH = {"nodes":[{"id":"ui/app/linux_main.c::parse_int_arg","name":"parse
   });
 
   /* Init */
+  wrapTables();
   rebuildFileSelect();
   renderIpcMatrix();
   selectNode(state.selected, true);
+  openFromHash();
+  window.addEventListener('hashchange', () => { openFromHash(); });
 })();
 </script>
 </body>

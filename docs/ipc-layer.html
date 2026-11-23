@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UICode IPC 层解剖 · 9341 协议 / SysV 队列</title>
+<script>
+(function(){try{var t=localStorage.getItem('ui-docs-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();
+</script>
 <style>
 :root{--bg:#f5f7fb;--surface:#ffffff;--surface2:#eef1f7;--ink:#141922;--muted:#657085;--line:#e2e7ef;--accent:#3f5ae8;--accent-soft:#e8ecfd;--teal:#0f9d8f;--teal-soft:#e2f6f3;--amber:#b9761a;--amber-soft:#fdf2e2;--rose:#c34a44;--rose-soft:#fdecea;--code-bg:#10141c;--code-ink:#dbe3f1;--code-dim:#7d8ba1;--radius:14px;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 30px -18px rgba(16,24,40,.35);--mono:'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace}
 [data-theme=dark]{--bg:#0c1016;--surface:#141a23;--surface2:#1b2330;--ink:#e9edf5;--muted:#98a3b6;--line:#232c3b;--accent:#8aa0ff;--accent-soft:#1b2440;--teal:#43d7c1;--teal-soft:#10322e;--amber:#e0a45c;--amber-soft:#33260f;--rose:#f08b84;--rose-soft:#3a1d1c;--code-bg:#0a0e14;--code-ink:#d7e0ef;--code-dim:#6c7a90;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -18px rgba(0,0,0,.8)}
@@ -47,7 +50,25 @@ p{margin:0 0 14px}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-@media(max-width:1080px){.grid2{grid-template-columns:1fr}.shell{grid-template-columns:1fr}.toc{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:20px 24px}.toc a{display:inline-block;margin:2px 4px 2px 0;border-left:none}main{padding:28px 22px 80px}.hero h1{font-size:28px}}
+@media(max-width:1080px){
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .toc{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:20px 24px;min-width:0}
+  .toc a{display:inline-block;margin:2px 4px 2px 0;border-left:none}
+  main{padding:28px 22px 80px}
+  .hero h1{font-size:28px}
+}
+@media(max-width:760px){
+  main{padding:22px 16px 76px}
+  .hero h1{font-size:23px}
+  .layer{grid-template-columns:60px minmax(0,1fr);gap:10px 12px;padding:13px 14px}
+  .layer .tag{grid-column:1 / -1;justify-self:start;white-space:normal}
+  .kv{grid-template-columns:1fr}
+  .ruler{overflow-x:auto;white-space:nowrap}
+  .theme-btn{width:36px;height:36px;right:12px;bottom:12px;font-size:16px;opacity:.9}
+  .tbl-wrap table{min-width:620px}
+  .stats{grid-template-columns:1fr 1fr}
+}
 
 .layers{display:flex;flex-direction:column;gap:0;margin:20px 0 6px}
 .layer{position:relative;border:1px solid var(--line);background:var(--surface);padding:15px 18px;display:grid;grid-template-columns:76px 1fr auto;gap:16px;align-items:center}
@@ -102,6 +123,16 @@ th{background:var(--surface2);font-size:12px;letter-spacing:.03em;color:var(--mu
 tr:last-child td{border-bottom:none}
 td code,th code,p code,.detail code{font-family:var(--mono);font-size:12.4px;background:var(--surface2);padding:1px 5px;border-radius:5px}
 
+/* 宽表横向滚动容器 */
+.tbl-wrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px;margin:14px 0 18px;background:var(--surface)}
+.tbl-wrap table{margin:0;border:none;border-radius:0;min-width:560px}
+.tbl-wrap table th:first-child,.tbl-wrap table td:first-child{white-space:nowrap}
+
+/* 键盘可达 */
+:where(a,button,summary,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+.layer .path{overflow-wrap:anywhere}
+
 .note{border-left:3px solid var(--accent);background:var(--surface);border-radius:0 10px 10px 0;padding:12px 16px;margin:16px 0;font-size:13.8px}
 .note.warn{border-left-color:var(--amber);background:linear-gradient(90deg,var(--amber-soft),var(--surface) 60%)}
 .note.danger{border-left-color:var(--rose);background:linear-gradient(90deg,var(--rose-soft),var(--surface) 60%)}
@@ -122,7 +153,21 @@ details[open] summary{margin-bottom:8px}
 .tabpanel{display:none;margin-top:14px}.tabpanel.on{display:block}
 
 footer{color:var(--muted);font-size:12.4px;border-top:1px solid var(--line);padding-top:18px;margin-top:20px}
-@media print{.toc,.theme-btn,#progress{display:none}.shell{display:block}main{padding:0}body{background:#fff}}
+@media print{
+  .toc,.theme-btn,#progress,.tabs,.seg-btns{display:none!important}
+  html,body,body *{background:#fff!important;color:#111!important;box-shadow:none!important;border-color:#c3cad6!important}
+  .shell{display:block;max-width:none}main{padding:0}
+  body{font-size:10pt;line-height:1.5}
+  a{color:#111!important;text-decoration:none}
+  figure.code,figure.code pre,figure.code pre *{background:#f4f6f9!important;color:#111!important}
+  .tbl-wrap{overflow:visible!important;border:none!important}
+  .tbl-wrap table{min-width:0!important;width:100%!important;table-layout:fixed;border:1px solid #c3cad6}
+  .tbl-wrap table td,.tbl-wrap table th{overflow-wrap:anywhere;word-break:break-word}
+  .tbl-wrap table th:first-child,.tbl-wrap table td:first-child{white-space:normal}
+  .eb,.lb,.who,.tag,.chip{border-color:#c3cad6!important;color:#333!important}
+  tr,pre,figure.code,.note,.layer{page-break-inside:avoid}
+  h2,h3{page-break-after:avoid}
+}
 </style>
 </head>
 <body>
@@ -489,17 +534,27 @@ ui_ipc_sim_push_frame(MSG_4_NOTIFY_RANGE_DATA, &amp;msg, <span class="k">sizeof<
 </main>
 </div>
 <script>
+/* 宽表统一包进横向滚动容器 */
+[].slice.call(document.querySelectorAll('table')).forEach(function(t){
+  var p=t.parentNode;
+  if(!p||p.className==='tbl-wrap'){return;}
+  var w=document.createElement('div');
+  w.className='tbl-wrap';
+  p.insertBefore(w,t);
+  w.appendChild(t);
+});
+
 var html=document.documentElement;
 var btn=document.getElementById('themeBtn');
 var saved=null;
-try{saved=localStorage.getItem('ipc-theme');}catch(e){}
+try{saved=localStorage.getItem('ui-docs-theme');}catch(e){}
 if(saved){html.setAttribute('data-theme',saved);}
 btn.textContent=html.getAttribute('data-theme')==='dark'?'\u2600':'\u263e';
 btn.addEventListener('click',function(){
   var next=html.getAttribute('data-theme')==='dark'?'light':'dark';
   html.setAttribute('data-theme',next);
   btn.textContent=next==='dark'?'\u2600':'\u263e';
-  try{localStorage.setItem('ipc-theme',next);}catch(e){}
+  try{localStorage.setItem('ui-docs-theme',next);}catch(e){}
 });
 
 var progress=document.getElementById('progress');
@@ -538,15 +593,20 @@ if(box){
   });
 }
 
-function copyFallback(text,done){
+function copyFallback(text,done,fail){
   var ta=document.createElement('textarea');
   ta.value=text;
+  ta.setAttribute('readonly','');
   ta.style.position='fixed';
   ta.style.top='-1000px';
+  ta.style.left='-1000px';
   document.body.appendChild(ta);
   ta.select();
-  try{document.execCommand('copy');done();}catch(e){}
+  ta.setSelectionRange(0,text.length);
+  var ok=false;
+  try{ok=document.execCommand('copy');}catch(e){ok=false;}
   document.body.removeChild(ta);
+  if(ok){done();}else{fail();}
 }
 
 [].slice.call(document.querySelectorAll('figure.code .copy')).forEach(function(btn){
@@ -554,15 +614,19 @@ function copyFallback(text,done){
     var fig=btn.closest('figure.code');
     var code=fig?fig.querySelector('code'):null;
     var text=code?code.innerText:'';
-    var done=function(){
+    var reset=function(msg,tip){
       var old=btn.textContent;
-      btn.textContent='已复制';
-      setTimeout(function(){btn.textContent=old;},1200);
+      btn.textContent=msg;
+      var oldTip=btn.title;
+      if(tip){btn.title=tip;}
+      setTimeout(function(){btn.textContent=old;btn.title=oldTip;},1800);
     };
+    var done=function(){reset('已复制');};
+    var fail=function(){reset('复制失败','浏览器阻止了剪贴板，请手动选中代码后 Ctrl+C');};
     if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(done,function(){copyFallback(text,done);});
+      navigator.clipboard.writeText(text).then(done,function(){copyFallback(text,done,fail);});
     }else{
-      copyFallback(text,done);
+      copyFallback(text,done,fail);
     }
   });
 });
