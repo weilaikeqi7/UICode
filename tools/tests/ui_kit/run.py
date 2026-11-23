@@ -6,20 +6,14 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
-
-def find_prebuilt_libs() -> Path:
-    for cand in [
-        REPO / "cmake-build-win-zk1756-Release",
-        REPO / "cmake-build-win-bs7535-Release",
-        REPO / "cmake-build-win-rg26c-Release",
-    ]:
-        if (cand / "lvgl/liblvgl.a").exists() and (cand / "freetype/libfreetype.a").exists():
-            return cand
-    raise RuntimeError("No prebuilt lvgl/freetype libs found")
+# 静态库位置由 build_paths 按磁盘实际情况反查（CMake 轨分置于 lvgl/ 与 freetype/
+# 子目录，Make 轨统一收在 lib/），不在本脚本内维护第二份构建目录清单。
+sys.path.insert(0, str(REPO / "tools" / "tests"))
+from build_paths import find_prebuilt_libs  # noqa: E402
 
 def main() -> int:
     cc = os.environ.get("CC", "gcc")
-    build_dir = find_prebuilt_libs()
+    lvgl_lib, freetype_lib = find_prebuilt_libs(REPO)
     sources = [
         REPO / "ui/base/log.c",
         REPO / "ui/base/image_path.c",
@@ -49,8 +43,8 @@ def main() -> int:
             f"-I{REPO / 'lvgl/src/libs/tjpgd'}",
             f"-I{REPO / 'freetype/include'}",
             *[str(s) for s in sources],
-            str(build_dir / "lvgl/liblvgl.a"),
-            str(build_dir / "freetype/libfreetype.a"),
+            str(lvgl_lib),
+            str(freetype_lib),
             "-lpthread",
             "-lm",
         ]

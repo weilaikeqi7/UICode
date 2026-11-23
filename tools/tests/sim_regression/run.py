@@ -15,15 +15,12 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-BIN_DIR = ROOT / "bin"
-
-ZK_EXE = BIN_DIR / "zk1756" / "zk1756lcUiAarch64V01c01Glibc.exe"
-BS_EXE = BIN_DIR / "bs7535" / "bs7535UiAarch64V01c01Glibc.exe"
-RG_EXE = BIN_DIR / "rg26c" / "rg26cUiAarch64V01c01Glibc.exe"
+# 产物路径统一由 build_paths 按磁盘实际情况反查，本产品名与文件名不在此处重复维护。
+sys.path.insert(0, str(ROOT / "tools" / "tests"))
+from build_paths import find_sim_exe  # noqa: E402
 
 
 def run_sim(exe: pathlib.Path, args: list[str], must_contain: list[str]) -> None:
-    assert exe.is_file(), f"Simulator binary not found: {exe}"
     env = os.environ.copy()
     env["SDL_VIDEODRIVER"] = "dummy"
     env["SDL_RENDER_DRIVER"] = "software"
@@ -50,56 +47,60 @@ def run_sim(exe: pathlib.Path, args: list[str], must_contain: list[str]) -> None
 
 
 def main() -> int:
+    zk_exe = find_sim_exe(ROOT, "zk1756")
+    bs_exe = find_sim_exe(ROOT, "bs7535")
+    rg_exe = find_sim_exe(ROOT, "rg26c")
+
     # 1. ZK1756
-    run_sim(ZK_EXE, ["--ipc-selftest"], ["product:ZK1756", "canvas:1024x768"])
+    run_sim(zk_exe, ["--ipc-selftest"], ["product:ZK1756", "canvas:1024x768"])
     run_sim(
-        ZK_EXE,
+        zk_exe,
         ["--ipc-menu", "--keys", "0,0,0,0,0,0,0,0,1"],
         ["[SIM][INVARIANT] top_open:1 focused:1 top_idx:8 title:'Bluetooth'"],
     )
-    run_sim(ZK_EXE, ["--mock"], ["count=24 ok=1", "pb_active:1"])
-    run_sim(ZK_EXE, ["--mock", "--playview", "0"], ["count=22 ok=1", "pb_active:1"])
+    run_sim(zk_exe, ["--mock"], ["count=24 ok=1", "pb_active:1"])
+    run_sim(zk_exe, ["--mock", "--playview", "0"], ["count=22 ok=1", "pb_active:1"])
     print("[PASS] sim_regression (zk1756): IPC selftest, menu paging, thumbnail & table playback passed.")
 
     # 2. BS7535
-    run_sim(BS_EXE, ["--ipc-selftest"], ["product:BS7535", "canvas:1280x1024"])
+    run_sim(bs_exe, ["--ipc-selftest"], ["product:BS7535", "canvas:1280x1024"])
     run_sim(
-        BS_EXE,
+        bs_exe,
         ["--ipc-menu", "--keys", "0,0,0,0,0,0,0,0,1"],
         ["[SIM][INVARIANT] top_open:1 focused:1 top_idx:8 title:'Bluetooth'"],
     )
-    run_sim(BS_EXE, ["--mock"], ["count=24 ok=1", "pb_active:1"])
-    run_sim(BS_EXE, ["--mock", "--playview", "0"], ["count=22 ok=1", "pb_active:1"])
+    run_sim(bs_exe, ["--mock"], ["count=24 ok=1", "pb_active:1"])
+    run_sim(bs_exe, ["--mock", "--playview", "0"], ["count=22 ok=1", "pb_active:1"])
     print("[PASS] sim_regression (bs7535): IPC selftest, 1.25x menu paging, thumbnail & table playback passed.")
 
     # 3. RG26C
     run_sim(
-        RG_EXE,
+        rg_exe,
         ["--ipc-selftest"],
         ["product:RG26C", "thumbnail dir: /mnt/sdcard/DCIM/.thumbs"],
     )
     run_sim(
-        RG_EXE,
+        rg_exe,
         ["--ipc-menu", "--keys", "2,2,2,0,2,2,2,2,2,0"],
         ["[SIM][FOCUS] menu_state:0 focused:1 hot_icons:1 last_hot:4"],
     )
     run_sim(
-        RG_EXE,
+        rg_exe,
         ["--ipc-menu", "--no-gnss", "--keys", "2,2,0,2,2,2,2,2,0"],
         ["[SIM][FOCUS] menu_state:0 focused:1 hot_icons:1 last_hot:3"],
     )
     run_sim(
-        RG_EXE,
+        rg_exe,
         ["--ipc-menu", "--no-compass", "--keys", "2,2,0,2,2,2,2,2,2,2,0"],
         ["[SIM][FOCUS] menu_state:0 focused:1 hot_icons:1 last_hot:3"],
     )
     run_sim(
-        RG_EXE,
+        rg_exe,
         ["-W", "960", "-H", "720", "--fb", "1280x720", "--mock"],
         ["canvas:960x720 fb:1280x720 view:thumbnail", "pb_active:1"],
     )
     run_sim(
-        RG_EXE,
+        rg_exe,
         ["--mock", "--playview", "0"],
         ["canvas:1024x768 fb:1024x768 view:table", "pb_active:1"],
     )
