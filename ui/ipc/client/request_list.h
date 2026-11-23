@@ -16,6 +16,18 @@
  *   UI_REQ_VAR(snake_name, PascalName, msgType)                  //  2 条变长文件名
  */
 
+/*
+ * 编辑器/索引工具（clangd）把本文件当主文件单独解析时，三个宏尚未由包含方
+ * 定义，整份清单会被当成非法 C 代码。真实编译时宏一定在 #include 之前定义，
+ * 所以下面的空替身只在显式注入 UI_IPC_XMACRO_STUB 时才存在（见 UICode/.clangd
+ * 第 4 段）；真实构建不定义它，忘写宏仍会照常报错。
+ */
+#ifdef UI_IPC_XMACRO_STUB
+#define UI_REQ(snake, pascal, msg_type, flags, payload_t)
+#define UI_REQ_EMPTY(snake, pascal, msg_type)
+#define UI_REQ_VAR(snake, pascal, msg_type)
+#endif
+
 /* ---- 系统、视频与网络 ---- */
 UI_REQ(register, Register, MSG_4_REQ_RES_LOG_IN_OUT, 0, UiRequestRegister)
 UI_REQ_EMPTY(exit_menu, ExitMenu, MSG_4_REQ_RES_EXIT_MENU_MODE)

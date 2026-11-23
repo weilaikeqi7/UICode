@@ -41,3 +41,14 @@ CompileFlags:
     - -isystemE:/hi3519-dv500/sdk-headers/sysroot/include
   Remove:
     - -mcpu=cortex-a55
+
+---
+# 4) X-Macro 清单 request_list.h 不是独立翻译单元：三个展开宏由包含方
+#    （client.h / client.c）在 #include 之前定义。clangd 把该头文件当主文件
+#    单独解析时宏未定义，会报一堆 Type specifier missing 假错误。这里注入
+#    UI_IPC_XMACRO_STUB，让清单里自带的空替身宏生效 —— 只影响编辑器解析，
+#    真实构建不定义该宏，所以不会掩盖“包含方忘了定义宏”的真实错误。
+If:
+  PathMatch: ui/ipc/client/request_list\.h
+CompileFlags:
+  Add: -DUI_IPC_XMACRO_STUB

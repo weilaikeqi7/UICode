@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UICode IPC 层解剖 · 9341 协议 / SysV 队列</title>
+<style>
+:root{--bg:#f5f7fb;--surface:#ffffff;--surface2:#eef1f7;--ink:#141922;--muted:#657085;--line:#e2e7ef;--accent:#3f5ae8;--accent-soft:#e8ecfd;--teal:#0f9d8f;--teal-soft:#e2f6f3;--amber:#b9761a;--amber-soft:#fdf2e2;--rose:#c34a44;--rose-soft:#fdecea;--code-bg:#10141c;--code-ink:#dbe3f1;--code-dim:#7d8ba1;--radius:14px;--shadow:0 1px 2px rgba(16,24,40,.05),0 10px 30px -18px rgba(16,24,40,.35);--mono:'JetBrains Mono','SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace}
+[data-theme=dark]{--bg:#0c1016;--surface:#141a23;--surface2:#1b2330;--ink:#e9edf5;--muted:#98a3b6;--line:#232c3b;--accent:#8aa0ff;--accent-soft:#1b2440;--teal:#43d7c1;--teal-soft:#10322e;--amber:#e0a45c;--amber-soft:#33260f;--rose:#f08b84;--rose-soft:#3a1d1c;--code-bg:#0a0e14;--code-ink:#d7e0ef;--code-dim:#6c7a90;--shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -18px rgba(0,0,0,.8)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif;transition:background .25s,color .25s}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--teal));z-index:99;transition:width .1s linear}
+.theme-btn{position:fixed;right:20px;bottom:20px;z-index:98;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);box-shadow:var(--shadow);cursor:pointer;font-size:18px;line-height:1;display:grid;place-items:center}
+.theme-btn:hover{border-color:var(--accent)}
+.shell{display:grid;grid-template-columns:246px minmax(0,1fr);gap:0;max-width:1320px;margin:0 auto}
+
+.toc{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;padding:34px 18px 40px 26px;border-right:1px solid var(--line)}
+.toc .brand{font-weight:700;font-size:15px;letter-spacing:.02em;display:flex;gap:8px;align-items:center}
+.toc .brand i{width:9px;height:9px;border-radius:3px;background:var(--accent);display:inline-block}
+.toc .sub{color:var(--muted);font-size:12px;margin:4px 0 22px}
+.toc a{display:block;text-decoration:none;color:var(--muted);font-size:13px;padding:5px 10px;border-radius:8px;border-left:2px solid transparent;transition:.15s}
+.toc a:hover{color:var(--ink);background:var(--surface2)}
+.toc a.active{color:var(--accent);background:var(--accent-soft);border-left-color:var(--accent);font-weight:600}
+
+main{padding:44px 46px 120px;min-width:0}
+
+.hero{padding:8px 0 30px;border-bottom:1px solid var(--line);margin-bottom:38px;position:relative}
+.hero .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.hero h1{font-size:38px;line-height:1.2;margin:10px 0 12px;letter-spacing:-.01em}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--teal));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lede{color:var(--muted);max-width:62ch;margin:0 0 20px;font-size:15.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12px;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:4px 10px;border-radius:999px;font-family:var(--mono)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:12px;margin-top:26px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:24px;line-height:1.25;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+
+section{margin:0 0 54px;scroll-margin-top:24px}
+h2{font-size:23px;margin:0 0 6px;display:flex;align-items:center;gap:12px;letter-spacing:-.01em}
+h2 .no{font-family:var(--mono);font-size:12px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:2px 9px;letter-spacing:.04em}
+h3{font-size:16px;margin:30px 0 10px}
+p{margin:0 0 14px}
+.muted{color:var(--muted)}
+.hint{color:var(--muted);font-size:13px}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:1080px){.grid2{grid-template-columns:1fr}.shell{grid-template-columns:1fr}.toc{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:20px 24px}.toc a{display:inline-block;margin:2px 4px 2px 0;border-left:none}main{padding:28px 22px 80px}.hero h1{font-size:28px}}
+
+.layers{display:flex;flex-direction:column;gap:0;margin:20px 0 6px}
+.layer{position:relative;border:1px solid var(--line);background:var(--surface);padding:15px 18px;display:grid;grid-template-columns:76px 1fr auto;gap:16px;align-items:center}
+.layer:first-child{border-radius:12px 12px 0 0}
+.layer:last-child{border-radius:0 0 12px 12px}
+.layer+.layer{border-top:none}
+.layer .lv{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:4px 0;border-radius:7px;text-align:center}
+.layer .nm{font-weight:650;font-size:14.5px}
+.layer .path{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:2px}
+.layer .tag{font-size:11px;font-family:var(--mono);color:var(--muted);border:1px dashed var(--line);border-radius:6px;padding:2px 8px;white-space:nowrap}
+.arrow{text-align:center;color:var(--muted);font-size:12px;margin:10px 0;letter-spacing:.08em}
+
+.frame{margin-top:8px}
+.ruler{display:flex;font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:6px}
+.bar{display:flex;height:52px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--surface2);font-family:var(--mono);font-size:11.5px}
+.seg{display:flex;align-items:center;justify-content:center;cursor:pointer;border-right:1px solid rgba(0,0,0,.12);transition:filter .15s,outline .15s;overflow:hidden;white-space:nowrap;position:relative}
+.seg:last-child{border-right:none}
+.seg:hover{filter:brightness(1.08)}
+.seg.sel{outline:2px solid var(--accent);outline-offset:-2px;z-index:2}
+.seg.len{background:var(--accent);color:#fff;flex:0 0 74px}
+.seg.ver{background:var(--teal);color:#04211d;flex:0 0 26px}
+.seg.ct{background:#41b6a5;color:#04211d;flex:0 0 32px}
+.seg.ts{background:#8ed8cc;color:#07332c}
+.seg.pay{background:#c9d3fa;color:#1b2a6b}
+.seg.str{background:#e6d8f7;color:#3f2463}
+.seg .lbl{font-size:10px;opacity:.85;position:absolute;top:3px;left:5px}
+.detail{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:11px 14px;font-size:13px;min-height:42px}
+.detail b{font-family:var(--mono)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12px;color:var(--muted)}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+
+.steps{list-style:none;padding:0;margin:18px 0;counter-reset:s}
+.steps>li{position:relative;padding:0 0 22px 52px;counter-increment:s}
+.steps>li:before{content:counter(s);position:absolute;left:0;top:2px;width:31px;height:31px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-family:var(--mono);font-size:13px;font-weight:700;display:grid;place-items:center;border:1px solid var(--line)}
+.steps>li:not(:last-child):after{content:'';position:absolute;left:15px;top:36px;bottom:2px;width:1px;background:var(--line)}
+.steps .st{font-weight:650;font-size:14.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.who{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-weight:600}
+.who.ui{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.who.rx{color:var(--teal);border-color:var(--teal);background:var(--teal-soft)}
+.who.fw{color:var(--amber);border-color:var(--amber);background:var(--amber-soft)}
+
+figure.code{margin:14px 0 18px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--code-bg);box-shadow:var(--shadow)}
+figure.code figcaption{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 12px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.08);font-family:var(--mono);font-size:11.5px;color:#9fb0c9}
+figure.code button{background:transparent;border:1px solid rgba(255,255,255,.2);color:#9fb0c9;font-size:11px;border-radius:6px;padding:2px 9px;cursor:pointer;font-family:inherit}
+figure.code button:hover{color:#fff;border-color:rgba(255,255,255,.5)}
+figure.code pre{margin:0;padding:14px 16px;overflow:auto;font-family:var(--mono);font-size:12.6px;line-height:1.65;color:var(--code-ink);tab-size:4}
+.c{color:#7d8ba1;font-style:italic}.k{color:#9db4ff}.s{color:#a8e6b8}.n{color:#f2c98a}.f{color:#8fd8ff}
+
+table{width:100%;border-collapse:collapse;margin:14px 0 18px;font-size:13.4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:9px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--surface2);font-size:12px;letter-spacing:.03em;color:var(--muted);font-weight:650}
+tr:last-child td{border-bottom:none}
+td code,th code,p code,.detail code{font-family:var(--mono);font-size:12.4px;background:var(--surface2);padding:1px 5px;border-radius:5px}
+
+.note{border-left:3px solid var(--accent);background:var(--surface);border-radius:0 10px 10px 0;padding:12px 16px;margin:16px 0;font-size:13.8px}
+.note.warn{border-left-color:var(--amber);background:linear-gradient(90deg,var(--amber-soft),var(--surface) 60%)}
+.note.danger{border-left-color:var(--rose);background:linear-gradient(90deg,var(--rose-soft),var(--surface) 60%)}
+.note.ok{border-left-color:var(--teal);background:linear-gradient(90deg,var(--teal-soft),var(--surface) 60%)}
+.note b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13.6px}
+details summary{cursor:pointer;font-weight:600;color:var(--accent)}
+details[open] summary{margin-bottom:8px}
+
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 14px;font-size:13.4px;margin:8px 0}
+.kv dt{color:var(--muted);font-family:var(--mono);font-size:12.3px}
+.kv dd{margin:0}
+
+.tabs{display:flex;gap:6px;margin:16px 0 0;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--surface);color:var(--muted);padding:6px 13px;border-radius:999px;font-size:12.6px;cursor:pointer;font-family:inherit}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabpanel{display:none;margin-top:14px}.tabpanel.on{display:block}
+
+footer{color:var(--muted);font-size:12.4px;border-top:1px solid var(--line);padding-top:18px;margin-top:20px}
+@media print{.toc,.theme-btn,#progress{display:none}.shell{display:block}main{padding:0}body{background:#fff}}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<button class="theme-btn" id="themeBtn" title="切换主题">&#9789;</button>
+<div class="shell">
+<aside class="toc">
+  <div class="brand"><i></i>UICode · IPC</div>
+  <div class="sub">9341 协议 / SysV 队列 / C11</div>
+  <a href="#overview" class="active">00 · 一分钟看懂</a>
+  <a href="#layers">01 · 分层与边界</a>
+  <a href="#frame">02 · 一帧字节布局</a>
+  <a href="#send">03 · 出站链路</a>
+  <a href="#recv">04 · 入站链路</a>
+  <a href="#threads">05 · 三线程模型</a>
+  <a href="#validate">06 · 校验：fail-closed</a>
+  <a href="#dispatch">07 · 派发与订阅</a>
+  <a href="#product">08 · 产品桥接实例</a>
+  <a href="#map">09 · 代码地图</a>
+  <a href="#pitfalls">10 · 设计取舍与坑</a>
+  <a href="#lab">11 · 动手验证</a>
+</aside>
+<main>
+<div class="hero">
+  <div class="eyebrow">Code Reading Guide</div>
+  <h1>UICode 的 <em>IPC 层</em> 是怎么写的</h1>
+  <p class="lede">UI 进程与主控固件之间只有一条通道：SysV 消息队列上的 9341 二进制帧。这一层把「字节流」翻译成强类型的 C 结构体，再把它们分发给产品层。往下看，四层边界、一帧的每个字节、两条链路、三个线程，以及那些「看起来多余其实救命」的防御。</p>
+  <div class="chips">
+    <span class="chip">C11</span><span class="chip">LVGL 9.6</span><span class="chip">#pragma pack(1)</span>
+    <span class="chip">零 LVGL 依赖 · 零产品分支</span><span class="chip">msgkey 2027 / 2026</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>640 B</b><span>单帧 mtext 上限</span></div>
+    <div class="stat"><b>32</b><span>事件队列槽位</span></div>
+    <div class="stat"><b>93 / 40</b><span>请求 / 通知条数</span></div>
+    <div class="stat"><b>3</b><span>运行时线程</span></div>
+    <div class="stat"><b>23</b><span>ipc 源文件</span></div>
+  </div>
+</div>
+<section id="overview">
+<h2><span class="no">00</span>一分钟看懂</h2>
+<p>UI 进程不是「直接和硬件说话」的。屏幕背后的主控固件（9341 协议的对端）通过 <b>System V 消息队列</b>收发二进制帧：UI 从 <code>2026</code> 队列 <b>收</b>通知/响应，往 <code>2027</code> 队列 <b>发</b>请求。这一层的全部工作就是三件事：</p>
+<div class="grid2">
+  <div class="card"><h3 style="margin-top:0">① 把字节变成类型</h3><p class="muted" style="margin:0">校验帧长/帧头/消息号/变长段边界 → 定长消息直接 <code>memcpy</code> 成 <code>UiNotification*</code> 结构体，变长消息交给 5 个解码器转成 DTO。</p></div>
+  <div class="card"><h3 style="margin-top:0">② 把类型变成动作</h3><p class="muted" style="margin:0">统一分发表 <code>ui_ipc_handlers_t</code>（40 通知槽 + 93 响应槽），产品只填自己关心的槽位，其余 NULL 直接跳过 —— 这就是「零产品分支」。</p></div>
+  <div class="card"><h3 style="margin-top:0">③ 把请求变成字节</h3><p class="muted" style="margin:0">91 个具名发送函数由一张 X-Macro 清单生成，载荷尺寸在编译期锁定，组帧后 <code>msgsnd(IPC_NOWAIT)</code>，队列满就丢，绝不让 UI 卡住。</p></div>
+  <div class="card"><h3 style="margin-top:0">④ 把线程隔开</h3><p class="muted" style="margin:0">收包线程只做搬运（收包 → 32 槽事件队列），LVGL 只在自己的线程里跑；两条线程靠 <code>quit</code> 原子标志 + 队列 <code>stop</code> 广播一起退出。</p></div>
+</div>
+<div class="note ok"><b>一句话总结</b>Layer 2 是一条<b>单向管道</b>：<code>protocol</code> 定字节，<code>codec</code> 守边界，<code>client</code> 出站，<code>transport</code> 过河，<code>dispatch</code> 上岸后按表分发。产品层只在上岸之后出现。</div>
+</section>
+<section id="layers">
+<h2><span class="no">01</span>分层与边界</h2>
+<p>仓库用 <code>tools/tests/arch_guard/run.py</code> 强守四层单向依赖：<b>上层可以包含下层，下层绝不反向包含上层</b>。IPC SDK 位于 Layer 2，所以它里面找不到 <code>lv_</code> 开头的符号，也找不到 <code>bs_</code> 开头的产品符号 —— 这是能有三套产品共用一套协议代码的前提。</p>
+<div class="layers">
+  <div class="layer"><div class="lv">L4</div><div><div class="nm">产品层</div><div class="path">ui/products/{zk1756,bs7535,rg26c}/{state,views,features,ipc,resources,sim}</div></div><div class="tag">产品独有逻辑</div></div>
+  <div class="layer"><div class="lv">L3</div><div><div class="nm">宿主框架 + 控件库</div><div class="path">ui/app（linux_main / runtime_linux） · ui/kit</div></div><div class="tag">三线程 · LVGL</div></div>
+  <div class="layer"><div class="lv">L2</div><div><div class="nm">IPC SDK（本文主角）</div><div class="path">ui/ipc/{protocol,codec,client,transport,dispatch}</div></div><div class="tag">零 LVGL · 零产品分支</div></div>
+  <div class="layer"><div class="lv">L1</div><div><div class="nm">基础层</div><div class="path">ui/base（log / roe_types / keypad / image_path / app_args）</div></div><div class="tag">无状态工具</div></div>
+</div>
+<div class="arrow">↑ 只允许向上依赖 ↑</div>
+<div class="note"><b>为什么分层能救命</b>产品层动辄 600 行的 <code>bs_ipc_bridge.c</code> 只做「翻译」：把消息写进 <code>ctx-&gt;state</code>、刷新简单视图、或转给 <code>features/</code> 的状态机。协议改动不会顺着代码流进业务；业务改动也不会污染协议。</div>
+<h3>23 个文件的职责一览</h3>
+<table>
+<tr><th>目录</th><th>文件</th><th>职责</th></tr>
+<tr><td rowspan="6"><code>protocol/</code></td><td><code>message.h</code></td><td>帧缓冲与线上容器的定义（<code>UiIpcMessageBuffer</code> / <code>UiIpcRawData</code>）</td></tr>
+<tr><td><code>protocol.h</code></td><td>消息号区间、帧头、时间戳、容量常量、<code>pack(1)</code></td></tr>
+<tr><td><code>wire_notifications.h</code></td><td>40 条通知载荷（内嵌 18B 帧头）</td></tr>
+<tr><td><code>wire_requests.h</code></td><td>请求载荷（<b>不含</b>帧头）</td></tr>
+<tr><td><code>wire_responses.h</code></td><td>93 条响应载荷（内嵌 18B 帧头）</td></tr>
+<tr><td><code>protocol_static_asserts.h</code></td><td>把每条报文的字节数钉死在编译期</td></tr>
+<tr><td rowspan="5"><code>codec/</code></td><td><code>validator.c/.h</code></td><td>入站唯一闸门：长度/帧头/消息号/变长段，fail-closed</td></tr>
+<tr><td><code>decoder.c/.h</code></td><td>出站组帧 + 5 个变长解码器</td></tr>
+<tr><td><code>decoded_types.h</code></td><td>变长消息的 DTO（定长 <code>char[256]</code> 等）</td></tr>
+<tr><td><code>client.c/.h</code></td><td>93 条请求的描述表 + 91 个具名发送函数</td></tr>
+<tr><td><code>request_list.h</code></td><td>X-Macro 单一真源</td></tr>
+<tr><td rowspan="4"><code>transport/</code></td><td><code>transport.h</code></td><td>tx 函数指针抽象，真机/模拟器共用</td></tr>
+<tr><td><code>sysv_transport.c</code></td><td>msgget / msgsnd / msgrcv 与收包线程</td></tr>
+<tr><td><code>event_queue.c/.h</code></td><td>32 槽有界队列 + 双条件变量</td></tr>
+<tr><td><code>sim_transport.c</code></td><td>模拟器注入/观察，走同一条校验派发链</td></tr>
+<tr><td rowspan="3"><code>dispatch/</code></td><td><code>handlers.h</code></td><td>40 + 93 个强类型回调槽位</td></tr>
+<tr><td><code>dispatcher.c</code></td><td>按消息号 switch 分发，每 tick 只泵 8 条</td></tr>
+</table>
+</section>
+<section id="frame">
+<h2><span class="no">02</span>一帧字节布局</h2>
+<p>SysV 消息的 <code>mtext</code> 就是一条完整帧。它<b>没有</b>帧头魔数、<b>没有</b>序列号，只有一个长度字段和 18 字节元数据 —— 因为队列本身是私有的，错帧只能来自协议实现错误，而不是网络乱序。</p>
+<div class="frame">
+  <div class="bar" id="barA">
+    <div class="seg len" data-d="dataLength · 4B：只统计它之后的有效字节数（帧头 + 载荷 + 变长段），不包含自己这 4 字节。它就是 SysV mtext 的前缀，让接收端知道这一条消息里有多少是真的。"><span class="lbl">0x00</span>4B len</div>
+    <div class="seg ver" data-d="version · 1B：协议版本，当前固定 0。校验器要求它严格等于 UI_IPC_MESSAGE_VERSION，等于给未来留了升级位，而今天只接受一种值。">v</div>
+    <div class="seg ct" data-d="concreteMsgType · 1B：取消息号低 8 位。它必须等于外层 msgType 的低字节，这是防错位帧的交叉校验（见校验器第 4 关）。">t</div>
+    <div class="seg ts" data-d="timestamp · 16B：int64 秒 + int64 微秒，由 gettimeofday 填充。取失败就全 0 —— 时间戳只供对端参考，不值得让整帧失败。">timestamp 16B</div>
+    <div class="seg pay" data-d="payload：定长结构体。注意请求的载荷不含 18B 帧头（由组帧器现场生成），而通知与响应的 wire 结构体以帧头开头 —— 这是最容易看错的一处不对称。">payload</div>
+    <div class="seg str" data-d="strings：变长段。每个字符串前缀 1 字节长度，长度含结尾的 0 字符，所以空串编码为 0x01 0x00。仅变长请求（如媒体文件名）使用。">strings</div>
+  </div>
+  <div class="legend">
+    <span><i style="background:#3f5ae8"></i>dataLength</span>
+    <span><i style="background:#0f9d8f"></i>帧头 18B</span>
+    <span><i style="background:#c9d3fa"></i>定长载荷</span>
+    <span><i style="background:#e6d8f7"></i>变长字符串</span>
+    <span class="hint">点击任意色块看说明</span>
+  </div>
+  <div class="detail" id="detailBox">上方色块为示意布局（窄段已放大以保证可读），示例取通知 RangeData：4 + 18 + 68 = 90 字节。点击色块查看该段的作用。</div>
+</div>
+<h3>三个真实样本</h3>
+<table>
+<tr><th>样本</th><th>wire 结构体</th><th>mtext 全长</th><th>怎么算的</th></tr>
+<tr><td>通知 · 测距结果</td><td><code>UiNotificationRangeData</code> = 86B</td><td><b>90B</b></td><td>4 + 86（含 18B 帧头 + 68B 载荷）</td></tr>
+<tr><td>请求 · 取媒体列表</td><td><code>UiRequestGetMediaFileList</code> = 13B</td><td><b>35B</b></td><td>4 + 18（现场生成的头）+ 13</td></tr>
+<tr><td>响应 · 媒体列表满页</td><td><code>UiResponseGetMediaFileList</code> = 24B</td><td><b>640B</b></td><td>4 + 24 + 12 × (18 + 33) = 4 + 636</td></tr>
+</table>
+<p class="hint">最后一行正是容量常量的由来：一页最多 12 个文件、文件名最长 33 字节（含 <code>\0</code>），636 字节刚好装下 —— 而 <code>protocol_static_asserts.h</code> 用一条静态断言把这个等式钉死，改任一处都会编译失败。</p>
+<figure class="code"><figcaption><span>ui/ipc/protocol/message.h</span><button class="copy">复制</button></figcaption><pre><code>typedef struct {
+    ROE_SL msgType;          <span class="c">/* 首字段即 SysV mtype，0x02.. / 0x03.. */</span>
+    ROE_U8 msgData[640];     <span class="c">/* 与下面的 UiIpcRawData 逐字节重叠 */</span>
+} UiIpcMessageBuffer;
+
+typedef struct {
+    ROE_S32 dataLength;      <span class="c">/* 其后有效字节数（不含自身 4B） */</span>
+    ROE_U8  data[636];
+} UiIpcRawData;
+
+<span class="k">#define</span> MAX_ROE_IPC_DATA_LENGTH 636U
+<span class="k">#define</span> MAX_ROE_IPC_MSG_LENGTH  640U</code></pre></figure>
+<details><summary>为什么 dataLength 与 data[] 能和 msgData[] 直接强转？</summary>
+<p>因为 <code>UiIpcRawData</code> 的头 4 字节就是 <code>dataLength</code>，而 <code>UiIpcMessageBuffer.msgData</code> 的第一段也正是这 4 字节；两者在内存里布局完全一致（<code>pack(1)</code>，无填充）。所以收包时 <code>msgrcv</code> 写进 <code>msgData</code>，之后把它当 <code>UiIpcRawData*</code> 用是合法的 —— 这省掉了一次 <code>memcpy</code>，也是「帧缓冲区本身就能排队」的原因。</p></details>
+</section>
+<section id="send">
+<h2><span class="no">03</span>出站链路：从业务函数到 4 个字节的长度</h2>
+<p>出站只有一条路，而且每个环节都能单点维护。注意 <span class="who ui">UI 线程</span> 标记：整条链路都是同步的，没有线程切换。</p>
+<ol class="steps">
+<li><div class="st">业务调用具名 API <span class="who ui">UI 线程</span></div>
+<p class="muted">例如 <code>ui_ipc_send_set_reticle_brightness(&amp;req)</code>。这 91 个函数是宏展开出来的薄封装，函数体只有一行 —— 校验和组帧逻辑都在下游，改一处等于改全部。</p></li>
+<li><div class="st">查描述表 <code>ui_ipc_request(id, payload)</code> <span class="who ui">UI 线程</span></div>
+<p class="muted">表里存的是：消息号、<code>sizeof(payload)</code>、类型（<code>FIXED</code>/<code>EMPTY</code>/<code>VAR</code>）、可选校验器、可读名字。<b>调用方永远不传尺寸</b>，尺寸错配在编译期就被 <code>sizeof</code> 拦住。</p></li>
+<li><div class="st">业务校验（可选）</div>
+<p class="muted"><code>flags=1</code> 的请求会先过 <code>ui_ipc_validate_&lt;snake&gt;</code>，做枚举/范围检查（例如分划亮度上界）。宏用两级 <code>CAT</code> 把 flags 拼成函数名，编译期就确定了「有没有校验器」。</p></li>
+<li><div class="st">段号闸门 <code>ui_ipc_send_raw</code></div>
+<p class="muted">只放行 <code>[MSG_4_REQ_RES_INIT, MSG_4_REQ_RES_BUTT)</code> 即 0x03 段 —— 通知（0x02）只能由固件发出，UI 试图发通知会被直接拒绝并记日志。</p></li>
+<li><div class="st">组帧 <code>ui_ipc_encode_frame</code></div>
+<p class="muted">栈上 <code>UiIpcMessageBuffer</code>（约 648B）整帧清零 → 填帧头 → 追加载荷 → 追加变长字符串 → <b>最后回填</b> <code>dataLength</code>。任何一步失败整帧作废，不会发出半帧。</p></li>
+<li><div class="st">发送 <code>transport_send</code> → <code>msgsnd(IPC_NOWAIT)</code> <span class="who fw">队列 2027</span></div>
+<p class="muted">队列满立即返回 <code>EAGAIN</code>，只记日志不重试 —— <b>宁可丢一帧，不可卡住 LVGL</b>。所以「IPC 返回成功」只代表帧已交给内核，业务结果要看异步响应。</p></li>
+</ol>
+<figure class="code"><figcaption><span>ui/ipc/codec/decoder.c · 组帧核心</span><button class="copy">复制</button></figcaption><pre><code>memset(out_msg, 0, <span class="k">sizeof</span>(*out_msg));
+out_msg-&gt;msgType = msg_type;
+UiIpcRawData * raw = (UiIpcRawData *)out_msg-&gt;msgData;   <span class="c">/* 布局重叠，见上节 */</span>
+ROE_SIZE used = 0U;
+
+<span class="k">const</span> UiIpcMessageHeader header = {
+    .version         = UI_IPC_MESSAGE_VERSION,          <span class="c">/* 0 */</span>
+    .concreteMsgType = ui_ipc_concrete_type(msg_type),  <span class="c">/* 低 8 位 */</span>
+    .timestamp       = make_timestamp(),                <span class="c">/* 失败则全 0 */</span>
+};
+
+frame_append(raw, &amp;used, &amp;header, <span class="k">sizeof</span>(header));
+frame_append(raw, &amp;used, payload, payload_size);
+append_strings(raw, &amp;used, strings, string_count);
+
+raw-&gt;dataLength = (ROE_S32)used;                        <span class="c">/* 回填，不含自身 */</span>
+*out_bytes = used + <span class="k">sizeof</span>(raw-&gt;dataLength);            <span class="c">/* 交给 msgsnd */</span></code></pre></figure>
+<h3>X-Macro：93 条请求只写一遍</h3>
+<p><code>request_list.h</code> 故意不设 include guard，被同一份宏定义展开四次，分别生成枚举、函数声明、描述表和函数体。新增一条请求，只需在这一处加一行。</p>
+<figure class="code"><figcaption><span>ui/ipc/client/request_list.h</span><button class="copy">复制</button></figcaption><pre><code><span class="c">/* UI_REQ(snake, Pascal, msgType, flags, PayloadType)  —— 60 条定长 */</span>
+UI_REQ(register, Register, MSG_4_REQ_RES_LOG_IN_OUT, 0, UiRequestRegister)
+UI_REQ(set_system_time, Time, MSG_4_REQ_RES_SET_SYSTEM_TIME, 0, UiRequestSetSystemTime)
+<span class="c">/* UI_REQ_EMPTY(snake, Pascal, msgType)                —— 31 条无载荷 */</span>
+UI_REQ_EMPTY(get_app_version, GetAppVersion, MSG_4_REQ_RES_GET_VERSION_INFO)
+UI_REQ_EMPTY(shutdown, Shutdown, MSG_4_REQ_RES_SHUTDOWN)
+<span class="c">/* UI_REQ_VAR(snake, Pascal, msgType)                  —— 2 条变长文件名 */</span></code></pre></figure>
+<div class="note warn"><b>宏技巧</b>flags 传入 <code>0/1</code> 后要拼成 <code>UI_IPC_VALIDATOR_0</code> 或 <code>UI_IPC_VALIDATOR_1</code>，必须用两级 <code>CAT</code> 让实参先展开；直接拼会得到 <code>UI_IPC_VALIDATOR_flags</code> 这种不存在的符号。</div>
+</section>
+<section id="recv">
+<h2><span class="no">04</span>入站链路：从队列到 LVGL 对象</h2>
+<p>入站跨了两条线程，中间只有一个 32 槽队列。理解这条链路的关键是：<b>收包线程绝不碰 LVGL，UI 线程绝不做阻塞收包</b>。</p>
+<ol class="steps">
+<li><div class="st">轮询收包 <code>msgrcv</code> <span class="who rx">rx 线程</span></div>
+<p class="muted">类型过滤传 <code>-MSG_4_REQ_RES_BUTT</code>（负数 = 收取 type ≤ BUTT 的全部消息），标志 <code>MSG_NOERROR | IPC_NOWAIT</code>。空队列得到 <code>ENOMSG</code> 就 <code>usleep(10000)</code> 再试 —— 这里<b>故意</b>不用阻塞 <code>msgrcv</code>：阻塞调用无法被 <code>runtime-&gt;quit</code> 打断，退出时会挂死。</p></li>
+<li><div class="st">粗过滤 + 入队 <span class="who rx">rx 线程</span></div>
+<p class="muted">只接受 <code>4..640</code> 字节的帧，按值 <code>memcpy</code> 进 <code>ui_ipc_event_t</code> 再 push。队列满时 push 会睡在 <code>not_full</code> 上形成<b>背压</b>，而不是无限堆内存。</p></li>
+<li><div class="st">每 tick 泵事件 <code>process_pending_events</code> <span class="who ui">UI 线程</span></div>
+<p class="muted">非阻塞 pop，最多 8 条（<code>UI_IPC_MAX_EVENTS_PER_TICK</code>）。这是<b>公平性阀门</b>：即使对端爆发式推消息，每帧也只消耗 8 条，LVGL 仍能按时刷新。</p></li>
+<li><div class="st">校验 <code>ui_ipc_validate_message</code></div>
+<p class="muted">唯一闸门，9 道关（见下一节）。任何一关失败整帧丢弃并记日志，<b>不会</b>把可疑字节交给业务。</p></li>
+<li><div class="st">变长解码（仅 5 类消息）</div>
+<p class="muted">资源路径、分划更新、版本、WiFi、媒体列表 —— 强转成 DTO（定长 <code>char</code> 数组），回调返回后原始帧即可复用，业务拿不到裸指针。</p></li>
+<li><div class="st">按消息号分发 <span class="who ui">UI 线程</span></div>
+<p class="muted"><code>msg_type &gt;= MSG_4_REQ_RES_INIT</code> 判为响应，走 93 槽 switch；否则走 40 槽通知 switch。命中后查 <code>s_handlers</code> 快照，NULL 槽位静默跳过。</p></li>
+<li><div class="st">产品回调 → 改 state / 刷视图 <span class="who ui">LVGL</span></div>
+<p class="muted">此刻已在 LVGL 线程，可以直接 <code>lv_label_set_text</code>。复杂状态机不在桥里，而是转给 <code>features/</code> 控制器。</p></li>
+</ol>
+<figure class="code"><figcaption><span>ui/app/runtime_linux.c · UI 主循环（IPC 与 LVGL 共用一个 tick）</span><button class="copy">复制</button></figcaption><pre><code><span class="k">while</span>(!atomic_load(&amp;runtime-&gt;quit)) {
+    (void)ui_ipc_process_pending_events();   <span class="c">/* 最多 8 条，非阻塞 */</span>
+
+    uint32_t idle_ms = lv_timer_handler();
+    <span class="k">if</span>(idle_ms == 0U)    idle_ms = 1U;      <span class="c">/* 防忙轮询 */</span>
+    <span class="k">if</span>(idle_ms &gt; 1000U) idle_ms = 1000U;   <span class="c">/* 防睡死 */</span>
+
+    (void)ui_ipc_event_queue_wait(idle_ms);  <span class="c">/* 有事件立刻醒，否则等于 LVGL 的空闲 */</span>
+}</code></pre></figure>
+<div class="note"><b>为什么用 wait(idle_ms) 而不是 sleep</b><code>lv_timer_handler()</code> 会返回「距离下一个定时器还有多少毫秒」。把它当休眠上限交给事件队列的 <code>timedwait</code>，就同时满足了两个需求：有 IPC 事件立刻醒（低延迟），没事件就睡到下一个 LVGL 定时器（省 CPU）。</div>
+</section>
+<section id="threads">
+<h2><span class="no">05</span>三线程模型与退出顺序</h2>
+<p>真机运行时（<code>ui/app/runtime_linux.c</code>）一共三条线程。它们之间<b>没有共享可变业务状态</b>，只共享 <code>runtime-&gt;quit</code> 原子标志和那个事件队列。</p>
+<table>
+<tr><th>线程</th><th>入口</th><th>职责</th><th>阻塞点</th></tr>
+<tr><td><span class="who ui">ui</span></td><td><code>ui_thread_main</code></td><td>泵事件 + LVGL 定时器 + 派发回调</td><td><code>event_queue_wait</code>（带超时）</td></tr>
+<tr><td><span class="who rx">rx</span></td><td><code>ui_ipc_sysv_receiver_thread</code></td><td><code>msgrcv</code> 收包 → 粗过滤 → 入队</td><td><code>usleep(10ms)</code> 或队列满的 <code>not_full</code></td></tr>
+<tr><td><span class="who fw">signal</span></td><td><code>signal_thread_main</code></td><td><code>sigwait</code> 同步收信号，转成退出/挂起</td><td><code>sigwait</code></td></tr>
+</table>
+<h3>为什么信号要单独一条线程</h3>
+<p><code>linux_main.c</code> 在<b>创建任何线程之前</b>用 <code>pthread_sigmask</code> 屏蔽 <code>SIGINT/SIGTSTP/SIGTERM</code>：子线程继承掩码，于是只有 <code>sigwait</code> 线程会同步收到它们。这样避开异步信号处理函数里连 <code>malloc</code> 都不能调的坑。<code>Ctrl+Z</code> 被转成 <code>raise(SIGSTOP)</code> 挂起整个进程。</p>
+<h3>退出：四步，少一步就死锁</h3>
+<ol>
+<li>先 <code>pthread_join(ui_tid)</code> —— 若 rx 线程先出错，它会自己置 <code>quit</code> 并 <code>stop()</code> 把 UI 线程唤醒。</li>
+<li>置 <code>quit</code> + <code>ui_ipc_event_queue_stop()</code> —— <b>广播</b>两个条件变量，正在满队列 push 的 rx 线程和睡在 <code>not_empty</code> 的 UI 线程都会醒来看到 <code>stopped</code>。</li>
+<li>UI 线程停了之后才发 <code>Register(0)</code> 注销，再 join rx 线程 —— 保证退出过程中不会再有业务帧发出。</li>
+<li>最后 <code>pthread_cancel</code> + join 信号线程（<code>sigwait</code> 是取消点）。</li>
+</ol>
+<div class="note danger"><b>退出顺序为什么不能换</b>如果先 <code>unregister</code> 再等 UI 线程，退出瞬间仍在跑的回调可能发出一帧注销后的请求，固件那边就成了「已注销的客户端还在说话」。代码注释把这条写成「消除退出态业务发包竞态」。</div>
+<figure class="code"><figcaption><span>ui/ipc/transport/event_queue.c · stop 是退出唤醒的一半</span><button class="copy">复制</button></figcaption><pre><code><span class="k">void</span> ui_ipc_event_queue_stop(<span class="k">void</span>)
+{
+    pthread_mutex_lock(&amp;s_queue.mutex);
+    s_queue.stopped = 1;
+    pthread_cond_broadcast(&amp;s_queue.not_full);   <span class="c">/* 唤醒被背压卡住的生产者 */</span>
+    pthread_cond_broadcast(&amp;s_queue.not_empty);  <span class="c">/* 唤醒休眠的 UI 线程 */</span>
+    pthread_mutex_unlock(&amp;s_queue.mutex);
+}</code></pre></figure>
+<p class="hint">另一半是 <code>runtime-&gt;quit</code>：UI 线程循环顶部检查它；rx 线程循环里也检查它。<code>stop()</code> 负责解开阻塞，<code>quit</code> 负责让循环条件为假 —— 两者缺一，进程就可能停在某个 <code>pthread_cond_wait</code> 里。</p>
+</section>
+<section id="validate">
+<h2><span class="no">06</span>校验器：fail-closed 的九道关</h2>
+<p>整层只有 <code>ui_ipc_validate_message</code> 一个入口在做「信任决策」。它的策略是 <b>fail-closed</b>：消息号落在已知区间、但尺寸表里没登记 → 拒收；变长段多用了一个字节 → 拒收。宁可不显示，也不带着错位的内存去 <code>printf</code>。</p>
+<table>
+<tr><th>#</th><th>关卡</th><th>判据</th></tr>
+<tr><td>1</td><td>实收长度</td><td><code>4 &lt;= received_bytes &lt;= 640</code></td></tr>
+<tr><td>2</td><td>长度自洽</td><td><code>dataLength == received_bytes - 4</code> 且 <code>&gt;= 18</code>（至少装得下帧头）</td></tr>
+<tr><td>3</td><td>协议版本</td><td><code>header.version == 0</code></td></tr>
+<tr><td>4</td><td>消息号交叉校验</td><td><code>header.concreteMsgType == msgType &amp; 0xFF</code></td></tr>
+<tr><td>5</td><td>区间归属</td><td>22 组请求/响应区间、14 组通知区间，命中才算已知类型</td></tr>
+<tr><td>6</td><td>尺寸表命中</td><td>switch 里没登记 → <code>known = 0</code> → 拒收</td></tr>
+<tr><td>7</td><td>变长段核长</td><td>逐段读 1B 前缀推进，必须<b>恰好用尽</b>整个载荷</td></tr>
+<tr><td>8</td><td>定长严格等长</td><td><code>actual_len == min_size</code>，多 1 字节也丢</td></tr>
+<tr><td>9</td><td>字段域检查</td><td>如 <code>DeviceInitConfig</code> 的 <code>language</code> / <code>satelliteSystem</code> 必须 ≤ 3</td></tr>
+</table>
+<figure class="code"><figcaption><span>ui/ipc/codec/validator.c · 主流程（节选）</span><button class="copy">复制</button></figcaption><pre><code>ROE_SIZE actual_len = received_bytes - <span class="k">sizeof</span>(raw_data-&gt;dataLength);
+<span class="k">if</span>(raw_data-&gt;dataLength &lt; 0 ||
+   (ROE_SIZE)raw_data-&gt;dataLength != actual_len) <span class="k">return</span> ROE_FAILURE;
+
+<span class="k">if</span>(header-&gt;version != UI_IPC_MESSAGE_VERSION)       <span class="k">return</span> ROE_FAILURE;
+<span class="k">if</span>(header-&gt;concreteMsgType != ui_ipc_concrete_type(msgType)) <span class="k">return</span> ROE_FAILURE;
+
+ROE_SIZE min_size = is_response ? response_min_size(msgType, &amp;known)
+                              : notify_min_size(msgType, &amp;known);
+<span class="k">if</span>(!known || actual_len &lt; min_size) <span class="k">return</span> ROE_FAILURE;   <span class="c">/* fail-closed */</span></code></pre></figure>
+<h3>变长的两个反例</h3>
+<div class="grid2">
+  <div class="card"><h3 style="margin-top:0">分划板：钳位</h3><p class="muted" style="margin:0">协议上界 3 条。validator 拒收 &gt;3；解码器再钳一次。两处都做，是因为 DTO 是定长数组，越界写一次就是内存破坏。</p></div>
+  <div class="card"><h3 style="margin-top:0">媒体列表：整帧失败</h3><p class="muted" style="margin:0">一页超过 12 条 → 直接返回失败。<b>不做截断</b>：半页数据会让分页状态机算错 total，比「这次没数据」更糟。</p></div>
+</div>
+<details><summary>为什么「恰好用尽」比「不超过」更严？</summary>
+<p>如果允许尾部有剩余字节，一帧被截断后仍可能通过校验，于是解码器会读到上一次残留在缓冲区的旧数据。要求「走完最后一个字符指针正好等于载荷末尾」，等于用同一条路径同时验证了长度和边界。</p></details>
+</section>
+<section id="dispatch">
+<h2><span class="no">07</span>派发与订阅</h2>
+<p>分发器刻意不「聪明」：没有回调队列、没有优先级、没有重试。它只做类型判定 + 查表 + 调函数。产品层要什么就填什么，没填的槽位静默跳过 —— 于是加一个产品不需要改 SDK 一行代码。</p>
+<figure class="code"><figcaption><span>ui/ipc/dispatch/handlers.h</span><button class="copy">复制</button></figcaption><pre><code><span class="k">typedef struct</span> {
+    <span class="k">struct</span> {
+        <span class="k">void</span> (*on_range_data)(<span class="k">void</span> * user_ctx, <span class="k">const</span> UiNotificationRangeData * msg);
+        <span class="k">void</span> (*on_video_zoom)(<span class="k">void</span> * user_ctx, <span class="k">const</span> UiNotificationVideoZoomInfo * msg);
+        <span class="c">/* ... 共 40 个通知槽位 */</span>
+    } notify;
+    <span class="k">struct</span> {
+        <span class="k">void</span> (*on_get_app_version)(<span class="k">void</span> * user_ctx, <span class="k">const</span> ui_ipc_version_info_t * info);
+        <span class="c">/* ... 共 93 个响应槽位 */</span>
+    } response;
+} ui_ipc_handlers_t;</code></pre></figure>
+<div class="note warn"><b>响应失败也会回调</b><code>result != 0</code> 时只记一条 <code>[IPC][RSP] &lt;name&gt; failed result:&lt;n&gt;</code>，<b>仍然</b>调用产品回调 —— 因为「操作失败」本身是业务必须知道的信息（例如分划保存失败要弹提示）。只有产品自己决定是否忽略。</div>
+<h3>分发器的两个细节</h3>
+<dl class="kv">
+  <dt>快照</dt><dd>回调表由 <code>ui_ipc_register_handlers()</code> 按值拷贝进 <code>s_handlers</code>，<code>user_ctx</code> 单独存。<code>deinit</code> 传 NULL 一次清空，不留下悬空函数指针。</dd>
+  <dt>限批</dt><dd>每 tick 最多 8 条。UI 线程还有 LVGL 要跑，不能让对端的消息风暴把帧率拖垮。</dd>
+</dl>
+</section>
+<section id="product">
+<h2><span class="no">08</span>产品桥接实例：bs7535</h2>
+<p><code>ui/products/bs7535/ipc/bs_ipc_bridge.c</code> 是「协议」与「界面」之间唯一的接缝。它订阅了 <b>23 条通知 + 18 条响应</b>，其余 92 条（40−23 通知、93−18 响应）在本产品上不关心，直接由分发器丢弃。</p>
+<h3>一个典型的翻译</h3>
+<figure class="code"><figcaption><span>ui/products/bs7535/ipc/bs_ipc_bridge.c · 通知 → 视图</span><button class="copy">复制</button></figcaption><pre><code><span class="c">/* 测距结果：targetCount==0 时视图显示 「----」，单位换算在视图内完成 */</span>
+<span class="k">static void</span> on_range_data(<span class="k">void</span> * user_ctx, <span class="k">const</span> UiNotificationRangeData * msg)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
+    <span class="k">if</span>(ctx == NULL || msg == NULL) <span class="k">return</span>;
+
+    bs_status_bar_set_range(&amp;ctx-&gt;views.status_bar,
+                            msg-&gt;targetCount,
+                            msg-&gt;firstDistance,
+                            ctx-&gt;state.distance_unit);
+}</code></pre></figure>
+<h3>三类回调，三种写法</h3>
+<table>
+<tr><th>类别</th><th>例子</th><th>桥里做什么</th></tr>
+<tr><td>直接刷视图</td><td><code>on_range_data</code> / <code>on_video_zoom</code></td><td>写 <code>state</code> 缓存 + 直接调 <code>bs_status_bar_set_*</code></td></tr>
+<tr><td>转给状态机</td><td><code>on_reticle_overall</code> / <code>on_rsp_weapon_*</code></td><td>一行转发给 <code>features/reticle_ctrl</code>，桥不做判断</td></tr>
+<tr><td>需要上下文</td><td><code>on_dialog_box_display</code></td><td>操作弹窗栈；栈清空后回发 <code>exit_dialog_box</code> 请求，通知固件恢复按键路由</td></tr>
+</table>
+<div class="note danger"><b>生命周期契约</b><code>bs_ipc_bridge_deinit()</code> 必须<b>早于</b> <code>bs_views_deinit()</code> 且在 UI 线程调用；它先删掉自检定时器再清空回调表。否则残留定时器会在视图销毁后访问已释放的 LVGL 对象。</div>
+<h3>并发响应怎么解释</h3>
+<p>协议没有序列号，响应复用请求的消息号。所以「这条响应对应哪次点击」由产品侧的<b>在途操作状态机</b>回答：<code>pending_mark_op</code>、<code>pending_dist_op</code>、<code>save_pending</code> 这些字段记录着「上一个请求还没回来」，桥把响应原样交给控制器，由它结合在途操作解释成败 —— 这也是为什么桥里几乎看不到 <code>if</code>。</p>
+</section>
+<section id="map">
+<h2><span class="no">09</span>代码地图与阅读顺序</h2>
+<p>按这个顺序读，每一站都能独立跑通，不会一上来就陷进 631 行的产品桥。</p>
+<table>
+<tr><th>顺序</th><th>读什么</th><th>带着什么问题读</th></tr>
+<tr><td>1</td><td><code>protocol/message.h</code> → <code>protocol.h</code></td><td>一帧有多长？消息号怎么分段？</td></tr>
+<tr><td>2</td><td><code>docs/architecture.md</code> 的分层章节</td><td>为什么 IPC 层不能出现 <code>lv_</code> 符号？</td></tr>
+<tr><td>3</td><td><code>codec/decoder.c</code> 的 <code>ui_ipc_encode_frame</code></td><td>字节是怎么被摆进 <code>msgData</code> 的？</td></tr>
+<tr><td>4</td><td><code>client/client.c</code> 的 <code>ui_ipc_request</code></td><td>请求为什么不用传尺寸？</td></tr>
+<tr><td>5</td><td><code>transport/sysv_transport.c</code></td><td>为什么用 <code>IPC_NOWAIT</code> + 轮询？</td></tr>
+<tr><td>6</td><td><code>transport/event_queue.c</code></td><td>两条线程靠什么互相唤醒、靠什么一起退出？</td></tr>
+<tr><td>7</td><td><code>codec/validator.c</code></td><td>哪一关最容易让新消息号「莫名收不到」？</td></tr>
+<tr><td>8</td><td><code>dispatch/dispatcher.c</code></td><td>NULL 槽位和 <code>result != 0</code> 分别怎么处理？</td></tr>
+<tr><td>9</td><td><code>products/bs7535/ipc/bs_ipc_bridge.c</code></td><td>一个通知落地成几次 LVGL 调用？</td></tr>
+</table>
+<div class="note ok"><b>新增一条消息要改哪里</b>看 <code>request_list.h</code> 的头注释：<code>protocol.h</code>、<code>protocol_static_asserts.h</code>、<code>wire_requests.h</code> / <code>wire_responses.h</code>、<code>request_list.h</code>、<code>validator.c</code>、<code>handlers.h</code>、<code>dispatcher.c</code> —— 这七处是编译器帮不了你的地方，漏一处通常表现为「发送成功但永远收不到响应」。</div>
+</section>
+<section id="pitfalls">
+<h2><span class="no">10</span>设计取舍与容易踩的坑</h2>
+<div class="grid2">
+  <div class="card"><h3 style="margin-top:0">发送不阻塞</h3><p class="muted" style="margin:0">队列满就丢帧，UI 永不卡顿。代价是「操作无响应」需要靠超时/状态机兜底，而不是靠发送返回码。</p></div>
+  <div class="card"><h3 style="margin-top:0">接收轮询 10ms</h3><p class="muted" style="margin:0">阻塞 <code>msgrcv</code> 无法被 <code>quit</code> 打断。多花 10ms 延迟换可中断的退出路径，是这笔交易。</p></div>
+  <div class="card"><h3 style="margin-top:0">无序列号</h3><p class="muted" style="margin:0">响应复用请求消息号，同号并发无法区分。所以每个操作在协议层被设计成「发—等—再发」。</p></div>
+  <div class="card"><h3 style="margin-top:0">严格等长</h3><p class="muted" style="margin:0">多 1 字节也拒收。固件侧结构体加了字段而 UI 没更新时，会立刻表现为「全部消息消失」而不是随机解析错误 —— 这是故意的。</p></div>
+</div>
+<h3>四个具体的坑</h3>
+<p><b>1. <code>msgget(key, 0666)</code> 没带 <code>IPC_CREAT</code></b> —— 队列必须由固件先创建。单独跑 UI 时 <code>ui_ipc_sysv_open</code> 会失败并退出，看起来像「启动即崩溃」，其实是没人和你配对。</p>
+<p><b>2. 在 <code>tx_observer</code> 里同步注入帧</b> —— 模拟器是同步回调：若队列已满（32 槽），<code>push</code> 会睡在 <code>not_full</code> 上，而唯一能腾出槽位的线程正在等这个回调返回 → 自锁。<code>sim_transport.c</code> 的注释专门警告了这点。</p>
+<p><b>3. 通知方向搞反</b> —— UI 不能发 0x02 段。<code>ui_ipc_send_raw</code> 会拒绝并打印 <code>[IPC][SEND] invalid request type</code>。</p>
+<p><b>4. 帧头被重复写入</b> —— 请求载荷不含帧头，响应/通知含。若照抄响应结构体去发请求，会多出 18 字节，被「严格等长」直接丢。</p>
+<details><summary>日志里该 grep 什么</summary>
+<p><code>[IPC][RECV] msgrcv failed</code> 收包线程异常（会置 quit）；<code>[IPC][SEND] transport not configured</code> 忘了 <code>ui_ipc_transport_set_tx</code>；<code>[IPC][SEND] validation rejected &lt;name&gt;</code> 出站业务校验拦了；<code>[IPC][RSP] &lt;name&gt; failed result:</code> 固件返回失败。</p></details>
+</section>
+<section id="lab">
+<h2><span class="no">11</span>动手验证</h2>
+<p>这套代码自带单测与守卫脚本，改动前后的第一手证据应该来自它们，而不是肉眼看代码。</p>
+<figure class="code"><figcaption><span>在 UICode/ 目录下</span><button class="copy">复制</button></figcaption><pre><code>python3 tools/tests/ipc_sdk/run.py       <span class="c"># 93 请求 / 40 通知 / 93 响应 / 5 解码器</span>
+python3 tools/tests/arch_guard/run.py    <span class="c"># 四层依赖方向</span>
+python3 tools/tests/sim_regression/run.py</code></pre></figure>
+<p>模拟器不需要真机：<code>ui_ipc_sim_transport_init()</code> 替换 tx，<code>ui_ipc_sim_push_frame()</code> 扮演固件。它复用<b>真实的</b>组帧器与校验派发链，所以模拟器上通过的帧，在真机上字节完全一致。</p>
+<figure class="code"><figcaption><span>模拟器注入一帧（走真实校验 + 派发）</span><button class="copy">复制</button></figcaption><pre><code>ui_ipc_sim_transport_init();
+ui_ipc_sim_set_tx_observer(on_tx, NULL);      <span class="c">/* 观察出站字节，别在里面注帧 */</span>
+
+UiNotificationRangeData msg = {0};
+msg.targetCount  = 2;
+msg.firstDistance = 1830;
+
+ui_ipc_sim_push_frame(MSG_4_NOTIFY_RANGE_DATA, &amp;msg, <span class="k">sizeof</span>(msg), NULL, 0);
+<span class="c">/* 下一次 ui_ipc_process_pending_events() 就会派发到产品回调 */</span></code></pre></figure>
+<div class="note"><b>读码小技巧</b>任何「消息收不到」的案子，按这个顺序二分：先在 <code>rx</code> 处打帧长日志 → 再看 validator 的 9 道关哪一关失败 → 最后确认 <code>handlers</code> 槽位是否填了、dispatch 的 switch 是否登记了消息号。九成问题出在第 6 关（尺寸表漏登记）和第 8 关（结构体多/少字段）。</div>
+<footer>基于 <code>UICode/ui/ipc/</code> 源码与 <code>docs/architecture.md</code> 整理。行号与常量均以当前工作区为准；本页为单文件、离线可读，可直接用浏览器打开。</footer>
+</section>
+</main>
+</div>
+<script>
+var html=document.documentElement;
+var btn=document.getElementById('themeBtn');
+var saved=null;
+try{saved=localStorage.getItem('ipc-theme');}catch(e){}
+if(saved){html.setAttribute('data-theme',saved);}
+btn.textContent=html.getAttribute('data-theme')==='dark'?'\u2600':'\u263e';
+btn.addEventListener('click',function(){
+  var next=html.getAttribute('data-theme')==='dark'?'light':'dark';
+  html.setAttribute('data-theme',next);
+  btn.textContent=next==='dark'?'\u2600':'\u263e';
+  try{localStorage.setItem('ipc-theme',next);}catch(e){}
+});
+
+var progress=document.getElementById('progress');
+window.addEventListener('scroll',function(){
+  var h=document.documentElement.scrollHeight-window.innerHeight;
+  var p=h>0?Math.min(100,window.scrollY/h*100):0;
+  progress.style.width=p+'%';
+},{passive:true});
+
+var links=[].slice.call(document.querySelectorAll('.toc a'));
+var secs=links.map(function(a){return document.querySelector(a.getAttribute('href'));});
+function spy(){
+  var best=0;
+  for(var i=0;i<secs.length;i++){
+    if(secs[i]&&secs[i].getBoundingClientRect().top<=140){best=i;}
+  }
+  links.forEach(function(a,j){a.classList.toggle('active',j===best);});
+}
+window.addEventListener('scroll',spy,{passive:true});
+spy();
+
+var segs=[].slice.call(document.querySelectorAll('#barA .seg'));
+var box=document.getElementById('detailBox');
+var intro=box?box.textContent:'';
+segs.forEach(function(seg){
+  seg.addEventListener('click',function(){
+    segs.forEach(function(s){s.classList.remove('sel');});
+    seg.classList.add('sel');
+    box.textContent=seg.getAttribute('data-d');
+  });
+});
+if(box){
+  box.addEventListener('dblclick',function(){
+    box.textContent=intro;
+    segs.forEach(function(s){s.classList.remove('sel');});
+  });
+}
+
+function copyFallback(text,done){
+  var ta=document.createElement('textarea');
+  ta.value=text;
+  ta.style.position='fixed';
+  ta.style.top='-1000px';
+  document.body.appendChild(ta);
+  ta.select();
+  try{document.execCommand('copy');done();}catch(e){}
+  document.body.removeChild(ta);
+}
+
+[].slice.call(document.querySelectorAll('figure.code .copy')).forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var fig=btn.closest('figure.code');
+    var code=fig?fig.querySelector('code'):null;
+    var text=code?code.innerText:'';
+    var done=function(){
+      var old=btn.textContent;
+      btn.textContent='已复制';
+      setTimeout(function(){btn.textContent=old;},1200);
+    };
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done,function(){copyFallback(text,done);});
+    }else{
+      copyFallback(text,done);
+    }
+  });
+});
+</script>
+</body>
+</html>

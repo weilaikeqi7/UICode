@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IPC 请求速查表 · 93 条</title>
+<style>
+:root[data-theme="dark"]{
+  --bg:#0b0e14; --bg2:#11161f; --panel:#151b26; --line:#232c3a; --line2:#2e3a4c;
+  --fg:#dbe3ef; --fg2:#93a1b8; --fg3:#63748e;
+  --acc:#5ec8f7; --acc2:#7de3b0; --warn:#f0b866; --vio:#c3a6f5;
+  --mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+  --sans:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+}
+:root[data-theme="light"]{
+  --bg:#f7f9fc; --bg2:#ffffff; --panel:#ffffff; --line:#e2e8f0; --line2:#cbd5e1;
+  --fg:#1c2536; --fg2:#516076; --fg3:#8595ab;
+  --acc:#0b7fc4; --acc2:#0f9d63; --warn:#a5701a; --bad:#c0392b; --vio:#7048c8;
+  --mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,"Courier New",monospace;
+  --sans:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;
+  line-height:1.55;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),
+                   linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:44px 44px;opacity:.16}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+header{background:linear-gradient(180deg,var(--bg2),transparent);border-bottom:1px solid var(--line);
+  padding:34px 0 22px}
+h1{margin:0;font-size:26px;letter-spacing:.4px;font-weight:650}
+h1 small{font-family:var(--mono);font-size:13px;color:var(--acc);font-weight:400;margin-left:10px}
+.sub{margin:8px 0 0;color:var(--fg2);font-size:13.5px}
+.sub code{font-family:var(--mono);color:var(--acc);font-size:12.5px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;
+  padding:9px 15px;display:flex;align-items:baseline;gap:8px;min-width:96px}
+.stat .num{font-family:var(--mono);font-size:19px;color:var(--acc);font-weight:600}
+.stat .lbl{font-size:12px;color:var(--fg3)}
+main{padding:26px 0 70px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:18px 20px;margin-bottom:18px}
+.card h2{margin:0 0 12px;font-size:14px;letter-spacing:.5px;color:var(--fg2);font-weight:600}
+.shapes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.shape{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:12px 14px;
+  border-left:3px solid var(--acc)}
+.shape.empty{border-left-color:var(--acc2)}
+.shape.var{border-left-color:var(--vio)}
+.shape .tag{font-family:var(--mono);font-size:11px;letter-spacing:.6px;color:var(--acc)}
+.shape.empty .tag{color:var(--acc2)}
+.shape.var .tag{color:var(--vio)}
+.shape pre{margin:8px 0 0;font-family:var(--mono);font-size:12px;color:var(--fg);
+  white-space:pre-wrap;word-break:break-all;line-height:1.7}
+.shape p{margin:8px 0 0;font-size:12px;color:var(--fg3);line-height:1.6}
+.toolbar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(9px);border:1px solid var(--line);border-radius:12px;
+  padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#q{flex:1;min-width:210px;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;
+  color:var(--fg);font-family:var(--mono);font-size:13px;padding:9px 12px;outline:none}
+#q:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+#q::placeholder{color:var(--fg3);font-family:var(--sans)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-family:var(--mono);font-size:11.5px;letter-spacing:.4px;padding:6px 11px;border-radius:7px;
+  border:1px solid var(--line2);background:var(--bg2);color:var(--fg2);cursor:pointer;
+  user-select:none;transition:.12s}
+.chip:hover{color:var(--fg);border-color:var(--acc)}
+.chip.on{background:color-mix(in srgb,var(--acc) 16%,transparent);border-color:var(--acc);color:var(--acc)}
+#meta{display:flex;justify-content:space-between;align-items:center;gap:12px;
+  font-size:12px;color:var(--fg3);margin-bottom:10px;font-family:var(--mono)}
+#meta .sects{font-size:11.5px}
+#meta b{color:var(--fg2);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{position:sticky;top:64px;z-index:3;background:var(--bg2);text-align:left;
+  font-size:11px;letter-spacing:.7px;color:var(--fg3);font-weight:600;text-transform:uppercase;
+  padding:9px 12px;border-bottom:1px solid var(--line2)}
+tbody tr.sec td{background:var(--bg2);border-top:1px solid var(--line2);border-bottom:1px solid var(--line);
+  padding:9px 12px;font-size:12px;color:var(--acc);letter-spacing:.6px;font-weight:600}
+tbody tr.sec td span{color:var(--fg3);font-weight:400;font-family:var(--mono);margin-left:8px}
+tbody tr.row{cursor:pointer;transition:.08s}
+tbody tr.row:hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+tbody tr.row td{padding:7px 12px;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);
+  vertical-align:top}
+td.fn{font-family:var(--mono);color:var(--fg);white-space:nowrap}
+td.fn .pre{color:var(--fg3)}
+td.fn b{color:var(--acc);font-weight:600}
+td.msg{font-family:var(--mono);font-size:11.5px;color:var(--fg2);word-break:break-all}
+td.pl{font-family:var(--mono);font-size:11.5px;color:var(--fg3)}
+td.flag{white-space:nowrap}
+.b{display:inline-block;font-family:var(--mono);font-size:10.5px;letter-spacing:.5px;
+  padding:1px 7px;border-radius:5px;border:1px solid var(--line2);color:var(--fg3)}
+.b.FIXED{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,transparent)}
+.b.EMPTY{color:var(--acc2);border-color:color-mix(in srgb,var(--acc2) 45%,transparent)}
+.b.VAR{color:var(--vio);border-color:color-mix(in srgb,var(--vio) 45%,transparent)}
+.b.VAL{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent);margin-left:4px}
+td.ln{font-family:var(--mono);font-size:11px;color:var(--fg3);text-align:right;white-space:nowrap}
+.empty-state{padding:40px;text-align:center;color:var(--fg3);font-family:var(--mono);font-size:13px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;
+  background:var(--acc);color:var(--bg);font-family:var(--mono);font-size:12.5px;
+  padding:9px 16px;border-radius:8px;pointer-events:none;transition:.18s;z-index:99;font-weight:600}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#theme{position:fixed;right:20px;top:18px;z-index:10;background:var(--panel);
+  border:1px solid var(--line2);color:var(--fg2);border-radius:8px;width:34px;height:34px;
+  cursor:pointer;font-size:15px;line-height:1}
+footer{border-top:1px solid var(--line);padding:20px 0;color:var(--fg3);font-size:12px}
+footer code{font-family:var(--mono);color:var(--fg2)}
+@media(max-width:720px){th.h-msg,td.msg,th.h-pl,td.pl{display:none}}
+</style>
+</head>
+<body>
+<button id="theme" title="切换主题">◐</button>
+<header><div class="wrap">
+  <h1>IPC 请求速查表<small>ui/ipc/client/request_list.h</small></h1>
+  <p class="sub">93 条出站请求的单一真源清单。函数名 = <code>ui_ipc_send_</code> + snake 列，
+     想不起中文对应的英文动作词就搜：<code>brightness</code>、<code>reticle</code>、<code>media</code>。</p>
+  <div class="stats"><div class="stat"><span class="num">93</span><span class="lbl">全部请求</span></div><div class="stat"><span class="num">60</span><span class="lbl">定长载荷</span></div><div class="stat"><span class="num">31</span><span class="lbl">无载荷</span></div><div class="stat"><span class="num">2</span><span class="lbl">变长文件名</span></div><div class="stat"><span class="num">5</span><span class="lbl">需业务校验</span></div></div>
+</div></header>
+<main><div class="wrap">
+
+  <section class="card">
+    <h2>三种调用形态（其余都是数据差异）</h2>
+    <div class="shapes">
+      <div class="shape">
+        <div class="tag">FIXED · 定长载荷</div>
+        <pre>UiRequestAdjustCameraBrightness req = {0};
+req.value = 50;
+(void)ui_ipc_send_camera_brightness(&amp;req);</pre>
+        <p>先填结构体，再传地址。结构体定义见 protocol/wire_requests.h。</p>
+      </div>
+      <div class="shape empty">
+        <div class="tag">EMPTY · 无载荷</div>
+        <pre>(void)ui_ipc_send_get_app_version();
+(void)ui_ipc_send_shutdown();</pre>
+        <p>查询类几乎都是这个形态，结果走异步响应回调。</p>
+      </div>
+      <div class="shape var">
+        <div class="tag">VAR · 变长文件名（仅 2 条）</div>
+        <pre>(void)ui_ipc_send_play_media_file(
+    "/mnt/DCIM/VID_0001.mp4");</pre>
+        <p>不能走通用入口 ui_ipc_request，必须用具名函数。</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <input id="q" placeholder="搜索函数名 / 消息号 / 载荷类型 / 分组…  按 / 聚焦">
+    <div class="chips" id="chips">
+      <div class="chip on" data-k="ALL">全部</div>
+      <div class="chip" data-k="FIXED">FIXED</div>
+      <div class="chip" data-k="EMPTY">EMPTY</div>
+      <div class="chip" data-k="VAR">VAR</div>
+      <div class="chip" data-k="VALIDATE">需校验</div>
+    </div>
+  </div>
+
+  <div id="meta">
+    <div>命中 <b id="hit">0</b> / 系统、视频与网络 <b>29</b>、视频、外设与系统操作 <b>23</b>、查询与带业务校验操作 <b>22</b>、用户配置 <b>4</b>、媒体文件 <b>5</b>、分划板与武器配置 <b>10</b></div>
+    <div>点击任意行复制函数名</div>
+  </div>
+
+  <table>
+    <thead><tr>
+      <th style="width:34%">函数</th>
+      <th class="h-msg" style="width:34%">消息号</th>
+      <th class="h-pl" style="width:20%">载荷类型</th>
+      <th style="width:12%">形态</th>
+      <th style="width:6%">行</th>
+    </tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+  <div class="empty-state" id="none" style="display:none">没有匹配项 —— 换个词试试</div>
+
+  <footer>
+    生成自 <code>tools/gen_ipc_cheatsheet.py</code>，数据源 <code>ui/ipc/client/request_list.h</code>；
+    清单变了重跑脚本即可，本页不维护第二份清单。行号指向 request_list.h。
+  </footer>
+</div></main>
+<div id="toast"></div>
+<script>
+const DATA = [{"sec": "系统、视频与网络","kind": "FIXED","snake": "register","pascal": "Register","msg": "MSG_4_REQ_RES_LOG_IN_OUT","flags": "0","payload": "UiRequestRegister","line": 32,"fn": "ui_ipc_send_register"},{"sec": "系统、视频与网络","kind": "EMPTY","snake": "exit_menu","pascal": "ExitMenu","msg": "MSG_4_REQ_RES_EXIT_MENU_MODE","flags": "0","payload": "void","line": 33,"fn": "ui_ipc_send_exit_menu"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "set_system_time","pascal": "Time","msg": "MSG_4_REQ_RES_SET_SYSTEM_TIME","flags": "0","payload": "UiRequestSetSystemTime","line": 34,"fn": "ui_ipc_send_set_system_time"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "observe_mode","pascal": "ObserveMode","msg": "MSG_4_REQ_RES_MAIN_OBSERVE_MODE_SWITCHING","flags": "0","payload": "UiRequestSwitchMainObserveMode","line": 35,"fn": "ui_ipc_send_observe_mode"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "pip_observe_mode","pascal": "PipObserveMode","msg": "MSG_4_REQ_RES_PIP_OBSERVE_MODE_SWITCHING","flags": "0","payload": "UiRequestSwitchPipObserveMode","line": 36,"fn": "ui_ipc_send_pip_observe_mode"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "day_night","pascal": "DayNight","msg": "MSG_4_REQ_RES_CAMERA_DAYNIGHT_MODE_SWITCHING","flags": "0","payload": "UiRequestAdjustDayNight","line": 37,"fn": "ui_ipc_send_day_night"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "recognition_switch","pascal": "RecognitionSwitch","msg": "MSG_4_REQ_RES_OBJECT_RECOGNITION_SWITCH","flags": "0","payload": "UiRequestAdjustRecognitionSwitch","line": 38,"fn": "ui_ipc_send_recognition_switch"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "camera_brightness","pascal": "CameraBrightness","msg": "MSG_4_REQ_RES_CAMERA_BRIGHTNESS_ADJUST","flags": "0","payload": "UiRequestAdjustCameraBrightness","line": 39,"fn": "ui_ipc_send_camera_brightness"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "infrared_brightness","pascal": "InfraredBrightness","msg": "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST","flags": "0","payload": "UiRequestAdjustInfraredBrightness","line": 40,"fn": "ui_ipc_send_infrared_brightness"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "camera_contrast","pascal": "CameraContrast","msg": "MSG_4_REQ_RES_CAMERA_CONTRAST_ADJUST","flags": "0","payload": "UiRequestAdjustCameraContrast","line": 41,"fn": "ui_ipc_send_camera_contrast"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "infrared_contrast","pascal": "InfraredContrast","msg": "MSG_4_REQ_RES_INFRARED_CONTRAST_ADJUST","flags": "0","payload": "UiRequestAdjustInfraredContrast","line": 42,"fn": "ui_ipc_send_infrared_contrast"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "fog_switch","pascal": "FogSwitch","msg": "MSG_4_REQ_RES_CAMERA_DEHAZE_SWITCH","flags": "0","payload": "UiRequestAdjustFogSwitch","line": 43,"fn": "ui_ipc_send_fog_switch"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "fog_intensity","pascal": "FogIntensity","msg": "MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST","flags": "0","payload": "UiRequestAdjustFogIntensity","line": 44,"fn": "ui_ipc_send_fog_intensity"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "compass_switch","pascal": "CompassSwitch","msg": "MSG_4_REQ_RES_COMPASS_SWITCH","flags": "0","payload": "UiRequestAdjustCompassSwitch","line": 45,"fn": "ui_ipc_send_compass_switch"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "start_compass_calibration","pascal": "StartCompassCalibration","msg": "MSG_4_REQ_RES_COMPASS_START_CALIBRATION","flags": "0","payload": "UiRequestStartCompassCalibration","line": 46,"fn": "ui_ipc_send_start_compass_calibration"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "stop_compass_calibration","pascal": "StopCompassCalibration","msg": "MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION","flags": "0","payload": "UiRequestStopCompassCalibration","line": 47,"fn": "ui_ipc_send_stop_compass_calibration"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "set_compass_declination","pascal": "SetCompassDeclination","msg": "MSG_4_REQ_RES_COMPASS_SET_MAGNETIC_DECLINATION","flags": "0","payload": "UiRequestSetCompassDeclination","line": 48,"fn": "ui_ipc_send_set_compass_declination"},{"sec": "系统、视频与网络","kind": "EMPTY","snake": "save_compass_config","pascal": "SaveCompassConfig","msg": "MSG_4_REQ_RES_COMPASS_SAVE_CONFIG","flags": "0","payload": "void","line": 49,"fn": "ui_ipc_send_save_compass_config"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "gnss_switch","pascal": "GnssSwitch","msg": "MSG_4_REQ_RES_GNSS_SWITCH","flags": "0","payload": "UiRequestAdjustGnssSwitch","line": 50,"fn": "ui_ipc_send_gnss_switch"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "gnss_system","pascal": "GnssSystem","msg": "MSG_4_REQ_RES_GNSS_POSITION_SYSTEM_SWITCHING","flags": "0","payload": "UiRequestAdjustGnssSystem","line": 51,"fn": "ui_ipc_send_gnss_system"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "coordinate_system","pascal": "CoordinateSystem","msg": "MSG_4_REQ_RES_GNSS_COORDINATE_SYSTEM_SWITCHING","flags": "0","payload": "UiRequestAdjustCoordinateSystem","line": 52,"fn": "ui_ipc_send_coordinate_system"},{"sec": "系统、视频与网络","kind": "EMPTY","snake": "restore_factory","pascal": "RestoreFactory","msg": "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING","flags": "0","payload": "void","line": 53,"fn": "ui_ipc_send_restore_factory"},{"sec": "系统、视频与网络","kind": "EMPTY","snake": "format_disk","pascal": "FormatDisk","msg": "MSG_4_REQ_RES_FORMAT_DISK_PARTITION","flags": "0","payload": "void","line": 54,"fn": "ui_ipc_send_format_disk"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "wifi_switch","pascal": "WifiSwitch","msg": "MSG_4_REQ_RES_WIFI_SWITCH","flags": "0","payload": "UiRequestAdjustWifiSwitch","line": 55,"fn": "ui_ipc_send_wifi_switch"},{"sec": "系统、视频与网络","kind": "EMPTY","snake": "get_wifi_info","pascal": "GetWifiInfo","msg": "MSG_4_REQ_RES_GET_WIFI_INFO","flags": "0","payload": "void","line": 56,"fn": "ui_ipc_send_get_wifi_info"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "bluetooth_switch","pascal": "BluetoothSwitch","msg": "MSG_4_REQ_RES_BLUETOOTH_SWITCH","flags": "0","payload": "UiRequestAdjustBluetoothSwitch","line": 57,"fn": "ui_ipc_send_bluetooth_switch"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "star_flash_switch","pascal": "StarFlashSwitch","msg": "MSG_4_REQ_RES_STAR_FLASH_SWITCH","flags": "0","payload": "UiRequestAdjustStarFlashSwitch","line": 58,"fn": "ui_ipc_send_star_flash_switch"},{"sec": "系统、视频与网络","kind": "EMPTY","snake": "get_app_version","pascal": "GetAppVersion","msg": "MSG_4_REQ_RES_GET_VERSION_INFO","flags": "0","payload": "void","line": 59,"fn": "ui_ipc_send_get_app_version"},{"sec": "系统、视频与网络","kind": "FIXED","snake": "infrared_pseudo_color","pascal": "InfraredPseudoColor","msg": "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING","flags": "0","payload": "UiRequestAdjustInfraredPseudoColor","line": 60,"fn": "ui_ipc_send_infrared_pseudo_color"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "range_finder_operate","pascal": "RangeFinderOperate","msg": "MSG_4_REQ_RES_RANGE_FINDER_OPERATE","flags": "0","payload": "UiRequestRangeFinderOperate","line": 63,"fn": "ui_ipc_send_range_finder_operate"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "range_frequency","pascal": "RangeFrequency","msg": "MSG_4_REQ_RES_RANGE_FREQUENCY_ADJUST","flags": "0","payload": "UiRequestAdjustRangeFrequency","line": 64,"fn": "ui_ipc_send_range_frequency"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "adjust_range_duration","pascal": "AdjustRangeDuration","msg": "MSG_4_REQ_RES_RANGE_TIME_DURATION_ADJUST","flags": "0","payload": "UiRequestAdjustRangeDuration","line": 65,"fn": "ui_ipc_send_adjust_range_duration"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "pip_switch","pascal": "PipSwitch","msg": "MSG_4_REQ_RES_PIP_SWITCH","flags": "0","payload": "UiRequestAdjustPipSwitch","line": 66,"fn": "ui_ipc_send_pip_switch"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "extend_display_switch","pascal": "ExtendDisplaySwitch","msg": "MSG_4_REQ_RES_EXTEND_DISPLAY_SWITCH","flags": "0","payload": "UiRequestAdjustExtendDisplaySwitch","line": 67,"fn": "ui_ipc_send_extend_display_switch"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "main_display_brightness","pascal": "MainDisplayBrightness","msg": "MSG_4_REQ_RES_MAIN_DISPLAY_BRIGHTNESS_ADJUST","flags": "0","payload": "UiRequestAdjustMainDisplayBrightness","line": 68,"fn": "ui_ipc_send_main_display_brightness"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "main_display_contrast","pascal": "MainDisplayContrast","msg": "MSG_4_REQ_RES_MAIN_DISPLAY_CONTRAST_ADJUST","flags": "0","payload": "UiRequestAdjustMainDisplayContrast","line": 69,"fn": "ui_ipc_send_main_display_contrast"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "video_zoom","pascal": "VideoZoom","msg": "MSG_4_REQ_RES_VIDEO_ZOOM","flags": "0","payload": "UiRequestAdjustVideoZoom","line": 70,"fn": "ui_ipc_send_video_zoom"},{"sec": "视频、外设与系统操作","kind": "EMPTY","snake": "shutdown","pascal": "Shutdown","msg": "MSG_4_REQ_RES_SHUTDOWN","flags": "0","payload": "void","line": 71,"fn": "ui_ipc_send_shutdown"},{"sec": "视频、外设与系统操作","kind": "EMPTY","snake": "exit_dialog_box","pascal": "ExitDialogBox","msg": "MSG_4_REQ_RES_EXIT_DIALOG_BOX","flags": "0","payload": "void","line": 72,"fn": "ui_ipc_send_exit_dialog_box"},{"sec": "视频、外设与系统操作","kind": "EMPTY","snake": "exit_playback_list","pascal": "ExitPlaybackList","msg": "MSG_4_REQ_RES_EXIT_PLAYBACK_MEDIA_LIST","flags": "0","payload": "void","line": 73,"fn": "ui_ipc_send_exit_playback_list"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "pantilt_move_control","pascal": "PanTiltMoveControl","msg": "MSG_4_REQ_RES_PANTILT_MOVING_CONTROL","flags": "0","payload": "UiRequestPanTiltMoveControl","line": 74,"fn": "ui_ipc_send_pantilt_move_control"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "pantilt_speed_control","pascal": "PanTiltSpeedControl","msg": "MSG_4_REQ_RES_PANTILT_MOVING_SPEED_ADJUST","flags": "0","payload": "UiRequestPanTiltSpeedControl","line": 75,"fn": "ui_ipc_send_pantilt_speed_control"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "infrared_set_bad_pixel_threshold","pascal": "InfraredSetBadPixelThreshold","msg": "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD","flags": "0","payload": "UiRequestInfraredSetBadPixelThreshold","line": 76,"fn": "ui_ipc_send_infrared_set_bad_pixel_threshold"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "infrared_bad_pixel_operate","pascal": "InfraredBadPixelOperate","msg": "MSG_4_REQ_RES_INFRARED_BAD_PIXEL_OPERATE","flags": "0","payload": "UiRequestInfraredBadPixelOperate","line": 77,"fn": "ui_ipc_send_infrared_bad_pixel_operate"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "save_language_config","pascal": "SaveLanguageConfig","msg": "MSG_4_REQ_RES_SAVE_LANGUAGE_CONFIG","flags": "0","payload": "UiRequestSaveLanguageConfig","line": 78,"fn": "ui_ipc_send_save_language_config"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "infrared_hot_pixel_repair","pascal": "InfraredHotPixelRepair","msg": "MSG_4_REQ_RES_INFRARED_HOT_PIXEL_REPAIR_OPERATE","flags": "0","payload": "UiRequestInfraredHotPixelRepair","line": 79,"fn": "ui_ipc_send_infrared_hot_pixel_repair"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "infrared_hotspot_tracking_switch","pascal": "InfraredHotspotTrackingSwitch","msg": "MSG_4_REQ_RES_INFRARED_HOTSPOT_TRACKING_SWITCH","flags": "0","payload": "UiRequestInfraredHotspotTrackingSwitch","line": 80,"fn": "ui_ipc_send_infrared_hotspot_tracking_switch"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "infrared_scenario_mode","pascal": "InfraredScenarioMode","msg": "MSG_4_REQ_RES_INFRARED_SCENARIO_MODE_SWITCHING","flags": "0","payload": "UiRequestInfraredScenarioMode","line": 81,"fn": "ui_ipc_send_infrared_scenario_mode"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "infrared_enhance_image","pascal": "InfraredEnhanceImage","msg": "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST","flags": "0","payload": "UiRequestInfraredEnhanceImage","line": 82,"fn": "ui_ipc_send_infrared_enhance_image"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "camera_saturation","pascal": "CameraSaturation","msg": "MSG_4_REQ_RES_CAMERA_SATURATION_ADJUST","flags": "0","payload": "UiRequestAdjustCameraSaturation","line": 83,"fn": "ui_ipc_send_camera_saturation"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "camera_hue","pascal": "CameraHue","msg": "MSG_4_REQ_RES_CAMERA_HUE_ADJUST","flags": "0","payload": "UiRequestAdjustCameraHue","line": 84,"fn": "ui_ipc_send_camera_hue"},{"sec": "视频、外设与系统操作","kind": "FIXED","snake": "freeze_video_input","pascal": "FreezeVideoInput","msg": "MSG_4_REQ_RES_VIDEO_OUTPUT_FREEZE","flags": "0","payload": "UiRequestFreezeVideoInput","line": 85,"fn": "ui_ipc_send_freeze_video_input"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_video_output_parameters","pascal": "GetVideoOutputParameters","msg": "MSG_4_REQ_RES_GET_VIDEO_OUTPUT_PARA","flags": "0","payload": "void","line": 88,"fn": "ui_ipc_send_get_video_output_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_video_input_parameters","pascal": "GetVideoInputParameters","msg": "MSG_4_REQ_RES_GET_VIDEO_INPUT_PARA","flags": "0","payload": "void","line": 89,"fn": "ui_ipc_send_get_video_input_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_video_input_camera_parameters","pascal": "GetVideoInputCameraParameters","msg": "MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA","flags": "0","payload": "void","line": 90,"fn": "ui_ipc_send_get_video_input_camera_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_video_input_low_light_parameters","pascal": "GetVideoInputLowLightParameters","msg": "MSG_4_REQ_RES_GET_VIDEO_INPUT_LOW_LIGHT_PARA","flags": "0","payload": "void","line": 91,"fn": "ui_ipc_send_get_video_input_low_light_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_video_input_infrared_parameters","pascal": "GetVideoInputInfraredParameters","msg": "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA","flags": "0","payload": "void","line": 92,"fn": "ui_ipc_send_get_video_input_infrared_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_video_input_remote_parameters","pascal": "GetVideoInputRemoteParameters","msg": "MSG_4_REQ_RES_GET_VIDEO_INPUT_REMOTE_PARA","flags": "0","payload": "void","line": 93,"fn": "ui_ipc_send_get_video_input_remote_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_audio_parameters","pascal": "GetAudioParameters","msg": "MSG_4_REQ_RES_GET_AUDIO_PARA","flags": "0","payload": "void","line": 94,"fn": "ui_ipc_send_get_audio_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "capture_media_file","pascal": "CaptureMediaFile","msg": "MSG_4_REQ_RES_CAPTURE_MEDIA_FILE","flags": "0","payload": "void","line": 95,"fn": "ui_ipc_send_capture_media_file"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_usb_parameters","pascal": "GetPeripheralUsbParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_USB_PARA","flags": "0","payload": "void","line": 96,"fn": "ui_ipc_send_get_peripheral_usb_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_network_parameters","pascal": "GetPeripheralNetworkParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_NETWORK_PARA","flags": "0","payload": "void","line": 97,"fn": "ui_ipc_send_get_peripheral_network_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_camera_module_parameters","pascal": "GetPeripheralCameraModuleParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_CAMERA_MODULE_PARA","flags": "0","payload": "void","line": 98,"fn": "ui_ipc_send_get_peripheral_camera_module_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_low_light_module_parameters","pascal": "GetPeripheralLowLightModuleParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_LOW_LIGHT_MODULE_PARA","flags": "0","payload": "void","line": 99,"fn": "ui_ipc_send_get_peripheral_low_light_module_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_infrared_module_parameters","pascal": "GetPeripheralInfraredModuleParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_INFRARED_MODULE_PARA","flags": "0","payload": "void","line": 100,"fn": "ui_ipc_send_get_peripheral_infrared_module_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_remote_video_module_parameters","pascal": "GetPeripheralRemoteVideoModuleParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_REMOTE_VIDEO_MODULE_PARA","flags": "0","payload": "void","line": 101,"fn": "ui_ipc_send_get_peripheral_remote_video_module_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_compass_parameters","pascal": "GetPeripheralCompassParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_COMPASS_PARA","flags": "0","payload": "void","line": 102,"fn": "ui_ipc_send_get_peripheral_compass_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_gnss_parameters","pascal": "GetPeripheralGnssParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_GNSS_PARA","flags": "0","payload": "void","line": 103,"fn": "ui_ipc_send_get_peripheral_gnss_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_range_finder_parameters","pascal": "GetPeripheralRangeFinderParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_RANGE_FINDER_PARA","flags": "0","payload": "void","line": 104,"fn": "ui_ipc_send_get_peripheral_range_finder_parameters"},{"sec": "查询与带业务校验操作","kind": "EMPTY","snake": "get_peripheral_pantilt_parameters","pascal": "GetPeripheralPanTiltParameters","msg": "MSG_4_REQ_RES_GET_PERIPHERAL_PANTILT_PARA","flags": "0","payload": "void","line": 105,"fn": "ui_ipc_send_get_peripheral_pantilt_parameters"},{"sec": "查询与带业务校验操作","kind": "FIXED","snake": "camera_exposure","pascal": "CameraExposure","msg": "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST","flags": "UI_IPC_REQF_VALIDATE","payload": "UiRequestAdjustCameraExposure","line": 106,"fn": "ui_ipc_send_camera_exposure"},{"sec": "查询与带业务校验操作","kind": "FIXED","snake": "record_media_file","pascal": "RecordMediaFile","msg": "MSG_4_REQ_RES_RECORD_MEDIA_FILE","flags": "UI_IPC_REQF_VALIDATE","payload": "UiRequestRecordMediaFile","line": 107,"fn": "ui_ipc_send_record_media_file"},{"sec": "查询与带业务校验操作","kind": "FIXED","snake": "infrared_manual_remove_bad_pixel","pascal": "InfraredManualRemoveBadPixel","msg": "MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL","flags": "UI_IPC_REQF_VALIDATE","payload": "UiRequestInfraredManualRemoveBadPixel","line": 108,"fn": "ui_ipc_send_infrared_manual_remove_bad_pixel"},{"sec": "查询与带业务校验操作","kind": "FIXED","snake": "infrared_sd_nuc","pascal": "InfraredSdNuc","msg": "MSG_4_REQ_RES_INFRARED_SD_NUC","flags": "UI_IPC_REQF_VALIDATE","payload": "UiRequestInfraredSdNuc","line": 109,"fn": "ui_ipc_send_infrared_sd_nuc"},{"sec": "用户配置","kind": "EMPTY","snake": "get_user_common_config","pascal": "GetUserCommonConfig","msg": "MSG_4_REQ_RES_GET_USER_COMMON_CONFIG","flags": "0","payload": "void","line": 112,"fn": "ui_ipc_send_get_user_common_config"},{"sec": "用户配置","kind": "FIXED","snake": "set_user_common_config","pascal": "SetUserCommonConfig","msg": "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG","flags": "0","payload": "UiRequestSetUserCommonConfig","line": 113,"fn": "ui_ipc_send_set_user_common_config"},{"sec": "用户配置","kind": "EMPTY","snake": "get_user_media_config","pascal": "GetUserMediaConfig","msg": "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG","flags": "0","payload": "void","line": 114,"fn": "ui_ipc_send_get_user_media_config"},{"sec": "用户配置","kind": "FIXED","snake": "set_user_media_config","pascal": "SetUserMediaConfig","msg": "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG","flags": "0","payload": "UiRequestSetUserMediaConfig","line": 115,"fn": "ui_ipc_send_set_user_media_config"},{"sec": "媒体文件","kind": "EMPTY","snake": "stop_media_file_play","pascal": "StopMediaFilePlay","msg": "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY","flags": "0","payload": "void","line": 118,"fn": "ui_ipc_send_stop_media_file_play"},{"sec": "媒体文件","kind": "FIXED","snake": "get_media_file_list","pascal": "GetMediaFileList","msg": "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST","flags": "UI_IPC_REQF_VALIDATE","payload": "UiRequestGetMediaFileList","line": 119,"fn": "ui_ipc_send_get_media_file_list"},{"sec": "媒体文件","kind": "FIXED","snake": "play_adjacent_media_file","pascal": "PlayAdjacentMediaFile","msg": "MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE","flags": "0","payload": "UiRequestPlayAdjacentMediaFile","line": 120,"fn": "ui_ipc_send_play_adjacent_media_file"},{"sec": "媒体文件","kind": "VAR","snake": "delete_media_file","pascal": "DeleteMediaFile","msg": "MSG_4_REQ_RES_DEL_MEDIA_FILE","flags": "0","payload": "const char *","line": 121,"fn": "ui_ipc_send_delete_media_file"},{"sec": "媒体文件","kind": "VAR","snake": "play_media_file","pascal": "PlayMediaFile","msg": "MSG_4_REQ_RES_PLAY_MEDIA_FILE","flags": "0","payload": "const char *","line": 122,"fn": "ui_ipc_send_play_media_file"},{"sec": "分划板与武器配置","kind": "FIXED","snake": "set_reticle_common_config","pascal": "SetReticleCommonConfig","msg": "MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG","flags": "0","payload": "UiRequestSetReticleCommonConfig","line": 125,"fn": "ui_ipc_send_set_reticle_common_config"},{"sec": "分划板与武器配置","kind": "FIXED","snake": "weapon_mark_config_operate","pascal": "WeaponMarkConfigOperate","msg": "MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG","flags": "0","payload": "UiRequestWeaponMarkConfigOperate","line": 126,"fn": "ui_ipc_send_weapon_mark_config_operate"},{"sec": "分划板与武器配置","kind": "FIXED","snake": "weapon_set_reticle_style","pascal": "WeaponSetReticleStyle","msg": "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE","flags": "0","payload": "UiRequestWeaponSetReticleStyle","line": 127,"fn": "ui_ipc_send_weapon_set_reticle_style"},{"sec": "分划板与武器配置","kind": "FIXED","snake": "weapon_set_reticle_color","pascal": "WeaponSetReticleColor","msg": "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR","flags": "0","payload": "UiRequestWeaponSetReticleColor","line": 128,"fn": "ui_ipc_send_weapon_set_reticle_color"},{"sec": "分划板与武器配置","kind": "FIXED","snake": "weapon_set_reticle_brightness","pascal": "WeaponSetReticleBrightness","msg": "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA","flags": "0","payload": "UiRequestWeaponSetReticleBrightness","line": 129,"fn": "ui_ipc_send_weapon_set_reticle_brightness"},{"sec": "分划板与武器配置","kind": "FIXED","snake": "weapon_set_default_shoot_distance","pascal": "WeaponSetDefaultShootDistance","msg": "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE","flags": "0","payload": "UiRequestWeaponSetDefaultShootDistance","line": 130,"fn": "ui_ipc_send_weapon_set_default_shoot_distance"},{"sec": "分划板与武器配置","kind": "FIXED","snake": "weapon_operate_shoot_distance","pascal": "WeaponOperateShootDistance","msg": "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE","flags": "0","payload": "UiRequestWeaponOperateShootDistance","line": 131,"fn": "ui_ipc_send_weapon_operate_shoot_distance"},{"sec": "分划板与武器配置","kind": "FIXED","snake": "weapon_set_shoot_position","pascal": "WeaponSetShootPosition","msg": "MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION","flags": "0","payload": "UiRequestWeaponSetShootPosition","line": 132,"fn": "ui_ipc_send_weapon_set_shoot_position"},{"sec": "分划板与武器配置","kind": "FIXED","snake": "weapon_set_shoot_zero","pascal": "WeaponSetShootZero","msg": "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO","flags": "0","payload": "UiRequestWeaponSetShootZero","line": 133,"fn": "ui_ipc_send_weapon_set_shoot_zero"},{"sec": "分划板与武器配置","kind": "EMPTY","snake": "weapon_save_config","pascal": "WeaponSaveConfig","msg": "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG","flags": "0","payload": "void","line": 134,"fn": "ui_ipc_send_weapon_save_config"}];
+const tb = document.getElementById('tb');
+const none = document.getElementById('none');
+const hitEl = document.getElementById('hit');
+const q = document.getElementById('q');
+const chips = [...document.querySelectorAll('.chip')];
+let filter = 'ALL';
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function sig(r){
+  if (r.kind === 'EMPTY') return 'ROE_S32 ' + r.fn + '(void);';
+  if (r.kind === 'VAR')   return 'ROE_S32 ' + r.fn + '(const char * path);';
+  return 'ROE_S32 ' + r.fn + '(const ' + r.payload + ' * req);';
+}
+
+function matches(r){
+  if (filter === 'VALIDATE') { if (r.flags === '0') return false; }
+  else if (filter !== 'ALL' && r.kind !== filter) return false;
+  const needle = q.value.trim().toLowerCase();
+  if (!needle) return true;
+  return (r.fn + ' ' + r.snake + ' ' + r.pascal + ' ' + r.msg + ' ' + r.payload + ' ' + r.sec)
+    .toLowerCase().includes(needle);
+}
+
+function render(){
+  const rows = DATA.filter(matches);
+  hitEl.textContent = rows.length;
+  none.style.display = rows.length ? 'none' : 'block';
+  let html = '', last = null;
+  for (const r of rows){
+    if (r.sec !== last){
+      last = r.sec;
+      const n = rows.filter(x => x.sec === r.sec).length;
+      html += '<tr class="sec"><td colspan="5">' + esc(r.sec) + '<span>' + n + ' 条</span></td></tr>';
+    }
+    const flag = r.flags === '0' ? '' : '<span class="b VAL">VALIDATE</span>';
+    html += '<tr class="row" data-fn="' + esc(r.fn) + '" title="' + esc(sig(r)) + '">'
+      + '<td class="fn"><span class="pre">ui_ipc_send_</span><b>' + esc(r.snake) + '</b></td>'
+      + '<td class="msg">' + esc(r.msg) + '</td>'
+      + '<td class="pl">' + esc(r.payload) + '</td>'
+      + '<td class="flag"><span class="b ' + r.kind + '">' + r.kind + '</span>' + flag + '</td>'
+      + '<td class="ln">' + r.line + '</td></tr>';
+  }
+  tb.innerHTML = html;
+}
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1100);
+}
+
+tb.addEventListener('click', e => {
+  const tr = e.target.closest('tr.row');
+  if (!tr) return;
+  const fn = tr.dataset.fn;
+  const text = e.shiftKey ? sig(DATA.find(r => r.fn === fn)) : fn;
+  navigator.clipboard?.writeText(text).then(
+    () => toast('已复制 ' + text),
+    () => toast(text)
+  );
+});
+
+chips.forEach(c => c.addEventListener('click', () => {
+  chips.forEach(x => x.classList.remove('on'));
+  c.classList.add('on');
+  filter = c.dataset.k;
+  render();
+}));
+
+q.addEventListener('input', render);
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement !== q){ e.preventDefault(); q.focus(); q.select(); }
+  if (e.key === 'Escape' && document.activeElement === q){ q.value = ''; render(); q.blur(); }
+});
+
+const root = document.documentElement;
+const saved = localStorage.getItem('ipc-cheat-theme');
+if (saved) root.dataset.theme = saved;
+document.getElementById('theme').addEventListener('click', () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('ipc-cheat-theme', root.dataset.theme);
+});
+
+render();
+</script>
+</body>
+</html>
