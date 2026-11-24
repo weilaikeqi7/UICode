@@ -17,6 +17,7 @@ import os
 import select
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import threading
@@ -233,12 +234,16 @@ class SimProc(object):
     def geo(self, timeout=20.0):
         return json.loads(self.request(link.OP_GEO_DUMP, timeout=timeout).decode("utf-8"))
 
-    def state(self):
-        raw = self.request(link.OP_STATE_DUMP).decode("utf-8")
+    def state(self, timeout=REPLY_TIMEOUT):
+        raw = self.request(link.OP_STATE_DUMP, timeout=timeout).decode("utf-8")
         try:
             return json.loads(raw)
         except ValueError:
             return {"raw": raw}
+
+    def frame(self, width=0, height=0, timeout=3.0):
+        payload = struct.pack("<HH", int(width), int(height)) if (width > 0 and height > 0) else b""
+        return self.request(link.OP_FRAME_DUMP, payload=payload, timeout=timeout)
 
     def ping(self):
         return self.request(link.OP_PING)

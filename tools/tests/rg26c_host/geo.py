@@ -17,6 +17,14 @@ import re
 # 时间/日期类文本每次运行都变（HUD 时钟精确到秒），基线比对必须把它归一化
 _VOLATILE_TEXT = re.compile(r"(\d{4}-\d{2}-\d{2})|(\d{1,2}:\d{2}(:\d{2})?)")
 _CLOCK_TEXT_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}$")
+_PB_SPIN_PATHS = {
+    "screen/0/0/0/0/0/2/0/0/2/1",
+    "screen/0/0/0/0/0/4/0/0/4/1",
+    "screen/0/0/0/0/0/6/0/0/6/1",
+    "screen/0/0/0/0/0/8/0/0/8/1",
+    "screen/0/0/0/0/0/10/0/0/10/1",
+}
+_PB_SPIN_DIGITS = re.compile(r"^\d{2,4}$")
 
 # 已知合法裁剪容器尺寸 (w, h)：内部滚动/旋转控件允许大于裁剪框
 _CLIPPING_CONTAINER_SIZES = {
@@ -66,6 +74,13 @@ class Node(object):
         """基线比对用的稳定指纹：只保留布局与可见文本。"""
         if _VOLATILE_TEXT.search(self.text or ""):
             return (self.path, self.cls, self.x, self.y, self.hidden, "<volatile>")
+        if (
+            self.cls == "label"
+            and self.w == 60
+            and self.path in _PB_SPIN_PATHS
+            and _PB_SPIN_DIGITS.match(self.text or "")
+        ):
+            return (self.path, self.cls, self.x, self.y, self.w, self.h, self.hidden, "<clock_spin>")
         return (self.path, self.cls, self.x, self.y, self.w, self.h, self.hidden, self.text)
 
     def label(self):
@@ -169,7 +184,7 @@ def _is_clipping_node(node):
     return (node.w, node.h) in _CLIPPING_CONTAINER_SIZES
 
 
-def _clipped_box(node):
+def clipped_box(node):
     """返回节点经祖先裁剪视口裁剪后的真实屏幕可见矩形 (x1, y1, x2, y2)。"""
     rect = (node.x, node.y, node.right, node.bottom)
     cur = node.parent
@@ -184,6 +199,9 @@ def _clipped_box(node):
     return rect, is_clipped
 
 
+_clipped_box = clipped_box
+
+
 def _detect_screen_kind(flat, canvas_w, content_h):
     """根据特征控件识别当前活动屏幕：osd / self_test / playback / video_play。"""
     visible = [n for n in flat if n.root_name == "screen" and not n.hidden]
@@ -192,10 +210,10 @@ def _detect_screen_kind(flat, canvas_w, content_h):
             return "self_test"
         if n.w == 750 and n.h == 96 and n.cls == "obj":
             return "video_play"
-        if n.w == 241 and n.h == 40 and n.cls == "obj":
+        if n.w == 224 and n.h == 40 and n.cls == "obj":
             return "osd"
     for n in visible:
-        if n.w == 170 and n.h == 36:
+        if n.w == 176 and n.h == 36:
             return "playback"
     return "unknown"
 
@@ -248,7 +266,7 @@ def audit_geometry(dump, canvas_w=1024, canvas_h=768, fb_w=None, fb_h=None):
 
     screen_kind = _detect_screen_kind(flat, canvas_w, content_h)
 
-    # 1. 可见节点边界与父容器溢出审计（跳过 sys 模拟器虚拟按键调试条）
+    # 1. 可见节点边界与父容器溢出审计（跳过 sys 系统层）
     for n in flat:
         if n.root_name == "sys" or n.hidden:
             continue
@@ -337,19 +355,21 @@ def audit_geometry(dump, canvas_w=1024, canvas_h=768, fb_w=None, fb_h=None):
         _add_anchor(anchors, "RG_FRAME_BOTTOM_BAR", bottom_bar, 160, 672, 960, 48)
 
     if screen_kind == "osd":
-        time_box = next((n for n in vis_screen if n.w == 241 and n.h == 40), None)
-        _add_anchor(anchors, "RG_TIME_BOX", time_box, page_x + 10, 10, 241, 40)
+        time_box = next((n for n in vis_screen if n.w == 224 and n.h == 40), None)
+        _add_anchor(anchors, "RG_TIME_BOX", time_box, page_x + 10, 10, 224, 40)
 
         state_box = next((n for n in vis_screen if n.y == 10 and n.h == 40 and n.right == page_x + canvas_w - 10), None)
         _add_anchor(anchors, "RG_STATE_BOX", state_box, None, 10, None, 40)
 
-        azimuth_box = next((n for n in vis_screen if n.w == 100 and n.h == 32), None)
+        azimuth_box = next((n for n in vis_screen if n.cls == "obj" and n.w == 104 and n.h == 32), None)
         if azimuth_box is not None:
-            _add_anchor(anchors, "RG_AZIMUTH_BOX", azimuth_box, None, 60, 100, 32)
+            _add_anchor(anchors, "RG_AZIMUTH_BOX", azimuth_box, None, 60, 104, 32)
 
-        roll_box = next((n for n in vis_screen if n.x == page_x + 10 and n.y == 184 and n.w == 120), None)
+        roll_box = next((n for n in vis_screen if n.x == page_x + 10 and n.y == 182 and n.w == 120), None)
         if roll_box is not None:
-            _add_anchor(anchors, "RG_ROLL_BOX", roll_box, page_x + 10, 184, 120, 392)
+            _add_anchor(anchors, "RG_ROLL_BOX", roll_box, page_x + 10, 182, 120, 392)
+            roll_label = next((n for n in vis_screen if n.cls == "label" and n.x == page_x + 10 and n.y == 594 and n.w == 104), None)
+            _add_anchor(anchors, "RG_ROLL_LABEL", roll_label, page_x + 10, 594, 104, 32)
 
         slots_box = next((n for n in vis_screen if n.w == 48 and n.h == 400), None)
         pitch_box = next((n for n in vis_screen if n.x == page_x + canvas_w - 130 and n.y == 182 and n.w == 120), None)
@@ -359,6 +379,8 @@ def audit_geometry(dump, canvas_w=1024, canvas_h=768, fb_w=None, fb_h=None):
                 errors.append("menu_open_conflict: pitch_box visible while top menu slots_box is open")
         elif pitch_box is not None:
             _add_anchor(anchors, "RG_PITCH_BOX", pitch_box, page_x + canvas_w - 130, 182, 120, 392)
+            pitch_label = next((n for n in vis_screen if n.cls == "label" and n.right == page_x + canvas_w - 10 and n.y == 594 and n.w == 104), None)
+            _add_anchor(anchors, "RG_PITCH_LABEL", pitch_label, page_x + canvas_w - 114, 594, 104, 32)
 
         # 若 L2 子菜单打开，检查其右对齐偏移 (-80) 与 Y (182)
         submenu_box = next((n for n in vis_screen if n.y == 182 and n.right == page_x + canvas_w - 80 and n.w >= 200), None)
@@ -376,10 +398,10 @@ def audit_geometry(dump, canvas_w=1024, canvas_h=768, fb_w=None, fb_h=None):
 
     elif screen_kind == "playback":
         exp_fy = 16 if framed_mode else 28
-        mode_play = next((n for n in vis_screen if n.w == 170 and n.h == 36 and n.right == page_x + canvas_w - 194), None)
-        mode_del = next((n for n in vis_screen if n.w == 170 and n.h == 36 and n.right == page_x + canvas_w - 14), None)
-        _add_anchor(anchors, "RG_PB_BTN_MODE_PLAY", mode_play, None, exp_fy + 7, 170, 36)
-        _add_anchor(anchors, "RG_PB_BTN_MODE_DEL", mode_del, None, exp_fy + 7, 170, 36)
+        mode_play = next((n for n in vis_screen if n.w == 176 and n.h == 36 and n.right == page_x + canvas_w - 200), None)
+        mode_del = next((n for n in vis_screen if n.w == 176 and n.h == 36 and n.right == page_x + canvas_w - 16), None)
+        _add_anchor(anchors, "RG_PB_BTN_MODE_PLAY", mode_play, None, exp_fy + 7, 176, 36)
+        _add_anchor(anchors, "RG_PB_BTN_MODE_DEL", mode_del, None, exp_fy + 7, 176, 36)
 
     elif screen_kind == "video_play":
         playbar = next((n for n in vis_screen if n.w == 750 and n.h == 96), None)

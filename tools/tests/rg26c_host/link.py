@@ -11,6 +11,7 @@ MAGIC = b"UIBG"
 HEADER = struct.Struct("<4sBBHIIII")
 HEADER_BYTES = HEADER.size            # 24B UIBG 信封头
 MAX_PAYLOAD = 4096
+MAX_CHUNKS = 1024                     # 1024 * 4096 = 4MB，覆盖 1280x720 RGB24 全帧分片
 
 KIND_CONTROL = 1
 KIND_TX_IPC = 2
@@ -25,6 +26,7 @@ OP_STATE_DUMP = 3
 OP_PING = 4
 OP_QUIT = 5
 OP_RX_IPC = 6                         # 入站 IPC 回执 op (kind=1, op=0x8006)
+OP_FRAME_DUMP = 7
 
 MSG_VERSION = 0
 MAX_DATA_LENGTH = 636                 # MAX_ROE_IPC_DATA_LENGTH
@@ -137,7 +139,8 @@ class Reader(object):
             if total <= 1:
                 out.append(Frame(kind, flags, op, seq, payload, total, index))
                 continue
-            if total > 64:
+            if total > MAX_CHUNKS:
+                self.buf = b""
                 raise ProtocolError("unexpected chunk total %d" % total)
             key = (kind, op, seq)
             slots = self.pending.setdefault(key, {})

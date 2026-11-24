@@ -1,5 +1,7 @@
 """50 playback：回放列表分页 (28条=3页)、播放/相邻切换/停止/删除 VAR 请求与几何体检。"""
 
+import datetime
+
 NAME = "50 playback"
 ARGS = []
 
@@ -29,10 +31,15 @@ def run(env):
     handled = env.model.drain_and_handle(settle=0.45)
     msgs = [h["msg_name"] for h in handled]
     env.check("playback requested list", "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST" in msgs, msgs)
+    first_reqs = [h["fields"] for h in handled if h["msg_name"] == "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST"]
+    env.check("initial list query unfiltered", bool(first_reqs) and first_reqs[0].get("year") == 2024, first_reqs)
     env.state_is("in_playback_list", 1, label="in_playback_list=1")
 
     pb_audit = env.audit("playback_list_page1")
     vis_texts = [n.text for n in pb_audit["nodes"] if not n.hidden and n.text]
+    cur_year = str(datetime.datetime.now().year)
+    env.check("playback filter defaults to current year", cur_year in vis_texts, vis_texts)
+    env.check("playback shows single '全部' button", vis_texts.count("全部") == 1, vis_texts)
     env.check("playback shows 1/3 pager", "1/3" in vis_texts, vis_texts)
     env.check("playback shows mock_01.mp4", "mock_01.mp4" in vis_texts, vis_texts)
 
@@ -73,16 +80,32 @@ def run(env):
     env.check("sent StopMediaFilePlay", "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY" in msgs, msgs)
     env.state_is("in_video_play", 0, label="returned from video play")
 
-    # 6. 切到 删除模式（当前在 slot 9 -> UP 到 slot 8 删除模式），按 ENTER 切模式，再 DOWN 到 slot 9 删除 mock_01.mp4
+    # 6. 切到 删除模式（当前在 slot 9 -> UP 到 slot 8 删除模式），按 ENTER 切模式，再 DOWN 到 slot 9 触发删除确认弹窗
     env.press_key(UP)
     env.press_key(ENTER)
     env.press_key(DOWN)
+    env.press_key(ENTER)  # 打开删除二次确认弹窗（默认聚焦取消）
+    env.state_is("pb_delete_confirm_open", 1, label="delete confirm dialog opened")
+    env.audit("playback_delete_confirm")
+
+    # 6a. 默认焦点在"取消"，直接按 ENTER 取消（不发删除请求，弹窗关闭）
+    env.press_key(ENTER)
+    handled_cancel = env.model.drain_and_handle(settle=0.25)
+    cancel_del = [h for h in handled_cancel if h["msg_name"] == "MSG_4_REQ_RES_DEL_MEDIA_FILE"]
+    env.check("delete cancel sends no request", len(cancel_del) == 0, cancel_del)
+    env.state_is("pb_delete_confirm_open", 0, label="delete confirm dialog closed on cancel")
+
+    # 6b. 再次 ENTER 弹窗 -> UP 切换到"确定" -> ENTER 确认删除 mock_01.mp4
+    env.press_key(ENTER)
+    env.state_is("pb_delete_confirm_open", 1, label="delete confirm dialog reopened")
+    env.press_key(UP)
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.4)
     del_reqs = [h for h in handled if h["msg_name"] == "MSG_4_REQ_RES_DEL_MEDIA_FILE"]
     env.check("sent DeleteMediaFile(mock_01.mp4)",
               len(del_reqs) == 1 and del_reqs[0]["fields"].get("fileName") == "mock_01.mp4",
               del_reqs)
+    env.state_is("pb_delete_confirm_open", 0, label="delete confirm dialog closed on ok")
 
     # 7. 返回主屏（slot 8 -> 向上 4 步到 返回(slot 9+12=21)，因为 total slots=24: (8-4+24)%24=4? 不，当前焦点在 slot 9，
     # slot 21 是 返回，(9 + 12) % 24 = 21；按 12 次 DOWN 到 返回）

@@ -6,6 +6,7 @@
 """
 
 import datetime
+import json
 import time
 
 import link
@@ -500,11 +501,17 @@ class HostControllerModel(object):
         self.tx_history.append(info)
         self.covered_requests.add(msg_name)
 
-        self._emit(
-            "RX<-UI",
-            "%s (0x%08x) len=%d valid=%s" % (msg_name, msg_type, info["data_len"], info["valid_len"]),
-            info,
-        )
+        raw_payload = info.get("raw_payload") or b""
+        log_detail = dict(info)
+        log_detail.pop("raw_payload", None)
+        log_detail["msg_type"] = "0x%08x" % msg_type
+        log_detail["payload_len"] = len(raw_payload)
+        log_detail["payload_hex"] = link.format_hex(raw_payload) if raw_payload else "(empty)"
+
+        summary = "%s (0x%08x) len=%d valid=%s" % (msg_name, msg_type, info["data_len"], info["valid_len"])
+        if fields:
+            summary += " fields=%s" % json.dumps(fields, ensure_ascii=False)
+        self._emit("RX<-UI", summary, log_detail)
 
         note = self._apply_business_logic(msg_name, fields)
         if note:

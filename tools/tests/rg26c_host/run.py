@@ -1,18 +1,14 @@
 """rg26c 主控替身测试入口。
 
-    python tools/tests/rg26c_host/run.py                 # 全量（需要能 bind 回环）
+    python tools/tests/rg26c_host/run.py                 # 全量（TCP 端到端）
     python tools/tests/rg26c_host/run.py --filter menu      # 只跑名字含 menu 的用例
-    python tools/tests/rg26c_host/run.py --offline       # 只跑几何（--geo-dump，无需 TCP）
     python tools/tests/rg26c_host/run.py --update-baseline
     python tools/tests/rg26c_host/run.py --list             # 列出用例
 """
 
 import argparse
 import importlib.util
-import json
 import os
-import shutil
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,7 +16,6 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import _kit          # noqa: E402
-import geo           # noqa: E402
 import simproc       # noqa: E402
 
 CASES_DIR = os.path.join(HERE, "cases")
@@ -102,77 +97,6 @@ def run_case(module, exe, variant, args_ns):
     return label, (GREEN if not env.failures() else RED), env.checks, ""
 
 
-def run_offline(args_ns):
-    """不连 TCP：直接用 --geo-dump 落盘再校验，覆盖 60_geom 的全部变体。"""
-    module = None
-    for case in load_cases():
-        if case.NAME.startswith("60"):
-            module = case
-            break
-    if module is None:
-        print("no geometry case found")
-        return 1
-
-    tmpdir = os.path.join(HERE, "_geo_tmp")
-    if os.path.isdir(tmpdir):
-        shutil.rmtree(tmpdir, ignore_errors=True)
-    os.makedirs(tmpdir)
-    results = []
-    sub_env = simproc._build_sim_env(headless=not args_ns.show_window)
-    try:
-        for variant in module.VARIANTS:
-            v_args = list(variant["args"])
-            cw, ch, fb_w, fb_h = _parse_canvas_from_args(v_args)
-            dump_path = os.path.join(tmpdir, (variant["suffix"] or "geo") + ".json")
-            base_args = [] if ("-W" in v_args or "--width" in v_args) else ["-W", "1024", "-H", "768"]
-            cmd = [args_ns.exe] + base_args + ["--auto-exit", "--geo-dump", dump_path] + v_args
-            proc = subprocess.run(cmd, env=sub_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                  universal_newlines=True, errors="replace", timeout=120)
-            if not os.path.isfile(dump_path):
-                results.append((variant["suffix"], RED, "no dump file (rc=%s)" % proc.returncode,
-                                proc.stdout[-400:]))
-                continue
-            with open(dump_path, "r", encoding="utf-8") as handle:
-                dump = json.load(handle)
-            audit = geo.audit_geometry(dump, canvas_w=cw, canvas_h=ch, fb_w=fb_w, fb_h=fb_h)
-            current = geo.baseline_list(dump)
-            base_path = os.path.join(BASELINE_DIR, "%s-%s.json" % (args_ns.product, variant["suffix"]))
-            if args_ns.update_baseline:
-                _kit._write_json(base_path, current)
-                status = GREEN if audit["ok"] else RED
-                detail = "%d nodes, %d anchors (baseline updated)" % (len(current), len(audit["anchors"]))
-                if not audit["ok"]:
-                    detail = "; ".join(audit["errors"][:3])
-                results.append((variant["suffix"], status, detail, ""))
-                continue
-            baseline = _kit._read_json(base_path)
-            detail = "%d nodes, %d anchors, %d warns" % (len(current), len(audit["anchors"]), len(audit["warnings"]))
-            status = GREEN
-            if not audit["ok"]:
-                status, detail = RED, "; ".join(audit["errors"][:3])
-            elif baseline is None:
-                status = YELLOW
-                detail += " (no baseline)"
-            else:
-                missing, extra, changed = geo.diff_against_baseline(dump, baseline)
-                if missing or extra or changed:
-                    status = RED
-                    detail = "missing %d extra %d changed %d" % (len(missing), len(extra), len(changed))
-            results.append((variant["suffix"], status, detail, ""))
-    finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
-
-    print("")
-    for suffix, status, detail, extra in results:
-        print("[%s] %s: %s" % (status, suffix, detail))
-        if status == RED and extra:
-            print("       " + extra.replace(chr(10), chr(10) + "       ")[-1200:])
-    failed = [row for row in results if row[1] == RED]
-    print("")
-    print("offline geometry: %d variant(s), %d failed" % (len(results), len(failed)))
-    return 1 if failed else 0
-
-
 def main(argv):
     parser = argparse.ArgumentParser(description="rg26c host simulator test suite")
     parser.add_argument("--exe", default=DEFAULT_EXE)
@@ -180,7 +104,6 @@ def main(argv):
     parser.add_argument("--port", type=int, default=29341)
     parser.add_argument("--filter", default="", help="only run cases whose name contains this substring")
     parser.add_argument("--update-baseline", action="store_true")
-    parser.add_argument("--offline", action="store_true", help="geometry only, no TCP (uses --geo-dump)")
     parser.add_argument("--show-window", action="store_true", help="show SDL simulator window instead of dummy driver")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--list", action="store_true")
@@ -195,8 +118,6 @@ def main(argv):
     if not os.path.isfile(args_ns.exe):
         print("missing simulator executable: %s" % args_ns.exe)
         return 2
-    if args_ns.offline:
-        return run_offline(args_ns)
 
     selected = [case for case in cases if args_ns.filter in case.NAME]
     if not selected:

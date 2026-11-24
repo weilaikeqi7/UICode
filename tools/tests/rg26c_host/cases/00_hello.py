@@ -14,6 +14,7 @@ def run(env):
               info.get("build_time"))
     env.check("hello max_data_len", info.get("max_data_len") == 636, info.get("max_data_len"))
     env.check("hello msg_version", info.get("msg_version") == 0, info.get("msg_version"))
+    env.check("hello frame", info.get("frame") is True, info.get("frame"))
 
     pong = env.sim.ping()
     env.check("ping reply", pong[:1] in (b"{",), pong[:60])
@@ -23,3 +24,12 @@ def run(env):
         env.check("state has %s" % key, key in state, sorted(state.keys()))
 
     env.geo("hello")
+
+    ppm = env.sim.frame(640, 480)
+    hdr = b"P6\n640 480\n255\n"
+    env.check("frame ppm header", ppm.startswith(hdr), ppm[:32])
+    env.check("frame ppm bytes", len(ppm) == len(hdr) + 640 * 480 * 3, len(ppm))
+    pixels = ppm[len(hdr):]
+    non_black = any(pixels[i] or pixels[i + 1] or pixels[i + 2] for i in range(0, len(pixels), 97))
+    unique_samples = {pixels[i:i + 3] for i in range(0, len(pixels), 97)}
+    env.check("frame ppm non-uniform", non_black and len(unique_samples) > 1, len(unique_samples))

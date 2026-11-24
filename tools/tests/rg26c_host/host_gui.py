@@ -49,9 +49,18 @@ class HostSimulatorApp(object):
         self._last_dump = None
         self._last_audit = None
         self._last_state = None
-        self._canvas_items = {}      # canvas item id -> geo.Node
+        self._canvas_items = {}      # canvas item id -> (geo.Node, clipped_area)
+        self._hit_boxes = []         # [(sx1, sy1, sx2, sy2, geo.Node, clipped_area), ...]
         self._node_by_path = {}      # node.path -> geo.Node
         self._selected_path = None
+        self._selecting = False
+        self._refreshing = False
+        self._frame_fetching = False
+        self._screen_photo = None
+        self._last_frame_ppm = None
+        self._last_frame_dims = (0, 0)
+        self._refresh_job = None
+        self._redraw_job = None
         self._record_timer_sec = 0
         self._auto_suite_running = False
 
@@ -60,6 +69,7 @@ class HostSimulatorApp(object):
 
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(40, self._poll_loop)
+        self.root.after(600, self._screen_tick)
         self.root.after(1000, self._record_tick)
         if auto_start:
             self.root.after(150, self.start_and_connect_sim)
@@ -138,6 +148,30 @@ class HostSimulatorApp(object):
         ttk.Label(bar2, textvariable=self.var_status, foreground="#0066CC", font=("Microsoft YaHei UI", 9, "bold")).pack(
             side=tk.RIGHT)
 
+        # 第三行：常驻遥控器按键条（替代原 Windows 窗口虚拟按键浮层）
+        self.var_in_menu = tk.IntVar(value=1)
+        bar_remote = ttk.Frame(self.root, padding=(6, 0, 6, 4))
+        bar_remote.pack(fill=tk.X)
+        ttk.Label(bar_remote, text="遥控按键:").pack(side=tk.LEFT, padx=(0, 4))
+        ttk.Button(
+            bar_remote, text="开菜单", width=8,
+            command=lambda: self._send("UiNotificationMainMenuOperate", {"action": 1, "option": 0}),
+        ).pack(side=tk.LEFT, padx=2)
+        ttk.Button(
+            bar_remote, text="关菜单", width=8,
+            command=lambda: self._send("UiNotificationMainMenuOperate", {"action": 0, "option": 1}),
+        ).pack(side=tk.LEFT, padx=2)
+        ttk.Button(bar_remote, text="▲ UP", width=9, command=lambda: self._send_key(0)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(bar_remote, text="▼ DOWN", width=9, command=lambda: self._send_key(1)).pack(side=tk.LEFT, padx=2)
+        ttk.Button(bar_remote, text="⏎ ENTER", width=10, command=lambda: self._send_key(4)).pack(side=tk.LEFT, padx=2)
+        ttk.Checkbutton(bar_remote, text="inMenu=1", variable=self.var_in_menu).pack(side=tk.LEFT, padx=(8, 4))
+        ttk.Label(bar_remote, text="(键盘 ↑/↓/Enter/Esc 可遥控)", foreground="#666666").pack(side=tk.LEFT, padx=4)
+
+        self.root.bind("<Up>", lambda e: self._on_remote_hotkey("up"))
+        self.root.bind("<Down>", lambda e: self._on_remote_hotkey("down"))
+        self.root.bind("<Return>", lambda e: self._on_remote_hotkey("enter"))
+        self.root.bind("<Escape>", lambda e: self._on_remote_hotkey("esc"))
+
         # 2. 中部左右分栏
         v_pane = ttk.PanedWindow(self.root, orient=tk.VERTICAL)
         v_pane.pack(fill=tk.BOTH, expand=True, padx=6, pady=2)
@@ -190,7 +224,6 @@ class HostSimulatorApp(object):
 
         lf2 = ttk.LabelFrame(tab, text="硬件按键事件 (MSG_4_NOTIFY_KEY_EVENT_INFO)", padding=6)
         lf2.pack(fill=tk.X, pady=4)
-        self.var_in_menu = tk.IntVar(value=1)
         ttk.Checkbutton(lf2, text="inMenu=1 (菜单导航；取消勾选则模拟非菜单态边条按键图标)",
                         variable=self.var_in_menu).pack(anchor=tk.W, pady=(0, 6))
 
@@ -569,25 +602,33 @@ class HostSimulatorApp(object):
         self.txt_cov = tk.Text(lf3, height=12, font=("Consolas", 9), wrap=tk.WORD)
         self.txt_cov.pack(fill=tk.BOTH, expand=True)
 
-    # ---- 右侧 Tab A: 可视化线框画布 ----
+    # ---- 右侧 Tab A: 模拟器实景 & 空间位置透视图 ----
     def _build_geo_canvas_tab(self):
         tab = ttk.Frame(self.nb_geo, padding=6)
-        self.nb_geo.add(tab, text="界面空间位置透视图")
+        self.nb_geo.add(tab, text="模拟器实景 & 空间透视")
 
         ctrl = ttk.Frame(tab)
         ctrl.pack(fill=tk.X, pady=(0, 4))
+        self.var_show_screen = tk.BooleanVar(value=True)
+        self.var_show_wireframe = tk.BooleanVar(value=False)
         self.var_show_hidden = tk.BooleanVar(value=False)
-        self.var_show_sys = tk.BooleanVar(value=False)
+        self.var_show_unclipped = tk.BooleanVar(value=False)
+        ttk.Checkbutton(ctrl, text="显示模拟器实景", variable=self.var_show_screen,
+                        command=self._on_screen_toggle).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Checkbutton(ctrl, text="叠加控件线框", variable=self.var_show_wireframe,
+                        command=self._redraw_canvas).pack(side=tk.LEFT, padx=(0, 8))
         ttk.Checkbutton(ctrl, text="显示隐藏控件", variable=self.var_show_hidden,
                         command=self._redraw_canvas).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Checkbutton(ctrl, text="显示sys虚拟按键层", variable=self.var_show_sys,
+        ttk.Checkbutton(ctrl, text="显示未裁剪原始框", variable=self.var_show_unclipped,
                         command=self._redraw_canvas).pack(side=tk.LEFT, padx=(0, 8))
+
         self.var_selected_info = tk.StringVar(value="点击画布中的任意控件或控件树行查看精确坐标与尺寸")
-        ttk.Label(ctrl, textvariable=self.var_selected_info, foreground="#333333").pack(side=tk.LEFT, padx=8)
+        sel_entry = ttk.Entry(tab, textvariable=self.var_selected_info, state="readonly")
+        sel_entry.pack(fill=tk.X, pady=(0, 4))
 
         self.canvas = tk.Canvas(tab, bg="#14181E", highlightthickness=1, highlightbackground="#444")
         self.canvas.pack(fill=tk.BOTH, expand=True)
-        self.canvas.bind("<Configure>", lambda _e: self._redraw_canvas())
+        self.canvas.bind("<Configure>", lambda _e: self._schedule_redraw())
         self.canvas.bind("<Button-1>", self._on_canvas_click)
 
     # ---- 右侧 Tab B: 合理性体检报告 ----
@@ -736,6 +777,9 @@ class HostSimulatorApp(object):
             self.sim = None
             self.model.attach(None)
             self.model._emit("INFO", "已断开并停止 RG26C 模拟器")
+        self._screen_photo = None
+        self._last_frame_ppm = None
+        self._last_frame_dims = (0, 0)
         self._refresh_coverage_banner()
 
     def _on_close(self):
@@ -761,7 +805,7 @@ class HostSimulatorApp(object):
             try:
                 handled = self.model.poll_and_handle()
                 if handled and self.var_auto_geo.get() and not self._auto_suite_running:
-                    self.root.after(40, self.refresh_inspection)
+                    self._schedule_refresh(60)
             except simproc.SimDied as exc:
                 self.model._emit("REJECT", "模拟器连接断开: %s" % exc)
                 self.sim.close()
@@ -811,12 +855,28 @@ class HostSimulatorApp(object):
         except Exception:
             pass
         if self.var_auto_geo.get() and not self._auto_suite_running:
-            self.refresh_inspection()
+            self._schedule_refresh(60)
 
     def _send_key(self, code):
         self._send("UiNotificationKeyEventInfo", {
             "inMenu": self.var_in_menu.get(), "keyCode": code, "keyEvent": 1,
         })
+
+    def _on_remote_hotkey(self, action):
+        if self.sim is None:
+            return
+        focus = self.root.focus_get()
+        if isinstance(focus, (tk.Entry, ttk.Entry, tk.Text, ttk.Spinbox, ttk.Combobox)):
+            return
+        if action == "up":
+            self._send_key(0)
+        elif action == "down":
+            self._send_key(1)
+        elif action == "enter":
+            self._send_key(4)
+        elif action == "esc":
+            self._send("UiNotificationMainMenuOperate", {"action": 0, "option": 1})
+        return "break"
 
     def _unlock_all_domains(self):
         if not self._ensure_connected():
@@ -828,7 +888,7 @@ class HostSimulatorApp(object):
         })
         self.model.send_notify("UiNotificationObserveMode", {"mainScreenMode": 2, "pipMode": 0})
         self.model.send_notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0})
-        self.root.after(50, self.refresh_inspection)
+        self._schedule_refresh(80)
 
     def _send_ability(self):
         vals = {k: int(v.get()) for k, v in self.ab_vars.items()}
@@ -917,16 +977,112 @@ class HostSimulatorApp(object):
     # ------------------------------------------------------------------
     # 几何抓取、审计、画布绘制、树填充
     # ------------------------------------------------------------------
+    def _target_preview_size(self, fb_w, fb_h):
+        can_w = max(200, self.canvas.winfo_width() - 24)
+        can_h = max(200, self.canvas.winfo_height() - 24)
+        scale = min(1.0, min(can_w / float(fb_w), can_h / float(fb_h)))
+        dst_w = max(64, min(int(fb_w), int(round(fb_w * scale))))
+        dst_h = max(64, min(int(fb_h), int(round(fb_h * scale))))
+        return dst_w, dst_h
+
+    def _fetch_frame(self, timeout=1.5):
+        if self.sim is None or self._frame_fetching:
+            return False
+        if self._last_audit:
+            cinfo = self._last_audit["canvas"]
+            fb_w, fb_h = cinfo["fb_w"], cinfo["fb_h"]
+        else:
+            _, _, fb_w, fb_h, _ = self._canvas_params()
+        dst_w, dst_h = self._target_preview_size(fb_w, fb_h)
+        self._frame_fetching = True
+        try:
+            ppm = self.sim.frame(dst_w, dst_h, timeout=timeout)
+        except Exception:
+            return False
+        finally:
+            self._frame_fetching = False
+        if not ppm or not ppm.startswith(b"P6\n"):
+            return False
+        try:
+            photo = tk.PhotoImage(data=ppm)
+        except Exception:
+            return False
+        self._last_frame_ppm = ppm
+        self._screen_photo = photo
+        self._last_frame_dims = (photo.width(), photo.height())
+        return True
+
+    def _on_screen_toggle(self):
+        if self.var_show_screen.get() and self.sim is not None:
+            self._fetch_frame(timeout=1.5)
+        self._redraw_canvas()
+
+    def _screen_tick(self):
+        if (
+            self.sim is not None
+            and not self._refreshing
+            and not self._frame_fetching
+            and not self._auto_suite_running
+            and self.var_show_screen.get()
+        ):
+            try:
+                cur_tab = self.nb_geo.index(self.nb_geo.select())
+            except Exception:
+                cur_tab = -1
+            if cur_tab == 0 and self._fetch_frame(timeout=0.8):
+                self._redraw_canvas()
+        self.root.after(600, self._screen_tick)
+
+    def _schedule_redraw(self):
+        if self._redraw_job is not None:
+            try:
+                self.root.after_cancel(self._redraw_job)
+            except Exception:
+                pass
+        self._redraw_job = self.root.after(50, self._run_scheduled_redraw)
+
+    def _run_scheduled_redraw(self):
+        self._redraw_job = None
+        if (
+            self.sim is not None
+            and not self._refreshing
+            and not self._frame_fetching
+            and not self._auto_suite_running
+            and self.var_show_screen.get()
+            and self._last_audit
+        ):
+            cinfo = self._last_audit["canvas"]
+            tw, th = self._target_preview_size(cinfo["fb_w"], cinfo["fb_h"])
+            lw, lh = self._last_frame_dims
+            if abs(tw - lw) > 8 or abs(th - lh) > 8:
+                self._fetch_frame(timeout=1.0)
+        self._redraw_canvas()
+
+    def _schedule_refresh(self, delay_ms=60):
+        if self._refresh_job is not None:
+            try:
+                self.root.after_cancel(self._refresh_job)
+            except Exception:
+                pass
+        self._refresh_job = self.root.after(delay_ms, self._run_scheduled_refresh)
+
+    def _run_scheduled_refresh(self):
+        self._refresh_job = None
+        self.refresh_inspection()
+
     def refresh_inspection(self):
-        if self.sim is None:
+        if self.sim is None or self._refreshing:
             return
+        self._refreshing = True
         try:
             self.model.poll_and_handle()
-            dump = self.sim.geo()
-            state = self.sim.state()
+            dump = self.sim.geo(timeout=3.0)
+            state = self.sim.state(timeout=2.0)
         except Exception as exc:
             self.model._emit("REJECT", "抓取几何/状态失败: %s" % exc)
             return
+        finally:
+            self._refreshing = False
 
         cw, ch, fb_w, fb_h, _ = self._canvas_params()
         audit = geo.audit_geometry(dump, canvas_w=cw, canvas_h=ch, fb_w=fb_w, fb_h=fb_h)
@@ -934,6 +1090,9 @@ class HostSimulatorApp(object):
         self._last_audit = audit
         self._last_state = state
         self._node_by_path = {n.path: n for n in audit["nodes"]}
+
+        if self.var_show_screen.get():
+            self._fetch_frame(timeout=1.5)
 
         self._redraw_canvas()
         self._populate_audit()
@@ -944,6 +1103,7 @@ class HostSimulatorApp(object):
     def _redraw_canvas(self):
         self.canvas.delete("all")
         self._canvas_items.clear()
+        self._hit_boxes = []
         if not self._last_audit:
             return
 
@@ -954,7 +1114,11 @@ class HostSimulatorApp(object):
 
         can_w = max(200, self.canvas.winfo_width() - 24)
         can_h = max(200, self.canvas.winfo_height() - 24)
-        scale = min(can_w / float(fb_w), can_h / float(fb_h))
+        show_screen = bool(self.var_show_screen.get() and self._screen_photo is not None)
+        if show_screen:
+            scale = min(1.0, min(can_w / float(fb_w), can_h / float(fb_h)))
+        else:
+            scale = min(can_w / float(fb_w), can_h / float(fb_h))
         ox = (self.canvas.winfo_width() - fb_w * scale) / 2.0
         oy = (self.canvas.winfo_height() - fb_h * scale) / 2.0
 
@@ -964,38 +1128,64 @@ class HostSimulatorApp(object):
         def sy(py):
             return oy + py * scale
 
-        # 物理屏幕底框 & 有效内容区参考线
-        self.canvas.create_rectangle(sx(0), sy(0), sx(fb_w), sy(fb_h), outline="#666666", width=2, fill="#1B212A")
-        self.canvas.create_rectangle(sx(page_x), sy(0), sx(page_x + cw), sy(content_h),
-                                     outline="#2D8CFF", dash=(4, 3), width=1)
-        if cinfo["framed"]:
-            self.canvas.create_text(sx(80), sy(14), text="左边条 160", fill="#8899AA", font=("Arial", 8))
-            self.canvas.create_text(sx(fb_w - 80), sy(14), text="右边条 160", fill="#8899AA", font=("Arial", 8))
-            self.canvas.create_text(sx(page_x + cw // 2), sy(fb_h - 12),
-                                    text="底条 %dx48" % cw, fill="#8899AA", font=("Arial", 8))
+        show_wireframe = bool(self.var_show_wireframe.get()) or (not self.var_show_screen.get()) or (self._screen_photo is None)
+
+        if show_screen:
+            self.canvas.create_rectangle(sx(0), sy(0), sx(fb_w), sy(fb_h), outline="#555555", width=1, fill="#000000")
+            self.canvas.create_image(ox, oy, anchor=tk.NW, image=self._screen_photo)
+        else:
+            # 物理屏幕底框 & 有效内容区参考线
+            self.canvas.create_rectangle(sx(0), sy(0), sx(fb_w), sy(fb_h), outline="#666666", width=2, fill="#1B212A")
+            self.canvas.create_rectangle(sx(page_x), sy(0), sx(page_x + cw), sy(content_h),
+                                         outline="#2D8CFF", dash=(4, 3), width=1)
+            if cinfo["framed"]:
+                self.canvas.create_text(sx(80), sy(14), text="左边条 160", fill="#8899AA", font=("Arial", 8))
+                self.canvas.create_text(sx(fb_w - 80), sy(14), text="右边条 160", fill="#8899AA", font=("Arial", 8))
+                self.canvas.create_text(sx(page_x + cw // 2), sy(fb_h - 12),
+                                        text="底条 %dx48" % cw, fill="#8899AA", font=("Arial", 8))
+
+        if show_wireframe and show_screen:
+            self.canvas.create_rectangle(sx(page_x), sy(0), sx(page_x + cw), sy(content_h),
+                                         outline="#2D8CFF", dash=(4, 3), width=1)
 
         show_hidden = self.var_show_hidden.get()
-        show_sys = self.var_show_sys.get()
+        show_unclipped = self.var_show_unclipped.get()
         oob_set = set(audit["out_of_bounds"])
 
-        # 按 depth 从浅到深绘制
+        # 按 depth 从浅到深记录可点击区域，并按开关绘制线框/高亮
         for n in sorted(audit["nodes"], key=lambda x: x.depth):
-            if n.root_name == "sys" and not show_sys:
+            if n.root_name == "sys":
                 continue
             if n.hidden and not show_hidden:
                 continue
             if n.w <= 0 or n.h <= 0:
                 continue
 
+            if show_unclipped:
+                x1, y1, x2, y2 = n.x, n.y, n.right, n.bottom
+            else:
+                rect, _ = geo.clipped_box(n)
+                if rect is None:
+                    continue
+                x1, y1, x2, y2 = rect
+            if x2 <= x1 or y2 <= y1:
+                continue
+
+            rx1, ry1, rx2, ry2 = sx(x1), sy(y1), sx(x2), sy(y2)
+            area = (x2 - x1) * (y2 - y1)
+            self._hit_boxes.append((rx1, ry1, rx2, ry2, n, area))
+
+            is_sel = (self._selected_path == n.path)
             is_err = any(n.path in msg for msg in oob_set)
-            if self._selected_path == n.path:
+            if not show_wireframe and not is_sel and not is_err:
+                continue
+
+            if is_sel:
                 color, width = "#00FFFF", 3
             elif is_err:
                 color, width = "#FF3B30", 2
             elif n.root_name == "top":
                 color, width = "#B266FF", 1
-            elif n.root_name == "sys":
-                color, width = "#666666", 1
             elif n.cls == "label":
                 color, width = "#30D158", 1
             elif n.cls == "image":
@@ -1005,40 +1195,49 @@ class HostSimulatorApp(object):
 
             dash = (2, 2) if n.hidden else None
             cid = self.canvas.create_rectangle(
-                sx(n.x), sy(n.y), sx(n.right), sy(n.bottom),
+                rx1, ry1, rx2, ry2,
                 outline=color, width=width, dash=dash,
             )
-            self._canvas_items[cid] = n
+            self._canvas_items[cid] = (n, area)
 
-            if n.cls == "label" and (n.text or "").strip() and n.w * scale >= 24:
+            if show_wireframe and n.cls == "label" and (n.text or "").strip() and (x2 - x1) * scale >= 24:
                 self.canvas.create_text(
-                    sx(n.x) + 3, sy(n.y) + 2, anchor=tk.NW,
+                    rx1 + 3, ry1 + 2, anchor=tk.NW,
                     text=n.text[:16], fill="#D8F5DF", font=("Arial", 7),
                 )
 
     def _on_canvas_click(self, event):
-        # 选面积最小的最深层控件，避免总是点中外层 page 容器
-        hits = self.canvas.find_overlapping(event.x - 2, event.y - 2, event.x + 2, event.y + 2)
-        nodes = [self._canvas_items[cid] for cid in hits if cid in self._canvas_items]
-        if not nodes:
+        # 选可见面积最小的最深层控件，避免总是点中外层 page 容器；实景/线框模式下均生效
+        hits = [
+            (area, -n.depth, n)
+            for (rx1, ry1, rx2, ry2, n, area) in self._hit_boxes
+            if (rx1 - 2) <= event.x <= (rx2 + 2) and (ry1 - 2) <= event.y <= (ry2 + 2)
+        ]
+        if not hits:
             return
-        nodes.sort(key=lambda n: (n.w * n.h, -n.depth))
-        target = nodes[0]
-        self._select_node(target)
+        hits.sort(key=lambda item: (item[0], item[1]))
+        self._select_node(hits[0][2], from_tree=False)
 
-    def _select_node(self, node):
-        self._selected_path = node.path
-        self.var_selected_info.set(
-            "%s | %s | pos=(%d,%d) size=%dx%d | rb=(%d,%d) rel=(%d,%d) | %s" % (
-                node.path, node.cls, node.x, node.y, node.w, node.h,
-                node.right, node.bottom, node.rx, node.ry,
-                repr(node.text) if node.text else ("hidden" if node.hidden else "visible"),
+    def _select_node(self, node, from_tree=False):
+        if self._selecting:
+            return
+        self._selecting = True
+        try:
+            self._selected_path = node.path
+            self.var_selected_info.set(
+                "%s | %s | pos=(%d,%d) size=%dx%d | rb=(%d,%d) rel=(%d,%d) | %s" % (
+                    node.path, node.cls, node.x, node.y, node.w, node.h,
+                    node.right, node.bottom, node.rx, node.ry,
+                    repr(node.text) if node.text else ("hidden" if node.hidden else "visible"),
+                )
             )
-        )
-        if self.tree.exists(node.path):
-            self.tree.selection_set(node.path)
-            self.tree.see(node.path)
-        self._redraw_canvas()
+            if not from_tree and self.tree.exists(node.path):
+                if self.tree.selection() != (node.path,):
+                    self.tree.selection_set(node.path)
+                self.tree.see(node.path)
+            self._redraw_canvas()
+        finally:
+            self._selecting = False
 
     def _populate_audit(self):
         self.txt_audit.delete("1.0", tk.END)
@@ -1090,12 +1289,14 @@ class HostSimulatorApp(object):
             ))
 
     def _on_tree_select(self, _e):
+        if self._selecting:
+            return
         sel = self.tree.selection()
         if not sel:
             return
         node = self._node_by_path.get(sel[0])
         if node is not None:
-            self._select_node(node)
+            self._select_node(node, from_tree=True)
 
     def _populate_state(self):
         self.txt_state.delete("1.0", tk.END)
@@ -1136,10 +1337,22 @@ class HostSimulatorApp(object):
         sel = self.log_tree.selection()
         if not sel:
             return
-        idx = int(sel[0])
+        try:
+            idx = int(sel[0])
+        except (ValueError, TypeError):
+            return
+        if idx < 0 or idx >= len(self._log_entries):
+            return
         entry = self._log_entries[idx]
+
+        def _json_fallback(obj):
+            if isinstance(obj, (bytes, bytearray)):
+                return link.format_hex(bytes(obj))
+            return repr(obj)
+
+        text = json.dumps(entry, indent=2, ensure_ascii=False, default=_json_fallback)
         self.txt_log_detail.delete("1.0", tk.END)
-        self.txt_log_detail.insert("1.0", json.dumps(entry, indent=2, ensure_ascii=False))
+        self.txt_log_detail.insert("1.0", text)
 
     def _clear_logs(self):
         self._log_entries.clear()
@@ -1244,19 +1457,82 @@ def run_selftest():
                 "name": "screen", "x": 0, "y": 0, "w": 1024, "h": 768,
                 "nodes": [
                     {"p": "0", "cls": "obj", "x": 0, "y": 0, "w": 1024, "h": 768, "rx": 0, "ry": 0, "kids": [
-                        {"p": "0/0", "cls": "obj", "x": 10, "y": 10, "w": 241, "h": 40, "rx": 10, "ry": 10},
+                        {"p": "0/0", "cls": "obj", "x": 10, "y": 10, "w": 224, "h": 40, "rx": 10, "ry": 10},
                         {"p": "0/4", "cls": "obj", "x": 814, "y": 10, "w": 200, "h": 40, "rx": 814, "ry": 10},
+                        {"p": "0/10", "cls": "obj", "x": 10, "y": 182, "w": 120, "h": 392, "rx": 10, "ry": 182, "kids": [
+                            {"p": "0/10/0", "cls": "obj", "x": 40, "y": -182, "w": 1125, "h": 1125, "rx": 30, "ry": -364},
+                        ]},
+                        {"p": "0/11", "cls": "label", "x": 10, "y": 594, "w": 104, "h": 32, "rx": 10, "ry": 594, "text": "R 0\u00b0"},
                     ]}
                 ],
             }],
-            "nodes_used": 3,
+            "nodes_used": 6,
         }
         audit = geo.audit_geometry(synthetic, 1024, 768, 1024, 768)
         assert audit["ok"], audit["errors"]
 
+        # 先校验实景画面渲染 + 点击命中区，再叠加线框校验裁剪矩形与 20 次选择无死循环
+        app._last_dump = synthetic
+        app._last_audit = audit
+        app._node_by_path = {n.path: n for n in audit["nodes"]}
+        app._populate_tree()
+        app.canvas.config(width=800, height=600)
+        root.update_idletasks()
+        ppm = b"P6\n128 96\n255\n" + (b"\x10\x40\x60" * (128 * 96))
+        app._last_frame_ppm = ppm
+        app._screen_photo = tk.PhotoImage(data=ppm)
+        app._last_frame_dims = (app._screen_photo.width(), app._screen_photo.height())
+        app.var_show_screen.set(True)
+        app.var_show_wireframe.set(False)
+        app._redraw_canvas()
+        assert len(app._hit_boxes) > 0 and len(app._canvas_items) == 0
+
+        app.var_show_wireframe.set(True)
+        app._redraw_canvas()
+        clipped_nodes = [item[0] for item in app._canvas_items.values()]
+        roll_child = next(n for n in clipped_nodes if n.path.endswith("0/10/0"))
+        rect, is_clipped = geo.clipped_box(roll_child)
+        assert is_clipped and rect == (40, 182, 130, 574), (rect, is_clipped)
+        for idx in range(20):
+            target = clipped_nodes[idx % len(clipped_nodes)]
+            app._select_node(target, from_tree=False)
+            app._on_tree_select(None)
+            root.update_idletasks()
+
     assert len(app.model._filter_media({
         "year": 2024, "month": 0, "day": 0, "hour": -1, "minute": -1, "requestedFileType": -1,
     })) == 28
+
+    # 校验 RX<-UI 请求解析及日志详情展示（空载荷 + 结构体载荷）
+    app.model.auto_reply = False
+    mid_shutdown = link.find_msg("MSG_4_REQ_RES_SHUTDOWN", exact=True)
+    app.model.handle_tx_frame(mid_shutdown, link.ipc_frame(mid_shutdown, b""))
+    mid_bright = link.find_msg("MSG_4_REQ_RES_CAMERA_BRIGHTNESS_ADJUST", exact=True)
+    packed_bright = link.pack_struct("UiRequestAdjustCameraBrightness", {"brightness": 75}, header=False)
+    app.model.handle_tx_frame(mid_bright, link.ipc_frame(mid_bright, packed_bright))
+    app.model.auto_reply = True
+
+    rx_iids = []
+    while not app._log_queue.empty():
+        entry = app._log_queue.get_nowait()
+        idx = len(app._log_entries)
+        app._log_entries.append(entry)
+        iid = str(idx)
+        app.log_tree.insert("", tk.END, values=(entry["time"], entry["direction"], entry["summary"]),
+                            tags=(entry["direction"],), iid=iid)
+        if entry["direction"] == "RX<-UI":
+            rx_iids.append(iid)
+    assert len(rx_iids) == 2, rx_iids
+
+    app.log_tree.selection_set(rx_iids[0])
+    app._on_log_select(None)
+    txt0 = app.txt_log_detail.get("1.0", tk.END).strip()
+    assert txt0 and "MSG_4_REQ_RES_SHUTDOWN" in txt0 and '"hex"' in txt0, txt0
+
+    app.log_tree.selection_set(rx_iids[1])
+    app._on_log_select(None)
+    txt1 = app.txt_log_detail.get("1.0", tk.END).strip()
+    assert txt1 and "MSG_4_REQ_RES_CAMERA_BRIGHTNESS_ADJUST" in txt1 and '"brightness": 75' in txt1, txt1
 
     root.update_idletasks()
     root.destroy()

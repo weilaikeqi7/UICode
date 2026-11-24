@@ -17,6 +17,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\run_rg26c_host_sim.ps1
 
 主控窗口功能：
 - **顶部启动与策略栏**：支持切换画布形态（`1024x768 全屏` / `960x720@1280x720 带边条`）、语言（中/英/俄/阿语）、回放视图（缩略图/表格）、首屏（主屏/自检屏）；支持【自动回复 UI 请求】、【应答 Result 码切换】、【闭环物理联动】与【一键全自动遍历测试】。
+- **常驻遥控器按键条**：在主控窗口上方始终提供【开菜单 / 关菜单 / UP / DOWN / ENTER / inMenu】，并支持键盘方向键 `↑` / `↓`、`Enter`、`Esc` 遥控（替代原 Windows 模拟器窗口虚拟按键浮层）。
 - **左侧 5 分类发送面板**：覆盖全部 26 条入站通知（遥控/按键/弹窗、能力/配置/自检、HUD/拍摄/红外、罗盘/GNSS/测距/云台、自定义应答/媒体库/坏帧注入与覆盖率看板）。
 - **右侧界面几何透视与体检区**：
   - **界面空间位置透视图**：按比例渲染所有可见 LVGL 控件线框（越界标红），支持鼠标点击任意控件联动定位坐标/尺寸；
@@ -30,7 +31,6 @@ powershell -ExecutionPolicy Bypass -File .\tools\run_rg26c_host_sim.ps1
 python tools/tests/rg26c_host/run.py                    # 全量 TCP 端到端测试（默认 headless）
 python tools/tests/rg26c_host/run.py --show-window      # 带可见 SDL 窗口跑自动化测试
 python tools/tests/rg26c_host/run.py --filter menu      # 只跑名字含 menu 的用例
-python tools/tests/rg26c_host/run.py --offline          # 只跑 60_geom 几何审计与基线比对（无需 TCP）
 python tools/tests/rg26c_host/run.py --update-baseline  # 重录几何基线
 python tools/tests/rg26c_host/host_gui.py --selftest    # GUI 与协议表离线自检
 ```
