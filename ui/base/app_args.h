@@ -40,6 +40,9 @@ typedef struct {
     bool                    sim_no_gnss;      /* 模拟器：无 GNSS 外设变体 */
     bool                    sim_no_compass;   /* 模拟器：无罗盘外设变体 */
     bool                    sim_auto_exit;    /* 模拟器：脚本/自检完成后自动退出 */
+    int                     sim_host_port;     /* 模拟器：主控替身 TCP 桥接端口（0=关闭，--host-port 设置） */
+    bool                    sim_host_selftest; /* 模拟器：无 socket 的桥接自检（--host-selftest） */
+    const char *            sim_geo_dump_path; /* 模拟器：第 3 帧后把控件几何 JSON 落盘（--geo-dump PATH） */
     const char *            sim_keys_script;  /* 模拟器：--keys 序列（借用指针），如 "2,2,0" */
 } ui_app_args_t;
 

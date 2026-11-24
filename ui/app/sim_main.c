@@ -8,6 +8,8 @@
  * （tools/tests/sim_regression）。
  */
 #include "ui/app/product_descriptor.h"
+#include "ui/app/sim_geo_dump.h"
+#include "ui/app/sim_host_bridge.h"
 #include "ui/base/app_args.h"
 #include "ui/base/build_info.h"
 #include "ui/base/image_path.h"
@@ -208,6 +210,15 @@ static void parse_sim_args(int argc, char * argv[], const ui_product_descriptor_
             args->sim_auto_exit = true;
         } else if(strcmp(a, "--keys") == 0 && i + 1 < argc) {
             args->sim_keys_script = argv[++i];
+        } else if(strcmp(a, "--geo-dump") == 0 && i + 1 < argc) {
+            /* 几何快照落盘：给回归测试采集基线用，和 --auto-exit 搭配即成为一次性导出。 */
+            args->sim_geo_dump_path = argv[++i];
+        } else if(strcmp(a, "--host-selftest") == 0) {
+            /* 无回环网络的构建机上验证桥接控制面：进程内注入信封，不开监听。 */
+            args->sim_host_selftest = true;
+        } else if(strcmp(a, "--host-port") == 0 && i + 1 < argc) {
+            /* 主控替身 TCP 桥接：0/缺省=关闭，等价于纯本地模拟器行为。 */
+            (void)parse_int_simple(argv[++i], &args->sim_host_port);
         }
     }
 
@@ -234,10 +245,11 @@ int main(int argc, char * argv[])
     ui_app_args_t args;
     parse_sim_args(argc, argv, desc, &args);
 
-    UI_LOG_USER("[SIM][ARGS] product:%s lang:%d selfpass:%d canvas:%dx%d fb:%dx%d view:%s",
+    UI_LOG_USER("[SIM][ARGS] product:%s lang:%d selfpass:%d canvas:%dx%d fb:%dx%d view:%s host:%d",
                 desc->display_name, args.language_index, args.self_pass_index,
                 args.canvas_w, args.canvas_h, args.fb_w, args.fb_h,
-                args.playback_view == UI_PLAYBACK_VIEW_THUMBNAIL ? "thumbnail" : "table");
+                args.playback_view == UI_PLAYBACK_VIEW_THUMBNAIL ? "thumbnail" : "table",
+                args.sim_host_port);
 
     lv_display_t * disp = lv_sdl_window_create(args.fb_w, args.fb_h);
     if(disp == NULL) {
@@ -254,6 +266,13 @@ int main(int argc, char * argv[])
     (void)ui_ipc_event_queue_init();
     /* 用模拟传输出站钩子替换 SysV 发送：请求帧只被记录/观测，不真正发往业务进程。 */
     ui_ipc_sim_transport_init();
+
+    /* 主控替身桥接必须在 desc->init 之前启动：产品 init/on_ipc_ready 期间发出的
+     * 首批请求（版本、外设能力等）要能被控制器看到，否则只能落到本地回环。
+     * 启用时 rg_sim 的 on_sim_start 会跳过 sim_tx_loopback_cb，改由本桥接应答。 */
+    if(args.sim_host_port > 0) {
+        (void)ui_sim_host_bridge_start(args.sim_host_port, &args, desc);
+    }
 
     ui_keypad_set_config(desc->keymap);
     ui_keypad_init();
@@ -282,7 +301,14 @@ int main(int argc, char * argv[])
     parse_key_script(args.sim_keys_script, &player);
 
     uint32_t idle_ticks_after_drain = 0U;
+    uint32_t host_frame = 0U;
+    bool host_selftest_done = false;
+    bool geo_dumped = false;
     while(lv_display_get_default() != NULL) {
+        /* 先推进控制器桥接：本 tick 收到的 IPC 帧同行内被下面的 dispatch 消化。 */
+        ui_sim_host_bridge_pump();
+        if(ui_sim_host_bridge_quit_requested()) break;
+
         ROE_SIZE consumed = ui_ipc_process_pending_events();
 
         /* 键脚本节奏（循环周期按 SDL_Delay 钳位 1..16ms，约 60fps）：
@@ -306,7 +332,8 @@ int main(int argc, char * argv[])
                 }
                 if(args.sim_auto_exit) break;
             }
-        } else if(args.sim_auto_exit) {
+        } else if(args.sim_auto_exit && args.sim_host_port <= 0) {
+            /* 桥接模式下生命周期归控制器（QUIT op），禁用空转自动退出。 */
             /* 无键脚本的自检模式：累计 20 个无事件空循环即认为注入帧已全部
              * 消化完毕，触发诊断回调后自动退出（headless 回归依赖此判据）。 */
             if(consumed == 0U) idle_ticks_after_drain++;
@@ -319,12 +346,34 @@ int main(int argc, char * argv[])
         }
 
         uint32_t delay = lv_timer_handler();
+
+        /* 前 3 帧后布局才稳定，几何坐标/自检都以此为准。
+         *   --geo-dump PATH   落盘一次几何快照（回归基线采集），不退出；
+         *   --host-selftest   进程内跑一遍桥接控制面，随后退出。 */
+        if(++host_frame >= 3U) {
+            if(!geo_dumped && args.sim_geo_dump_path != NULL) {
+                geo_dumped = true;
+                int bytes = ui_sim_geo_dump_to_file(args.sim_geo_dump_path);
+                if(bytes < 0) {
+                    UI_LOG_ERROR("[SIM][GEO] dump failed (%s)", args.sim_geo_dump_path);
+                } else {
+                    UI_LOG_USER("[SIM][GEO] dump %d bytes -> %s", bytes, args.sim_geo_dump_path);
+                }
+            }
+            if(!host_selftest_done && args.sim_host_selftest) {
+                host_selftest_done = true;
+                (void)ui_sim_host_bridge_selftest(&args, desc);
+                break;
+            }
+        }
+
         /* 钳位到 [1,16]ms：0 会忙轮询，过大则键脚本帧节奏失准；16ms ≈ 60fps 上限。 */
         if(delay == 0U) delay = 1U;
         if(delay > 16U) delay = 16U;
         SDL_Delay(delay);
     }
 
+    ui_sim_host_bridge_stop();
     if(desc->deinit != NULL) desc->deinit();
     ui_ipc_event_queue_stop();
     ui_keypad_deinit();

@@ -33,7 +33,10 @@ if(NOT WIN32)
                             "${CMAKE_CURRENT_SOURCE_DIR}"
                             UI_PLATFORM_SOURCES)
 else()
-    set(UI_PLATFORM_SOURCES "")
+    # 模拟器：主控替身 TCP 桥接与几何导出（ARM 目标不编译）。
+    ui_read_source_manifest("${CMAKE_CURRENT_SOURCE_DIR}/sources/platform_sim.txt"
+                            "${CMAKE_CURRENT_SOURCE_DIR}"
+                            UI_PLATFORM_SOURCES)
 endif()
 
 ui_read_source_manifest("${PRODUCT_DIR}/sources.txt"

@@ -3,4 +3,5 @@ read_manifest = $(addprefix $(1)/,$(shell sed -e 's/\r$$//' -e 's/[[:space:]]*\#
 
 UI_COMMON_SOURCES  := $(call read_manifest,ui,ui/sources/common.txt)
 UI_LINUX_SOURCES   := $(call read_manifest,ui,ui/sources/platform_linux.txt)
+UI_SIM_SOURCES     := $(call read_manifest,ui,ui/sources/platform_sim.txt)
 UI_PRODUCT_SOURCES := $(call read_manifest,$(PRODUCT_DIR),$(PRODUCT_DIR)/sources.txt)

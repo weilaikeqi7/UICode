@@ -105,4 +105,22 @@ python tools/tests/ipc_sdk/run.py         # 9341 协议 93 请求 / 40 通知 / 
 python tools/tests/ui_kit/run.py          # 公共 UI 工具包（分页/i18n/字体链/焦点/弹窗/缩略图）单测
 python tools/tests/product_assets/run.py  # 三产品语言包完整性与 TTF 字体链字形 cmap 100% 覆盖校验
 python tools/tests/sim_regression/run.py  # 三产品模拟器 Headless 端到端 IPC / 菜单 / 回放回归测试
+python tools/tests/rg26c_host/run.py      # rg26c 主控替身：TCP 扮演 9341 主控 + 控件几何/业务态基线
 ```
+
+### 4.1 rg26c 主控替身测试套件（`tools/tests/rg26c_host/`）
+
+模拟器平时只做本地回环（`sim_tx_loopback_cb` 自己把请求答掉），无法验证"主控问、UI 答"的真实往返。`--host-port <n>` 打开 `ui/app/sim_host_bridge.c` 的 TCP 桥接后，UI 的出站 IPC 全部转给控制进程，入站帧则由控制进程注入，产品侧的本地回环自动让位（`rg_sim.c` 的 `on_sim_start` 按 `sim_host_port` 判断）。
+
+线上信封 24 字节，全小端：`magic "UIBG"(4) | kind(1) | flags(1) | op(2) | seq(4) | len(4) | total(4) | index(4)`，payload 上限 4096，出站可多片、入站必须单片。
+
+| kind | 方向 | 语义 |
+| --- | --- | --- |
+| 1 | 双向 | 控制命令：HELLO/GEO_DUMP/STATE_DUMP/PING/QUIT，应答 op 置 0x8000 |
+| 2 | UI→主控 | 出站 IPC：`u32 msgType` + 线上帧（含 4B dataLength） |
+| 3 | 主控→UI | 入站 IPC：同上布局，先过 `ui_ipc_validate_message` 再入队 |
+| 6 | UI→主控 | 入站 IPC 回执：payload[0]=1 表示已受理，否则为错误文案 |
+
+`GEO_DUMP` 返回整棵 LVGL 树的绝对/相对坐标（`ui/app/sim_geo_dump.c`），`STATE_DUMP` 由产品 `ui_sim_hooks_t.state_json` 导业务态（菜单层级、焦点、回放、弹窗）。测试侧 `geo.py` 只把三类当硬错误——路径重复、`rx` 与父坐标不自洽、宽高为负；横向滚动列表的越界溢出属正常，只统计不判错。时钟文本会在签名里归一化（`<volatile>`），否则基线每秒必红。
+
+无回环网络的构建机（例如 bind 被策略拒绝的沙箱）有两级降级：`--host-selftest` 在不建 socket 的前提下把信封直接塞进入站缓冲跑通控制面；`run.py --offline` 改用 `--geo-dump` 落盘校验几何基线，全套用例仍可回归。

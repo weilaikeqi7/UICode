@@ -1,0 +1,473 @@
+"""rg26c 主机侧链路层：信封 (24B) 与 IPC 帧 (dataLength|18B header|payload)。
+
+两条约束（与固件侧 ui/ipc 实现逐字节对齐）：
+  * 信封多字节字段一律小端；出站可多片，入站只接受单片。
+  * IPC 帧的 dataLength 只统计其后 data 区字节数，不含自身 4 字节；
+    帧头 18B = version(1) + concreteMsgType(1) + timestamp(16)。
+"""
+import struct
+
+MAGIC = b"UIBG"
+HEADER = struct.Struct("<4sBBHIIII")
+HEADER_BYTES = HEADER.size            # 24B UIBG 信封头
+MAX_PAYLOAD = 4096
+
+KIND_CONTROL = 1
+KIND_TX_IPC = 2
+KIND_RX_IPC = 3
+
+FLAG_REPLY = 0x01
+OP_REPLY_BIT = 0x8000
+
+OP_HELLO = 1
+OP_GEO_DUMP = 2
+OP_STATE_DUMP = 3
+OP_PING = 4
+OP_QUIT = 5
+OP_RX_IPC = 6                         # 入站 IPC 回执 op (kind=1, op=0x8006)
+
+MSG_VERSION = 0
+MAX_DATA_LENGTH = 636                 # MAX_ROE_IPC_DATA_LENGTH
+IPC_HEADER_BYTES = 18                 # sizeof(UiIpcMessageHeader)
+
+_SKIP_SUFFIXES = ("_OFFSET", "_BUTT", "_INIT")
+
+
+def _build_msg_by_id():
+    import wire_tables
+    out = {}
+    for name, value in wire_tables.MSG.items():
+        if name.endswith(_SKIP_SUFFIXES):
+            continue
+        out.setdefault(value, name)
+    return out
+
+
+def _build_req_by_msg():
+    import wire_tables
+    out = {}
+    for item in wire_tables.REQUESTS:
+        msg_name = item.get("msg")
+        msg_id = wire_tables.MSG.get(msg_name)
+        if msg_id is not None:
+            out[msg_id] = item
+    return out
+
+
+_MSG_BY_ID = None
+_REQ_BY_MSG = None
+
+
+def msg_name_by_id(msg_type):
+    global _MSG_BY_ID
+    if _MSG_BY_ID is None:
+        _MSG_BY_ID = _build_msg_by_id()
+    return _MSG_BY_ID.get(msg_type, "UNKNOWN_0x%08X" % (msg_type & 0xFFFFFFFF))
+
+
+def req_meta_by_msg(msg_type):
+    global _REQ_BY_MSG
+    if _REQ_BY_MSG is None:
+        _REQ_BY_MSG = _build_req_by_msg()
+    return _REQ_BY_MSG.get(msg_type)
+
+
+def envelope(kind, op, seq, payload=b"", flags=0, total=1, index=0):
+    """组一个 24B 头 + payload 的信封。"""
+    payload = payload or b""
+    if len(payload) > MAX_PAYLOAD:
+        raise ValueError("payload exceeds %d bytes" % MAX_PAYLOAD)
+    return HEADER.pack(MAGIC, kind, flags, op, seq, len(payload), total, index) + payload
+
+
+class Frame(object):
+    __slots__ = ("kind", "flags", "op", "seq", "payload", "total", "index")
+
+    def __init__(self, kind, flags, op, seq, payload, total, index):
+        self.kind = kind
+        self.flags = flags
+        self.op = op
+        self.seq = seq
+        self.payload = payload
+        self.total = total
+        self.index = index
+
+    @property
+    def is_reply(self):
+        return bool(self.flags & FLAG_REPLY)
+
+    @property
+    def base_op(self):
+        return self.op & ~OP_REPLY_BIT
+
+    def __repr__(self):
+        return "Frame(kind=%d op=0x%04x seq=%d len=%d %d/%d)" % (
+            self.kind, self.op, self.seq, len(self.payload), self.index + 1, self.total)
+
+
+class ProtocolError(Exception):
+    pass
+
+
+class Reader(object):
+    """流式解帧 + 多片重组（出站回复可能是多片）。
+
+    feed() 返回的 Frame 保证 payload 完整：单片直接返回，多片凑齐后按 index 拼接。
+    """
+
+    def __init__(self):
+        self.buf = b""
+        self.pending = {}
+
+    def feed(self, data):
+        self.buf += data
+        out = []
+        while len(self.buf) >= HEADER_BYTES:
+            magic, kind, flags, op, seq, length, total, index = HEADER.unpack_from(self.buf, 0)
+            if magic != MAGIC:
+                self.buf = b""
+                raise ProtocolError("bad envelope magic: %r" % (magic,))
+            if length > MAX_PAYLOAD:
+                self.buf = b""
+                raise ProtocolError("payload length %d exceeds %d" % (length, MAX_PAYLOAD))
+            if len(self.buf) < HEADER_BYTES + length:
+                break
+            payload = self.buf[HEADER_BYTES:HEADER_BYTES + length]
+            self.buf = self.buf[HEADER_BYTES + length:]
+            if total <= 1:
+                out.append(Frame(kind, flags, op, seq, payload, total, index))
+                continue
+            if total > 64:
+                raise ProtocolError("unexpected chunk total %d" % total)
+            key = (kind, op, seq)
+            slots = self.pending.setdefault(key, {})
+            slots[index] = payload
+            if len(slots) == total:
+                joined = b"".join(slots[i] for i in range(total))
+                del self.pending[key]
+                out.append(Frame(kind, flags, op, seq, joined, total, 0))
+        return out
+
+
+def ipc_frame(msg_type, payload=b"", strings=()):
+    """组 IPC mtext：dataLength(4) | header(18) | payload | 长度前缀字符串。"""
+    payload = payload or b""
+    body = bytes([MSG_VERSION, msg_type & 0xFF]) + struct.pack("<qq", 0, 0) + payload
+    for text in strings:
+        raw = text.encode("utf-8") + b"\x00"
+        if len(raw) > 254:
+            raise ValueError("string too long for wire: %r" % (text,))
+        body += bytes([len(raw)]) + raw
+    if len(body) > MAX_DATA_LENGTH:
+        raise ValueError("dataLength %d exceeds %d" % (len(body), MAX_DATA_LENGTH))
+    return struct.pack("<i", len(body)) + body
+
+
+def ipc_message(msg_type, payload=b"", strings=()):
+    """桥接入站 payload：u32 msgType | mtext。"""
+    return struct.pack("<I", msg_type & 0xFFFFFFFF) + ipc_frame(msg_type, payload, strings)
+
+
+def ipc_message_from_raw(msg_type, mtext):
+    """mtext 已含 4B dataLength + 18B header + body：直接前置 u32 msgType。"""
+    if len(mtext) < 4:
+        raise ValueError("short mtext (%d)" % len(mtext))
+    data_len = struct.unpack_from("<i", mtext, 0)[0]
+    if data_len < IPC_HEADER_BYTES or data_len > MAX_DATA_LENGTH or data_len != len(mtext) - 4:
+        raise ValueError("bad mtext dataLength %d (len=%d)" % (data_len, len(mtext)))
+    return struct.pack("<I", msg_type & 0xFFFFFFFF) + mtext
+
+
+def ipc_message_from_body(msg_type, body):
+    """body 已含 18B 帧头（pack_struct 的 header=True 产物）：补 dataLength 与前缀 msgType。"""
+    if len(body) > MAX_DATA_LENGTH:
+        raise ValueError("dataLength %d exceeds %d" % (len(body), MAX_DATA_LENGTH))
+    return struct.pack("<I", msg_type & 0xFFFFFFFF) + struct.pack("<i", len(body)) + body
+
+
+def req_struct_map():
+    """结构体名 -> 消息号：来自 request_list.h 的 UI_REQ* 清单。"""
+    import wire_tables
+    out = {}
+    for item in wire_tables.REQUESTS:
+        if item.get("payload"):
+            out[item["payload"]] = wire_tables.MSG[item["msg"]]
+    return out
+
+
+def find_msg(needle, exact=False):
+    """按名字片段找消息号；片段必须唯一命中，否则抛错（防止测试静默跑错消息）。"""
+    import wire_tables
+    if exact:
+        if needle in wire_tables.MSG:
+            return wire_tables.MSG[needle]
+        raise KeyError("unknown exact message %r" % (needle,))
+    needle_up = needle.upper()
+    hits = [(k, v) for k, v in wire_tables.MSG.items() if needle_up in k.upper()]
+    if not hits:
+        raise KeyError("no message matching %r" % (needle,))
+    if len(hits) > 1:
+        raise KeyError("ambiguous message %r: %s" % (needle, [k for k, _ in hits[:6]]))
+    return hits[0][1]
+
+
+def split_ipc_message(raw):
+    """反向拆解 kind=2 出站帧：返回 (msg_type, dataLength, mtext)。"""
+    if len(raw) < 8:
+        raise ProtocolError("short ipc payload (%d)" % len(raw))
+    msg_type, data_len = struct.unpack_from("<Ii", raw, 0)
+    return msg_type, data_len, raw[4:]
+
+
+# ---------------------------------------------------------------------------
+# 结构体打包/解包：按 wire_tables.STRUCTS 的字段表逐字段 pack / unpack
+# ---------------------------------------------------------------------------
+PRIM = {
+    "ROE_U8": "<B", "ROE_S8": "<b",
+    "ROE_U16": "<H", "ROE_S16": "<h",
+    "ROE_U32": "<I", "ROE_S32": "<i",
+    "ROE_U64": "<Q", "ROE_S64": "<q",
+    "ROE_SL": "<i", "ROE_UL": "<I",
+    "char": "<c", "ROE_CHAR": "<c",
+    "int": "<i", "unsigned int": "<I", "float": "<f", "double": "<d",
+    "ROE_F32": "<f", "ROE_F64": "<d", "ROE_BOOL": "<B", "bool": "<B",
+    "ROE_FLOAT": "<f", "ROE_DOUBLE": "<d",
+}
+
+
+def _structs():
+    import wire_tables
+    return wire_tables.STRUCTS
+
+
+def pack_struct(name, values=None, header=True, tail=b"", strict=True):
+    """把 values 按 STRUCTS[name] 打成线上字节。
+
+    values 缺省字段按 0/空串填充；header=False 时不补 18B 帧头（出站请求结构体不含 header）。
+    strict=True 时检查 values 中是否出现结构体不存在的字段名，防止拼写错误静默填 0。
+    柔性数组/未知长度字段用 tail 追加在末尾。
+    """
+    values = dict(values or {})
+    structs = _structs()
+    meta = structs.get(name)
+    if meta is None:
+        raise KeyError("unknown struct %s" % name)
+
+    if strict and values:
+        valid_fields = {f for f, _, _ in meta["fields"] if f != "header"}
+        unknown = set(values.keys()) - valid_fields
+        if unknown:
+            raise KeyError("pack_struct(%s): unknown field(s) %s (valid: %s)" % (
+                name, sorted(unknown), sorted(valid_fields)))
+
+    out = b""
+    for field, ctype, count in meta["fields"]:
+        if field == "header" and header:
+            out += bytes([MSG_VERSION, 0]) + struct.pack("<qq", 0, 0)
+            continue
+        if ctype.startswith("Ui") and ctype in structs and count == 1:
+            out += pack_struct(ctype, values.get(field), header=False, strict=strict)
+            continue
+        fmt = PRIM.get(ctype)
+        if fmt is None:
+            raise KeyError("pack_struct(%s): unsupported type %s" % (name, ctype))
+        if count < 0:
+            raw = values.get(field, b"")
+            if isinstance(raw, str):
+                raw = raw.encode("utf-8")
+            out += raw
+            continue
+        if count == 1:
+            value = values.get(field, b"\x00" if fmt == "<c" else 0)
+            if fmt == "<c":
+                out += struct.pack(fmt, value if isinstance(value, bytes) else str(value).encode("utf-8")[:1])
+            else:
+                out += struct.pack(fmt, value)
+            continue
+        # 定长数组：值为序列（字符串按 UTF-8 截断补零）
+        seq = values.get(field, None)
+        if seq is None:
+            out += b"\x00" * (count * struct.calcsize(fmt))
+        elif isinstance(seq, str):
+            raw = seq.encode("utf-8")
+            size = count * struct.calcsize(fmt)
+            out += raw[:size].ljust(size, b"\x00")
+        else:
+            vals = list(seq)[:count]
+            if len(vals) < count:
+                vals.extend([0] * (count - len(vals)))
+            for item in vals:
+                out += struct.pack(fmt, item)
+    return out + (tail or b"")
+
+
+def unpack_struct(name, buf, offset=0, has_header=False):
+    """把 buf[offset:] 按 STRUCTS[name] 解包为 (dict, next_offset)。"""
+    structs = _structs()
+    meta = structs.get(name)
+    if meta is None:
+        raise KeyError("unknown struct %s" % name)
+
+    out = {}
+    pos = offset
+    for field, ctype, count in meta["fields"]:
+        if field == "header":
+            if has_header:
+                if pos + IPC_HEADER_BYTES > len(buf):
+                    raise ValueError("unpack_struct(%s): short header" % name)
+                pos += IPC_HEADER_BYTES
+            continue
+        if ctype.startswith("Ui") and ctype in structs and count == 1:
+            sub, pos = unpack_struct(ctype, buf, pos, has_header=False)
+            out[field] = sub
+            continue
+        fmt = PRIM.get(ctype)
+        if fmt is None:
+            raise KeyError("unpack_struct(%s): unsupported type %s" % (name, ctype))
+        elem_size = struct.calcsize(fmt)
+        if count < 0:
+            out[field] = buf[pos:]
+            pos = len(buf)
+            continue
+        if count == 1:
+            if pos + elem_size > len(buf):
+                raise ValueError("unpack_struct(%s.%s): truncated at %d/%d" % (name, field, pos, len(buf)))
+            val = struct.unpack_from(fmt, buf, pos)[0]
+            pos += elem_size
+            if isinstance(val, float):
+                val = round(val, 4)
+            out[field] = val
+            continue
+        total_bytes = count * elem_size
+        if pos + total_bytes > len(buf):
+            raise ValueError("unpack_struct(%s.%s[%d]): truncated" % (name, field, count))
+        if fmt == "<c":
+            raw = buf[pos:pos + total_bytes]
+            out[field] = raw.split(b"\x00", 1)[0].decode("utf-8", "replace")
+        else:
+            out[field] = [struct.unpack_from(fmt, buf, pos + i * elem_size)[0] for i in range(count)]
+        pos += total_bytes
+    return out, pos
+
+
+def decode_tx_request(msg_type, mtext):
+    """解码 UI -> 主控的 kind=2 出站请求 mtext。
+
+    mtext 布局：4B dataLength | 18B UiIpcMessageHeader | payload...
+    """
+    if len(mtext) < 4 + IPC_HEADER_BYTES:
+        raise ProtocolError("short tx mtext (%d bytes)" % len(mtext))
+    data_len = struct.unpack_from("<i", mtext, 0)[0]
+    ver = mtext[4]
+    concrete = mtext[5]
+    ts_sec, ts_usec = struct.unpack_from("<qq", mtext, 6)
+    payload = mtext[4 + IPC_HEADER_BYTES:]
+
+    msg_name = msg_name_by_id(msg_type)
+    meta = req_meta_by_msg(msg_type)
+    info = {
+        "msg_type": msg_type,
+        "msg_name": msg_name,
+        "snake": meta["snake"] if meta else "unknown",
+        "pascal": meta["pascal"] if meta else "Unknown",
+        "kind": meta["kind"] if meta else "unknown",
+        "payload_struct": meta.get("payload", "") if meta else "",
+        "data_len": data_len,
+        "version": ver,
+        "concrete_type": concrete,
+        "ts_sec": ts_sec,
+        "ts_usec": ts_usec,
+        "fields": {},
+        "raw_payload": payload,
+        "hex": format_hex(mtext),
+        "valid_len": (data_len == len(mtext) - 4),
+    }
+    if not meta:
+        return info
+
+    kind = meta["kind"]
+    if kind == "EMPTY":
+        info["valid_len"] = info["valid_len"] and (len(payload) == 0)
+    elif kind == "VAR":
+        if len(payload) >= 1:
+            fn_len = payload[0]
+            raw_name = payload[1:1 + fn_len]
+            info["fields"] = {
+                "fileNameLength": fn_len,
+                "fileName": raw_name.split(b"\x00", 1)[0].decode("utf-8", "replace"),
+            }
+            info["valid_len"] = info["valid_len"] and (len(payload) == 1 + fn_len)
+        else:
+            info["valid_len"] = False
+    elif meta.get("payload"):
+        try:
+            fields, end_pos = unpack_struct(meta["payload"], payload, 0, has_header=False)
+            info["fields"] = fields
+            info["valid_len"] = info["valid_len"] and (end_pos == len(payload))
+        except Exception as exc:
+            info["decode_error"] = str(exc)
+            info["valid_len"] = False
+    return info
+
+
+# ---------------------------------------------------------------------------
+# 变长通知 / 响应组帧辅助（严格匹配 validator.c）
+# ---------------------------------------------------------------------------
+def _truncate_utf8_cstr(text, max_content_bytes):
+    raw = (text or "").encode("utf-8")
+    if len(raw) > max_content_bytes:
+        raw = raw[:max_content_bytes]
+        # 避免切断多字节 UTF-8 字符
+        while raw and (raw[-1] & 0xC0) == 0x80:
+            raw = raw[:-1]
+    return raw + b"\x00"
+
+
+def encode_notify_resource_paths(album, thumbnail, reticle, translate):
+    msg_id = find_msg("MSG_4_NOTIFY_RESOURCE_PATH_INFO", exact=True)
+    return msg_id, ipc_frame(msg_id, b"", [album, thumbnail, reticle, translate])
+
+
+def encode_rsp_version(result, version_str):
+    msg_id = find_msg("MSG_4_REQ_RES_GET_VERSION_INFO", exact=True)
+    return msg_id, ipc_frame(msg_id, struct.pack("<B", result & 0xFF), [version_str])
+
+
+def encode_rsp_wifi(result, ssid, password, video_url):
+    msg_id = find_msg("MSG_4_REQ_RES_GET_WIFI_INFO", exact=True)
+    return msg_id, ipc_frame(msg_id, struct.pack("<B", result & 0xFF), [ssid, password, video_url])
+
+
+def encode_rsp_media_list(result, total_count, items):
+    """构造 UiResponseGetMediaFileList 变长帧。
+
+    items 元素为 dict: {"type":0/1/2, "size":int, "duration":int, "createTime":int, "name":str}。
+    每页最多 12 条，每条名称含 '\\0' 不超过 33B，保证总 dataLength <= 636B。
+    """
+    msg_id = find_msg("MSG_4_REQ_RES_GET_MEDIA_FILE_LIST", exact=True)
+    page_items = list(items)[:12]
+    buf = bytearray(struct.pack("<BIB", result & 0xFF, total_count & 0xFFFFFFFF, len(page_items)))
+    for it in page_items:
+        raw_name = _truncate_utf8_cstr(it.get("name", ""), 32)
+        entry = struct.pack(
+            "<BqiIB",
+            int(it.get("type", 1)) & 0xFF,
+            int(it.get("size", 0)),
+            int(it.get("duration", 0)),
+            int(it.get("createTime", 0)) & 0xFFFFFFFF,
+            len(raw_name),
+        ) + raw_name
+        if IPC_HEADER_BYTES + len(buf) + len(entry) > MAX_DATA_LENGTH:
+            break
+        buf.extend(entry)
+    return msg_id, ipc_frame(msg_id, bytes(buf))
+
+
+def format_hex(data, limit=96):
+    if not data:
+        return ""
+    part = data[:limit]
+    text = " ".join("%02X" % b for b in part)
+    if len(data) > limit:
+        text += " ... (+%dB)" % (len(data) - limit)
+    return text

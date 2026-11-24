@@ -3,7 +3,7 @@
 架构守卫测试 (tools/tests/arch_guard/run.py)：
 1. 旧目录清理守卫：确认 ui/{core,menu,platform,runtime,product} 已彻底删除。
 2. 构建清单单一真源守卫：
-   - 校验 ui/sources/{common,platform_linux}.txt 与 ui/products/{zk1756,bs7535,rg26c}/sources.txt
+   - 校验 ui/sources/{common,platform_linux,platform_sim}.txt 与 ui/products/{zk1756,bs7535,rg26c}/sources.txt
      中的每个文件均真实存在且无重复；
    - 校验 ui/ 下不存在任何游离在清单之外的未引用 .c 文件；
    - 校验 CMakeLists.txt、ui/CMakeLists.txt、Makefile、mk/ui.mk 零硬编码特定产品分支。
@@ -44,11 +44,13 @@ def check_legacy_dirs_removed() -> None:
 def check_source_manifests() -> None:
     common_list = read_list_file(UI_DIR / "sources" / "common.txt")
     linux_list = read_list_file(UI_DIR / "sources" / "platform_linux.txt")
+    sim_list = read_list_file(UI_DIR / "sources" / "platform_sim.txt")
     assert len(common_list) == len(set(common_list)), "Duplicate entry in ui/sources/common.txt"
     assert len(linux_list) == len(set(linux_list)), "Duplicate entry in ui/sources/platform_linux.txt"
+    assert len(sim_list) == len(set(sim_list)), "Duplicate entry in ui/sources/platform_sim.txt"
 
     referenced_c: set[pathlib.Path] = set()
-    for rel in common_list + linux_list:
+    for rel in common_list + linux_list + sim_list:
         p = (UI_DIR / rel).resolve()
         assert p.is_file(), f"Missing shared source file: {rel}"
         referenced_c.add(p)

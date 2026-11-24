@@ -192,7 +192,11 @@ static void inject_rg26c_selftest_frames(const ui_app_args_t * args)
 
 static void on_sim_start(const ui_app_args_t * args)
 {
-    ui_ipc_sim_set_tx_observer(sim_tx_loopback_cb, NULL);
+    /* 主控替身桥接（--host-port）已接管出站观察者：本地回环会把请求自己答掉，
+     * 让控制器看不到真实请求流，所以此时必须让位。 */
+    if(args == NULL || args->sim_host_port <= 0) {
+        ui_ipc_sim_set_tx_observer(sim_tx_loopback_cb, NULL);
+    }
     if(args != NULL && args->sim_ipc_selftest) {
         inject_rg26c_selftest_frames(args);
     }
@@ -293,6 +297,46 @@ static bool on_sim_key_click(uint8_t slot)
 
 /* sim_keys_bottom_left=true：按键提示浮层放左下角避让边条
  * （zk/bs 为 false=底部居中） */
+/* 主控替身 STATE_DUMP：把产品私有业务状态导成 JSON（供控制器断言菜单/回放/弹窗态）。
+ * 只报确定性字段，不报时间/随机量，便于基线零容差比对。 */
+static const char * state_json(char * buf, size_t cap)
+{
+    rg_app_ctx_t * ctx = rg_app_ctx();
+    if(ctx == NULL || buf == NULL || cap == 0U) return NULL;
+
+    int hot = 0;
+    int hot_index = -1;
+    for(uint8_t i = 0; i < ctx->state.top_icon_count; i++) {
+        if(ctx->views.menu.top_icon_hot[i]) {
+            hot++;
+            hot_index = (int)i;
+        }
+    }
+
+    lv_group_t * grp = ui_keypad_get_group();
+    lv_obj_t * focused = grp ? lv_group_get_focused(grp) : NULL;
+    lv_obj_t * menu = ctx->views.menu.menu_box;
+    int menu_hidden = (menu != NULL) ? (int)lv_obj_is_hidden(menu) : 1;
+
+    int n = snprintf(buf, cap,
+        "{\"ok\":true,\"menu_state\":%u,\"top_menu_open\":%d,\"menu_hidden\":%d,"
+        "\"in_playback_list\":%d,\"in_video_play\":%d,\"dialog_mask\":%u,"
+        "\"top_icon_count\":%u,\"hot_icons\":%d,\"hot_index\":%d,"
+        "\"focused\":%d,\"page_rows\":%u}",
+        (unsigned)ctx->state.current_menu_state,
+        (int)ctx->state.top_menu_open,
+        menu_hidden,
+        (int)ctx->state.in_playback_list,
+        (int)ctx->state.in_video_play,
+        (unsigned)ctx->state.dialog_layer_mask,
+        (unsigned)ctx->state.top_icon_count,
+        hot,
+        hot_index,
+        (focused != NULL) ? 1 : 0,
+        (unsigned)ctx->state.playback.paging.page_rows);
+    if(n < 0) return NULL;
+    return buf;
+}
 static const ui_sim_hooks_t k_rg_sim_hooks = {
     .on_sim_start         = on_sim_start,
     .on_sim_mock          = on_sim_mock,
@@ -300,6 +344,7 @@ static const ui_sim_hooks_t k_rg_sim_hooks = {
     .on_sim_key_click     = on_sim_key_click,
     .sim_keys_bottom_left = true,
     .sim_keys_offset_y    = -8,
+    .state_json           = state_json,
 };
 
 const ui_sim_hooks_t * rg_sim_get_hooks(void)

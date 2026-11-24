@@ -72,6 +72,7 @@ ifeq ($(PLATFORM),sim)
         AR := ar
     endif
     ENTRY_SOURCE := ui/app/sim_main.c
+    UI_SOURCES += $(UI_SIM_SOURCES)
     LVGL_SOURCES += $(LVGL_SIM_SOURCES)
     NATIVE_PRODUCT_DIR := $(shell cygpath -am $(call shq,$(PRODUCT_DIR)))
     SIM_ASSET_DEF = $(call shq,-DUI_SIMULATOR_$(1)_PATH="$(NATIVE_PRODUCT_DIR)/$(2)/")
@@ -89,7 +90,7 @@ ifeq ($(PLATFORM),sim)
     SDL2_LIB := $(SDL2_PREFIX)/lib/libSDL2.dll.a
     SDL2_DLL := $(SDL2_PREFIX)/bin/SDL2.dll
     SDL2_CPPFLAGS := -isystem $(call shq,$(SDL2_INCLUDE))
-    PLATFORM_LIBS := $(call shq,$(SDL2_LIB))
+    PLATFORM_LIBS := $(call shq,$(SDL2_LIB)) -lws2_32
     EXE_SUFFIX := .exe
     DLL_TARGET := $(BUILD_DIR)/bin/SDL2.dll
 else
