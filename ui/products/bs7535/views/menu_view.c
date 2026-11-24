@@ -42,7 +42,7 @@ static lv_obj_t * create_menu_title(lv_obj_t * main_screen, int32_t x, int32_t y
     lv_obj_set_pos(lbl, x, y);
     lv_obj_set_style_text_color(lbl, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
     lv_obj_set_style_text_opa(lbl, 255, 0);
-    lv_obj_set_style_text_font(lbl, bs_fonts()->italic_24, 0);
+    lv_obj_set_style_text_font(lbl, bs_fonts()->italic_30, 0);
     lv_label_set_text(lbl, "");
     lv_obj_set_hidden(lbl, true);
     return lbl;

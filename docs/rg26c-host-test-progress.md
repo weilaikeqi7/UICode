@@ -19,7 +19,7 @@ git checkout test/rg26c-host-sim
 > 若 MSYS2 UCRT64 工具链路径不在 `D:\msys64\ucrt64\bin`，请提前将家里实际的 `ucrt64\bin` 加入系统 `PATH`。
 
 ```powershell
-cmake -S . -B cmake-build/sim/rg26c/Release -G "MinGW Makefiles" -DUI_PRODUCT=rg26c -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B cmake-build/sim/rg26c/Release -G Ninja -DPRODUCT=rg26c -DCMAKE_BUILD_TYPE=Release
 cmake --build cmake-build/sim/rg26c/Release -j
 ```
 编译产物路径：`cmake-build/sim/rg26c/Release/bin/rg26cUiAarch64V01c01Glibc.exe`
@@ -34,16 +34,14 @@ python tools/tests/rg26c_host/host_gui.py --auto-start
 ```
 默认端口为 `29341`（可在界面顶部修改）。
 
-### 1.4 运行自动化回归与离线检查
+### 1.4 运行自动化回归与检查
 ```powershell
-# 离线结构/协议表/GUI/几何校验
+# 架构守卫 / 协议表 / GUI 自检
 python tools/tests/arch_guard/run.py
 python tools/gen_wire_tables.py --check
 python tools/tests/rg26c_host/host_gui.py --selftest
-python tools/tests/rg26c_host/run.py --offline
-python tools/tests/sim_regression/run.py
 
-# 实机 TCP 全功能对测（端口默认 29341）
+# 实机 TCP 全功能对测（端口默认 29341，含 60_geom 几何审计与基线比对）
 python tools/tests/rg26c_host/run.py --verbose
 ```
 

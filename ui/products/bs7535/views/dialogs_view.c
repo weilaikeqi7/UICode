@@ -25,7 +25,7 @@ static void style_action_btn(const bs_row_item_t * btn, int32_t width_pct)
     lv_obj_set_style_bg_color(btn->root, lv_color_hex(BS_COLOR_ACCENT_CYAN), LV_PART_MAIN | LV_STATE_FOCUSED);
     lv_obj_set_style_bg_opa(btn->root, BS_OPA_ROW_EDIT, LV_PART_MAIN | LV_STATE_FOCUSED);
     lv_obj_align(btn->label, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_text_font(btn->label, bs_fonts()->regular_20, 0);
+    lv_obj_set_style_text_font(btn->label, bs_fonts()->regular_25, 0);
 }
 
 /* 弹框外壳统一样式：深色底 + 青色描边，纵向 flex 布局，创建即隐藏。 */
@@ -111,7 +111,7 @@ void bs_dialogs_view_init(bs_dialogs_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_style_text_align(v->info.text_label, LV_TEXT_ALIGN_LEFT, 0);
     lv_obj_set_style_base_dir(v->info.text_label, LV_BASE_DIR_LTR, 0);
     lv_obj_set_style_text_color(v->info.text_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(v->info.text_label, bs_fonts()->regular_20, 0);
+    lv_obj_set_style_text_font(v->info.text_label, bs_fonts()->regular_25, 0);
     lv_label_set_text(v->info.text_label, "");
 
     lv_obj_t * info_actions = bs_panel_create(v->info.root);
@@ -152,7 +152,7 @@ void bs_dialogs_view_init(bs_dialogs_view_t * v, lv_obj_t * main_screen)
     }
     v->declination.decimal_point = lv_label_create(v->declination.digits_panel);
     lv_obj_set_style_text_color(v->declination.decimal_point, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(v->declination.decimal_point, bs_fonts()->semibold_24, 0);
+    lv_obj_set_style_text_font(v->declination.decimal_point, bs_fonts()->semibold_30, 0);
     lv_label_set_text(v->declination.decimal_point, ".");
     for(int i = 4; i < 6; i++) {
         v->declination.digits[i] = bs_num_cell_create(v->declination.digits_panel, "0");

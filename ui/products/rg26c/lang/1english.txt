@@ -119,3 +119,4 @@ k115 = PTZ (Pan-Tilt-Zoom)
 k116 = Bad pixel removal
 k117 = Azimuthal angle
 k118 = Pitch angle
+k119 = Confirm delete this file?

@@ -1,9 +1,8 @@
 /*
  * Layer 1 基础层：逻辑按键输入设备驱动（实现在 keypad_indev.c）。
- * 把三种按键来源统一收敛为 LVGL KEYPAD indev + 焦点组：
- *   1) 真机硬件键：业务进程经 9341 IPC 下发 keyCode，由 ui_keypad_inject_ipc_code() 注入；
- *   2) 模拟器浮层按钮 / --keys 回归脚本：按槽号 ui_keypad_simulate_slot() 注入；
- *   3) 产品键表（ui_keypad_config_t）由描述符提供，完成 槽号<->LVGL 键值<->IPC keyCode 映射。
+ * 把按键来源统一收敛为 LVGL KEYPAD indev + 焦点组：
+ *   1) 真机硬件键 / Python 主控替身：业务进程经 9341 IPC 下发 keyCode，由 ui_keypad_inject_ipc_code() 注入；
+ *   2) 产品键表（ui_keypad_config_t）由描述符提供，完成 槽号<->LVGL 键值<->IPC keyCode 映射。
  * 被宿主入口初始化、kit/focus_mgr 与各产品视图取用焦点组。
  * 线程约束：所有注入/读取都必须发生在 UI 主线程（LVGL 定时器/事件上下文）。
  */
@@ -25,7 +24,6 @@ extern "C" {
 typedef struct {
     uint8_t      slot;       /* 键槽下标 0..key_count-1 */
     uint32_t     key;        /* LVGL 键值，如 LV_KEY_UP / LV_KEY_ENTER */
-    const char * sim_label;  /* 模拟器浮层按钮标签（如 "UP"、"OK"、"ESC"） */
 } ui_keypad_key_t;
 
 typedef struct {

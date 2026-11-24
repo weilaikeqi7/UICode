@@ -48,6 +48,7 @@ extern "C" {
 /* 入站 IPC 的回执 op：payload 首字节 1=已入队，0=被拒（后跟原因文本）。
  * 与主控侧 link.py 的 kind=3 + seq 匹配，不作为可发起的控制命令。 */
 #define UI_SIM_HOST_OP_RX_IPC      6U
+#define UI_SIM_HOST_OP_FRAME_DUMP  7U
 
 /* 启动监听：port<=0 表示不启用（返回 0）。端口被占用时向后顺延最多 16 个，
  * 实际端口用 ui_sim_host_bridge_port() 取，并通过 stdout
@@ -83,11 +84,6 @@ void ui_sim_host_bridge_reply_error(uint16_t op, uint32_t seq, const char * reas
 void ui_sim_host_bridge_request_quit(void);
 
 void ui_sim_host_bridge_stop(void);
-
-/* 离线自检：不建 socket，进程内走一遍控制面（HELLO/GEO/STATE/PING/QUIT + 拒收坏帧）。
- * 返回 0 全部通过，-1 有失败项；结果同时以 [SIM][SELFTEST] 行打到日志。 */
-int ui_sim_host_bridge_selftest(const ui_app_args_t * args,
-                               const ui_product_descriptor_t * desc);
 
 #ifdef __cplusplus
 }

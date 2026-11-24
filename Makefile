@@ -76,15 +76,10 @@ ifeq ($(PLATFORM),sim)
     LVGL_SOURCES += $(LVGL_SIM_SOURCES)
     NATIVE_PRODUCT_DIR := $(shell cygpath -am $(call shq,$(PRODUCT_DIR)))
     SIM_ASSET_DEF = $(call shq,-DUI_SIMULATOR_$(1)_PATH="$(NATIVE_PRODUCT_DIR)/$(2)/")
-    SIM_MOCK_DEF := $(call shq,-DUI_SIMULATOR_MOCK_DIR="$(NATIVE_PRODUCT_DIR)/mock_thumbs")
     ENTRY_DEFINES += $(call SIM_ASSET_DEF,FONT,fonts) $(call SIM_ASSET_DEF,IMAGE,images)
     ifneq ($(wildcard $(PRODUCT_DIR)/lang),)
         ENTRY_DEFINES += $(call SIM_ASSET_DEF,LANG,lang)
         UI_DEFINES += $(call SIM_ASSET_DEF,LANG,lang)
-    endif
-    ifneq ($(wildcard $(PRODUCT_DIR)/mock_thumbs),)
-        ENTRY_DEFINES += $(SIM_MOCK_DEF)
-        UI_DEFINES += $(SIM_MOCK_DEF)
     endif
     SDL2_INCLUDE := $(SDL2_PREFIX)/include/SDL2
     SDL2_LIB := $(SDL2_PREFIX)/lib/libSDL2.dll.a

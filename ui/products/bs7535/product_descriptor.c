@@ -22,7 +22,6 @@
 #include "ui/products/bs7535/ipc/bs_ipc_bridge.h"
 #include "ui/products/bs7535/resources/font_table.h"
 #include "ui/products/bs7535/resources/i18n_catalog.h"
-#include "ui/products/bs7535/sim/bs_sim.h"
 #include "ui/products/bs7535/views/layout_metrics.h"
 
 #include <string.h>
@@ -44,14 +43,14 @@ bs_app_ctx_t * bs_app_ctx(void)
 
 /*
  * 4 个逻辑键槽 -> LVGL 逻辑键映射：0=UP, 1=ENTER, 2=DOWN, 3=ESC；
- * 模拟器按键条显示 sim_label。注意槽位 3（ESC）无物理 IPC keyCode，
+ * 注意槽位 3（ESC）无物理 IPC keyCode，
  * 真机由主控经 on_main_menu_operate(action=0, option=0) 调用 ui_keypad_simulate_slot(3U) 注入。
  */
 static const ui_keypad_key_t k_bs_keys[] = {
-    { .slot = 0U, .key = LV_KEY_UP,    .sim_label = "UP" },
-    { .slot = 1U, .key = LV_KEY_ENTER, .sim_label = "ENTER" },
-    { .slot = 2U, .key = LV_KEY_DOWN,  .sim_label = "DOWN" },
-    { .slot = 3U, .key = LV_KEY_ESC,   .sim_label = "ESC" },
+    { .slot = 0U, .key = LV_KEY_UP },
+    { .slot = 1U, .key = LV_KEY_ENTER },
+    { .slot = 2U, .key = LV_KEY_DOWN },
+    { .slot = 3U, .key = LV_KEY_ESC },
 };
 
 /*
@@ -181,18 +180,9 @@ static const ui_product_descriptor_t k_bs_product_desc = {
 };
 
 /*
- * 宿主唯一取描述符入口。const 模板 k_bs_product_desc 的 sim_hooks 留空，
- * 首次调用时拷贝到静态实例再补挂 bs_sim_get_hooks()：sim 钩子只被模拟器
- * 宿主 sim_main 消费，真机宿主 linux_main 从不触碰，产品代码无需平台宏。
+ * 宿主唯一取描述符入口。
  */
 const ui_product_descriptor_t * ui_product_get_descriptor(void)
 {
-    static ui_product_descriptor_t s_desc;
-    static bool s_inited = false;
-    if(!s_inited) {
-        s_desc = k_bs_product_desc;
-        s_desc.sim_hooks = bs_sim_get_hooks();
-        s_inited = true;
-    }
-    return &s_desc;
+    return &k_bs_product_desc;
 }

@@ -142,14 +142,27 @@ void rg_self_test_view_apply_states(rg_self_test_view_t * v, const uint8_t state
 void rg_self_test_view_relocalize(rg_self_test_view_t * v, const rg_state_t * st)
 {
     if(v == NULL) return;
-    if(v->title_label != NULL) lv_label_set_text(v->title_label, ui_i18n_tr("信息"));
+    bool rtl = (ui_i18n_current_lang_id() == 3);
+    lv_base_dir_t dir = rtl ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
+
+    if(v->title_label != NULL) {
+        lv_obj_set_style_base_dir(v->title_label, dir, 0);
+        lv_label_set_text(v->title_label, ui_i18n_tr("信息"));
+    }
     for(uint32_t i = 0; i < RG_SELF_TEST_ITEMS; i++) {
         if(v->name_labels[i] != NULL) {
+            lv_obj_set_style_base_dir(v->name_labels[i], dir, 0);
             lv_label_set_text(v->name_labels[i], ui_i18n_tr(k_self_names[i]));
+        }
+        if(v->state_labels[i] != NULL) {
+            lv_obj_set_style_base_dir(v->state_labels[i], dir, 0);
         }
     }
     if(st != NULL) {
         rg_self_test_view_apply_states(v, st->self_test_items);
     }
-    if(v->confirm_label != NULL) lv_label_set_text(v->confirm_label, ui_i18n_tr("确定"));
+    if(v->confirm_label != NULL) {
+        lv_obj_set_style_base_dir(v->confirm_label, dir, 0);
+        lv_label_set_text(v->confirm_label, ui_i18n_tr("确定"));
+    }
 }

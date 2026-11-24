@@ -69,7 +69,7 @@ void bs_self_test_view_init(bs_self_test_view_t * v)
     v->title = lv_label_create(v->panel);
     lv_obj_set_size(v->title, lv_pct(100), BS_SELF_HEADER_H);
     lv_obj_set_style_text_color(v->title, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(v->title, bs_fonts()->medium_15, 0);
+    lv_obj_set_style_text_font(v->title, bs_fonts()->medium_19, 0);
     lv_obj_set_style_text_align(v->title, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_top(v->title, 7, 0);
     lv_label_set_text(v->title, ui_i18n_tr_literal("Information"));
@@ -93,21 +93,21 @@ void bs_self_test_view_init(bs_self_test_view_t * v)
         lv_obj_set_size(v->name_labels[i], LV_SIZE_CONTENT, lv_pct(100));
         lv_obj_align(v->name_labels[i], LV_ALIGN_LEFT_MID, BS_SELF_ITEM_NAME_X, 0);
         lv_obj_set_style_text_color(v->name_labels[i], lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-        lv_obj_set_style_text_font(v->name_labels[i], bs_fonts()->medium_15, 0);
+        lv_obj_set_style_text_font(v->name_labels[i], bs_fonts()->medium_19, 0);
         lv_label_set_text(v->name_labels[i], ui_i18n_tr_literal(k_self_names[i]));
 
         v->state_labels[i] = lv_label_create(v->rows[i]);
         lv_obj_set_size(v->state_labels[i], LV_SIZE_CONTENT, lv_pct(100));
         lv_obj_set_align(v->state_labels[i], LV_ALIGN_RIGHT_MID);
         lv_obj_set_style_text_color(v->state_labels[i], lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-        lv_obj_set_style_text_font(v->state_labels[i], bs_fonts()->medium_15, 0);
+        lv_obj_set_style_text_font(v->state_labels[i], bs_fonts()->medium_19, 0);
         lv_label_set_text(v->state_labels[i], ui_i18n_tr_literal(k_self_states[0]));
     }
 
     v->confirm_label = lv_label_create(v->panel);
     lv_obj_set_size(v->confirm_label, lv_pct(100), BS_SELF_HEADER_H);
     lv_obj_set_style_text_color(v->confirm_label, lv_color_hex(BS_COLOR_SELF_CYAN), 0);
-    lv_obj_set_style_text_font(v->confirm_label, bs_fonts()->medium_15, 0);
+    lv_obj_set_style_text_font(v->confirm_label, bs_fonts()->medium_19, 0);
     lv_obj_set_style_text_align(v->confirm_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_top(v->confirm_label, 7, 0);
     lv_label_set_text(v->confirm_label, ui_i18n_tr_literal("Confirm"));

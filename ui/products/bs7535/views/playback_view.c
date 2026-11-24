@@ -61,7 +61,7 @@ static void init_pb_btn(bs_pb_btn_t * btn, lv_obj_t * parent, const char * text,
     btn->label = lv_label_create(btn->root);
     lv_obj_center(btn->label);
     lv_label_set_text(btn->label, text ? text : "");
-    lv_obj_set_style_text_font(btn->label, bs_fonts()->regular_20, 0);
+    lv_obj_set_style_text_font(btn->label, bs_fonts()->regular_25, 0);
 
     apply_btn_style(btn);
     lv_obj_add_event_cb(btn->root, pb_btn_focus_cb, LV_EVENT_ALL, btn);
@@ -113,7 +113,7 @@ static void init_pb_spin(bs_pb_spin_t * spin,
     lv_obj_set_size(spin->value, w, BS_PB_SPIN_H);
     lv_label_set_text(spin->value, init_val ? init_val : "");
     lv_obj_set_style_text_align(spin->value, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(spin->value, bs_fonts()->regular_15, 0);
+    lv_obj_set_style_text_font(spin->value, bs_fonts()->regular_19, 0);
     lv_obj_set_style_radius(spin->value, 4, 0);
     lv_obj_set_style_bg_color(spin->value, lv_color_hex(BS_COLOR_PANEL_DARK), 0);
     lv_obj_set_style_bg_opa(spin->value, 255, 0);
@@ -137,7 +137,7 @@ static void create_sep_label(lv_obj_t * parent, const char * text, int32_t w)
     lv_obj_set_width(lbl, w);
     lv_label_set_text(lbl, text);
     lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(lbl, bs_fonts()->regular_15, 0);
+    lv_obj_set_style_text_font(lbl, bs_fonts()->regular_19, 0);
     lv_obj_set_style_text_color(lbl, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
     lv_obj_set_clickable(lbl, false);
 }
@@ -190,7 +190,7 @@ static void init_table_row(bs_pb_table_row_t * row, lv_obj_t * parent)
         lv_obj_set_size(row->cells[i], k_col_w[i], LV_SIZE_CONTENT);
         lv_label_set_text(row->cells[i], "");
         lv_obj_set_style_text_align(row->cells[i], LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(row->cells[i], bs_fonts()->regular_18, 0);
+        lv_obj_set_style_text_font(row->cells[i], bs_fonts()->regular_22, 0);
         lv_obj_set_style_text_color(row->cells[i], lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
         lv_obj_set_clickable(row->cells[i], false);
     }
@@ -252,7 +252,7 @@ static void init_thumb_card(bs_pb_thumb_card_t * card, lv_obj_t * parent)
     lv_obj_set_pos(card->caption, 0, BS_PB_THUMB_CAPTION_Y);
     lv_obj_set_width(card->caption, BS_PB_THUMB_W);
     lv_label_set_long_mode(card->caption, LV_LABEL_LONG_MODE_CLIP);
-    lv_obj_set_style_text_font(card->caption, bs_fonts()->regular_13, 0);
+    lv_obj_set_style_text_font(card->caption, bs_fonts()->regular_16, 0);
     lv_obj_set_style_text_color(card->caption, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
     lv_obj_set_style_text_opa(card->caption, BS_OPA_CAPTION_IDLE, 0);
 
@@ -262,7 +262,7 @@ static void init_thumb_card(bs_pb_thumb_card_t * card, lv_obj_t * parent)
     lv_obj_set_size(card->duration, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_align(card->duration, LV_ALIGN_BOTTOM_RIGHT, -badge_pad, -badge_pad);
     lv_label_set_long_mode(card->duration, LV_LABEL_LONG_MODE_CLIP);
-    lv_obj_set_style_text_font(card->duration, bs_fonts()->regular_13, 0);
+    lv_obj_set_style_text_font(card->duration, bs_fonts()->regular_16, 0);
     lv_obj_set_style_text_color(card->duration, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
 
     apply_thumb_focus(card, false);
@@ -286,7 +286,7 @@ void bs_playback_view_init(bs_playback_view_t * v, const bs_state_t * st)
 
     v->storage_label = lv_label_create(v->screen);
     lv_obj_set_pos(v->storage_label, BS_PB_MARGIN_X, BS_PB_STORAGE_Y);
-    lv_obj_set_style_text_font(v->storage_label, bs_fonts()->regular_20, 0);
+    lv_obj_set_style_text_font(v->storage_label, bs_fonts()->regular_25, 0);
     lv_obj_set_style_text_color(v->storage_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
     bs_playback_view_update_storage(v, st->playback.paging.total_files);
 
@@ -364,7 +364,7 @@ void bs_playback_view_init(bs_playback_view_t * v, const bs_state_t * st)
             lv_obj_set_size(v->table_header_cells[i], k_col_w[i], LV_SIZE_CONTENT);
             lv_label_set_text(v->table_header_cells[i], k_col_titles[i]);
             lv_obj_set_style_text_align(v->table_header_cells[i], LV_TEXT_ALIGN_CENTER, 0);
-            lv_obj_set_style_text_font(v->table_header_cells[i], bs_fonts()->medium_18, 0);
+            lv_obj_set_style_text_font(v->table_header_cells[i], bs_fonts()->medium_22, 0);
             lv_obj_set_style_text_color(v->table_header_cells[i], lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
         }
 
@@ -383,7 +383,7 @@ void bs_playback_view_init(bs_playback_view_t * v, const bs_state_t * st)
     init_pb_btn(&v->btn_back, v->pager_bar, ui_i18n_tr_literal("Back"), BS_PB_BACK_W, BS_PB_BTN_H);
     init_pb_btn(&v->btn_prev, v->pager_bar, ui_i18n_tr_literal("Previous"), BS_PB_PREV_W, BS_PB_BTN_H);
     init_pb_btn(&v->indicator, v->pager_bar, "1/1", BS_PB_PAGE_W, BS_PB_BTN_H);
-    lv_obj_set_style_text_font(v->indicator.label, bs_fonts()->regular_13, 0);
+    lv_obj_set_style_text_font(v->indicator.label, bs_fonts()->regular_16, 0);
     init_pb_btn(&v->btn_next, v->pager_bar, ui_i18n_tr_literal("Next"), BS_PB_NEXT_W, BS_PB_BTN_H);
 
     /* ---- 2. 播放条屏 (PlayBar) ---- */

@@ -20,12 +20,12 @@
 /* ---- 状态栏与主屏 OSD ---- */
 #define RG_TIME_X                 10
 #define RG_TIME_Y                 10
-#define RG_TIME_W                 241
+#define RG_TIME_W                 224
 #define RG_TIME_H                 40
 #define RG_MODE_ICON_GAP          10
 #define RG_DIR_Y                  10
 #define RG_DIR_H                  40
-#define RG_AZIMUTH_W              100
+#define RG_AZIMUTH_W              104
 #define RG_AZIMUTH_H              32
 #define RG_AZIMUTH_GAP_Y          10
 #define RG_STATE_X                (-10)
@@ -50,12 +50,12 @@
 
 /* ---- 姿态刻度尺 ---- */
 #define RG_ROLL_BOX_X             10
-#define RG_ROLL_BOX_Y             184
+#define RG_ROLL_BOX_Y             182
 #define RG_ROLL_BOX_W             120
 #define RG_ROLL_BOX_H             392
 #define RG_ROLL_ARC_D             1125 /* 大圆弧直径：只露左缘弧段近似竖直刻度带 */
 #define RG_ROLL_ARC_X             30   /* 弧左缘相对裁剪窗的 X 偏移 */
-#define RG_ROLL_LABEL_W           130
+#define RG_ROLL_LABEL_W           104
 #define RG_ROLL_LABEL_H           32
 #define RG_ROLL_LABEL_GAP_Y       20
 
@@ -65,15 +65,15 @@
 #define RG_PITCH_BOX_H            392
 #define RG_PITCH_SCALE_W          35
 #define RG_PITCH_SCALE_H          1690 /* 竖尺总高：181 刻度(-90..90)，≈9px/度，平移滚尺 */
-#define RG_PITCH_LABEL_W          120
+#define RG_PITCH_LABEL_W          104
 #define RG_PITCH_LABEL_H          32
 #define RG_PITCH_LABEL_GAP_Y      20
 
 /* ---- 双目标测距卡与底部定位栏 ---- */
 #define RG_PLATE_X                130
 #define RG_PLATE1_Y               71
-#define RG_PLATE2_Y               170
-#define RG_PLATE_W                300
+#define RG_PLATE2_Y               176
+#define RG_PLATE_W                320
 
 #define RG_LOCAL_COORD_W          450
 #define RG_LOCAL_COORD_H          60
@@ -92,8 +92,8 @@
 
 #define RG_SUBMENU_X              (-80)
 #define RG_SUBMENU_Y              182
-#define RG_MC_NAME_W              146
-#define RG_MC_VAL_W               70
+#define RG_MC_NAME_W              210
+#define RG_MC_VAL_W               120
 #define RG_MC_PAD_H               12
 #define RG_MC_PAD_V               10
 
@@ -104,23 +104,23 @@
 /* ---- 自检页 ---- */
 #define RG_SELF_PANEL_W           650
 #define RG_SELF_HEADER_H          40
-#define RG_SELF_ITEM_H            20
-#define RG_SELF_ITEM_GAP          24
-#define RG_SELF_ITEM_PAD          12
+#define RG_SELF_ITEM_H            26
+#define RG_SELF_ITEM_GAP          18
+#define RG_SELF_ITEM_PAD          20
 #define RG_SELF_ITEM_NAME_X       28
 
 /* ---- 回放列表页与视频播放条 ---- */
 #define RG_PB_MARGIN_X            16
 #define RG_PB_FILTER_Y_FULL       28
 #define RG_PB_FILTER_Y_FRAMED     16
-#define RG_PB_FILTER_GAP          6
-#define RG_PB_BTN_SMALL_W         62
-#define RG_PB_BTN_MODE_W          170
+#define RG_PB_FILTER_GAP          4
+#define RG_PB_BTN_SMALL_W         72
+#define RG_PB_BTN_MODE_W          176
 #define RG_PB_BTN_BACK_W          100
 #define RG_PB_BTN_H               36
 #define RG_PB_SPIN_W              60
-#define RG_PB_MODE_PLAY_X         (-194)
-#define RG_PB_MODE_DEL_X          (-14)
+#define RG_PB_MODE_PLAY_X         (-200)
+#define RG_PB_MODE_DEL_X          (-16)
 #define RG_PB_GRID_Y_FULL         80
 #define RG_PB_GRID_Y_FRAMED       68
 #define RG_PB_PAGER_B_FULL        40

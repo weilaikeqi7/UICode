@@ -134,6 +134,7 @@ static const ui_i18n_entry_kv_t k_rg_entries_0[] = {
     {"k116", "坏点清除"},
     {"k117", "方位角"},
     {"k118", "俯仰角"},
+    {"k119", "确定删除该文件？"},
 };
 
 /* 英文表（lang_id=1） */
@@ -257,6 +258,7 @@ static const ui_i18n_entry_kv_t k_rg_entries_1[] = {
     {"k116", "Bad pixel removal"},
     {"k117", "Azimuthal angle"},
     {"k118", "Pitch angle"},
+    {"k119", "Confirm delete this file?"},
 };
 
 /* 俄文表（lang_id=2） */
@@ -380,6 +382,7 @@ static const ui_i18n_entry_kv_t k_rg_entries_2[] = {
     {"k116", "Удаление мёртвых пикселей"},
     {"k117", "Азимут"},
     {"k118", "Угол тангажа"},
+    {"k119", "Удалить этот файл?"},
 };
 
 /* 阿拉伯语表（lang_id=3） */
@@ -503,6 +506,7 @@ static const ui_i18n_entry_kv_t k_rg_entries_3[] = {
     {"k116", "إزالة البكسلات الميتة"},
     {"k117", "زاوية السمت"},
     {"k118", "زاوية الميل"},
+    {"k119", "تأكيد حذف هذا الملف؟"},
 };
 
 /* 源文案→键 ID 映射：ui_i18n_tr 的查找入口；
@@ -632,6 +636,7 @@ static const ui_i18n_source_map_t k_rg_source_map[] = {
     {"Azimuthal angle", "k117"},
     {"Pitch angle", "k118"},
     {"创建时间", "k097"},
+    {"确定删除该文件？", "k119"},
 };
 
 /* 内置语言包：{lang_id, 语言名, 纯内置包显示名(pack_name), 复数规则, 词条表, 条数}；

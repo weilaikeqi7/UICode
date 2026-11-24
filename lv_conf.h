@@ -1000,7 +1000,7 @@
 /** In these languages characters should be replaced with
  *  another form based on their position in the text.
  */
-#define LV_USE_ARABIC_PERSIAN_CHARS 0
+#define LV_USE_ARABIC_PERSIAN_CHARS 1
 
 /** Montserrat fonts with ASCII range and some symbols using bpp = 4
  *  https://fonts.google.com/specimen/Montserrat

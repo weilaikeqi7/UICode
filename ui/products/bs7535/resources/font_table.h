@@ -1,8 +1,6 @@
 /*
  * bs7535 字体资源表接口：声明本产品全部字号槽位（bs_fonts_t）。
- * 注意：槽位名中的数字沿用基准产品 zk1756(1024x768) 的标称字号；
- * bs7535 为 1280x1024 的 1.25x 版式，实际加载像素在 font_table.c 的
- * 规格表中放大，槽位名不改，以维持两产品视图代码镜像一致。
+ * 槽位名中的数字即 bs7535(1280x1024) 在 font_table.c 中实际加载的像素字号。
  */
 #ifndef BS7535_FONT_TABLE_H
 #define BS7535_FONT_TABLE_H
@@ -14,18 +12,18 @@ extern "C" {
 #endif
 
 typedef struct {
-    lv_font_t * italic_24;
-    lv_font_t * italic_32;
-    lv_font_t * medium_15;
-    lv_font_t * medium_18;
-    lv_font_t * regular_13;
-    lv_font_t * regular_15;
-    lv_font_t * regular_18;
-    lv_font_t * regular_20;
-    lv_font_t * regular_24;
-    lv_font_t * semibold_12;
-    lv_font_t * semibold_18;
-    lv_font_t * semibold_24;
+    lv_font_t * italic_30;
+    lv_font_t * italic_40;
+    lv_font_t * medium_19;
+    lv_font_t * medium_22;
+    lv_font_t * regular_16;
+    lv_font_t * regular_19;
+    lv_font_t * regular_22;
+    lv_font_t * regular_25;
+    lv_font_t * regular_30;
+    lv_font_t * semibold_15;
+    lv_font_t * semibold_22;
+    lv_font_t * semibold_30;
 } bs_fonts_t;
 
 /*

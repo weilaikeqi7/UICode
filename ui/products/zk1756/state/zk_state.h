@@ -162,6 +162,8 @@ typedef struct {
     uint8_t                  playback_pending_focus;
     char                     playback_files[UI_MAX_MEDIA_FILE_NUM_ONE_PAGE][UI_IPC_FILENAME_MAX];
     bool                     playback_page_active; /* 供 playback_ctrl 过滤后台列表响应及 sim 断言，与 in_playback_page 同步维护 */
+    bool                     playback_delete_confirm_open;
+    char                     playback_delete_target[UI_IPC_FILENAME_MAX];
 } zk_state_t;
 
 /* 初始化 state 为出厂默认值（IPC 配置到达前的兜底显示），并拷贝启动参数 */

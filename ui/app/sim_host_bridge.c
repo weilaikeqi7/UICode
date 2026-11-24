@@ -41,7 +41,7 @@ typedef int sim_sock_t;
 #define SIM_SOCK_WOULDBLOCK(e) ((e) == EAGAIN || (e) == EWOULDBLOCK)
 #endif
 
-#define SIM_HOST_TXBUF_BYTES (64U * 1024U)
+#define SIM_HOST_TXBUF_BYTES (4U * 1024U * 1024U)
 #define SIM_HOST_RXBUF_BYTES (24U * 1024U)
 #define SIM_HOST_MAX_PUSH_PER_TICK 8U
 #define SIM_HOST_PORT_TRIES 16
@@ -50,8 +50,6 @@ static sim_sock_t s_listen = SIM_SOCK_INVALID;
 static sim_sock_t s_client = SIM_SOCK_INVALID;
 static int s_port;
 static bool s_quit;
-/* --host-selftest 用：不建 socket，出站直接留在 s_txbuf 里当"已发出的字节"。 */
-static bool s_loopback;
 
 static uint8_t s_txbuf[SIM_HOST_TXBUF_BYTES];
 static size_t s_txlen;
@@ -107,7 +105,7 @@ static int set_nonblocking(sim_sock_t s)
 
 static bool tx_enqueue(const uint8_t * frame, size_t len)
 {
-    if(!s_loopback && s_client == SIM_SOCK_INVALID) {
+    if(s_client == SIM_SOCK_INVALID) {
         s_tx_drop++;
         return false;
     }
@@ -171,9 +169,13 @@ static void send_envelope(uint8_t kind, uint8_t flags, uint16_t op, uint32_t seq
         put_u32(frame + 16, total_chunks);
         put_u32(frame + 20, index);
         if(take > 0U) memcpy(frame + UI_SIM_HOST_HDR_BYTES, payload + off, take);
+        if(s_txlen + (size_t)UI_SIM_HOST_HDR_BYTES + take > sizeof(s_txbuf)) {
+            tx_flush();
+        }
         (void)tx_enqueue(frame, (size_t)UI_SIM_HOST_HDR_BYTES + take);
         off += take;
     }
+    tx_flush();
 }
 
 void ui_sim_host_bridge_reply(uint16_t op, uint32_t seq, const char * body, size_t len)
@@ -480,148 +482,4 @@ void ui_sim_host_bridge_stop(void)
 #if defined(_WIN32)
     WSACleanup();
 #endif
-}
-
-/* ---------------------------------------------------------------------------
- * 离线自检（--host-selftest）
- * ---------------------------------------------------------------------------
- * 与 TCP 路径共用 dispatch_frame / send_envelope，唯一差别是字节不走 socket：
- * 入站直接摆进 s_rxbuf 由 rx_parse 解析，出站留在 s_txbuf 里当已发送数据读回。
- * 目的：在没有回环网络（bind 被策略拒绝）的构建机上仍能验证信封编解码、
- * 控制面应答文案、几何/状态导出是否真的产出内容。
- */
-static bool selftest_has(const char * hay, const char * needle)
-{
-    return hay != NULL && needle != NULL && strstr(hay, needle) != NULL;
-}
-
-/* 造一个入站信封塞进 s_rxbuf 并立刻解析；返回本次产生的出站字节数。 */
-static size_t selftest_inject(uint8_t kind, uint16_t op, uint32_t seq,
-                              const void * payload, size_t len)
-{
-    if(len > sizeof(s_rxbuf) - UI_SIM_HOST_HDR_BYTES) return 0U;
-    size_t before = s_txlen;
-    memcpy(s_rxbuf, UI_SIM_HOST_MAGIC, 4U);
-    s_rxbuf[4] = kind;
-    s_rxbuf[5] = 0U;
-    put_u16(s_rxbuf + 6, op);
-    put_u32(s_rxbuf + 8, seq);
-    put_u32(s_rxbuf + 12, (uint32_t)len);
-    put_u32(s_rxbuf + 16, 1U);
-    put_u32(s_rxbuf + 20, 0U);
-    if(len > 0U && payload != NULL) memcpy(s_rxbuf + UI_SIM_HOST_HDR_BYTES, payload, len);
-    s_rxlen = UI_SIM_HOST_HDR_BYTES + len;
-    s_push_budget = SIM_HOST_MAX_PUSH_PER_TICK;
-    rx_parse();
-    return s_txlen - before;
-}
-
-/* 从 s_txbuf 里切出 expect_op 的回复（多片时取最后一片），返回 payload 长度。 */
-static size_t selftest_take_reply(uint16_t expect_op, char * out, size_t cap, unsigned * frames_out)
-{
-    size_t off = 0U;
-    size_t last = 0U;
-    unsigned frames = 0U;
-    if(out == NULL || cap == 0U) return 0U;
-    out[0] = '\0';
-    while(s_txlen - off >= UI_SIM_HOST_HDR_BYTES) {
-        const uint8_t * hdr = s_txbuf + off;
-        if(memcmp(hdr, UI_SIM_HOST_MAGIC, 4U) != 0) break;
-        uint32_t len = get_u32(hdr + 12);
-        if(s_txlen - off < UI_SIM_HOST_HDR_BYTES + (size_t)len) break;
-        if(get_u16(hdr + 6) == (uint16_t)(expect_op | UI_SIM_HOST_OP_REPLY_BIT)) {
-            size_t take = (size_t)len < cap - 1U ? (size_t)len : cap - 1U;
-            memcpy(out, hdr + UI_SIM_HOST_HDR_BYTES, take);
-            out[take] = '\0';
-            last = take;
-        }
-        frames++;
-        off += UI_SIM_HOST_HDR_BYTES + (size_t)len;
-    }
-    if(off > 0U) {
-        memmove(s_txbuf, s_txbuf + off, s_txlen - off);
-        s_txlen -= off;
-    }
-    s_txoff = 0U;
-    if(frames_out != NULL) *frames_out = frames;
-    return last;
-}
-
-/* 从回复 JSON 里抠 "key":数字，抠不到返回 -1。 */
-static long selftest_number(const char * json, const char * key)
-{
-    char pattern[48];
-    int n = snprintf(pattern, sizeof(pattern), "\"%s\":", key);
-    if(n <= 0) return -1;
-    const char * p = strstr(json, pattern);
-    if(p == NULL) return -1;
-    return strtol(p + (size_t)n, NULL, 10);
-}
-
-int ui_sim_host_bridge_selftest(const ui_app_args_t * args,
-                                const ui_product_descriptor_t * desc)
-{
-    s_args = args;
-    s_desc = desc;
-    s_loopback = true;
-    s_quit = false;
-    s_txlen = s_txoff = 0U;
-    s_rxlen = 0U;
-    s_tx_drop = 0U;
-    s_rx_reject = 0U;
-
-    char body[UI_SIM_HOST_MAX_PAYLOAD + 1];
-    int hello_ok = 0;
-    int geo_ok = 0;
-    int state_ok = 0;
-    int ping_ok = 0;
-    int quit_ok = 0;
-    int reject_ok = 0;
-    long nodes = -1;
-
-    if(selftest_inject(UI_SIM_HOST_KIND_CONTROL, UI_SIM_HOST_OP_HELLO, 100U, NULL, 0U) > 0U &&
-       selftest_take_reply(UI_SIM_HOST_OP_HELLO, body, sizeof(body), NULL) > 0U) {
-        hello_ok = selftest_has(body, "\"ok\":true") && selftest_has(body, "\"geo\":true") ? 1 : 0;
-    }
-
-    /* 几何 JSON 远超单片 4096B，回复必然多片：只断言末片能读到 nodes_used 且至少切出 1 片。
-     * 多片重组由控制器侧负责，自检这里只证明导出真的产出了内容。 */
-    unsigned geo_chunks = 0U;
-    selftest_inject(UI_SIM_HOST_KIND_CONTROL, UI_SIM_HOST_OP_GEO_DUMP, 101U, NULL, 0U);
-    if(selftest_take_reply(UI_SIM_HOST_OP_GEO_DUMP, body, sizeof(body), &geo_chunks) > 0U) {
-        nodes = selftest_number(body, "nodes_used");
-        geo_ok = (nodes > 0 && geo_chunks > 0U) ? 1 : 0;
-    }
-
-    selftest_inject(UI_SIM_HOST_KIND_CONTROL, UI_SIM_HOST_OP_STATE_DUMP, 102U, NULL, 0U);
-    if(selftest_take_reply(UI_SIM_HOST_OP_STATE_DUMP, body, sizeof(body), NULL) > 0U) {
-        state_ok = selftest_has(body, "\"ok\":true") ? 1 : 0;
-    }
-
-    selftest_inject(UI_SIM_HOST_KIND_CONTROL, UI_SIM_HOST_OP_PING, 103U, NULL, 0U);
-    if(selftest_take_reply(UI_SIM_HOST_OP_PING, body, sizeof(body), NULL) > 0U) {
-        ping_ok = selftest_number(body, "pong") == 103 ? 1 : 0;
-    }
-
-    selftest_inject(UI_SIM_HOST_KIND_CONTROL, UI_SIM_HOST_OP_QUIT, 104U, NULL, 0U);
-    if(selftest_take_reply(UI_SIM_HOST_OP_QUIT, body, sizeof(body), NULL) > 0U) {
-        quit_ok = (s_quit && selftest_has(body, "\"ok\":true")) ? 1 : 0;
-    }
-
-    /* 坏 magic 必须被整段丢弃并计数，不能把后面的有效帧带歪。 */
-    memset(s_rxbuf, 0, UI_SIM_HOST_HDR_BYTES);
-    s_rxlen = UI_SIM_HOST_HDR_BYTES;
-    rx_parse();
-    reject_ok = s_rx_reject > 0U ? 1 : 0;
-
-    UI_LOG_USER("[SIM][SELFTEST] host hello:%d geo:%d nodes:%ld chunks:%u state:%d ping:%d quit:%d reject:%d drop:%u",
-                hello_ok, geo_ok, nodes, geo_chunks, state_ok, ping_ok, quit_ok, reject_ok,
-                ui_sim_host_bridge_tx_drop_count());
-
-    int failures = (!hello_ok) + (!geo_ok) + (!state_ok) + (!ping_ok) + (!quit_ok) + (!reject_ok);
-    if(failures != 0) {
-        UI_LOG_ERROR("[SIM][SELFTEST] failed items:%d", failures);
-        return -1;
-    }
-    return 0;
 }

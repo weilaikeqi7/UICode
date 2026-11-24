@@ -1,6 +1,6 @@
 # 多产品嵌入式 UI 工程架构说明（`zk1756` / `bs7535` / `rg26c`）
 
-本工程采用 **C11 + LVGL 9.6 + FreeType** 构建，支持 **`zk1756`**（1024×768）、**`bs7535`**（1280×1024，1.25× 缩放）与 **`rg26c`**（1024×768 全屏 / 960×720@1280×720 带硬件按键边条）三款产品。三款产品共享同一套 **9341 IPC 协议**、基础平台抽象与公共 UI 工具包，各产品界面与业务逻辑在 `ui/products/<product>/` 下平级完全独立。
+本工程采用 **C11 + LVGL 9.6 + FreeType** 构建，支持 **`zk1756`**（1024×768）、**`bs7535`**（1280×1024）与 **`rg26c`**（1024×768 全屏 / 960×720@1280×720 带硬件按键边条）三款产品。三款产品共享同一套 **9341 IPC 协议**、基础平台抽象与公共 UI 工具包，各产品界面与业务逻辑在 `ui/products/<product>/` 下平级完全独立。
 
 ---
 
@@ -58,7 +58,7 @@ ui/
 │   └── sim_main.c               # Windows/Linux SDL2 模拟器唯一 main()
 └── products/                    # Layer 4: 三个完全平级独立的产品目录
     ├── zk1756/                  # 1024x768, 4 键, 21 项顶层菜单 + 分划板 + 回放双视图
-    ├── bs7535/                  # 1280x1024 (1.25x), 4 键, 独立版式度量与字号表
+    ├── bs7535/                  # 1280x1024, 4 键, 独立版式度量与字号表
     └── rg26c/                   # 1024x768 / 960x720@1280x720 双画布, 3 键, 7 槽环形菜单 + 11 功能域
 ```
 
@@ -97,20 +97,16 @@ powershell -ExecutionPolicy Bypass -File tools/make_docker_build.ps1 -Product al
 
 ## 4. 自动化回归测试套件
 
-在工程根目录下可执行以下 5 套自动化验证脚本：
+在工程根目录下可执行以下 2 套自动化验证脚本：
 
 ```powershell
 python tools/tests/arch_guard/run.py      # 架构分层依赖、三产品隔离与构建清单完整性守卫
-python tools/tests/ipc_sdk/run.py         # 9341 协议 93 请求 / 40 通知 / 93 响应 / 5 变长解码全量单测
-python tools/tests/ui_kit/run.py          # 公共 UI 工具包（分页/i18n/字体链/焦点/弹窗/缩略图）单测
-python tools/tests/product_assets/run.py  # 三产品语言包完整性与 TTF 字体链字形 cmap 100% 覆盖校验
-python tools/tests/sim_regression/run.py  # 三产品模拟器 Headless 端到端 IPC / 菜单 / 回放回归测试
 python tools/tests/rg26c_host/run.py      # rg26c 主控替身：TCP 扮演 9341 主控 + 控件几何/业务态基线
 ```
 
 ### 4.1 rg26c 主控替身测试套件（`tools/tests/rg26c_host/`）
 
-模拟器平时只做本地回环（`sim_tx_loopback_cb` 自己把请求答掉），无法验证"主控问、UI 答"的真实往返。`--host-port <n>` 打开 `ui/app/sim_host_bridge.c` 的 TCP 桥接后，UI 的出站 IPC 全部转给控制进程，入站帧则由控制进程注入，产品侧的本地回环自动让位（`rg_sim.c` 的 `on_sim_start` 按 `sim_host_port` 判断）。
+`--host-port <n>` 打开 `ui/app/sim_host_bridge.c` 的 TCP 桥接后，UI 的出站 IPC 全部转给 Python 控制进程，入站 IPC 与按键事件则由控制进程注入（不再在 C 侧保留本地回环、虚拟按键浮层或 `--mock` 测试桩）。
 
 线上信封 24 字节，全小端：`magic "UIBG"(4) | kind(1) | flags(1) | op(2) | seq(4) | len(4) | total(4) | index(4)`，payload 上限 4096，出站可多片、入站必须单片。
 
@@ -122,5 +118,3 @@ python tools/tests/rg26c_host/run.py      # rg26c 主控替身：TCP 扮演 9341
 | 6 | UI→主控 | 入站 IPC 回执：payload[0]=1 表示已受理，否则为错误文案 |
 
 `GEO_DUMP` 返回整棵 LVGL 树的绝对/相对坐标（`ui/app/sim_geo_dump.c`），`STATE_DUMP` 由产品 `ui_sim_hooks_t.state_json` 导业务态（菜单层级、焦点、回放、弹窗）。测试侧 `geo.py` 只把三类当硬错误——路径重复、`rx` 与父坐标不自洽、宽高为负；横向滚动列表的越界溢出属正常，只统计不判错。时钟文本会在签名里归一化（`<volatile>`），否则基线每秒必红。
-
-无回环网络的构建机（例如 bind 被策略拒绝的沙箱）有两级降级：`--host-selftest` 在不建 socket 的前提下把信封直接塞进入站缓冲跑通控制面；`run.py --offline` 改用 `--geo-dump` 落盘校验几何基线，全套用例仍可回归。

@@ -257,6 +257,7 @@ saveChangesQuestion       = Detected changes, do you \nwant to save them?
 powerOffQuestion          = Is the device powered off?
 pixelRepairInstruction    = When performing hot pixel \nrepair, please close the \nobjective lens cover
 formatQuestion            = Confirm formatting the SD card?
+deleteFileQuestion        = Confirm deleting this file?
 deviceName                = Device name
 videoUrl                  = Video URL
 appVersion                = Version

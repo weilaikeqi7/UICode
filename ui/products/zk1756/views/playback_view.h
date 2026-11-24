@@ -18,6 +18,7 @@
 #include "lvgl/lvgl.h"
 #include "ui/kit/media_browser/thumb_loader.h"
 #include "ui/products/zk1756/state/zk_state.h"
+#include "ui/products/zk1756/views/components.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -104,6 +105,9 @@ typedef struct {
     zk_pb_btn_t indicator;
     zk_pb_btn_t btn_next;
 
+    /* 删除二次确认弹窗 */
+    zk_dialog_box_t delete_dialog;
+
     /* 播放条屏幕 (PlayBar) */
     lv_obj_t * playbar_screen;
     lv_obj_t * playbar_panel;
@@ -125,6 +129,8 @@ void zk_playback_view_update_storage(zk_playback_view_t * v, uint32_t total_file
 void zk_playback_view_update_pager(zk_playback_view_t * v, const ui_media_browser_state_t * pb);
 void zk_playback_view_refresh_modes(zk_playback_view_t * v, const ui_media_browser_state_t * pb);
 void zk_playback_view_sync_filters(zk_playback_view_t * v, const ui_media_browser_state_t * pb);
+void zk_playback_view_show_delete_dialog(zk_playback_view_t * v, const char * filename);
+void zk_playback_view_hide_delete_dialog(zk_playback_view_t * v);
 /* 用一页数据填充预分配池：多余槽位隐藏（缩略图槽同时释放解码缓冲） */
 void zk_playback_view_set_items(zk_playback_view_t * v,
                                 const zk_pb_view_item_t * items,

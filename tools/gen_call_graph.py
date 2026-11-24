@@ -610,20 +610,18 @@ def extract_all_edges(
 
         prefix = "zk" if prod == "zk1756" else ("bs" if prod == "bs7535" else "rg")
         spath = f"ui/products/{prod}/sim/{prefix}_sim.c"
-        ssrc = file_stripped[spath]
+        ssrc = file_stripped.get(spath)
+        if not ssrc:
+            continue
         sm = re.search(r"ui_sim_hooks_t\s+k_\w+_sim_hooks\s*=\s*\{(.*?)\};", ssrc, re.S)
         if sm:
             sblock = sm.group(1)
             sline = ssrc[: sm.start()].count("\n") + 1
-            for field in ("on_sim_start", "on_sim_mock", "on_sim_keys_done", "on_sim_key_click"):
+            for field in ("state_json",):
                 fm = re.search(rf"\.{field}\s*=\s*([A-Za-z_][A-Za-z0-9_]*)", sblock)
                 if fm and fm.group(1) != "NULL":
                     tgt_id = f"{spath}::{fm.group(1)}"
-                    caller_id = (
-                        "ui/app/sim_main.c::sim_button_click_cb"
-                        if field == "on_sim_key_click"
-                        else "ui/app/sim_main.c::main"
-                    )
+                    caller_id = "ui/app/sim_host_control.c::handle_state"
                     add_edge(caller_id, tgt_id, sline, "hook", f"sim->{field}")
 
     edges = [
@@ -994,19 +992,15 @@ footer{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padd
       <ol class="steps">
         <li>
           <div class="st"><span class="who ui">sim</span><button class="fn-link" data-fn="ui/app/sim_main.c::main">sim_main.c::main</button> 初始化 LVGL 与 SDL2 窗口</div>
-          <p class="desc">先 <code>lv_init()</code> → <button class="fn-link" data-fn="ui/app/sim_main.c::parse_sim_args">parse_sim_args</button>（含 <code>-fb</code>、<code>--mock</code>、<code>--ipc-selftest</code>、<code>--ipc-menu</code>、<code>--keys</code>）→ <code>lv_sdl_window_create</code> + <code>lv_sdl_mouse_create</code>。</p>
+          <p class="desc">先 <code>lv_init()</code> → <button class="fn-link" data-fn="ui/app/sim_main.c::parse_sim_args">parse_sim_args</button>（含 <code>-fb</code>、<code>--host-port</code>）→ <code>lv_sdl_window_create</code>。</p>
         </li>
         <li>
-          <div class="st"><span class="who ui">sim</span>挂模拟传输后端并装配产品</div>
-          <p class="desc"><button class="fn-link" data-fn="ui/base/image_path.c::ui_image_path_init">ui_image_path_init</button> → <button class="fn-link" data-fn="ui/ipc/transport/event_queue.c::ui_ipc_event_queue_init">ui_ipc_event_queue_init</button> → <button class="fn-link" data-fn="ui/ipc/transport/sim_transport.c::ui_ipc_sim_transport_init">ui_ipc_sim_transport_init</button>（注册 <button class="fn-link" data-fn="ui/ipc/transport/sim_transport.c::sim_tx_handler">sim_tx_handler</button>）→ <code>ui_keypad_init()</code> → <code>desc-&gt;init(&amp;args)</code> → 若非空立即调 <code>desc-&gt;on_ipc_ready()</code>。</p>
+          <div class="st"><span class="who ui">sim</span>挂模拟传输后端、启动 TCP 桥接并装配产品</div>
+          <p class="desc"><button class="fn-link" data-fn="ui/base/image_path.c::ui_image_path_init">ui_image_path_init</button> → <button class="fn-link" data-fn="ui/ipc/transport/event_queue.c::ui_ipc_event_queue_init">ui_ipc_event_queue_init</button> → <button class="fn-link" data-fn="ui/ipc/transport/sim_transport.c::ui_ipc_sim_transport_init">ui_ipc_sim_transport_init</button>（注册 <button class="fn-link" data-fn="ui/ipc/transport/sim_transport.c::sim_tx_handler">sim_tx_handler</button>）→ <button class="fn-link" data-fn="ui/app/sim_host_bridge.c::ui_sim_host_bridge_start">ui_sim_host_bridge_start</button> → <code>ui_keypad_init()</code> → <code>desc-&gt;init(&amp;args)</code> → 若非空立即调 <code>desc-&gt;on_ipc_ready()</code>。</p>
         </li>
         <li>
-          <div class="st"><span class="who hk">hook</span>创建虚拟按键浮层与执行模拟器钩子</div>
-          <p class="desc"><button class="fn-link" data-fn="ui/app/sim_main.c::create_sim_key_overlay">create_sim_key_overlay</button> 在 <code>lv_layer_sys()</code> 创建 <code>UP/ENTER/DOWN(/ESC)</code> 浮层按钮，随后触发 <code>sim_hooks-&gt;on_sim_start</code> 与 <code>--mock</code> 时的 <code>on_sim_mock</code>。</p>
-        </li>
-        <li>
-          <div class="st"><span class="who ui">sim</span>单线程主循环：IPC 派发 + 键脚本 + LVGL 刷新</div>
-          <p class="desc">每帧 <code>[1,16]ms</code> 循环：<button class="fn-link" data-fn="ui/ipc/dispatch/dispatcher.c::ui_ipc_process_pending_events">ui_ipc_process_pending_events</button> → 若有 <code>--keys</code> 注入 <button class="fn-link" data-fn="ui/base/keypad_indev.c::ui_keypad_simulate_slot">ui_keypad_simulate_slot</button> 并在末键 18 帧后触发 <code>on_sim_keys_done</code> → <code>lv_timer_handler()</code>。</p>
+          <div class="st"><span class="who ui">sim</span>单线程主循环：TCP 桥接泵 + IPC 派发 + LVGL 刷新</div>
+          <p class="desc">每帧 <code>[1,16]ms</code> 循环：<button class="fn-link" data-fn="ui/app/sim_host_bridge.c::ui_sim_host_bridge_pump">ui_sim_host_bridge_pump</button> → <button class="fn-link" data-fn="ui/ipc/dispatch/dispatcher.c::ui_ipc_process_pending_events">ui_ipc_process_pending_events</button> → <code>lv_timer_handler()</code>。</p>
         </li>
       </ol>
     </div>
@@ -1112,14 +1106,6 @@ footer{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padd
     <button class="fn-link" data-fn="ui/base/keypad_indev.c::keypad_read_cb">keypad_read_cb</button>
     <span class="chain-arr">→</span>
     <code>LV_EVENT_KEY</code>
-  </div>
-  <div class="chain-box">
-    <span class="who ui">模拟器按钮</span>
-    <button class="fn-link" data-fn="ui/app/sim_main.c::sim_button_click_cb">sim_button_click_cb</button>
-    <span class="chain-arr">→</span>
-    <button class="fn-link" data-fn="ui/products/rg26c/sim/rg_sim.c::on_sim_key_click">on_sim_key_click</button>
-    <span class="hint">（无主控首按唤出主菜单并消费）</span>
-    <span class="chain-arr">↗</span>
   </div>
 
   <div class="tabs" data-tabgroup="keys">
@@ -1281,12 +1267,12 @@ footer{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padd
 <!-- ======================== 07 ======================== -->
 <section id="sec-matrix">
   <h2><span class="no">07</span>三产品模块职责与 IPC 订阅对照矩阵</h2>
-  <p class="hint">ZK1756（1024×768）与 BS7535（1280×1024，1.25×）完全镜像，共用相同的调用拓扑；RG26C（1024×768 / 960×720@1280×720 边条）为独立产品流。</p>
+  <p class="hint">ZK1756（1024×768）与 BS7535（1280×1024）共用相同的调用拓扑；RG26C（1024×768 / 960×720@1280×720 边条）为独立产品流。</p>
 
   <h3>子表 A · 同职责文件映射（对照目录读源码）</h3>
   <table>
     <thead>
-      <tr><th>职责域</th><th>ZK1756</th><th>BS7535（1.25× 镜像）</th><th>RG26C</th></tr>
+      <tr><th>职责域</th><th>ZK1756</th><th>BS7535（1280×1024）</th><th>RG26C</th></tr>
     </thead>
     <tbody>
       <tr><td>产品描述符与键映射</td><td><code>products/zk1756/product_descriptor.c</code></td><td><code>products/bs7535/product_descriptor.c</code></td><td><code>products/rg26c/product_descriptor.c</code></td></tr>
@@ -1295,9 +1281,9 @@ footer{color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padd
       <tr><td>菜单与设备设置控制</td><td><code>features/menu_nav.c</code> + <code>video_ctrl.c</code> + <code>settings_ctrl.c</code> + <code>compass_badpixel_ctrl.c</code></td><td>同左（<code>zk_</code>→<code>bs_</code>）</td><td><code>features/menu_ctrl.c</code>（单一控制器统筹 L1/L2/L3/自检）</td></tr>
       <tr><td>分划板 / 校零状态机</td><td><code>features/reticle_ctrl.{h,c}</code></td><td><code>features/reticle_ctrl.{h,c}</code></td><td>无（RG26C 不含武器分划板）</td></tr>
       <tr><td>媒体回放控制器</td><td><code>features/playback_ctrl.{h,c}</code></td><td><code>features/playback_ctrl.{h,c}</code></td><td><code>features/playback_ctrl.{h,c}</code></td></tr>
-      <tr><td>主屏视图与总装配</td><td><code>views/zk_views.c</code> + <code>status_bar_view.c</code> + <code>attitude_view.c</code> + <code>dialogs_view.c</code></td><td><code>views/bs_views.c</code> + 缩放版 <code>status_bar/components/playback/layout_metrics</code></td><td><code>views/rg_views.c</code> + <code>osd_view.c</code> + <code>frame_bar_view.c</code></td></tr>
-      <tr><td>菜单 / 回放 / 自检视图</td><td><code>views/menu_view.c</code> + <code>playback_view.c</code> + <code>self_test_view.c</code></td><td>同左（<code>playback_view.c</code> 等含 1.25× 缩放）</td><td><code>views/menu_view.c</code> + <code>playback_view.c</code> + <code>self_test_view.c</code></td></tr>
-      <tr><td>字体 / 语言 / 模拟器桩</td><td><code>resources/{font_table,i18n_catalog}.c</code> + <code>sim/zk_sim.c</code></td><td><code>resources/{font_table,i18n_catalog}.c</code> + <code>sim/bs_sim.c</code></td><td><code>resources/{font_table,i18n_catalog}.c</code> + <code>sim/rg_sim.c</code></td></tr>
+      <tr><td>主屏视图与总装配</td><td><code>views/zk_views.c</code> + <code>status_bar_view.c</code> + <code>attitude_view.c</code> + <code>dialogs_view.c</code></td><td><code>views/bs_views.c</code> + <code>status_bar_view.c</code> + <code>attitude_view.c</code> + <code>dialogs_view.c</code></td><td><code>views/rg_views.c</code> + <code>osd_view.c</code> + <code>frame_bar_view.c</code></td></tr>
+      <tr><td>菜单 / 回放 / 自检视图</td><td><code>views/menu_view.c</code> + <code>playback_view.c</code> + <code>self_test_view.c</code></td><td>同左（独立 <code>1280×1024</code> 度量）</td><td><code>views/menu_view.c</code> + <code>playback_view.c</code> + <code>self_test_view.c</code></td></tr>
+      <tr><td>字体 / 语言 / 模拟器桩</td><td><code>resources/{font_table,i18n_catalog}.c</code></td><td><code>resources/{font_table,i18n_catalog}.c</code></td><td><code>resources/{font_table,i18n_catalog}.c</code> + <code>sim/rg_sim.c</code></td></tr>
     </tbody>
   </table>
 

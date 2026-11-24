@@ -257,6 +257,7 @@ saveChangesQuestion       = Обнаружены изменения, сохра�
 powerOffQuestion          = Устройство выключено?
 pixelRepairInstruction    = При выполнении ремонта горячих пикселей закройте крышку объектива
 formatQuestion            = Подтвердите форматирование SD-карты?
+deleteFileQuestion        = Подтвердите удаление этого файла?
 deviceName                = Имя устройства
 videoUrl                  = URL видео
 appVersion                = Версия

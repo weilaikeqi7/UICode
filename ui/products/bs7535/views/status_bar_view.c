@@ -72,7 +72,7 @@ void bs_status_bar_view_init(bs_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_align(v->sd_icon, LV_ALIGN_CENTER);
 
     v->sd_label = lv_label_create(v->sd_item);
-    style_status_label(v->sd_label, bs_fonts()->semibold_24);
+    style_status_label(v->sd_label, bs_fonts()->semibold_30);
     lv_label_set_text(v->sd_label, "0.0G");
 
     /* 伪彩极性项 */
@@ -91,11 +91,11 @@ void bs_status_bar_view_init(bs_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_remove_local_style_prop(v->gun_item, LV_STYLE_PAD_COLUMN, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     v->gun_label = lv_label_create(v->gun_item);
-    style_status_label(v->gun_label, bs_fonts()->semibold_24);
+    style_status_label(v->gun_label, bs_fonts()->semibold_30);
     lv_label_set_text(v->gun_label, "G1");
 
     v->distance_label = lv_label_create(v->gun_item);
-    style_status_label(v->distance_label, bs_fonts()->semibold_24);
+    style_status_label(v->distance_label, bs_fonts()->semibold_30);
     lv_label_set_text(v->distance_label, "");
     lv_obj_set_style_radius(v->distance_label, 4, 0);
     lv_obj_set_style_border_color(v->distance_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
@@ -120,7 +120,7 @@ void bs_status_bar_view_init(bs_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_style_border_width(v->zoom_panel, 1, 0);
 
     v->zoom_label = lv_label_create(v->zoom_panel);
-    style_status_label(v->zoom_label, bs_fonts()->semibold_18);
+    style_status_label(v->zoom_label, bs_fonts()->semibold_22);
     lv_label_set_text(v->zoom_label, "1X");
 
     /* WiFi 项 */
@@ -143,12 +143,12 @@ void bs_status_bar_view_init(bs_status_bar_view_t * v, lv_obj_t * main_screen)
 
     v->date_item = bs_panel_create(v->battery_box);
     v->date_label = lv_label_create(v->date_item);
-    style_status_label(v->date_label, bs_fonts()->semibold_24);
+    style_status_label(v->date_label, bs_fonts()->semibold_30);
     lv_label_set_text(v->date_label, "25/06/25");
 
     v->time_item = bs_panel_create(v->battery_box);
     v->time_label = lv_label_create(v->time_item);
-    style_status_label(v->time_label, bs_fonts()->semibold_24);
+    style_status_label(v->time_label, bs_fonts()->semibold_30);
     lv_label_set_text(v->time_label, "16:00");
 
     v->battery_icon = lv_image_create(v->battery_box);
@@ -167,7 +167,7 @@ void bs_status_bar_view_init(bs_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_align(v->range_label, LV_ALIGN_RIGHT_MID);
     lv_label_set_text(v->range_label, "----M");
     lv_obj_set_style_text_color(v->range_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(v->range_label, bs_fonts()->regular_24, 0);
+    lv_obj_set_style_text_font(v->range_label, bs_fonts()->regular_30, 0);
 
     /* 4. OSD-Off 极简屏（原 ui_Temp） */
     /* 独立 screen（父为 NULL），全透明以透出底层视频，仅保留测距读数 */
@@ -186,7 +186,7 @@ void bs_status_bar_view_init(bs_status_bar_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_align(v->osd_off_range_label, LV_ALIGN_RIGHT_MID);
     lv_label_set_text(v->osd_off_range_label, "----M");
     lv_obj_set_style_text_color(v->osd_off_range_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(v->osd_off_range_label, bs_fonts()->regular_24, 0);
+    lv_obj_set_style_text_font(v->osd_off_range_label, bs_fonts()->regular_30, 0);
 
     /* 5. lv_layer_top() 录像指示与抓拍提示 */
     v->record_indicator = bs_panel_create(lv_layer_top());
@@ -201,7 +201,7 @@ void bs_status_bar_view_init(bs_status_bar_view_t * v, lv_obj_t * main_screen)
 
     v->record_time_box = bs_panel_create(v->record_indicator);
     v->record_time_label = lv_label_create(v->record_time_box);
-    style_status_label(v->record_time_label, bs_fonts()->regular_24);
+    style_status_label(v->record_time_label, bs_fonts()->regular_30);
     lv_label_set_text(v->record_time_label, "00:00:00");
 
     v->snapshot_image = lv_image_create(lv_layer_top());

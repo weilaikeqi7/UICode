@@ -152,6 +152,9 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     }
     ctx->state.in_playback_page = true;
     ctx->state.playback_page_active = true;
+    ctx->state.playback_delete_confirm_open = false;
+    ctx->state.playback_delete_target[0] = '\0';
+    zk_playback_view_hide_delete_dialog(pv);
 
     lv_screen_load(pv->screen);
     zk_playback_view_rebuild_focus(pv, pv->btn_all.root);
@@ -164,6 +167,9 @@ void zk_playback_leave(zk_app_ctx_t * ctx)
     if(ctx == NULL) return;
     ctx->state.in_playback_page = false;
     ctx->state.playback_page_active = false;
+    ctx->state.playback_delete_confirm_open = false;
+    ctx->state.playback_delete_target[0] = '\0';
+    zk_playback_view_hide_delete_dialog(&ctx->views.playback);
 
     for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
         if(ctx->state.reticle_overlay_state[i] == 1U &&
@@ -289,8 +295,48 @@ static void pb_item_row_cb(lv_event_t * e)
     if(ctx->state.playback.mode == UI_MEDIA_MODE_PLAY) {
         (void)ui_ipc_send_play_media_file(filename);
     } else {
+        snprintf(ctx->state.playback_delete_target,
+                 sizeof(ctx->state.playback_delete_target), "%s", filename);
+        ctx->state.playback_delete_confirm_open = true;
+        zk_playback_view_t * pv = &ctx->views.playback;
+        zk_playback_view_show_delete_dialog(pv, ctx->state.playback_delete_target);
+        lv_obj_t * btns[2] = {
+            pv->delete_dialog.ok_btn.root,
+            pv->delete_dialog.cancel_btn.root,
+        };
+        /* 默认焦点落在 Cancel，防误删 */
+        (void)ui_focus_set_list(btns, 2U, btns[1]);
+    }
+}
+
+/* 回放删除二次确认弹窗按键：UP/DOWN 切换 OK/Cancel，ESC 或 Cancel 关窗恢复原条目焦点，
+ * OK 关窗并发删除请求 */
+static void pb_delete_dlg_btn_cb(lv_event_t * e)
+{
+    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
+    zk_app_ctx_t * ctx = zk_app_ctx();
+    if(ctx == NULL) return;
+    bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
+    uint32_t key = get_event_key(e);
+
+    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key != LV_KEY_ENTER && key != LV_KEY_ESC) return;
+
+    zk_playback_view_t * pv = &ctx->views.playback;
+    char target_file[UI_IPC_FILENAME_MAX];
+    snprintf(target_file, sizeof(target_file), "%s", ctx->state.playback_delete_target);
+    ctx->state.playback_delete_confirm_open = false;
+    ctx->state.playback_delete_target[0] = '\0';
+    zk_playback_view_hide_delete_dialog(pv);
+
+    lv_obj_t * restore = zk_playback_view_item_obj(pv, ctx->state.playback.restore_row);
+    if(restore == NULL) restore = pv->btn_all.root;
+    zk_playback_view_rebuild_focus(pv, restore);
+
+    if(key == LV_KEY_ENTER && is_ok && target_file[0] != '\0') {
         ctx->state.playback_pending_focus = (uint8_t)ZK_PB_FOCUS_FIRST_ROW;
-        (void)ui_ipc_send_delete_media_file(filename);
+        (void)ui_ipc_send_delete_media_file(target_file);
     }
 }
 
@@ -386,6 +432,15 @@ void zk_playback_ctrl_bind(zk_app_ctx_t * ctx)
     lv_obj_add_event_cb(pv->btn_back.root, pb_pager_btn_cb, LV_EVENT_KEY, (void *)(uintptr_t)0U);
     lv_obj_add_event_cb(pv->btn_prev.root, pb_pager_btn_cb, LV_EVENT_KEY, (void *)(uintptr_t)1U);
     lv_obj_add_event_cb(pv->btn_next.root, pb_pager_btn_cb, LV_EVENT_KEY, (void *)(uintptr_t)2U);
+
+    if(pv->delete_dialog.ok_btn.root != NULL) {
+        lv_obj_add_event_cb(pv->delete_dialog.ok_btn.root, pb_delete_dlg_btn_cb,
+                            LV_EVENT_KEY, (void *)(uintptr_t)1U);
+    }
+    if(pv->delete_dialog.cancel_btn.root != NULL) {
+        lv_obj_add_event_cb(pv->delete_dialog.cancel_btn.root, pb_delete_dlg_btn_cb,
+                            LV_EVENT_KEY, (void *)(uintptr_t)0U);
+    }
 
     lv_obj_add_event_cb(pv->playbar_screen, playbar_key_cb, LV_EVENT_KEY, NULL);
 }
@@ -497,6 +552,11 @@ ROE_S32 zk_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
     if(ctx == NULL || res == NULL) return ROE_FAILURE;
     if(res->result != 0U) {
         UI_LOG_WARN("[PLAYBACK] delete failed result:%u", (unsigned)res->result);
+        zk_playback_view_t * pv = &ctx->views.playback;
+        lv_obj_t * target = zk_playback_view_item_obj(pv, ctx->state.playback.restore_row);
+        if(target == NULL && pv->active_count > 0U) target = zk_playback_view_item_obj(pv, 0U);
+        if(target == NULL) target = pv->btn_all.root;
+        zk_playback_view_rebuild_focus(pv, target);
         return ROE_FAILURE;
     }
 

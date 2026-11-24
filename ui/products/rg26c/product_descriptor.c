@@ -35,9 +35,9 @@ rg_app_ctx_t * rg_app_ctx(void)
 
 /* RG26C 3 键布局：slot 0=ENTER, slot 1=UP, slot 2=DOWN（无物理 ESC） */
 static const ui_keypad_key_t k_rg_keys[] = {
-    { .slot = 0U, .key = LV_KEY_ENTER, .sim_label = "ENTER" },
-    { .slot = 1U, .key = LV_KEY_UP,    .sim_label = "UP" },
-    { .slot = 2U, .key = LV_KEY_DOWN,  .sim_label = "DOWN" },
+    { .slot = 0U, .key = LV_KEY_ENTER },
+    { .slot = 1U, .key = LV_KEY_UP },
+    { .slot = 2U, .key = LV_KEY_DOWN },
 };
 
 /* IPC 按键码 0..4 -> slot：0=UP(1), 1=DOWN(2), 4=ENTER(0) */

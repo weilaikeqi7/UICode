@@ -18,12 +18,35 @@
 #include "ui/products/rg26c/features/playback_ctrl.h"
 #include "ui/base/keypad_indev.h"
 #include "ui/ipc/client/client.h"
+#include "ui/kit/clock_timer.h"
 #include "ui/kit/i18n.h"
 #include "ui/products/rg26c/features/menu_ctrl.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+
+/* 进页/点"全部"时将 5 个时间步进框预填为当前系统时间作为搜索起点，
+ * 同时配合 filter_enabled=false 让首次查询仍拉取全量媒体。 */
+static void fill_filter_with_now(ui_media_filter_t * f)
+{
+    if(f == NULL) return;
+    ui_datetime_t now;
+    if(!ui_clock_now(&now)) {
+        ui_media_filter_reset(f);
+        return;
+    }
+    int16_t yr = now.year;
+    if(yr < 2025) yr = 2025;
+    if(yr > UI_MEDIA_YEAR_MAX) yr = UI_MEDIA_YEAR_MAX;
+    f->year      = yr;
+    f->month     = now.month;
+    f->day       = now.day;
+    f->hour      = now.hour;
+    f->minute    = now.minute;
+    f->second    = now.second;
+    f->file_type = -1;
+}
 
 /* 按当前过滤条件与起始条号发列表查询；pending_req 须由调用方先置好，
  * 响应回来时 kit 据此推算页码/总页数 */
@@ -55,6 +78,14 @@ void rg_playback_restore_focus(rg_app_ctx_t * ctx)
         return;
     }
 
+    if(st->pb_delete_confirm_open) {
+        if(pv->delete_ok != NULL) lv_group_add_obj(grp, pv->delete_ok);
+        if(pv->delete_cancel != NULL) lv_group_add_obj(grp, pv->delete_cancel);
+        lv_obj_t * btn = (st->pb_delete_btn_index == 0U) ? pv->delete_ok : pv->delete_cancel;
+        if(btn != NULL) lv_group_focus_obj(btn);
+        return;
+    }
+
     uint8_t total_slots = rg_playback_view_focus_count(st);
     /* 列表刷新后条目数可能变少，旧焦点槽越界则回到"全部" */
     if(st->pb_focus_index >= total_slots) st->pb_focus_index = 0U;
@@ -81,23 +112,27 @@ void rg_playback_restore_focus(rg_app_ctx_t * ctx)
     }
 }
 
-/* 从菜单"回放"域进入：过滤条件复位为"全部"、播放模式、首页查询；
- * 先切屏建焦点再发请求，列表响应到达后填充条目 */
+/* 从菜单"回放"域进入：时间步进框预填当前时间但 filter_enabled=false（首页查全量）、
+ * 播放模式；先切屏建焦点再发请求，列表响应到达后填充条目 */
 void rg_playback_enter_from_menu(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
     rg_state_t * st = &ctx->state;
     rg_playback_view_t * pv = &ctx->views.playback;
 
-    ui_media_filter_reset(&st->playback.filter);
+    fill_filter_with_now(&st->playback.filter);
     st->playback.filter_enabled = false;
     st->playback.mode = UI_MEDIA_MODE_PLAY;
     st->playback.pending_req = UI_MEDIA_REQ_INITIAL;
     st->pb_focus_index = 0U;
     st->pb_item_state = 0U;
+    st->pb_delete_confirm_open = false;
+    st->pb_delete_btn_index = 1U;
+    st->pb_delete_target[0] = '\0';
     st->in_playback_list = true;
     st->in_video_play = false;
 
+    rg_playback_view_hide_delete_dialog(pv);
     rg_playback_view_sync_filters(pv, &st->playback);
     rg_playback_view_refresh_modes(pv, &st->playback);
     rg_playback_view_update_pager(pv, &st->playback);
@@ -133,7 +168,7 @@ static void pb_slot_event_cb(lv_event_t * e)
         } else if(key == LV_KEY_ENTER) {
             uint8_t idx = st->pb_focus_index;
             if(idx == 0U) { /* 全部 */
-                ui_media_filter_reset(&st->playback.filter);
+                fill_filter_with_now(&st->playback.filter);
                 st->playback.filter_enabled = false;
                 st->playback.pending_req = UI_MEDIA_REQ_INITIAL;
                 rg_playback_view_sync_filters(pv, &st->playback);
@@ -162,7 +197,11 @@ static void pb_slot_event_cb(lv_event_t * e)
                     if(st->playback.mode == UI_MEDIA_MODE_PLAY) {
                         (void)ui_ipc_send_play_media_file(fn);
                     } else {
-                        (void)ui_ipc_send_delete_media_file(fn);
+                        snprintf(st->pb_delete_target, sizeof(st->pb_delete_target), "%s", fn);
+                        st->pb_delete_confirm_open = true;
+                        st->pb_delete_btn_index = 1U; /* 默认聚焦"取消"，防误删 */
+                        rg_playback_view_show_delete_dialog(pv, st->pb_delete_target);
+                        rg_playback_restore_focus(ctx);
                     }
                 }
             } else if(idx == 9U + item_cnt) { /* 返回 */
@@ -338,6 +377,38 @@ void rg_playback_on_rsp_stop(rg_app_ctx_t * ctx, const UiResponseStopMediaFilePl
     rg_playback_restore_focus(ctx);
 }
 
+/* 删除二次确认弹窗按键：UP/DOWN 切换确定(0)/取消(1)，ENTER 确认或取消 */
+static void pb_delete_dlg_event_cb(lv_event_t * e)
+{
+    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
+    rg_app_ctx_t * ctx = rg_app_ctx();
+    if(ctx == NULL) return;
+    rg_state_t * st = &ctx->state;
+    rg_playback_view_t * pv = &ctx->views.playback;
+    uint8_t btn_idx = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+    uint32_t key = lv_indev_get_key(lv_indev_active());
+
+    if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
+        st->pb_delete_btn_index = (btn_idx == 0U) ? 1U : 0U;
+        lv_obj_t * target = (st->pb_delete_btn_index == 0U) ? pv->delete_ok : pv->delete_cancel;
+        if(target != NULL) lv_group_focus_obj(target);
+        return;
+    }
+    if(key != LV_KEY_ENTER) return;
+
+    char target_file[64];
+    snprintf(target_file, sizeof(target_file), "%s", st->pb_delete_target);
+    st->pb_delete_confirm_open = false;
+    st->pb_delete_btn_index = 1U;
+    st->pb_delete_target[0] = '\0';
+    rg_playback_view_hide_delete_dialog(pv);
+    rg_playback_restore_focus(ctx);
+
+    if(btn_idx == 0U && target_file[0] != '\0') {
+        (void)ui_ipc_send_delete_media_file(target_file);
+    }
+}
+
 /* 一次性对非 NULL 槽位挂统一按键回调（实际仅挂已创建的那一套条目池，
  * 未创建池的 root 为 NULL 会自动跳过）；
  * 步进框挂在 num_label 上——入焦点组的是 label 而非容器 */
@@ -366,6 +437,13 @@ void rg_playback_ctrl_bind(rg_app_ctx_t * ctx)
     lv_obj_add_event_cb(pv->btn_back.root, pb_slot_event_cb, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(pv->btn_prev.root, pb_slot_event_cb, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(pv->btn_next.root, pb_slot_event_cb, LV_EVENT_ALL, NULL);
+
+    if(pv->delete_ok != NULL) {
+        lv_obj_add_event_cb(pv->delete_ok, pb_delete_dlg_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
+    }
+    if(pv->delete_cancel != NULL) {
+        lv_obj_add_event_cb(pv->delete_cancel, pb_delete_dlg_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
+    }
 
     lv_obj_add_event_cb(pv->video_page, video_play_event_cb, LV_EVENT_ALL, NULL);
 }

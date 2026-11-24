@@ -15,7 +15,6 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #define SIM_GEO_MAX_DEPTH 14
@@ -150,6 +149,7 @@ static void walk_node(sim_writer_t * w, lv_obj_t * obj, const char * parent_path
 static void dump_root(sim_writer_t * w, const char * name, lv_obj_t * root, bool * first_root)
 {
     if(root == NULL) return;
+    lv_obj_update_layout(root);
     lv_area_t coords;
     lv_obj_get_coords(root, &coords);
     if(!*first_root) w_str(w, ",");
@@ -196,25 +196,4 @@ size_t ui_sim_geo_dump_json(char * buf, size_t cap)
         return (size_t)n < cap ? (size_t)n : cap - 1U;
     }
     return w.len;
-}
-
-/* --geo-dump：把同一份 JSON 落盘。用堆上 512KB 缓冲，避免再吃一份静态 BSS。 */
-int ui_sim_geo_dump_to_file(const char * path)
-{
-    if(path == NULL) return -1;
-    size_t cap = 512U * 1024U;
-    char * buf = (char *)malloc(cap);
-    if(buf == NULL) return -1;
-    size_t len = ui_sim_geo_dump_json(buf, cap);
-    int written = -1;
-    if(len > 0U) {
-        FILE * fp = fopen(path, "wb");
-        if(fp != NULL) {
-            size_t n = fwrite(buf, 1U, len, fp);
-            if(n == len) written = (int)len;
-            (void)fclose(fp);
-        }
-    }
-    free(buf);
-    return written;
 }

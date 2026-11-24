@@ -6,14 +6,13 @@
  * 交互关系：纯常量头；视图构建时读取，运行期不改。
  * 生命周期：编译期常量。
  *
- * 镜像约定：BS7535(1280x1024) 与 ZK1756(1024x768) 各持一份本表，
- *           结构逐行对应，数值约为 1.25x 比例；改布局需两份同步。
+ * 独立约定：BS7535 为原生 1280x1024 产品，本表为其独立版式度量常量。
  * 符号约定：负值偏移均相对 LVGL 对齐锚点向内收进（如 RIGHT_MID 配负 X 即距右缘留白）。
  */
 #ifndef BS7535_LAYOUT_METRICS_H
 #define BS7535_LAYOUT_METRICS_H
 
-/* BS7535 (1280x1024, 1.25x) 全部几何度量唯一真源（含 4 处原漏缩放修复） */
+/* BS7535 (1280x1024) 全部几何度量唯一真源 */
 #define BS_SCREEN_W               1280
 #define BS_SCREEN_H               1024
 
@@ -51,7 +50,6 @@
 #define BS_SPACER_W               25  /* 图标与值之间的 Dots/Enter 间隔图宽度 */
 #define BS_SW_W                   68
 #define BS_SW_H                   28
-/* 修复 #3：68x28 开关内 ON/OFF 文字偏移 1.25x 缩放（原漏缩放为 12/22） */
 /* 开关内 ON/OFF 文字 label 的 X 位置，随 CHECKED 状态二选一 */
 #define BS_SW_OFF_X               28
 #define BS_SW_ON_X                15
@@ -82,7 +80,7 @@
 #define BS_DLG_H                  166
 #define BS_DLG_X                  500
 #define BS_DLG_Y                  163
-/* 修复 #1：L3 Modify 距离编辑框相对偏移 1.25x 缩放（原漏缩放为 190 导致压住三级菜单） */
+/* L3 Modify 距离编辑框相对三级菜单的水平偏移 */
 #define BS_DLG_MODIFY_DX          237
 #define BS_DLG_INFO_W             538
 #define BS_DLG_INFO_H             263
@@ -131,7 +129,6 @@
  * 直径越大弧线越平缓，近似竖直刻度观感 */
 #define BS_ATT_ROLL_ARC_D         781
 #define BS_ATT_ROLL_LABEL_X       18
-/* 修复 #4：Roll/Pitch 箭头偏移 1.25x 缩放（原漏缩放为 -5/5） */
 #define BS_ATT_ROLL_ARROW_DX      (-6)
 #define BS_ATT_PITCH_W            125
 #define BS_ATT_PITCH_H            390
@@ -147,7 +144,6 @@
 #define BS_ATT_LABEL_H            31
 #define BS_ATT_BOX_RADIUS         5
 #define BS_ATT_BOX_PAD            6
-#define BS_SIM_KEYS_OFFSET_Y      (-72) /* 模拟器按钮条上移 72px，避开底部 62px 状态栏并留 10px 间距 */
 
 /* ---- 自检页与播放条 ---- */
 /* 自检面板屏幕居中；播放条贴底边，PLAYBAR_Y 负值使其上浮留边 */
@@ -169,7 +165,6 @@
 #define BS_PB_FILTER_Y            84
 #define BS_PB_FILTER_GAP          8
 #define BS_PB_BTN_H               52
-/* 修复 #2：回放过滤数字框高度 1.25x 缩放为 35（原漏缩放为 28 导致 19px 字号拥挤） */
 #define BS_PB_SPIN_H              35
 #define BS_PB_ALL_W               83
 #define BS_PB_YEAR_W              69
@@ -188,8 +183,7 @@
 #define BS_PB_COL_SIZE_W          254
 #define BS_PB_COL_DUR_W           300
 #define BS_PB_COL_TIME_W          281
-/* 缩略图网格固定 4 列 x 3 行 = 每页 12 张；间距由剩余空间均分算出。
- * 注意：BS_PB_THUMB_GRID_H=729 按 1024/768 高度空间放大（约 1.37x 而非 1.25x），切勿误按 1.25x 同步改动 */
+/* 缩略图网格固定 4 列 x 3 行 = 每页 12 张；间距由剩余空间均分算出。 */
 #define BS_PB_THUMB_GRID_H        729
 #define BS_PB_THUMB_COLS          4
 #define BS_PB_THUMB_ROWS          3

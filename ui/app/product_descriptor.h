@@ -22,20 +22,6 @@ extern "C" {
 
 /* 模拟器可选扩展钩子（真机构建可置 NULL）。 */
 typedef struct {
-    /* 启动后注入默认外设状态或 IPC 合成自检帧（--ipc-selftest / --ipc-menu）。 */
-    void (*on_sim_start)(const ui_app_args_t * args);
-    /* --mock：注入假回放数据并打开回放页。 */
-    void (*on_sim_mock)(const ui_app_args_t * args, const char * mock_dir);
-    /* --keys 脚本执行完毕后输出产品焦点/状态不变量诊断日志。 */
-    void (*on_sim_keys_done)(const ui_app_args_t * args);
-    /* 点击模拟器虚拟按键浮层时的前置钩子（仅模拟器按钮点击触发，不影响 --keys 脚本）：
-     * 用于在无主控 IPC 的纯模拟器里本地唤出主菜单；返回 true 表示本次点击已被消费，
-     * 不再向刚打开的菜单二次注入同一键值。 */
-    bool (*on_sim_key_click)(uint8_t slot);
-    /* 模拟器浮层按键位置：false=底部居中（zk/bs），true=左下角避让边条（rg26c）。 */
-    bool    sim_keys_bottom_left;
-    /* 模拟器浮层相对底边的垂直偏移（像素，负值向上抬；0 时默认 -8；zk/bs 上移以避开底部状态栏）。 */
-    int16_t sim_keys_offset_y;
     /* 主控替身 STATE_DUMP：把产品私有业务状态写成 JSON（返回入参 buf 或静态串）。
      * 仅模拟器桥接使用；不可空性：NULL=该产品不支持状态导出。 */
     const char * (*state_json)(char * buf, size_t cap);

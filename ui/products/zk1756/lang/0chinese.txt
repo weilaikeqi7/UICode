@@ -257,6 +257,7 @@ saveChangesQuestion       = 检测到有修改，是否保存？
 powerOffQuestion          = 设备是否关机？
 pixelRepairInstruction    = 执行热像素修复时，请关闭物镜盖
 formatQuestion            = 确认格式化SD卡？
+deleteFileQuestion        = 确认删除该文件？
 deviceName                = 设备名称
 videoUrl                  = 视频地址
 appVersion                = 版本

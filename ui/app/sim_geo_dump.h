@@ -24,10 +24,6 @@ extern "C" {
  * {"error":"geo dump overflow","bytes":N} 并返回该串长度。 */
 size_t ui_sim_geo_dump_json(char * buf, size_t cap);
 
-/* 把同一份 JSON 写到文件（--geo-dump PATH）。返回写入字节数；<0 表示失败
- * （分配失败/打开失败/写入短）。内部用 512KB 临时缓冲，成功即 fsync 关闭。 */
-int ui_sim_geo_dump_to_file(const char * path);
-
 #ifdef __cplusplus
 }
 #endif

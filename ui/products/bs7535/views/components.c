@@ -93,7 +93,7 @@ bs_row_item_t bs_row_item_create(lv_obj_t * parent, const char * text)
     lv_obj_align(out.label, LV_ALIGN_LEFT_MID, BS_ROW_PAD_L, 0);
     lv_label_set_text(out.label, text ? text : "");
     lv_obj_set_style_text_color(out.label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(out.label, bs_fonts()->medium_15, 0);
+    lv_obj_set_style_text_font(out.label, bs_fonts()->medium_19, 0);
     return out;
 }
 
@@ -118,7 +118,7 @@ bs_row_item1_t bs_row_item1_create(lv_obj_t * parent, const char * initial_text,
     lv_label_set_text(out.label, initial_text ? initial_text : "");
     lv_obj_set_style_text_color(out.label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
     lv_obj_set_style_text_align(out.label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(out.label, bs_fonts()->medium_15, 0);
+    lv_obj_set_style_text_font(out.label, bs_fonts()->medium_19, 0);
 
     out.right_arrow = lv_image_create(out.root);
     lv_image_set_src(out.right_arrow, IMAGES_PATH "right.png");
@@ -152,7 +152,7 @@ bs_row_label_t bs_row_label_create(lv_obj_t * parent, const char * icon_src,
     lv_obj_center(out.label);
     lv_label_set_text(out.label, initial_text ? initial_text : "");
     lv_obj_set_style_text_color(out.label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(out.label, bs_fonts()->medium_15, 0);
+    lv_obj_set_style_text_font(out.label, bs_fonts()->medium_19, 0);
     return out;
 }
 
@@ -232,7 +232,7 @@ bs_row_switch_t bs_row_switch_create(lv_obj_t * parent, const char * icon_src)
     out.sw_label = lv_label_create(pill);
     lv_obj_align(out.sw_label, LV_ALIGN_LEFT_MID, BS_SW_OFF_X, BS_SW_LABEL_Y);
     lv_obj_set_style_text_color(out.sw_label, lv_color_hex(BS_COLOR_SW_LABEL), 0);
-    lv_obj_set_style_text_font(out.sw_label, bs_fonts()->semibold_12, 0);
+    lv_obj_set_style_text_font(out.sw_label, bs_fonts()->semibold_15, 0);
     bs_row_switch_refresh_text(&out);
     return out;
 }
@@ -278,7 +278,7 @@ bs_dist_row_t bs_dist_row_create(lv_obj_t * parent, const char * initial_text)
     lv_obj_center(out.label);
     lv_label_set_text(out.label, initial_text ? initial_text : "100");
     lv_obj_set_style_text_color(out.label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(out.label, bs_fonts()->medium_15, 0);
+    lv_obj_set_style_text_font(out.label, bs_fonts()->medium_19, 0);
 
     out.dots = lv_image_create(out.root);
     lv_image_set_src(out.dots, IMAGES_PATH "Dots.png");
@@ -319,7 +319,7 @@ bs_num_cell_t bs_num_cell_create(lv_obj_t * parent, const char * initial_text)
     lv_obj_align(out.label, LV_ALIGN_CENTER, 0, BS_NUM_LABEL_DY);
     lv_label_set_text(out.label, initial_text ? initial_text : "0");
     lv_obj_set_style_text_color(out.label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(out.label, bs_fonts()->regular_20, 0);
+    lv_obj_set_style_text_font(out.label, bs_fonts()->regular_25, 0);
 
     out.down_arrow = lv_image_create(out.root);
     lv_image_set_src(out.down_arrow, IMAGES_PATH "imagedown.png");
@@ -352,7 +352,7 @@ static void style_dialog_button(const bs_row_item_t * btn)
     lv_obj_set_style_bg_color(btn->root, lv_color_hex(BS_COLOR_ACCENT_CYAN), LV_PART_MAIN | LV_STATE_FOCUSED);
     lv_obj_set_style_bg_opa(btn->root, BS_OPA_ROW_EDIT, LV_PART_MAIN | LV_STATE_FOCUSED);
     lv_obj_align(btn->label, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_text_font(btn->label, bs_fonts()->regular_20, 0);
+    lv_obj_set_style_text_font(btn->label, bs_fonts()->regular_25, 0);
 }
 
 /* 标准弹框：上 65% 提示文本区 + 下 35% 按钮区；创建即隐藏，文案在内部统一走 i18n。
@@ -381,7 +381,7 @@ bs_dialog_box_t bs_dialog_box_create(lv_obj_t * parent, int32_t w, int32_t h,
 
     out.text_label = lv_label_create(out.text_panel);
     lv_obj_set_style_text_color(out.text_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(out.text_label, bs_fonts()->regular_20, 0);
+    lv_obj_set_style_text_font(out.text_label, bs_fonts()->regular_25, 0);
     lv_obj_set_style_text_align(out.text_label, LV_TEXT_ALIGN_CENTER, 0);
     bs_apply_dialog_text(out.text_label, prompt ? prompt : "");
 
@@ -419,7 +419,7 @@ bs_mc_row_t bs_mc_row_create(lv_obj_t * parent, const char * name,
     lv_obj_set_width(out.name_label, BS_MC_L1_W);
     lv_label_set_text(out.name_label, name ? name : "");
     lv_obj_set_style_text_color(out.name_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(out.name_label, bs_fonts()->medium_15, 0);
+    lv_obj_set_style_text_font(out.name_label, bs_fonts()->medium_19, 0);
 
     out.left_arrow = lv_image_create(out.root);
     if(show_arrows) {
@@ -433,7 +433,7 @@ bs_mc_row_t bs_mc_row_create(lv_obj_t * parent, const char * name,
     lv_label_set_text(out.value_label, initial_value ? initial_value : "");
     lv_obj_set_style_text_color(out.value_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
     lv_obj_set_style_text_align(out.value_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(out.value_label, bs_fonts()->medium_15, 0);
+    lv_obj_set_style_text_font(out.value_label, bs_fonts()->medium_19, 0);
 
     out.right_arrow = lv_image_create(out.root);
     if(show_arrows) {

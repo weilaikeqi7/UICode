@@ -108,7 +108,7 @@ void bs_attitude_view_init(bs_attitude_view_t * v, lv_obj_t * main_screen)
     lv_scale_set_label_show(v->yaw_scale, true);
 
     lv_style_init(&v->yaw_ind_style);
-    lv_style_set_text_font(&v->yaw_ind_style, bs_fonts()->semibold_18);
+    lv_style_set_text_font(&v->yaw_ind_style, bs_fonts()->semibold_22);
     lv_style_set_text_color(&v->yaw_ind_style, lv_color_hex(BS_COLOR_TEXT_WHITE));
     lv_style_set_line_color(&v->yaw_ind_style, lv_color_hex(BS_COLOR_TEXT_WHITE));
     lv_style_set_line_opa(&v->yaw_ind_style, LV_OPA_COVER);
@@ -155,7 +155,7 @@ void bs_attitude_view_init(bs_attitude_view_t * v, lv_obj_t * main_screen)
     lv_obj_center(v->roll_label);
     lv_label_set_text(v->roll_label, "0°");
     lv_obj_set_style_text_color(v->roll_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(v->roll_label, bs_fonts()->semibold_18, 0);
+    lv_obj_set_style_text_font(v->roll_label, bs_fonts()->semibold_22, 0);
 
     v->roll_arrow = lv_image_create(v->roll_box);
     lv_image_set_src(v->roll_arrow, IMAGES_PATH "arrowrollimage.png");
@@ -174,7 +174,7 @@ void bs_attitude_view_init(bs_attitude_view_t * v, lv_obj_t * main_screen)
     lv_scale_set_text_src(v->roll_scale, k_roll_labels);
 
     lv_style_init(&v->roll_ind_style);
-    lv_style_set_text_font(&v->roll_ind_style, bs_fonts()->semibold_18);
+    lv_style_set_text_font(&v->roll_ind_style, bs_fonts()->semibold_22);
     lv_style_set_text_color(&v->roll_ind_style, lv_color_hex(BS_COLOR_TEXT_WHITE));
     lv_style_set_line_color(&v->roll_ind_style, lv_color_hex(BS_COLOR_ACCENT_CYAN));
     lv_style_set_line_opa(&v->roll_ind_style, LV_OPA_COVER);
@@ -216,7 +216,7 @@ void bs_attitude_view_init(bs_attitude_view_t * v, lv_obj_t * main_screen)
     lv_obj_center(v->pitch_label);
     lv_label_set_text(v->pitch_label, "0°");
     lv_obj_set_style_text_color(v->pitch_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(v->pitch_label, bs_fonts()->semibold_18, 0);
+    lv_obj_set_style_text_font(v->pitch_label, bs_fonts()->semibold_22, 0);
 
     v->pitch_arrow = lv_image_create(v->pitch_box);
     lv_image_set_src(v->pitch_arrow, IMAGES_PATH "arrowpitchimage.png");
@@ -236,7 +236,7 @@ void bs_attitude_view_init(bs_attitude_view_t * v, lv_obj_t * main_screen)
     lv_scale_set_text_src(v->pitch_scale, k_pitch_labels);
 
     lv_style_init(&v->pitch_ind_style);
-    lv_style_set_text_font(&v->pitch_ind_style, bs_fonts()->semibold_18);
+    lv_style_set_text_font(&v->pitch_ind_style, bs_fonts()->semibold_22);
     lv_style_set_text_color(&v->pitch_ind_style, lv_color_hex(BS_COLOR_TEXT_WHITE));
     lv_style_set_line_color(&v->pitch_ind_style, lv_color_hex(BS_COLOR_ACCENT_CYAN));
     lv_style_set_line_opa(&v->pitch_ind_style, LV_OPA_COVER);

@@ -201,6 +201,9 @@ typedef struct {
     uint8_t                  pb_focus_index;
     uint8_t                  pb_item_state; /* 0=NAVIGATION, 1=SELECT */
     uint8_t                  pb_req_type;   /* 未启用历史预留字段（分页请求态现由 playback.pending_req 维护） */
+    bool                     pb_delete_confirm_open;
+    uint8_t                  pb_delete_btn_index; /* 0=确定, 1=取消 */
+    char                     pb_delete_target[64];
     bool                     in_playback_list;
     bool                     in_video_play;
 } rg_state_t;
