@@ -132,7 +132,21 @@ if(WIN32)
 endif()
 target_compile_definitions(lvgl PUBLIC FT2_BUILD_LIBRARY)
 
+# 构建时间戳：每次构建重写 <build>/gen/ui_build/build_time_gen.h，仅被
+# ui/base/build_info.c 包含。刻意放在构建期而非 configure 期：Windows 侧
+# 脚本复用已有 build.ninja 时不会重新 configure，时间会滞后于真实构建。
+set(UI_BUILD_TIME_GEN_DIR "${CMAKE_BINARY_DIR}/gen/ui_build")
+
 add_subdirectory(ui)
+
+add_custom_target(ui_build_time ALL
+        COMMAND ${CMAKE_COMMAND}
+        -DUI_BUILD_TIME_OUT=${UI_BUILD_TIME_GEN_DIR}/build_time_gen.h
+        -P ${CMAKE_SOURCE_DIR}/cmake/build_time.cmake
+        BYPRODUCTS ${UI_BUILD_TIME_GEN_DIR}/build_time_gen.h
+        COMMENT "ui: stamp build time"
+        VERBATIM)
+add_dependencies(ui_app ui_build_time)
 
 # 统一入口：三产品共用 ui/app/sim_main.c 或 ui/app/linux_main.c
 if(WIN32)

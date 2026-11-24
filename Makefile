@@ -37,12 +37,18 @@ endif
 include $(PRODUCT_MK)
 override BUILD_DIR := make-build/$(PLATFORM)/$(PRODUCT)/$(BUILD_TYPE)
 
+# 构建时间戳头文件：由下面 $(UI_BUILD_TIME_HEADER) 规则每次构建重写，
+# 仅被 ui/base/build_info.c 包含（include 路径见 UI_BUILD_TIME_INCLUDES）。
+UI_BUILD_TIME_GEN_DIR := $(BUILD_DIR)/gen
+UI_BUILD_TIME_HEADER := $(UI_BUILD_TIME_GEN_DIR)/build_time_gen.h
+
 include mk/ui.mk mk/lvgl.mk mk/freetype.mk
 BUILD_FILES := $(MAKEFILE_LIST)
 
 UI_SOURCES := $(UI_COMMON_SOURCES) $(UI_PRODUCT_SOURCES)
 LVGL_SOURCES := $(LVGL_COMMON_SOURCES)
 COMMON_INCLUDES := -I. -I$(PRODUCT_DIR) -Ilvgl -Ilvgl/include -Ilvgl/src -Ilvgl/src/libs/tjpgd -Ifreetype/include
+UI_BUILD_TIME_INCLUDES := -I$(UI_BUILD_TIME_GEN_DIR)
 LVGL_DEFINES := -DFT2_BUILD_LIBRARY -DLV_CONF_INCLUDE_SIMPLE -DLV_KCONFIG_IGNORE -DLV_LVGL_H_INCLUDE_SIMPLE
 UI_DEFINES := $(LVGL_DEFINES) -D_DEFAULT_SOURCE \
     -DUI_PRODUCT_NAME=\"$(PRODUCT)\" \
@@ -111,7 +117,7 @@ else
     CONFIG_FLAGS := -g
 endif
 
-UI_CPPFLAGS := $(UI_DEFINES) $(COMMON_INCLUDES) $(SDL2_CPPFLAGS)
+UI_CPPFLAGS := $(UI_DEFINES) $(COMMON_INCLUDES) $(UI_BUILD_TIME_INCLUDES) $(SDL2_CPPFLAGS)
 LVGL_CPPFLAGS := $(LVGL_DEFINES) -Ilvgl/include/lvgl $(COMMON_INCLUDES) $(SDL2_CPPFLAGS)
 FREETYPE_CPPFLAGS := -DFT2_BUILD_LIBRARY -Ifreetype/include
 BASE_CFLAGS := -std=gnu11 $(ARCH_FLAGS) $(CONFIG_FLAGS) $(PLATFORM_ALIGN_CFLAGS)
@@ -148,6 +154,13 @@ list-sources:
 	@printf '%s\n' $(sort $(ENTRY_SOURCE) $(UI_SOURCES) $(LVGL_SOURCES) $(FREETYPE_SOURCES))
 
 FORCE:
+
+# 构建时间戳：FORCE 前置使其每次构建都重写（内容格式须与 cmake/build_time.cmake 一致）。
+# 头文件 mtime 变化经 -MMD 依赖只让 base/build_info.o 重编并重新链接。
+$(UI_BUILD_TIME_HEADER): FORCE
+	@mkdir -p '$(UI_BUILD_TIME_GEN_DIR)'
+	@printf '/* 自动生成，勿手改：每次构建重写 */\n#ifndef UI_BUILD_TIME_GEN_H\n#define UI_BUILD_TIME_GEN_H\n#define UI_BUILD_TIME "%s"\n#endif /* UI_BUILD_TIME_GEN_H */\n' "$$(date +'%Y-%m-%d %H:%M:%S')" > '$@'
+
 $(BUILD_CONFIG): FORCE $(BUILD_FILES)
 	@set -eu; \
 	mkdir -p '$(@D)'; \
@@ -176,7 +189,7 @@ $(LVGL_OBJECTS): private TARGET_CPPFLAGS = $(LVGL_CPPFLAGS)
 $(LVGL_OBJECTS): private TARGET_CFLAGS = $(LVGL_CFLAGS)
 $(FREETYPE_OBJECTS): private TARGET_CPPFLAGS = $(FREETYPE_CPPFLAGS)
 
-$(ALL_OBJECTS): $(BUILD_DIR)/obj/%.o: %.c $(BUILD_CONFIG)
+$(ALL_OBJECTS): $(BUILD_DIR)/obj/%.o: %.c $(BUILD_CONFIG) | $(UI_BUILD_TIME_HEADER)
 	@mkdir -p '$(@D)'
 	$(CC) $(TARGET_CPPFLAGS) $(CPPFLAGS) $(BASE_CFLAGS) $(PLATFORM_HARDEN_CFLAGS) $(TARGET_CFLAGS) $(CFLAGS) -MMD -MP -MF '$(@:.o=.d)' -MT '$@' -c '$<' -o '$@'
 

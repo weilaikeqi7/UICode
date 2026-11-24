@@ -32,6 +32,7 @@ Layer 1: 基础平台抽象 (ui/base/)
 ## 2. 目录结构
 
 ```text
+cmake/                           # 构建辅助脚本：构建时间戳生成器 build_time.cmake
 ui/
 ├── sources/
 │   ├── common.txt               # 跨平台共享源码清单（CMake 与 GNU Make 共读单一真源）
@@ -83,6 +84,14 @@ powershell -ExecutionPolicy Bypass -File tools/cmake_docker_build.ps1 -Product a
 # GNU Make 轨交叉编译三产品
 powershell -ExecutionPolicy Bypass -File tools/make_docker_build.ps1 -Product all
 ```
+
+### 3.3 构建时间戳
+每次构建都会重写 `build_time_gen.h`，其中只有一条 `UI_BUILD_TIME` 宏：
+
+- CMake 轨：顶层 `ui_build_time` 自定义目标（`ALL`）调用 `cmake -P cmake/build_time.cmake`，产物在 `cmake-build/<平台>/<产品>/<类型>/gen/ui_build/`。Docker 轨需把 `cmake/` 一并同步进容器，`tools/cmake_docker_build.ps1` 的 `Send-Tree` 已包含。
+- GNU Make 轨：`Makefile` 内 `$(UI_BUILD_TIME_HEADER): FORCE` 规则用 `printf` + `date` 生成，产物在 `make-build/<平台>/<产品>/<类型>/gen/`。
+
+两个脚本产出的头文件格式逐字一致。`ui/base/build_info.c` 是唯一包含它的编译单元，`ui_build_info_log()` 在 `main()` 第一句打印 `[UI][BUILD] compiled at YYYY-MM-DD HH:MM:SS`（构建机本地时间，含容器时区）。由于该头每次构建都重写，重新构建必定重编这 1 个文件并重新链接，即使源码未改也会刷新时间。
 
 ---
 

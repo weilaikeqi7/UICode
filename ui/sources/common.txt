@@ -3,6 +3,7 @@
 base/log.c
 base/image_path.c
 base/keypad_indev.c
+base/build_info.c
 # ---- Layer 2: 纯协议 IPC SDK ----
 ipc/codec/validator.c
 ipc/codec/decoder.c

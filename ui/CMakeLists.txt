@@ -61,6 +61,13 @@ target_include_directories(ui_app
         ${PROJECT_SOURCE_DIR}/lvgl/src/libs/tjpgd
 )
 
+# 构建时间戳头文件目录（由顶层 CMakeLists.txt 的 ui_build_time 目标生成）。
+# 带守卫是因为本文件被设计为可被单独 add_subdirectory；缺失时只靠 build_info.c
+# 的 __has_include 兜底成 "unknown"。
+if(DEFINED UI_BUILD_TIME_GEN_DIR)
+    target_include_directories(ui_app PRIVATE ${UI_BUILD_TIME_GEN_DIR})
+endif()
+
 target_link_libraries(ui_app
         PUBLIC
         lvgl

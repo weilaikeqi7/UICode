@@ -52,7 +52,7 @@ def main() -> int:
     rg_exe = find_sim_exe(ROOT, "rg26c")
 
     # 1. ZK1756
-    run_sim(zk_exe, ["--ipc-selftest"], ["product:ZK1756", "canvas:1024x768"])
+    run_sim(zk_exe, ["--ipc-selftest"], ["product:ZK1756", "canvas:1024x768", "[UI][BUILD] compiled at"])
     run_sim(
         zk_exe,
         ["--ipc-menu", "--keys", "0,0,0,0,0,0,0,0,1"],

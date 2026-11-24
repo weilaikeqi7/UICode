@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     在持久容器里交叉编译 LVGL UI 工程（Hi3519DV500 / aarch64 glibc V01C01）。
 
@@ -161,10 +161,10 @@ Invoke-InContainer "rm -rf $RemoteRoot/ui" -AllowFail | Out-Null
 $HasLvgl = docker exec -u developer $Container bash -c "test -f $RemoteRoot/lvgl/lvgl.h && echo YES || echo NO"
 if ($FullSync -or ("$HasLvgl").Trim() -ne "YES") {
     Write-Host "[1/3] 全量同步 lvgl + freetype + ui ..." -ForegroundColor Cyan
-    Send-Tree @("CMakeLists.txt", "lv_conf.h", "hi3519-toolchain.cmake", "freetype", "lvgl", "ui")
+    Send-Tree @("CMakeLists.txt", "cmake", "lv_conf.h", "hi3519-toolchain.cmake", "freetype", "lvgl", "ui")
 } else {
     Write-Host "[1/3] 增量同步 ui + 顶层 cmake ..." -ForegroundColor Cyan
-    Send-Tree @("CMakeLists.txt", "lv_conf.h", "hi3519-toolchain.cmake", "ui")
+    Send-Tree @("CMakeLists.txt", "cmake", "lv_conf.h", "hi3519-toolchain.cmake", "ui")
 }
 if (Test-Path $TmpTar) { Remove-Item $TmpTar -Force }
 

@@ -9,6 +9,7 @@
  */
 #include "ui/app/product_descriptor.h"
 #include "ui/base/app_args.h"
+#include "ui/base/build_info.h"
 #include "ui/base/image_path.h"
 #include "ui/base/keypad_indev.h"
 #include "ui/base/log.h"
@@ -221,6 +222,9 @@ static void parse_sim_args(int argc, char * argv[], const ui_product_descriptor_
  * SDL 窗口被用户关闭后 lv_display_get_default() 返回 NULL，循环自然结束。 */
 int main(int argc, char * argv[])
 {
+    /* 先打构建时间：描述符缺失或初始化失败时，现场也能确认刷的是哪个包。 */
+    ui_build_info_log();
+
     const ui_product_descriptor_t * desc = ui_product_get_descriptor();
     if(desc == NULL) return 1;
 
