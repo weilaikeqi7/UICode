@@ -57,6 +57,7 @@ void zk_video_ctrl_bind(zk_app_ctx_t * ctx);
 void zk_settings_ctrl_bind(zk_app_ctx_t * ctx);
 void zk_settings_apply_user_common(zk_app_ctx_t * ctx, const UiResponseGetUserCommonConfig * cfg);
 void zk_settings_apply_user_media(zk_app_ctx_t * ctx, const UiResponseGetUserMediaConfig * cfg);
+void zk_settings_apply_set_user_media(zk_app_ctx_t * ctx, const UiResponseSetUserMediaConfig * cfg);
 void zk_settings_show_wifi_info(zk_app_ctx_t * ctx, const ui_ipc_wifi_info_t * wifi);
 void zk_settings_show_app_version(zk_app_ctx_t * ctx, const char * version);
 

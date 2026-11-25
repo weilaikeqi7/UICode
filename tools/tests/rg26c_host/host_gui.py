@@ -800,11 +800,16 @@ class HostSimulatorApp(object):
             self.log_tree.see(iid)
             self._refresh_coverage_banner()
 
-        # 2) 非阻塞抽取模拟器发来的出站请求
-        if self.sim is not None:
+        if getattr(self, "_auto_suite_done", False):
+            self._auto_suite_done = False
+            self._sync_policy()
+            self._schedule_refresh(30)
+
+        # 2) 非阻塞抽取模拟器发来的出站请求（一键全自动遍历期间让位给后台 worker 独占读取）
+        if self.sim is not None and not self._auto_suite_running:
             try:
                 handled = self.model.poll_and_handle()
-                if handled and self.var_auto_geo.get() and not self._auto_suite_running:
+                if handled and self.var_auto_geo.get():
                     self._schedule_refresh(60)
             except simproc.SimDied as exc:
                 self.model._emit("REJECT", "模拟器连接断开: %s" % exc)
@@ -816,7 +821,7 @@ class HostSimulatorApp(object):
         self.root.after(40, self._poll_loop)
 
     def _record_tick(self):
-        if self.sim is not None and self.var_rec_auto.get():
+        if self.sim is not None and not self._auto_suite_running and self.var_rec_auto.get():
             self._record_timer_sec += 1
             self.var_rec_sec.set(self._record_timer_sec)
             try:
@@ -848,13 +853,13 @@ class HostSimulatorApp(object):
             messagebox.showerror("发送失败", str(exc))
 
     def _post_send_pump(self):
-        if self.sim is None:
+        if self.sim is None or self._auto_suite_running:
             return
         try:
             self.model.poll_and_handle()
         except Exception:
             pass
-        if self.var_auto_geo.get() and not self._auto_suite_running:
+        if self.var_auto_geo.get():
             self._schedule_refresh(60)
 
     def _send_key(self, code):
@@ -1071,7 +1076,7 @@ class HostSimulatorApp(object):
         self.refresh_inspection()
 
     def refresh_inspection(self):
-        if self.sim is None or self._refreshing:
+        if self.sim is None or self._refreshing or self._auto_suite_running:
             return
         self._refreshing = True
         try:
@@ -1397,35 +1402,56 @@ class HostSimulatorApp(object):
             return
         if self._auto_suite_running:
             return
+        if self._refresh_job is not None:
+            try:
+                self.root.after_cancel(self._refresh_job)
+            except Exception:
+                pass
+            self._refresh_job = None
+        cw, ch, fb_w, fb_h, _ = self._canvas_params()
+        self._auto_suite_done = False
         self._auto_suite_running = True
         self.model._emit("INFO", "开始执行一键全功能遍历测试 (26 通知 + 10 域菜单 + 回放 + 几何体检)...")
 
         def worker():
             try:
                 import _kit
-                sys.path.insert(0, os.path.join(HERE, "cases"))
+                cases_dir = os.path.join(HERE, "cases")
+                if cases_dir not in sys.path:
+                    sys.path.insert(0, cases_dir)
                 import importlib
                 c10 = importlib.import_module("10_hud")
                 c30 = importlib.import_module("30_menu_rows")
                 c50 = importlib.import_module("50_playback")
                 c80 = importlib.import_module("80_robust")
-                cw, ch, fb_w, fb_h, _ = self._canvas_params()
+                # 清空先前人工操作遗留的出站缓冲与策略状态，保证遍历环境干净
+                self.sim.drain_tx(settle=0.05, timeout=0.5)
+                self.model.auto_reply = True
+                self.model.closed_loop = True
+                self.model.result_code = 0
+                self.model.send_notify("UiNotificationObserveMode", {"mainScreenMode": 2, "pipMode": 0})
+                self.model.send_notify("UiNotificationMainMenuOperate", {"action": 0, "option": 1})
+                self.model.send_notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 1})
+                self.model.drain_and_handle(settle=0.1, timeout=0.5)
+
                 env = _kit.Env(self.sim, "rg26c", os.path.join(HERE, "baseline"), False,
                                canvas_w=cw, canvas_h=ch, fb_w=fb_w, fb_h=fb_h, model=self.model)
                 for mod in (c10, c30, c50, c80):
                     self.model._emit("INFO", ">>> 运行模块: %s" % mod.NAME)
                     mod.run(env)
                 fails = env.failures()
+                for fail_item in fails[:20]:
+                    self.model._emit("REJECT", "  FAIL %s -> %s" % (fail_item["name"], fail_item["detail"]), fail_item)
                 self.model._emit(
                     "INFO" if not fails else "REJECT",
                     "一键全功能遍历完成: 检查项 %d, 失败 %d" % (len(env.checks), len(fails)),
-                    {"failures": fails[:10]},
+                    {"failures": fails[:20]},
                 )
             except Exception as exc:
                 self.model._emit("REJECT", "全自动遍历异常: %s" % exc)
             finally:
                 self._auto_suite_running = False
-                self.root.after(50, self.refresh_inspection)
+                self._auto_suite_done = True
 
         t = threading.Thread(target=worker, daemon=True)
         t.start()
@@ -1533,6 +1559,24 @@ def run_selftest():
     app._on_log_select(None)
     txt1 = app.txt_log_detail.get("1.0", tk.END).strip()
     assert txt1 and "MSG_4_REQ_RES_CAMERA_BRIGHTNESS_ADJUST" in txt1 and '"brightness": 75' in txt1, txt1
+
+    # 校验 _auto_suite_running=True 时 _poll_loop 不会抢收 socket 出站报文
+    class _GuardSim(object):
+        called = False
+
+        def poll_tx_nonblocking(self):
+            self.called = True
+            return []
+
+    guard = _GuardSim()
+    app.sim = guard
+    app._auto_suite_running = True
+    app.model.attach(guard)
+    app._poll_loop()
+    assert not guard.called, "_poll_loop must not poll socket while auto suite is running"
+    app.sim = None
+    app._auto_suite_running = False
+    app.model.attach(None)
 
     root.update_idletasks()
     root.destroy()

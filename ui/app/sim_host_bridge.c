@@ -48,6 +48,7 @@ typedef int sim_sock_t;
 
 static sim_sock_t s_listen = SIM_SOCK_INVALID;
 static sim_sock_t s_client = SIM_SOCK_INVALID;
+static bool s_had_client;
 static int s_port;
 static bool s_quit;
 
@@ -105,7 +106,7 @@ static int set_nonblocking(sim_sock_t s)
 
 static bool tx_enqueue(const uint8_t * frame, size_t len)
 {
-    if(s_client == SIM_SOCK_INVALID) {
+    if(s_client == SIM_SOCK_INVALID && s_had_client) {
         s_tx_drop++;
         return false;
     }
@@ -381,8 +382,12 @@ static void try_accept(void)
     }
     s_client = c;
     s_rxlen = 0U;
-    s_txoff = s_txlen = 0U;
+    if(s_had_client) {
+        s_txoff = s_txlen = 0U;
+    }
+    s_had_client = true;
     UI_LOG_USER("[SIM][HOST] controller connected");
+    tx_flush();
 }
 
 static sim_sock_t open_listener(int * port_io)
@@ -418,6 +423,7 @@ int ui_sim_host_bridge_start(int port, const ui_app_args_t * args,
     s_args = args;
     s_desc = desc;
     s_quit = false;
+    s_had_client = false;
     s_tx_drop = 0U;
     s_rx_reject = 0U;
     s_seq = 0U;

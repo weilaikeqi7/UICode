@@ -39,7 +39,9 @@ static const char * state_json(char * buf, size_t cap)
         "\"in_playback_page\":%d,\"in_video_play\":%d,"
         "\"pb_delete_confirm_open\":%d,\"popup_depth\":%u,"
         "\"focused\":%d,\"page_rows\":%u,\"language_idx\":%d,"
-        "\"brightness\":%d,\"contrast\":%d,\"sharpness\":%d}",
+        "\"brightness\":%d,\"contrast\":%d,\"sharpness\":%d,"
+        "\"mic_on\":%d,\"rav_on\":%d,\"wifi_on\":%d,\"bluetooth_on\":%d,"
+        "\"rangefinder_on\":%d,\"ballistic_on\":%d,\"extend_on\":%d,\"pip_on\":%d}",
         top_open,
         top_page,
         (int)ctx->state.in_playback_page,
@@ -51,7 +53,15 @@ static const char * state_json(char * buf, size_t cap)
         ui_i18n_current_index(),
         ctx->state.brightness,
         ctx->state.contrast,
-        ctx->state.sharpness);
+        ctx->state.sharpness,
+        ctx->state.mic_on ? 1 : 0,
+        ctx->state.rav_on ? 1 : 0,
+        ctx->state.wifi_on ? 1 : 0,
+        ctx->state.bluetooth_on ? 1 : 0,
+        ctx->state.rangefinder_on ? 1 : 0,
+        ctx->state.reticle.ballistic ? 1 : 0,
+        ctx->state.extend_on ? 1 : 0,
+        ctx->state.pip_on ? 1 : 0);
     if(n < 0) return NULL;
     return buf;
 }

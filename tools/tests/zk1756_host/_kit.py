@@ -57,16 +57,24 @@ class Env(object):
             return self.check(label or struct_name, False, "pack/push failed: %r" % (exc,))
         return self.check(label or struct_name, accepted, detail or "accepted")
 
-    def press_key(self, code, in_menu=1, delay=0.045, label=None):
+    def press_key(self, code, in_menu=1, delay=0.064, label=None):
         ok = self.notify("UiNotificationKeyEventInfo", {
             "inMenu": in_menu, "keyCode": code, "keyEvent": 1,
         }, label=label or ("key %d" % code))
-        time.sleep(delay)
+        half = max(0.032, float(delay) * 0.5)
+        time.sleep(half)
+        self.sim.ping()
+        time.sleep(half)
+        self.sim.ping()
         return ok
 
-    def press_esc(self, delay=0.045, label="esc"):
+    def press_esc(self, delay=0.064, label="esc"):
         ok = self.notify("UiNotificationMainMenuOperate", {"action": 0, "option": 0}, label=label)
-        time.sleep(delay)
+        half = max(0.032, float(delay) * 0.5)
+        time.sleep(half)
+        self.sim.ping()
+        time.sleep(half)
+        self.sim.ping()
         return ok
 
     def audit(self, tag, fail_on_warn=False):

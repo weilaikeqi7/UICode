@@ -56,6 +56,12 @@ class Node(object):
                 self.path, self.cls, self.y, self.h, self.hidden,
                 "<volatile>" if self.text else "<clock_group>",
             )
+        if (
+            self.cls == "obj"
+            and len(self.kids) == 1
+            and _VOLATILE_TEXT.search(self.kids[0].text or "")
+        ):
+            return (self.path, self.cls, self.x, self.y, self.h, self.hidden, "<clock_pill>")
         if _VOLATILE_TEXT.search(self.text or ""):
             return (self.path, self.cls, self.x, self.y, self.hidden, "<volatile>")
         if (

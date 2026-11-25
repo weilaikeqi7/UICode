@@ -19,6 +19,8 @@ ENTER = 4
 
 def _take_reqs(env, settle=0.25):
     handled = env.model.drain_and_handle(settle=settle)
+    if handled:
+        env.sim.ping()
     return [h["msg_name"] for h in handled], handled
 
 

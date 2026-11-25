@@ -34,21 +34,23 @@ def run(env):
     first_reqs = [h["fields"] for h in handled if h["msg_name"] == "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST"]
     env.check("initial list query unfiltered", bool(first_reqs) and first_reqs[0].get("year") == 2024, first_reqs)
     env.state_is("in_playback_list", 1, label="in_playback_list=1")
+    page_rows = int(env.state().get("page_rows", 12) or 12)
 
     pb_audit = env.audit("playback_list_page1")
     vis_texts = [n.text for n in pb_audit["nodes"] if not n.hidden and n.text]
     cur_year = str(datetime.datetime.now().year)
     env.check("playback filter defaults to current year", cur_year in vis_texts, vis_texts)
     env.check("playback shows single '全部' button", vis_texts.count("全部") == 1, vis_texts)
-    env.check("playback shows 1/3 pager", "1/3" in vis_texts, vis_texts)
+    exp_pages = (28 + page_rows - 1) // page_rows
+    env.check("playback shows 1/%d pager" % exp_pages, ("1/%d" % exp_pages) in vis_texts, vis_texts)
     env.check("playback shows mock_01.mp4", "mock_01.mp4" in vis_texts, vis_texts)
 
-    # 2. 聚焦 0(全部) -> 向上 1 步到达末槽 下一页(9+12+2=23)，按 ENTER 翻到第 2 页
+    # 2. 聚焦 0(全部) -> 向上 1 步到达末槽 下一页(9+page_rows+2)，按 ENTER 翻到第 2 页
     env.press_key(UP)
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.4)
     starts = [h["fields"]["startIndex"] for h in handled if h["msg_name"] == "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST"]
-    env.check("next page startIndex==12", 12 in starts, starts)
+    env.check("next page startIndex==%d" % page_rows, page_rows in starts, starts)
 
     # 3. 向上 1 步到 上一页，按 ENTER 回到第 1 页
     env.press_key(UP)
@@ -57,9 +59,9 @@ def run(env):
     starts = [h["fields"]["startIndex"] for h in handled if h["msg_name"] == "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST"]
     env.check("prev page startIndex==0", 0 in starts, starts)
 
-    # 4. 回到第 1 条媒体（从 上一页 向上 13 步到 slot 9）并按 ENTER 播放（VAR 请求 PlayMediaFile）
-    # slot 顺序：0..8(过滤与模式), 9..20(12条媒体), 21(返回), 22(上一页), 23(下一页)
-    for _ in range(13):
+    # 4. 回到第 1 条媒体（从 上一页 向上 page_rows+1 步到 slot 9）并按 ENTER 播放（VAR 请求 PlayMediaFile）
+    # slot 顺序：0..8(过滤与模式), 9..8+page_rows(本页媒体), 随后 返回 / 上一页 / 下一页
+    for _ in range(page_rows + 1):
         env.press_key(UP)
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.35)
@@ -107,9 +109,8 @@ def run(env):
               del_reqs)
     env.state_is("pb_delete_confirm_open", 0, label="delete confirm dialog closed on ok")
 
-    # 7. 返回主屏（slot 8 -> 向上 4 步到 返回(slot 9+12=21)，因为 total slots=24: (8-4+24)%24=4? 不，当前焦点在 slot 9，
-    # slot 21 是 返回，(9 + 12) % 24 = 21；按 12 次 DOWN 到 返回）
-    for _ in range(12):
+    # 7. 返回主屏（当前焦点在 slot 9，slot 9+page_rows 是 返回，按 page_rows 次 DOWN 到 返回）
+    for _ in range(page_rows):
         env.press_key(DOWN)
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.35)

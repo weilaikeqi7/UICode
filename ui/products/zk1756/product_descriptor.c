@@ -90,6 +90,7 @@ static void on_clock_tick(const ui_datetime_t * now, void * user_data)
     if(ctx == NULL || now == NULL) return;
     ctx->state.now = *now;
     zk_status_bar_set_datetime(&ctx->views.status_bar, now, ctx->state.osd_datetime_on);
+    zk_menu_view_set_datetime(&ctx->views.menu, now);
 }
 
 /*

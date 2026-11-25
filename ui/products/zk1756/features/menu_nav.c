@@ -209,10 +209,10 @@ void zk_menu_show_settings_submenu(zk_app_ctx_t * ctx)
     lv_obj_set_hidden(m->settings_container, false);
     lv_obj_t * objs[] = {
         m->settings_date.root,          m->settings_time.root,
-        m->settings_language.root,      m->settings_factory_reset.root,
-        m->settings_format_sd.root,     m->settings_system_info.root,
+        m->settings_factory_reset.root, m->settings_format_sd.root,
+        m->settings_system_info.root,
     };
-    (void)ui_focus_set_list(objs, 6U, objs[0]);
+    (void)ui_focus_set_list(objs, 5U, objs[0]);
     zk_menu_relayout(ctx);
 }
 

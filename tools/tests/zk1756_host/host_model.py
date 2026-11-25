@@ -88,18 +88,38 @@ ZK1756_OUTBOUND_REQUESTS = [
     "MSG_4_REQ_RES_PLAY_MEDIA_FILE",
     "MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE",
     "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY",
+    "MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG",
+    "MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG",
+    "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE",
+    "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR",
+    "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG",
+    "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE",
+    "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE",
+    "MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION",
+    "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO",
 ]
 
-# zk_ipc_bridge.c 订阅的主要响应回调
+# zk_ipc_bridge.c 订阅的全部响应回调
 ZK1756_SUBSCRIBED_RESPONSES = [
     "MSG_4_REQ_RES_GET_VERSION_INFO",
     "MSG_4_REQ_RES_GET_WIFI_INFO",
     "MSG_4_REQ_RES_GET_USER_COMMON_CONFIG",
     "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG",
+    "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG",
     "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST",
     "MSG_4_REQ_RES_DEL_MEDIA_FILE",
     "MSG_4_REQ_RES_PLAY_MEDIA_FILE",
     "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY",
+    "MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG",
+    "MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG",
+    "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE",
+    "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR",
+    "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA",
+    "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG",
+    "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE",
+    "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE",
+    "MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION",
+    "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO",
 ]
 
 NOTIFY_STRUCT_TO_MSG = dict(_rg_model.NOTIFY_STRUCT_TO_MSG)
@@ -113,6 +133,44 @@ NOTIFY_STRUCT_TO_MSG.update({
 })
 
 REQ_TO_RESPONSE_STRUCT = dict(_rg_model.REQ_TO_RESPONSE_STRUCT)
+REQ_TO_RESPONSE_STRUCT.update({
+    "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG": "UiResponseWeaponSaveConfig",
+    "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA": "UiResponseWeaponSetReticleBrightness",
+})
+
+
+def make_default_reticle_profiles():
+    """生成 ZK1756 模拟分划板配置（4 把武器 G1..G4，每把预设 3~4 档射击距离与零位偏移）。"""
+    presets = [
+        (1, 1, 1, [100, 200, 300, 500]),
+        (2, 2, 1, [150, 300, 600]),
+        (3, 3, 2, [100, 250, 400]),
+        (4, 4, 1, [200, 500, 800]),
+    ]
+    weapons = []
+    for style, color, def_idx, dists in presets:
+        weapons.append({
+            "style": style,
+            "color": color,
+            "default_dist_idx": def_idx,
+            "items": [
+                {"dist": d, "abs_x": 0, "abs_y": 0, "rel_x": 0, "rel_y": 0}
+                for d in dists
+            ],
+        })
+    return {
+        "gun_count": 4,
+        "style_count": 6,
+        "color_count": 5,
+        "visible": 1,
+        "rotate": 0,
+        "luma_auto": 0,
+        "ballistic": 1,
+        "default_weapon": 1,
+        "cur_weapon": 1,
+        "max_dist_count": 20,
+        "weapons": weapons,
+    }
 
 
 class ZkHostControllerModel(object):
@@ -132,12 +190,13 @@ class ZkHostControllerModel(object):
         self.wifi_password = "12345678"
         self.wifi_url = "rtsp://192.168.1.1/live"
         self.media_library = _rg_model.make_default_media_library()
+        self.reticle = make_default_reticle_profiles()
         self.playing_file = ""
 
         self.state = {
             "zoom_value": 1.0,
             "zoom_precision": 1,
-            "standby_timeout": 300,
+            "standby_timeout": 0,
             "distance_unit": 0,
             "show_datetime": 1,
             "mic_sw": 0,
@@ -153,6 +212,8 @@ class ZkHostControllerModel(object):
             "extend_sw": 0,
             "freeze_sw": 0,
             "range_sw": 0,
+            "bad_pixel_count": 3,
+            "hot_pixel_val": 12,
             "declination": 0.0,
             "system_time": "",
             "last_pb_query": {},
@@ -174,6 +235,61 @@ class ZkHostControllerModel(object):
     def clear_media_library(self):
         self.media_library = []
         self._emit("HANDLE", "清空模拟媒体库 (0 条)", {})
+
+    def reset_reticle_profiles(self):
+        self.reticle = make_default_reticle_profiles()
+        self._emit("HANDLE", "重置分划板模拟数据 (4 枪 / 6 样式 / 5 颜色)", {})
+
+    def _cur_weapon(self, w_idx1=None):
+        weapons = self.reticle["weapons"]
+        idx1 = int(w_idx1 or self.reticle["cur_weapon"])
+        idx0 = max(0, min(len(weapons) - 1, idx1 - 1))
+        return idx0 + 1, weapons[idx0]
+
+    def send_reticle_overall(self, **overrides):
+        if self.sim is None:
+            raise RuntimeError("simulator not connected")
+        for k, v in overrides.items():
+            if k in self.reticle:
+                self.reticle[k] = int(v)
+        idx1, gun = self._cur_weapon()
+        def_idx = max(1, min(len(gun["items"]), int(gun["default_dist_idx"])))
+        def_dist = gun["items"][def_idx - 1]["dist"] if gun["items"] else 100
+        return self.send_notify("UiNotificationReticleOverallInfo", {
+            "weaponTypeCount": int(self.reticle["gun_count"]),
+            "reticleTypeCount": int(self.reticle["style_count"]),
+            "colorCount": int(self.reticle["color_count"]),
+            "displaySwitch": int(self.reticle["visible"]),
+            "rotateSwitch": int(self.reticle["rotate"]),
+            "lumaAdaptiveAdjustSwitch": int(self.reticle["luma_auto"]),
+            "ballisticSwitch": int(self.reticle["ballistic"]),
+            "currentWeaponIndex": idx1,
+            "maxDistanceCount": int(self.reticle["max_dist_count"]),
+            "defaultDistanceIndex": def_idx,
+            "defaultDistance": int(def_dist),
+        })
+
+    def send_reticle_update(self, entries=()):
+        if self.sim is None:
+            raise RuntimeError("simulator not connected")
+        msg_id, mtext = link.encode_notify_reticle_update(entries)
+        msg_name = "MSG_4_NOTIFY_RETICLE_INFO_UPDATING"
+        accepted, detail = self.sim.push_raw_frame(msg_id, mtext)
+        if accepted:
+            self.covered_notify.add(msg_name)
+        self._emit(
+            "TX->UI" if accepted else "REJECT",
+            "%s (0x%08x) count=%d ack=%s" % (msg_name, msg_id, len(entries), "OK" if accepted else detail),
+            {
+                "msg_name": msg_name,
+                "msg_type": "0x%08x" % msg_id,
+                "fields": {"entries": list(entries)},
+                "accepted": accepted,
+                "ack_detail": detail,
+                "hex": link.format_hex(mtext),
+            },
+        )
+        return accepted, detail
 
     def _emit(self, direction, summary, detail=None):
         entry = {
@@ -374,6 +490,10 @@ class ZkHostControllerModel(object):
         return info
 
     def _apply_business_logic(self, msg_name, f):
+        if int(self.result_code) != 0:
+            if msg_name == "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST":
+                return "模拟失败(result=%d) 查询媒体列表" % int(self.result_code)
+            return "模拟失败(result=%d) 拒绝修改 %s" % (int(self.result_code), msg_name)
         if msg_name == "MSG_4_REQ_RES_SAVE_LANGUAGE_CONFIG":
             self.state["lang"] = f.get("langType", 1)
             return "保存语言配置 langType=%s" % self.state["lang"]
@@ -414,6 +534,118 @@ class ZkHostControllerModel(object):
         if msg_name == "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY":
             self.playing_file = ""
             return "停止媒体播放"
+        if msg_name == "MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG":
+            if int(f.get("showReticle", -1)) >= 0:
+                self.reticle["visible"] = int(f["showReticle"])
+            if int(f.get("rotateReticle", -1)) >= 0:
+                self.reticle["rotate"] = int(f["rotateReticle"])
+            if int(f.get("brightnessBall", -1)) >= 0:
+                self.reticle["luma_auto"] = int(f["brightnessBall"])
+            if int(f.get("ballisticSolve", -1)) >= 0:
+                self.reticle["ballistic"] = int(f["ballisticSolve"])
+            return "更新分划全局配置 vis=%d rot=%d bal=%d" % (
+                self.reticle["visible"], self.reticle["rotate"], self.reticle["ballistic"])
+        if msg_name == "MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG":
+            op = int(f.get("opType", 0))
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            if op == 1:
+                self.reticle["cur_weapon"] = w_idx
+            elif op == 2:
+                gun["style"] = 1
+                gun["color"] = 1
+                gun["default_dist_idx"] = 1
+                gun["items"] = [{"dist": d, "abs_x": 0, "abs_y": 0, "rel_x": 0, "rel_y": 0}
+                                for d in (100, 200, 300)]
+            return "武器配置操作 op=%d G%d (样式S%d 颜色C%d %d档)" % (
+                op, w_idx, gun["style"], gun["color"], len(gun["items"]))
+        if msg_name == "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE":
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            gun["style"] = int(f.get("reticleTypeIndex", 1))
+            return "设置 G%d 分划样式 S%d" % (w_idx, gun["style"])
+        if msg_name == "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR":
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            gun["color"] = int(f.get("reticleColorIndex", 1))
+            return "设置 G%d 分划颜色 C%d" % (w_idx, gun["color"])
+        if msg_name == "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG":
+            self.reticle["default_weapon"] = self.reticle["cur_weapon"]
+            return "保存分划板配置 (默认枪 G%d)" % self.reticle["default_weapon"]
+        if msg_name == "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE":
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            d_idx = max(1, min(len(gun["items"]), int(f.get("defaultDistanceIndex", 1))))
+            gun["default_dist_idx"] = d_idx
+            return "设置 G%d 优先距离 #%d (%dm)" % (w_idx, d_idx, gun["items"][d_idx - 1]["dist"])
+        if msg_name == "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE":
+            op = int(f.get("opType", 0))
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            d_idx = int(f.get("distanceIndex", 1))
+            d_val = int(f.get("distanceValue", 100))
+            items = gun["items"]
+            if op == 1 and len(items) < 20:
+                items.append({"dist": d_val, "abs_x": 0, "abs_y": 0, "rel_x": 0, "rel_y": 0})
+            elif op == 2 and len(items) > 1 and 1 <= d_idx <= len(items):
+                items.pop(d_idx - 1)
+                gun["default_dist_idx"] = max(1, min(len(items), gun["default_dist_idx"]))
+            elif op == 3 and 1 <= d_idx <= len(items):
+                items[d_idx - 1]["dist"] = d_val
+            return "距离操作 op=%d G%d idx=%d val=%d (共%d档)" % (op, w_idx, d_idx, d_val, len(items))
+        if msg_name == "MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION":
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            d_idx = max(1, min(len(gun["items"]), int(f.get("distanceIndex", 1))))
+            it = gun["items"][d_idx - 1]
+            mv = int(f.get("moveDir", 0))
+            if mv == 1:
+                it["rel_y"] += 2; it["abs_y"] += 2
+            elif mv == 2:
+                it["rel_y"] -= 2; it["abs_y"] -= 2
+            elif mv == 3:
+                it["rel_x"] -= 2; it["abs_x"] -= 2
+            elif mv == 4:
+                it["rel_x"] += 2; it["abs_x"] += 2
+            return "校枪移动 G%d #%d moveDir=%d -> rel=(%d,%d)" % (w_idx, d_idx, mv, it["rel_x"], it["rel_y"])
+        if msg_name == "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO":
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            d_idx = max(1, min(len(gun["items"]), int(f.get("distanceIndex", 1))))
+            it = gun["items"][d_idx - 1]
+            ztype = int(f.get("zeroType", 0))
+            it["rel_x"] = 0; it["rel_y"] = 0
+            if ztype == 1:
+                it["abs_x"] = 0; it["abs_y"] = 0
+            return "校枪归零 G%d #%d zeroType=%d" % (w_idx, d_idx, ztype)
+        if msg_name == "MSG_4_REQ_RES_VIDEO_ZOOM":
+            d = int(f.get("direction", 1))
+            cur = float(self.state["zoom_value"])
+            self.state["zoom_value"] = min(8.0, cur + 1.0) if d == 1 else max(1.0, cur - 1.0)
+            return "数字变倍 -> %.0fX" % self.state["zoom_value"]
+        if msg_name == "MSG_4_REQ_RES_VIDEO_OUTPUT_FREEZE":
+            self.state["freeze_sw"] = int(f.get("freeze", 0))
+            return "画面冻结=%s" % self.state["freeze_sw"]
+        if msg_name == "MSG_4_REQ_RES_WIFI_SWITCH":
+            self.state["wifi_sw"] = int(f.get("sw", 0))
+            return "WiFi=%s" % self.state["wifi_sw"]
+        if msg_name == "MSG_4_REQ_RES_BLUETOOTH_SWITCH":
+            self.state["bt_sw"] = int(f.get("sw", 0))
+            return "蓝牙=%s" % self.state["bt_sw"]
+        if msg_name == "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING":
+            self.state["pseudo_color"] = int(f.get("mode", 0))
+            return "伪彩模式=%s" % self.state["pseudo_color"]
+        if msg_name == "MSG_4_REQ_RES_RANGE_FINDER_OPERATE":
+            if int(f.get("sw", -1)) >= 0:
+                self.state["range_sw"] = int(f["sw"])
+            return "测距机操作 sw=%s rangeSwitch=%s" % (f.get("sw"), f.get("rangeSwitch"))
+        if msg_name == "MSG_4_REQ_RES_INFRARED_BAD_PIXEL_OPERATE":
+            op = int(f.get("opType", 0))
+            if op == 0:
+                self.state["bad_pixel_count"] = 0
+            elif op == 1:
+                self.state["bad_pixel_count"] = 3
+            return "坏点操作 op=%d count=%d" % (op, self.state["bad_pixel_count"])
+        if msg_name == "MSG_4_REQ_RES_INFRARED_HOT_PIXEL_REPAIR_OPERATE":
+            op = int(f.get("opType", 0))
+            if op == 0:
+                self.state["hot_pixel_val"] = 0
+            elif op == 1:
+                self.state["hot_pixel_val"] = 12
+            return "热像素操作 op=%d val=%d" % (op, self.state["hot_pixel_val"])
         return "处理 %s" % msg_name
 
     def _send_auto_reply(self, msg_name, f):
@@ -455,6 +687,17 @@ class ZkHostControllerModel(object):
             })
             return
 
+        if msg_name == "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG":
+            self.send_response_struct(msg_name, "UiResponseSetUserCommonConfig", {
+                "result": res_u8,
+                "showDateTime": self.state["show_datetime"],
+                "standbyTimeout": self.state["standby_timeout"],
+                "shutdownTimeout": 0,
+                "distanceUnit": self.state["distance_unit"],
+                "batteryLevel": 0,
+            })
+            return
+
         if msg_name == "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG":
             self.send_response_struct(msg_name, "UiResponseGetUserMediaConfig", {
                 "result": res_u8,
@@ -466,9 +709,167 @@ class ZkHostControllerModel(object):
             })
             return
 
+        if msg_name == "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG":
+            self.send_response_struct(msg_name, "UiResponseSetUserMediaConfig", {
+                "result": res_u8,
+                "burstCount": 1,
+                "maxRecordDuration": 300,
+                "recoilPreRecordSwitch": self.state["rav_sw"],
+                "recoilPreRecordDuration": 10,
+                "micSwitch": self.state["mic_sw"],
+            })
+            return
+
+        if msg_name == "MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG":
+            self.send_response_struct(msg_name, "UiResponseSetReticleCommonConfig", {
+                "result": res_u8,
+                "currentShowReticle": self.reticle["visible"],
+                "currentRotateReticle": self.reticle["rotate"],
+                "currentBrightnessBall": self.reticle["luma_auto"],
+                "currentBallisticSolve": self.reticle["ballistic"],
+            })
+            return
+
+        if msg_name == "MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG":
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            dists = [it["dist"] for it in gun["items"][:20]]
+            padded = dists + [0] * (20 - len(dists))
+            self.send_response_struct(msg_name, "UiResponseWeaponMarkConfigOperate", {
+                "result": res_u8,
+                "videoChannel": 0,
+                "defaultWeaponIndex": int(self.reticle["default_weapon"]),
+                "weaponIndex": w_idx,
+                "reticleTypeIndex": int(gun["style"]),
+                "reticleColorIndex": int(gun["color"]),
+                "shootDistanceCount": len(dists),
+                "defaultDistanceIndex": int(gun["default_dist_idx"]),
+                "shootDistances": padded,
+            })
+            return
+
+        if msg_name == "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE":
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            self.send_response_struct(msg_name, "UiResponseWeaponSetReticleStyle", {
+                "result": res_u8,
+                "videoChannel": 0,
+                "weaponIndex": w_idx,
+                "reticleTypeIndex": int(gun["style"]),
+            })
+            return
+
+        if msg_name == "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR":
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            self.send_response_struct(msg_name, "UiResponseWeaponSetReticleColor", {
+                "result": res_u8,
+                "videoChannel": 0,
+                "weaponIndex": w_idx,
+                "reticleColorIndex": int(gun["color"]),
+            })
+            return
+
+        if msg_name == "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE":
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            d_idx = max(1, min(len(gun["items"]), int(f.get("defaultDistanceIndex", 1))))
+            it = gun["items"][d_idx - 1]
+            self.send_response_struct(msg_name, "UiResponseWeaponSetDefaultShootDistance", {
+                "result": res_u8,
+                "videoChannel": 0,
+                "weaponIndex": w_idx,
+                "defaultDistanceIndex": d_idx,
+                "defaultDistance": int(it["dist"]),
+                "defaultAbsX": int(it["abs_x"]),
+                "defaultAbsY": int(it["abs_y"]),
+                "defaultRelX": int(it["rel_x"]),
+                "defaultRelY": int(it["rel_y"]),
+            })
+            return
+
+        if msg_name == "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE":
+            op = int(f.get("opType", 0))
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            items = gun["items"]
+            dists = [it["dist"] for it in items[:20]]
+            padded = dists + [0] * (20 - len(dists))
+            if op == 1:
+                ret_idx = len(items)
+            elif op == 2:
+                ret_idx = max(1, min(len(items), int(f.get("distanceIndex", 1))))
+            else:
+                ret_idx = max(1, min(len(items), int(f.get("distanceIndex", 1))))
+            it = items[ret_idx - 1] if items else {"dist": 100, "abs_x": 0, "abs_y": 0, "rel_x": 0, "rel_y": 0}
+            self.send_response_struct(msg_name, "UiResponseWeaponOperateShootDistance", {
+                "result": res_u8,
+                "videoChannel": 0,
+                "weaponIndex": w_idx,
+                "distanceIndex": ret_idx,
+                "distanceValue": int(it["dist"]),
+                "absX": int(it["abs_x"]),
+                "absY": int(it["abs_y"]),
+                "relX": int(it["rel_x"]),
+                "relY": int(it["rel_y"]),
+                "shootDistanceCount": len(dists),
+                "defaultDistanceIndex": int(gun["default_dist_idx"]),
+                "shootDistances": padded,
+            })
+            return
+
+        if msg_name in ("MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION", "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO"):
+            w_idx, gun = self._cur_weapon(f.get("weaponIndex", 1))
+            d_idx = max(1, min(len(gun["items"]), int(f.get("distanceIndex", 1))))
+            it = gun["items"][d_idx - 1]
+            rsp_cls = ("UiResponseWeaponSetShootPosition"
+                       if msg_name == "MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION"
+                       else "UiResponseWeaponSetShootZero")
+            self.send_response_struct(msg_name, rsp_cls, {
+                "result": res_u8,
+                "videoChannel": 0,
+                "weaponIndex": w_idx,
+                "distanceIndex": d_idx,
+                "distanceValue": int(it["dist"]),
+                "absX": int(it["abs_x"]),
+                "absY": int(it["abs_y"]),
+                "relX": int(it["rel_x"]),
+                "relY": int(it["rel_y"]),
+            })
+            return
+
         rsp_struct = REQ_TO_RESPONSE_STRUCT.get(msg_name)
         if rsp_struct:
             self.send_response_struct(msg_name, rsp_struct, {"result": res_u8})
+
+        if not self.closed_loop or res != 0:
+            return
+        if msg_name == "MSG_4_REQ_RES_VIDEO_ZOOM":
+            self.send_notify("UiNotificationVideoZoomInfo", {
+                "zoomValue": float(self.state["zoom_value"]),
+                "precision": 0,
+            })
+        elif msg_name == "MSG_4_REQ_RES_VIDEO_OUTPUT_FREEZE":
+            self.send_notify("UiNotificationVideoOutputFreezing", {"state": self.state["freeze_sw"]})
+        elif msg_name in ("MSG_4_REQ_RES_WIFI_SWITCH", "MSG_4_REQ_RES_BLUETOOTH_SWITCH"):
+            self.send_notify("UiNotificationDeviceStatus", {
+                "wifi": self.state["wifi_sw"], "bluetooth": self.state["bt_sw"],
+            })
+        elif msg_name == "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING":
+            self.send_notify("UiNotificationInfraredPseudoColorMode", {"mode": self.state["pseudo_color"]})
+        elif msg_name == "MSG_4_REQ_RES_RANGE_FINDER_OPERATE":
+            if int(f.get("sw", -1)) >= 0:
+                self.send_notify("UiNotificationRangeFinderStatus", {"state": 1 if self.state["range_sw"] else 0})
+            if int(f.get("rangeSwitch", -1)) == 1 and self.state["range_sw"]:
+                self.send_notify("UiNotificationRangeData", {
+                    "targetCount": 1,
+                    "hasLocation": 0,
+                    "firstDistance": 256.4,
+                    "lastDistance": 256.4,
+                })
+        elif msg_name == "MSG_4_REQ_RES_INFRARED_BAD_PIXEL_OPERATE":
+            self.send_notify("UiNotificationInfraredBadPixelCount", {
+                "badPixelCount": int(self.state["bad_pixel_count"]),
+            })
+        elif msg_name == "MSG_4_REQ_RES_INFRARED_HOT_PIXEL_REPAIR_OPERATE":
+            self.send_notify("UiNotificationInfraredHotPixelRepairCorrection", {
+                "value": int(self.state["hot_pixel_val"]),
+            })
 
     def coverage_summary(self):
         return {

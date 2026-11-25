@@ -116,6 +116,9 @@ class ZkHostSimulatorApp(object):
         self.var_auto_reply = tk.BooleanVar(value=True)
         ttk.Checkbutton(bar2, text="自动回复UI请求", variable=self.var_auto_reply,
                         command=self._sync_policy).pack(side=tk.LEFT, padx=(0, 8))
+        self.var_closed_loop = tk.BooleanVar(value=True)
+        ttk.Checkbutton(bar2, text="闭环物理联动", variable=self.var_closed_loop,
+                        command=self._sync_policy).pack(side=tk.LEFT, padx=(0, 8))
         ttk.Label(bar2, text="应答Result:").pack(side=tk.LEFT)
         self.var_result = tk.StringVar(value="0:成功")
         cb_res = ttk.Combobox(
@@ -162,6 +165,7 @@ class ZkHostSimulatorApp(object):
         self.nb_ctrl.pack(fill=tk.BOTH, expand=True)
         self._build_ctrl_tab_basic()
         self._build_ctrl_tab_hud()
+        self._build_ctrl_tab_reticle()
         self._build_ctrl_tab_cov()
 
         right_frame = ttk.Frame(h_pane)
@@ -221,6 +225,43 @@ class ZkHostSimulatorApp(object):
         lf2 = ttk.LabelFrame(tab, text="异常坏帧注入", padding=6)
         lf2.pack(fill=tk.X, pady=4)
         ttk.Button(lf2, text="坏帧: 未知消息号 (0x00010203)", command=self._inject_bad_unknown).pack(fill=tk.X, pady=2)
+
+    def _build_ctrl_tab_reticle(self):
+        tab = ttk.Frame(self.nb_ctrl, padding=8)
+        self.nb_ctrl.add(tab, text="分划板 / 校枪模拟")
+
+        lf1 = ttk.LabelFrame(tab, text="UiNotificationReticleOverallInfo (全局规格与开关)", padding=6)
+        lf1.pack(fill=tk.X, pady=4)
+        self.var_ret_guns = tk.IntVar(value=4)
+        self.var_ret_styles = tk.IntVar(value=6)
+        self.var_ret_colors = tk.IntVar(value=5)
+        self.var_ret_vis = tk.IntVar(value=1)
+        self.var_ret_rot = tk.IntVar(value=0)
+        self.var_ret_bal = tk.IntVar(value=1)
+
+        r1 = ttk.Frame(lf1)
+        r1.pack(fill=tk.X)
+        for lbl, var in [("枪数:", self.var_ret_guns), ("样式数:", self.var_ret_styles), ("颜色数:", self.var_ret_colors)]:
+            ttk.Label(r1, text=lbl).pack(side=tk.LEFT)
+            ttk.Spinbox(r1, from_=1, to=20, textvariable=var, width=4).pack(side=tk.LEFT, padx=(2, 8))
+
+        r2 = ttk.Frame(lf1)
+        r2.pack(fill=tk.X, pady=(4, 2))
+        ttk.Checkbutton(r2, text="显隐(display)", variable=self.var_ret_vis).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Checkbutton(r2, text="旋转(rotate)", variable=self.var_ret_rot).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Checkbutton(r2, text="弹道(ballistic)", variable=self.var_ret_bal).pack(side=tk.LEFT)
+
+        r3 = ttk.Frame(lf1)
+        r3.pack(fill=tk.X, pady=2)
+        ttk.Button(r3, text="下发分划板总配置", command=self._push_reticle_overall).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
+        ttk.Button(r3, text="重置4枪模拟数据并下发", command=self._reset_reticle_sim).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
+        ttk.Button(lf1, text="清空叠加裁剪框 (RETICLE_INFO_UPDATING count=0)",
+                   command=self._clear_reticle_overlay).pack(fill=tk.X, pady=(2, 0))
+
+        lf2 = ttk.LabelFrame(tab, text="当前模拟枪型与距离零位状态 (自动回复时同步更新)", padding=6)
+        lf2.pack(fill=tk.BOTH, expand=True, pady=4)
+        self.txt_reticle = tk.Text(lf2, font=("Consolas", 9), wrap=tk.WORD)
+        self.txt_reticle.pack(fill=tk.BOTH, expand=True)
 
     def _build_ctrl_tab_cov(self):
         tab = ttk.Frame(self.nb_ctrl, padding=8)
@@ -331,6 +372,7 @@ class ZkHostSimulatorApp(object):
     # ------------------------------------------------------------------
     def _sync_policy(self):
         self.model.auto_reply = bool(self.var_auto_reply.get())
+        self.model.closed_loop = bool(self.var_closed_loop.get())
         self.model.result_code = int(self.var_result.get().split(":")[0])
 
     def start_and_connect_sim(self):
@@ -354,6 +396,7 @@ class ZkHostSimulatorApp(object):
             hello = self.sim.hello()
             self.model._emit("INFO", "已启动并连接 ZK1756 模拟器 port=%d" % self.sim.port, hello)
             self.model.send_resource_paths(self.var_album.get(), self.var_thumb.get())
+            self.model.send_reticle_overall()
             self.refresh_inspection()
         except Exception as exc:
             self.stop_sim()
@@ -368,6 +411,7 @@ class ZkHostSimulatorApp(object):
             self._sync_policy()
             hello = self.sim.hello()
             self.model._emit("INFO", "已连接外部 ZK1756 模拟器 port=%d" % port, hello)
+            self.model.send_reticle_overall()
             self.refresh_inspection()
         except Exception as exc:
             self.stop_sim()
@@ -404,10 +448,15 @@ class ZkHostSimulatorApp(object):
             self.log_tree.see(iid)
             self._refresh_coverage_banner()
 
-        if self.sim is not None:
+        if getattr(self, "_auto_suite_done", False):
+            self._auto_suite_done = False
+            self._sync_policy()
+            self._schedule_refresh(30)
+
+        if self.sim is not None and not self._auto_suite_running:
             try:
                 handled = self.model.poll_and_handle()
-                if handled and self.var_auto_geo.get() and not self._auto_suite_running:
+                if handled and self.var_auto_geo.get():
                     self._schedule_refresh(60)
             except simproc.SimDied as exc:
                 self.model._emit("REJECT", "模拟器连接断开: %s" % exc)
@@ -419,7 +468,7 @@ class ZkHostSimulatorApp(object):
         self.root.after(40, self._poll_loop)
 
     def _record_tick(self):
-        if self.sim is not None and self.var_rec_auto.get():
+        if self.sim is not None and not self._auto_suite_running and self.var_rec_auto.get():
             self._record_timer_sec += 1
             try:
                 self.model.send_notify("UiNotificationRecordStatus", {
@@ -449,13 +498,13 @@ class ZkHostSimulatorApp(object):
             messagebox.showerror("发送失败", str(exc))
 
     def _post_send_pump(self):
-        if self.sim is None:
+        if self.sim is None or self._auto_suite_running:
             return
         try:
             self.model.poll_and_handle()
         except Exception:
             pass
-        if self.var_auto_geo.get() and not self._auto_suite_running:
+        if self.var_auto_geo.get():
             self._schedule_refresh(60)
 
     def _send_key(self, code):
@@ -494,7 +543,7 @@ class ZkHostSimulatorApp(object):
             return
         self.model.send_notify("UiNotificationCompassData", {"yaw": 45.0, "pitch": 3.5, "roll": -6.2})
         self.model.send_notify("UiNotificationRangeFinderStatus", {"state": 1})
-        self.model.send_notify("UiNotificationRangeData", {"firstDistance": 256.4, "lastDistance": 512.8})
+        self.model.send_notify("UiNotificationRangeData", {"targetCount": 2, "firstDistance": 256.4, "lastDistance": 512.8})
         self.root.after(40, self._post_send_pump)
 
     def _inject_bad_unknown(self):
@@ -503,6 +552,40 @@ class ZkHostSimulatorApp(object):
         ok, detail = self.sim.push_ipc(0x00010203, b"", ())
         self.model._emit("REJECT" if not ok else "TX->UI",
                          "坏帧(未知消息号) -> %s (%s)" % ("已拒收" if not ok else "意外放行", detail))
+
+    def _push_reticle_overall(self):
+        if not self._ensure_connected():
+            return
+        self._sync_policy()
+        self.model.send_reticle_overall(
+            gun_count=int(self.var_ret_guns.get()),
+            style_count=int(self.var_ret_styles.get()),
+            color_count=int(self.var_ret_colors.get()),
+            visible=int(self.var_ret_vis.get()),
+            rotate=int(self.var_ret_rot.get()),
+            ballistic=int(self.var_ret_bal.get()),
+        )
+        self.root.after(40, self._post_send_pump)
+
+    def _reset_reticle_sim(self):
+        self.model.reset_reticle_profiles()
+        self.var_ret_guns.set(self.model.reticle["gun_count"])
+        self.var_ret_styles.set(self.model.reticle["style_count"])
+        self.var_ret_colors.set(self.model.reticle["color_count"])
+        self.var_ret_vis.set(self.model.reticle["visible"])
+        self.var_ret_rot.set(self.model.reticle["rotate"])
+        self.var_ret_bal.set(self.model.reticle["ballistic"])
+        if self.sim is not None:
+            self.model.send_reticle_overall()
+            self.root.after(40, self._post_send_pump)
+        else:
+            self._refresh_coverage_banner()
+
+    def _clear_reticle_overlay(self):
+        if not self._ensure_connected():
+            return
+        self.model.send_reticle_update(())
+        self.root.after(40, self._post_send_pump)
 
     # ------------------------------------------------------------------
     # 实景 & 几何绘制
@@ -595,7 +678,7 @@ class ZkHostSimulatorApp(object):
         self.refresh_inspection()
 
     def refresh_inspection(self):
-        if self.sim is None or self._refreshing:
+        if self.sim is None or self._refreshing or self._auto_suite_running:
             return
         self._refreshing = True
         try:
@@ -805,6 +888,23 @@ class ZkHostSimulatorApp(object):
             "订阅响应 (%d/%d) 尚未覆盖:" % (cov["rsp_done"], cov["rsp_total"]),
             "  " + (", ".join(cov["rsp_missing"]) or "(全部已覆盖)"),
         ]))
+        ret = self.model.reticle
+        ret_lines = [
+            "当前枪: G%d (默认 G%d) | 枪数=%d 样式=%d 颜色=%d | 显示=%d 旋转=%d 弹道=%d" % (
+                ret["cur_weapon"], ret["default_weapon"], ret["gun_count"],
+                ret["style_count"], ret["color_count"], ret["visible"],
+                ret["rotate"], ret["ballistic"],
+            ),
+            "",
+        ]
+        for i, w in enumerate(ret["weapons"][:ret["gun_count"]], start=1):
+            d_str = ", ".join(
+                "%s%dm(rel=%d,%d)" % ("*" if j == w["default_dist_idx"] else "", it["dist"], it["rel_x"], it["rel_y"])
+                for j, it in enumerate(w["items"], start=1)
+            )
+            ret_lines.append("G%d [S%d C%d def=#%d]: %s" % (i, w["style"], w["color"], w["default_dist_idx"], d_str))
+        self.txt_reticle.delete("1.0", tk.END)
+        self.txt_reticle.insert("1.0", "\n".join(ret_lines))
 
     def _on_log_select(self, _e):
         sel = self.log_tree.selection()
@@ -836,6 +936,13 @@ class ZkHostSimulatorApp(object):
     def run_auto_walkthrough(self):
         if not self._ensure_connected() or self._auto_suite_running:
             return
+        if self._refresh_job is not None:
+            try:
+                self.root.after_cancel(self._refresh_job)
+            except Exception:
+                pass
+            self._refresh_job = None
+        self._auto_suite_done = False
         self._auto_suite_running = True
         self.model._emit("INFO", "开始执行 ZK1756 一键全功能遍历测试...")
 
@@ -846,6 +953,12 @@ class ZkHostSimulatorApp(object):
                 cases_dir = os.path.join(HERE, "cases")
                 if cases_dir not in sys.path:
                     sys.path.insert(0, cases_dir)
+                self.sim.drain_tx(settle=0.05, timeout=0.5)
+                self.model.auto_reply = True
+                self.model.closed_loop = True
+                self.model.result_code = 0
+                self.model.reset_reticle_profiles()
+                self.model.send_reticle_overall()
                 env = _kit.Env(self.sim, "zk1756", os.path.join(HERE, "baseline"), False,
                                canvas_w=1024, canvas_h=768, fb_w=1024, fb_h=768, model=self.model)
                 for mod_name in ("10_hud", "20_menu", "30_playback", "50_robust"):
@@ -853,16 +966,18 @@ class ZkHostSimulatorApp(object):
                     self.model._emit("INFO", ">>> 运行模块: %s" % mod.NAME)
                     mod.run(env)
                 fails = env.failures()
+                for fail_item in fails[:20]:
+                    self.model._emit("REJECT", "  FAIL %s -> %s" % (fail_item["name"], fail_item["detail"]), fail_item)
                 self.model._emit(
                     "INFO" if not fails else "REJECT",
                     "ZK1756 遍历完成: 检查项 %d, 失败 %d" % (len(env.checks), len(fails)),
-                    {"failures": fails[:10]},
+                    {"failures": fails[:20]},
                 )
             except Exception as exc:
                 self.model._emit("REJECT", "全自动遍历异常: %s" % exc)
             finally:
                 self._auto_suite_running = False
-                self.root.after(50, self.refresh_inspection)
+                self._auto_suite_done = True
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -914,6 +1029,22 @@ def run_selftest():
     app.model.auto_reply = False
     mid_del = link.find_msg("MSG_4_REQ_RES_DEL_MEDIA_FILE", exact=True)
     app.model.handle_tx_frame(mid_del, link.ipc_frame(mid_del, b"\x0bmock_01.mp4\x00"))
+    mid_mark = link.find_msg("MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG", exact=True)
+    app.model.handle_tx_frame(
+        mid_mark,
+        link.ipc_frame(mid_mark, link.pack_struct("UiRequestWeaponMarkConfigOperate",
+                                                  {"videoChannel": 0, "weaponIndex": 2, "opType": 1}, header=False)),
+    )
+    assert app.model.reticle["cur_weapon"] == 2
+    mid_pos = link.find_msg("MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION", exact=True)
+    app.model.handle_tx_frame(
+        mid_pos,
+        link.ipc_frame(mid_pos, link.pack_struct("UiRequestWeaponSetShootPosition",
+                                                 {"videoChannel": 0, "weaponIndex": 2, "distanceIndex": 1, "moveDir": 4},
+                                                 header=False)),
+    )
+    assert app.model.reticle["weapons"][1]["items"][0]["rel_x"] == 2
+    app.model.reset_reticle_profiles()
     app.model.auto_reply = True
     rx_iids = []
     while not app._log_queue.empty():
@@ -925,7 +1056,7 @@ def run_selftest():
                             tags=(entry["direction"],), iid=iid)
         if entry["direction"] == "RX<-UI":
             rx_iids.append(iid)
-    assert len(rx_iids) == 1
+    assert len(rx_iids) == 3, rx_iids
     app.log_tree.selection_set(rx_iids[0])
     app._on_log_select(None)
     txt = app.txt_log_detail.get("1.0", tk.END).strip()

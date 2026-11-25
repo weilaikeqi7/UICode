@@ -8,6 +8,7 @@ def run(env):
     import link
 
     env.model.drain_and_handle(settle=0.15)
+    base_err_idx = len(env.sim.errors())
 
     # 1) 未知消息号
     accepted, detail = env.sim.push_ipc(0x00010203, b"", ())
@@ -28,5 +29,5 @@ def run(env):
     # 4) 合法帧仍正常接收
     env.notify("UiNotificationDeviceInitConfig", {"language": 1}, label="valid frame still accepted")
 
-    errors = env.sim.errors()
+    errors = env.sim.errors()[base_err_idx:]
     env.check("no [Error] logs", not errors, errors[:2])

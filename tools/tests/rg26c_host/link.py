@@ -431,6 +431,32 @@ def encode_notify_resource_paths(album, thumbnail, reticle, translate):
     return msg_id, ipc_frame(msg_id, b"", [album, thumbnail, reticle, translate])
 
 
+def encode_notify_reticle_update(entries):
+    """构造 MSG_4_NOTIFY_RETICLE_INFO_UPDATING 变长分划叠加通知（最多 3 条）。"""
+    msg_id = find_msg("MSG_4_NOTIFY_RETICLE_INFO_UPDATING", exact=True)
+    items = list(entries or ())[:3]
+    buf = bytearray(struct.pack("<b", len(items)))
+    for it in items:
+        raw_name = _truncate_utf8_cstr(it.get("name", ""), 64)
+        entry = struct.pack(
+            "<bHHhhhhHHB",
+            int(it.get("state", 0)),
+            int(it.get("width", 0)) & 0xFFFF,
+            int(it.get("height", 0)) & 0xFFFF,
+            int(it.get("displayX", 0)),
+            int(it.get("displayY", 0)),
+            int(it.get("cuttingX", 0)),
+            int(it.get("cuttingY", 0)),
+            int(it.get("cuttingWidth", 0)) & 0xFFFF,
+            int(it.get("cuttingHeight", 0)) & 0xFFFF,
+            len(raw_name),
+        ) + raw_name
+        if IPC_HEADER_BYTES + len(buf) + len(entry) > MAX_DATA_LENGTH:
+            break
+        buf.extend(entry)
+    return msg_id, ipc_frame(msg_id, bytes(buf))
+
+
 def encode_rsp_version(result, version_str):
     msg_id = find_msg("MSG_4_REQ_RES_GET_VERSION_INFO", exact=True)
     return msg_id, ipc_frame(msg_id, struct.pack("<B", result & 0xFF), [version_str])

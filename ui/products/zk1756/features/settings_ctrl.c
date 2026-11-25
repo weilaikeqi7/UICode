@@ -140,8 +140,17 @@ void zk_settings_apply_user_common(zk_app_ctx_t * ctx, const UiResponseGetUserCo
     zk_menu_view_refresh_standby_minutes(m, ctx->state.standby_min);
 }
 
-/* get_user_media_config 响应回填：麦克风与 RAV（后坐力预录）开关勾选态 */
+/* get_user_media_config / set_user_media_config 响应回填：麦克风与 RAV（后坐力预录）开关勾选态 */
 void zk_settings_apply_user_media(zk_app_ctx_t * ctx, const UiResponseGetUserMediaConfig * cfg)
+{
+    if(ctx == NULL || cfg == NULL) return;
+    ctx->state.mic_on = (cfg->micSwitch != 0U);
+    ctx->state.rav_on = (cfg->recoilPreRecordSwitch != 0U);
+    zk_row_switch_set_checked(&ctx->views.menu.row_mic, ctx->state.mic_on);
+    zk_row_switch_set_checked(&ctx->views.menu.row_rav, ctx->state.rav_on);
+}
+
+void zk_settings_apply_set_user_media(zk_app_ctx_t * ctx, const UiResponseSetUserMediaConfig * cfg)
 {
     if(ctx == NULL || cfg == NULL) return;
     ctx->state.mic_on = (cfg->micSwitch != 0U);
@@ -152,8 +161,7 @@ void zk_settings_apply_user_media(zk_app_ctx_t * ctx, const UiResponseGetUserMed
 
 /* ---- 1. 顶层 Mic / RAV / Standby / Setting ---- */
 /* Mic/RAV 两行共用回调（user_data 0=Mic 1=RAV）：不做本地乐观翻转，
- * ENTER 只发 set_user_media_config 请求（注：当前桥仅订阅 on_get_user_media_config，
- * 未订阅 on_set_user_media_config） */
+ * ENTER 只发 set_user_media_config 请求，由桥的 on_set_user_media_config 回刷勾选态 */
 static void top_mic_rav_event_cb(lv_event_t * e)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();
@@ -175,7 +183,7 @@ static void top_mic_rav_event_cb(lv_event_t * e)
         lv_obj_set_state(row, LV_STATE_USER_1, false);
         zk_menu_hide_top(ctx);
     } else if(key == LV_KEY_ENTER) {
-        /* 不做本地乐观翻转，只发 set_user_media_config 请求（桥当前未订阅 on_set_user_media_config） */
+        /* 不做本地乐观翻转，只发 set_user_media_config 请求，等待 on_set_user_media_config 回刷 */
         if(is_rav) {
             bool cur = zk_row_switch_is_checked(&m->row_rav);
             send_media_cfg_partial(cur ? 0 : 1, -1);
@@ -564,6 +572,7 @@ static void date_editor_event_cb(lv_event_t * e)
         send_system_time(&ctx->state.edit_dt);
         ctx->state.now = ctx->state.edit_dt;
         zk_status_bar_set_datetime(&ctx->views.status_bar, &ctx->state.now, ctx->state.osd_datetime_on);
+        zk_menu_view_set_datetime(&ctx->views.menu, &ctx->state.now);
         hide_date_editor(ctx);
     } else {
         lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
@@ -608,6 +617,7 @@ static void time_editor_event_cb(lv_event_t * e)
         send_system_time(&ctx->state.edit_dt);
         ctx->state.now = ctx->state.edit_dt;
         zk_status_bar_set_datetime(&ctx->views.status_bar, &ctx->state.now, ctx->state.osd_datetime_on);
+        zk_menu_view_set_datetime(&ctx->views.menu, &ctx->state.now);
         hide_time_editor(ctx);
     } else {
         lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));

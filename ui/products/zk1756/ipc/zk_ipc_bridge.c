@@ -481,6 +481,13 @@ static void on_rsp_get_user_media_config(void * user_ctx, const UiResponseGetUse
     zk_settings_apply_user_media(ctx, res);
 }
 
+static void on_rsp_set_user_media_config(void * user_ctx, const UiResponseSetUserMediaConfig * res)
+{
+    zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
+    if(ctx == NULL || res == NULL || res->result != 0U) return;
+    zk_settings_apply_set_user_media(ctx, res);
+}
+
 static void on_rsp_set_reticle_common_config(void * user_ctx, const UiResponseSetReticleCommonConfig * res)
 {
     (void)user_ctx;
@@ -602,6 +609,7 @@ void zk_ipc_bridge_init(zk_app_ctx_t * ctx)
     h.response.on_get_wifi_info                     = on_rsp_get_wifi_info;
     h.response.on_get_user_common_config            = on_rsp_get_user_common_config;
     h.response.on_get_user_media_config             = on_rsp_get_user_media_config;
+    h.response.on_set_user_media_config             = on_rsp_set_user_media_config;
     h.response.on_set_reticle_common_config         = on_rsp_set_reticle_common_config;
     h.response.on_weapon_set_reticle_style          = on_rsp_weapon_set_reticle_style;
     h.response.on_weapon_set_reticle_color          = on_rsp_weapon_set_reticle_color;

@@ -5,10 +5,13 @@ ARGS = []
 
 
 def run(env):
-    handled = env.model.drain_and_handle(settle=0.2)
+    handled = env.model.drain_and_handle(settle=0.25)
     req_msgs = [h["msg_name"] for h in handled]
-    if req_msgs:
-        env.check("startup config reqs valid", all(h["valid_len"] for h in handled), req_msgs)
+    env.check("startup sends GET_USER_COMMON_CONFIG",
+              "MSG_4_REQ_RES_GET_USER_COMMON_CONFIG" in req_msgs, req_msgs)
+    env.check("startup sends GET_USER_MEDIA_CONFIG",
+              "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG" in req_msgs, req_msgs)
+    env.check("startup config reqs valid", all(h["valid_len"] for h in handled), req_msgs)
 
     info = env.sim.hello()
     env.check("hello ok", info.get("ok") is True, info.get("role"))

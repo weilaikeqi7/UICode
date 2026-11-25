@@ -55,12 +55,16 @@ class Env(object):
             return self.check(label or struct_name, False, "pack/push failed: %r" % (exc,))
         return self.check(label or struct_name, accepted, detail or "accepted")
 
-    def press_key(self, code, in_menu=1, delay=0.045, label=None):
+    def press_key(self, code, in_menu=1, delay=0.064, label=None):
         """发送一次硬件按键事件并等待 LVGL 读周期消费 PRESSED -> RELEASED。"""
         ok = self.notify("UiNotificationKeyEventInfo", {
             "inMenu": in_menu, "keyCode": code, "keyEvent": 1,
         }, label=label or ("key %d" % code))
-        time.sleep(delay)
+        half = max(0.032, float(delay) * 0.5)
+        time.sleep(half)
+        self.sim.ping()
+        time.sleep(half)
+        self.sim.ping()
         return ok
 
     def raw(self, msg_type, payload=b"", strings=(), label=None):
