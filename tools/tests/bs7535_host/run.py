@@ -1,0 +1,93 @@
+"""BS7535 主控替身自动化测试入口（无头 SDL2 dummy 驱动）。"""
+
+import argparse
+import importlib.util
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RG_HOST = os.path.abspath(os.path.join(HERE, "..", "rg26c_host"))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+if RG_HOST not in sys.path:
+    sys.path.append(RG_HOST)
+
+import _kit       # noqa: E402
+import simproc    # noqa: E402
+
+CASES_DIR = os.path.join(HERE, "cases")
+DEFAULT_EXE = os.path.join("cmake-build", "sim", "bs7535", "Release", "bin",
+                           "bs7535UiAarch64V01c01Glibc.exe")
+
+
+def load_cases():
+    out = []
+    for name in sorted(os.listdir(CASES_DIR)):
+        if not name.endswith(".py") or name.startswith("_"):
+            continue
+        path = os.path.join(CASES_DIR, name)
+        spec = importlib.util.spec_from_file_location("bs_case_" + name[:-3], path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        out.append(module)
+    return out
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description="bs7535 host simulator test suite")
+    parser.add_argument("--exe", default=DEFAULT_EXE)
+    parser.add_argument("--port", type=int, default=29342)
+    parser.add_argument("--filter", default="")
+    args_ns = parser.parse_args(argv)
+
+    if not os.path.isfile(args_ns.exe):
+        print("missing simulator executable: %s" % args_ns.exe)
+        return 2
+
+    cases = load_cases()
+    passed, failed, skipped = 0, 0, 0
+
+    for idx, mod in enumerate(cases):
+        if args_ns.filter and args_ns.filter.lower() not in mod.NAME.lower():
+            continue
+        port = args_ns.port + idx
+        launch = ["-W", "1280", "-H", "1024", "-l", "0", "--host-port", str(port)]
+        sim = simproc.SimProc(args_ns.exe, launch, headless=True)
+        try:
+            sim.start_and_connect()
+        except simproc.HostUnavailable as exc:
+            sim.kill()
+            skipped += 1
+            print("[SKIP] %s (%s)" % (mod.NAME, exc))
+            continue
+        except simproc.SimDied as exc:
+            sim.kill()
+            failed += 1
+            print("[FAIL] %s (sim died: %s)" % (mod.NAME, exc))
+            continue
+
+        env = _kit.BsEnv(sim)
+        env.model.attach(sim)
+        try:
+            mod.run(env)
+        except Exception as exc:
+            env.check("case raised", False, "%s: %s" % (type(exc).__name__, exc))
+        finally:
+            sim.stop(graceful=True)
+
+        fails = env.failures()
+        if fails:
+            failed += 1
+            print("[FAIL] %s (%d/%d checks failed)" % (mod.NAME, len(fails), len(env.checks)))
+            for f in fails:
+                print("   - %s: %s" % (f["name"], f["detail"]))
+        else:
+            passed += 1
+            print("[PASS] %s (%d/%d checks)" % (mod.NAME, len(env.checks), len(env.checks)))
+
+    print("Summary: %d PASS, %d FAIL, %d SKIP" % (passed, failed, skipped))
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
