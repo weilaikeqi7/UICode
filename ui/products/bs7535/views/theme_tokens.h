@@ -1,52 +1,60 @@
 /*
- * theme_tokens.h —— BS7535 视图层主题设计令牌（颜色 + 不透明度）。
+ * theme_tokens.h —— BS7535 方案A + 高可读调色板（Scheme 1 Clarity）单一真源。
  *
- * 呈现内容：不直接构建界面，为 views/ 下所有视图提供统一色板与透明度常量。
- * 交互关系：纯常量头，无控制器依赖；颜色值以 0xRRGGBB 形式传给 lv_color_hex()。
- * 生命周期：编译期常量，无创建/销毁；语言切换(relocalize)只改文案不改颜色。
- *
- * 语义约定：
- *   - ACCENT_CYAN 是全局"焦点/编辑"高亮色（行编辑态 USER_1、回放焦点边框等）；
- *   - FOCUS_GRAY 是菜单行普通焦点底色（与编辑态青色区分）；
- *   - PRIMARY_GOLD 仅用于分划板"主距离"行（USER_2 状态）；
- *   - MENU_BG / PANEL_DARK 在半透明菜单/播放条搭配下方 OPA 令牌使用，
- *     在弹框/回放卡片等处也以全不透明(255)直接使用。
+ * 评审后只需修改本文件宏值即可全局调整配色、透明度、圆角与描边宽度。
  */
 #ifndef BS7535_THEME_TOKENS_H
 #define BS7535_THEME_TOKENS_H
 
 #include <stdint.h>
 
-/* BS7535 主题色板常量（完全替代历史 207 行 ui_theme_manager 链表引擎） */
-/* TRANSPARENT 只是占位色：使用处同时把 bg_opa 置 0，实际颜色值不参与显示 */
-#define BS_COLOR_TRANSPARENT   0x000000U
-/* SIM_BG 仅 Windows 模拟器用作 lv_layer_bottom 底色；真机底层透明以透出视频层 */
-#define BS_COLOR_SIM_BG        0x323232U
-#define BS_COLOR_TEXT_WHITE    0xFFFFFFU
-#define BS_COLOR_ATT_BORDER    0xFAFBFDU /* 姿态角度读数框描边（近白） */
-#define BS_COLOR_ACCENT_CYAN   0x2EEEFCU
-#define BS_COLOR_SELF_CYAN     0x37F6FAU /* 自检页专用青（边框/Confirm 文字），与焦点青略不同 */
-#define BS_COLOR_MENU_BG       0x2E2D2FU
-#define BS_COLOR_PANEL_DARK    0x122128U /* 数字编辑格/回放按钮/播放条的深底 */
-#define BS_COLOR_BORDER_TEAL   0x316671U /* 默认（未焦点）边框青灰 */
-#define BS_COLOR_FOCUS_GRAY    0xC9C9C9U
-/* SW_* 四项分别对应 lv_switch 的关闭描边 / 开启描边 / 旋钮描边 / ON-OFF 文字色 */
-#define BS_COLOR_SW_OFF_BORDER 0x808080U
-#define BS_COLOR_SW_ON_BORDER  0x317170U
-#define BS_COLOR_SW_KNOB_BDR   0xE2E6F5U
-#define BS_COLOR_SW_LABEL      0xF2F4FBU
-#define BS_COLOR_PRIMARY_GOLD  0xFFE08AU
-#define BS_COLOR_ICON_GRAY     0xD9D9D9U /* 白色 PNG 图标经 image_recolor 染成的浅灰 */
-#define BS_COLOR_ERROR_RED     0xFF3B30U /* 自检"异常"结果文字 */
+/* ---- 基础层与模拟器底色 ---- */
+#define BS_COLOR_TRANSPARENT    0x000000U
+#define BS_COLOR_SIM_BG         0x18251FU /* 模拟器下模拟双光热像背景，真机为全透明 */
 
-/* 不透明度令牌：LVGL 0..255 标度（255=不透明），括号内为对应百分比 */
-#define BS_OPA_MENU_BG         102U /* 40% */
-#define BS_OPA_ROW_FOCUS       76U  /* 30% */
-#define BS_OPA_ROW_EDIT        76U  /* 30% */
-#define BS_OPA_PRIMARY_GOLD    110U /* ~43% */
-#define BS_OPA_ATT_BOX_BG      128U /* 50% */
-#define BS_OPA_SELF_PANEL_BG   153U /* 60% (LV_OPA_60) */
-#define BS_OPA_PLAYBAR_BG      204U /* 80% */
-#define BS_OPA_CAPTION_IDLE    204U /* 80% */
+/* ---- 语义强调色 ---- */
+#define BS_COL_ACCENT           0x22E584U /* 战术主绿：焦点边框、激活徽章、ON开关、确认态 */
+#define BS_COL_AMBER            0xF5B82EU /* 琥珀金：行内 LOCK 编辑态、测距倒计时、测距读数 */
+#define BS_COL_DANGER           0xFF4D4FU /* 警示红：删除模式、复位/格式化/恢复出厂、异常/低电 */
+#define BS_COL_CYAN             0x38BDF8U /* 冻结青：画面冻结 FREEZE 状态徽章 */
+
+/* ---- 文字与图标色（Scheme 1 高对比清晰方案） ---- */
+#define BS_COL_TEXT_PRIMARY     0xFFFFFFU /* 纯白：HUD 主数值、菜单项标题/当前值、弹框正文 */
+#define BS_COL_TEXT_SECONDARY   0xCFE8DAU /* 浅薄荷白：页脚提示、层级标签、未激活图标、关闭态开关滑块 */
+#define BS_COL_TEXT_MUTED       0x94B5A3U /* 柔和灰绿：禁用项、次级分隔说明 */
+#define BS_COL_TEXT_DARK        0x06140CU /* 深绿黑：浅绿高亮徽章内部文字 */
+
+/* ---- 玻璃面板与控件底色 ---- */
+#define BS_COL_HUD_BG           0x08130EU /* TopBar / BottomBar 深绿玻璃底 */
+#define BS_COL_DRAWER_BG        0x0A1711U /* 左侧菜单抽屉底 */
+#define BS_COL_CARD_BG          0x0C1C15U /* 浮层卡片/弹框/回放容器底 */
+#define BS_COL_SURFACE_DARK     0x06100BU /* 缩略图无图底 / 输入格底 / OFF 开关轨道 */
+#define BS_COL_BORDER_SUBTLE    0x1E4631U /* 静态弱描边 */
+#define BS_COL_DIVIDER          0x1B3B2BU /* 行分隔线 */
+#define BS_COL_ARROW_BTN_BG     0x234252U /* LOCK 编辑左右微调箭头方块底 */
+
+/* ---- 兼容旧标识别名（便于模块渐进引用） ---- */
+#define BS_COLOR_TEXT_WHITE     BS_COL_TEXT_PRIMARY
+#define BS_COLOR_ATT_BORDER     BS_COL_TEXT_SECONDARY
+
+/* ---- 不透明度（LVGL 0..255） ---- */
+#define BS_OPA_HUD_BG           180U /* ~70% TopBar/BottomBar */
+#define BS_OPA_DRAWER_BG        232U /* ~91% 左侧抽屉 */
+#define BS_OPA_CARD_BG          236U /* ~92% 辅助卡片/模态框 */
+#define BS_OPA_PILL_BG          180U
+#define BS_OPA_BORDER_IDLE      90U  /* 静态边框 ~35% */
+#define BS_OPA_ROW_FOCUS        42U  /* 普通焦点行 ~16% 主绿底 */
+#define BS_OPA_ROW_LOCK         48U  /* LOCK 编辑 ~19% 琥珀底 */
+#define BS_OPA_ROW_DANGER       42U  /* 危险操作 ~16% 红色底 */
+#define BS_OPA_ATT_BOX_BG       200U /* 姿态读数胶囊 */
+#define BS_OPA_FULLSCREEN_BAR   190U /* A05 全屏回放顶/底条 */
+
+/* ---- 圆角与线宽 ---- */
+#define BS_RADIUS_PANEL         12
+#define BS_RADIUS_CARD          10
+#define BS_RADIUS_ROW           8
+#define BS_RADIUS_PILL          6
+#define BS_BORDER_THIN          1
+#define BS_BORDER_FOCUS         2
 
 #endif /* BS7535_THEME_TOKENS_H */

@@ -1,761 +1,361 @@
 /*
- * bs7535 设置业务控制器：顶层 Mic/RAV/Standby/Setting 四行、设置二级
- * 菜单（日期/时间/语言/恢复出厂/格式化 SD/系统信息）及其下挂的全部
- * 弹框与逐位编辑器，另兜底关机确认与自检确认弹窗的按键。
- *
- * 设置项持久化流程（理解重点）：
- * - 所有设置项的真源与落盘都在主控。UI 修改时发 set_user_common_config /
- *   set_user_media_config，saveFlag=1 表示主控收到即持久化；结构体中
- *   -1 为协议“该字段不修改”哨兵，实现按字段部分更新（见 send_*_partial）。
- * - 开关类（Mic/RAV）不做本地乐观翻转，只发 set_user_media_config 请求
- *   （注：当前桥仅订阅 on_get_user_media_config，未订阅 on_set_user_media_config）；
- *   待机分钟数等步进编辑则先改本地草稿再发请求（编辑体验优先）。
- * - 启动时 on_ipc_ready 拉取 get_user_common/media_config，响应经桥调
- *   bs_settings_apply_user_* 回填 state 并刷视图（覆盖出厂默认值）。
- * - 语言切换走 save_language_config 持久化 lang_id；系统时间走
- *   set_system_time；恢复出厂/格式化/关机为无参数请求（对应响应未在桥侧订阅，
- *   UI 侧发后即忘）。
+ * settings_ctrl.c —— A20/A22/A23/A24 系统设置、日期时间(含秒)、无线与媒体配置、自检确认、统一弹窗。
  */
-#include "ui/products/bs7535/features/menu_nav.h"
-#include "ui/products/bs7535/features/bs_features.h"
 #include "ui/ipc/client/client.h"
 #include "ui/kit/focus_mgr.h"
 #include "ui/kit/i18n.h"
 #include "ui/kit/media_browser/media_paging.h"
+#include "ui/kit/popup_stack.h"
+#include "ui/products/bs7535/features/menu_nav.h"
+#include "ui/products/bs7535/features/menu_schema.h"
+#include "ui/products/bs7535/features/playback_ctrl.h"
+#include "ui/products/bs7535/features/reticle_ctrl.h"
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-/* 米<->码换算系数（1 码=0.9144 米，国际定义精确值） */
-#define BS_YARDS_PER_METER 1.09361
-#define BS_METERS_PER_YARD 0.9144
-
-/*
- * 单位切换时就地换算已显示的测距读数：从文案尾字符识别当前单位，
- * 数值部分 atof 解析后乘系数重格式化；"----" 占位只换单位后缀。
- */
-static void convert_distance_label_unit(lv_obj_t * label, uint8_t target_unit)
+static void send_common_timers(const bs_state_t * st)
 {
-    if(label == NULL) return;
-    const char * txt = lv_label_get_text(label);
-    if(txt == NULL || txt[0] == '\0') return;
-
-    if(strstr(txt, "----") != NULL) {
-        lv_label_set_text(label, target_unit == 0U ? "----M" : "----Y");
-        return;
-    }
-    size_t len = strlen(txt);
-    char cur_unit = txt[len - 1U];
-    double val = atof(txt);
-    if(cur_unit == 'Y' && target_unit == 0U) {
-        lv_label_set_text_fmt(label, "%.1fM", val * BS_METERS_PER_YARD);
-    } else if(cur_unit == 'M' && target_unit == 1U) {
-        lv_label_set_text_fmt(label, "%.1fY", val * BS_YARDS_PER_METER);
-    }
-}
-
-/* 协议待机秒数 -> UI 分钟数：向上取整并钳到 1..60；0=待机关闭保持当前显示 */
-static int standby_sec_to_min(uint16_t sec, int current_min)
-{
-    if(sec == 0U) return (current_min > 0) ? current_min : 5;
-    int m = ((int)sec + 59) / 60;
-    if(m < 1) m = 1;
-    if(m > 60) m = 60;
-    return m;
-}
-
-/*
- * 待机分钟步进序列：1, 5, 10, ... 60 环形（协议允许 1 分钟特例 + 5 的倍数）。
- * 非对齐值先吸附到相邻 5 的倍数；60 再增回绕到 1，1 再减回绕到 60。
- */
-static int step_standby_minutes(int cur_min, int dir)
-{
-    if(dir > 0) {
-        if(cur_min <= 0) return 1;
-        int rem = cur_min % 5;
-        int next = (rem == 0) ? (cur_min + 5) : (cur_min + (5 - rem));
-        return (next > 60) ? 1 : next;
-    } else {
-        if(cur_min <= 1) return 60;
-        if(cur_min % 5 != 0) {
-            int prev = (cur_min / 5) * 5;
-            return (prev <= 0) ? 1 : prev;
-        }
-        return (cur_min == 5) ? 1 : (cur_min - 5);
-    }
-}
-
-/* 通用配置部分更新：saveFlag=1 主控即时落盘；-1 字段=保持不变 */
-static void send_common_cfg_partial(int8_t show_dt, int16_t standby_sec, int8_t dist_unit)
-{
-    UiRequestSetUserCommonConfig req = {
-        .saveFlag = 1U,
-        .showDateTime = show_dt,
-        .standbyTimeout = standby_sec,
-        .shutdownTimeout = -1,
-        .distanceUnit = dist_unit,
-        .batteryLevel = -1,
-    };
+    UiRequestSetUserCommonConfig req;
+    req.saveFlag = 1U;
+    req.showDateTime = -1;
+    req.standbyTimeout = st->standby_sec;
+    req.shutdownTimeout = st->shutdown_sec;
+    req.distanceUnit = -1;
+    req.batteryLevel = -1;
     (void)ui_ipc_send_set_user_common_config(&req);
 }
 
-/* 媒体配置部分更新：同上，只动 RAV 预录开关与麦克风开关 */
-static void send_media_cfg_partial(int8_t rav_sw, int8_t mic_sw)
+static void send_media_cfg(const bs_state_t * st)
 {
-    UiRequestSetUserMediaConfig req = {
-        .saveFlag = 1U,
-        .burstCount = -1,
-        .maxRecordDuration = -1,
-        .recoilPreRecordSwitch = rav_sw,
-        .recoilPreRecordDuration = -1,
-        .micSwitch = mic_sw,
-    };
+    UiRequestSetUserMediaConfig req;
+    req.saveFlag = 1U;
+    req.burstCount = (ROE_S8)st->burst_count;
+    req.maxRecordDuration = st->max_record_sec;
+    req.recoilPreRecordSwitch = st->rav_on ? 1 : 0;
+    req.recoilPreRecordDuration = st->rav_duration_sec;
+    req.micSwitch = st->mic_on ? 1 : 0;
     (void)ui_ipc_send_set_user_media_config(&req);
 }
 
-/*
- * get_user_common_config 响应回填（桥在开机初始化查询 get_user_common_config 响应时调用）：
- * 距离单位（越界兜底米）、OSD 日期时间显隐、待机开关与分钟数；
- * 单位变化时同步换算状态栏两处测距读数的显示。
- */
+void bs_open_modal(bs_app_ctx_t * ctx, bs_modal_kind_t kind, const char * msg_key,
+                   const char * confirm_key, const char * cancel_key, bool danger)
+{
+    if(ctx == NULL) return;
+    ctx->state.active_modal = kind;
+    bs_dialogs_show_modal(&ctx->views.dialogs, &ctx->views.popup_stack,
+                          ui_i18n_text(msg_key),
+                          ui_i18n_text(confirm_key),
+                          ui_i18n_text(cancel_key),
+                          danger);
+}
+
+void bs_close_modal(bs_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    ctx->state.active_modal = BS_MODAL_NONE;
+    bs_dialogs_close_modal(&ctx->views.dialogs, &ctx->views.popup_stack);
+    if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
+        (void)ui_ipc_send_exit_dialog_box();
+    }
+}
+
+static void execute_modal_confirm(bs_app_ctx_t * ctx)
+{
+    bs_modal_kind_t kind = ctx->state.active_modal;
+    bs_close_modal(ctx);
+
+    switch(kind) {
+        case BS_MODAL_POWER_OFF:
+            (void)ui_ipc_send_shutdown();
+            break;
+        case BS_MODAL_FORMAT_SD:
+            (void)ui_ipc_send_format_disk();
+            break;
+        case BS_MODAL_FACTORY_RESET:
+            (void)ui_ipc_send_restore_factory();
+            break;
+        case BS_MODAL_RETICLE_RESET_WEAPON: {
+            UiRequestWeaponMarkConfigOperate req = { 0U, (ROE_U8)(ctx->state.reticle.cur_gun + 1U), 2U };
+            ctx->state.reticle.pending_mark_op = 2U;
+            (void)ui_ipc_send_weapon_mark_config_operate(&req);
+            break;
+        }
+        case BS_MODAL_RETICLE_EXIT_DIRTY:
+            ctx->state.reticle.save_pending = 1U;
+            (void)ui_ipc_send_weapon_save_config();
+            break;
+        case BS_MODAL_RETICLE_ZERO_ACTION: {
+            UiRequestWeaponSetShootZero req = {
+                0U, (ROE_U8)(ctx->state.reticle.cur_gun + 1U),
+                (ROE_U8)(ctx->state.reticle.active_dist_tag + 1U), 1U
+            };
+            (void)ui_ipc_send_weapon_set_shoot_zero(&req);
+            break;
+        }
+        case BS_MODAL_RETICLE_DEL_DIST: {
+            UiRequestWeaponOperateShootDistance req = {
+                0U, (ROE_U8)(ctx->state.reticle.cur_gun + 1U),
+                (ROE_U8)(ctx->state.reticle.active_dist_tag + 1U), 0U, 2U, 0U
+            };
+            ctx->state.reticle.pending_dist_op = 2U;
+            (void)ui_ipc_send_weapon_operate_shoot_distance(&req);
+            break;
+        }
+        case BS_MODAL_IR_CLEAR_BP: {
+            UiRequestInfraredBadPixelOperate req = { 0U };
+            (void)ui_ipc_send_infrared_bad_pixel_operate(&req);
+            break;
+        }
+        case BS_MODAL_COMPASS_CAL_SAVE: {
+            UiRequestStopCompassCalibration req = { 1U };
+            (void)ui_ipc_send_stop_compass_calibration(&req);
+            ctx->state.compass_calib_step = 0U;
+            bs_menu_nav_open_page(ctx, BS_PAGE_COMPASS);
+            break;
+        }
+        case BS_MODAL_PB_DELETE:
+            bs_playback_confirm_delete(ctx);
+            break;
+        default:
+            break;
+    }
+}
+
+static void on_modal_btn_key(lv_event_t * e)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_event_get_user_data(e);
+    if(ctx == NULL || lv_event_get_code(e) != LV_EVENT_KEY) return;
+
+    lv_obj_t * tgt = lv_event_get_target_obj(e);
+    uint32_t key = lv_event_get_key(e);
+
+    if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
+        lv_group_t * grp = ctx->views.dialogs.modal_popup.group;
+        if(grp != NULL) lv_group_focus_next(grp);
+    } else if(key == LV_KEY_ENTER) {
+        if(tgt == ctx->views.dialogs.btn_confirm.root) {
+            execute_modal_confirm(ctx);
+        } else {
+            if(ctx->state.active_modal == BS_MODAL_RETICLE_EXIT_DIRTY) {
+                ctx->state.reticle.dirty = false;
+                bs_close_modal(ctx);
+                bs_menu_nav_go_back(ctx);
+                return;
+            }
+            if(ctx->state.active_modal == BS_MODAL_COMPASS_CAL_SAVE) {
+                UiRequestStopCompassCalibration req = { 0U };
+                (void)ui_ipc_send_stop_compass_calibration(&req);
+                ctx->state.compass_calib_step = 0U;
+                bs_close_modal(ctx);
+                bs_menu_nav_open_page(ctx, BS_PAGE_COMPASS);
+                return;
+            }
+            bs_close_modal(ctx);
+        }
+    } else if(key == LV_KEY_ESC) {
+        bs_close_modal(ctx);
+    }
+}
+
+static void on_self_test_confirm_key(lv_event_t * e)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_event_get_user_data(e);
+    if(ctx == NULL || lv_event_get_code(e) != LV_EVENT_KEY) return;
+    uint32_t key = lv_event_get_key(e);
+    if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
+        ctx->state.self_test_active = false;
+        lv_screen_load(ctx->views.main_screen);
+        (void)ui_popup_stack_pop(&ctx->views.popup_stack);
+        bs_sync_ui(ctx);
+    }
+}
+
+static void exec_system(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int delta)
+{
+    bs_state_t * st = &ctx->state;
+    static const int16_t k_standby[6] = { 0, 60, 300, 600, 1200, 3600 };
+    static const int16_t k_shutdown[4] = { 0, 900, 1800, 3600 };
+
+    if(cmd_id == 0U && is_step) {
+        int cnt = ui_i18n_pack_count();
+        if(cnt > 0) {
+            int cur = ui_i18n_current_index();
+            int next = bs_state_step_int(cur, delta, 0, cnt - 1, true);
+            if(ui_i18n_load_index(next) == 0) {
+                ui_i18n_notify_listeners();
+                UiRequestSaveLanguageConfig req = { (ROE_U8)ui_i18n_current_lang_id() };
+                (void)ui_ipc_send_save_language_config(&req);
+            }
+        }
+    } else if(cmd_id == 1U && is_step) {
+        int cur = 0;
+        for(int i = 0; i < 6; i++) if(k_standby[i] == st->standby_sec) { cur = i; break; }
+        cur = bs_state_step_int(cur, delta, 0, 5, true);
+        st->standby_sec = k_standby[cur];
+        send_common_timers(st);
+    } else if(cmd_id == 2U && is_step) {
+        int cur = 0;
+        for(int i = 0; i < 4; i++) if(k_shutdown[i] == st->shutdown_sec) { cur = i; break; }
+        cur = bs_state_step_int(cur, delta, 0, 3, true);
+        st->shutdown_sec = k_shutdown[cur];
+        send_common_timers(st);
+    } else if(cmd_id == 3U && !is_step) {
+        bs_menu_nav_open_page(ctx, BS_PAGE_DATETIME);
+    } else if(cmd_id == 4U && !is_step) {
+        bs_menu_nav_open_page(ctx, BS_PAGE_WIRELESS);
+    } else if(cmd_id == 5U && !is_step) {
+        bs_menu_nav_open_page(ctx, BS_PAGE_MEDIA_CFG);
+    } else if(cmd_id == 6U && !is_step) {
+        bs_open_modal(ctx, BS_MODAL_FORMAT_SD, "dlgFormat", "confirm", "cancel", true);
+    } else if(cmd_id == 7U && !is_step) {
+        bs_open_modal(ctx, BS_MODAL_FACTORY_RESET, "dlgFactory", "confirm", "cancel", true);
+    }
+}
+
+static void exec_datetime(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int delta, bool is_cancel)
+{
+    bs_state_t * st = &ctx->state;
+    if(is_cancel) {
+        st->edit_dt = st->now;
+        return;
+    }
+    if(is_step) {
+        if(cmd_id == 0U) {
+            st->edit_dt.year = (int16_t)bs_state_step_int(st->edit_dt.year, delta, 2024, 2099, false);
+        } else if(cmd_id == 1U) {
+            st->edit_dt.month = (int8_t)bs_state_step_int(st->edit_dt.month, delta, 1, 12, true);
+        } else if(cmd_id == 2U) {
+            int max_d = ui_media_days_in_month(st->edit_dt.year, st->edit_dt.month);
+            st->edit_dt.day = (int8_t)bs_state_step_int(st->edit_dt.day, delta, 1, max_d, true);
+        } else if(cmd_id == 3U) {
+            st->edit_dt.hour = (int8_t)bs_state_step_int(st->edit_dt.hour, delta, 0, 23, true);
+        } else if(cmd_id == 4U) {
+            st->edit_dt.minute = (int8_t)bs_state_step_int(st->edit_dt.minute, delta, 0, 59, true);
+        } else if(cmd_id == 5U) {
+            st->edit_dt.second = (int8_t)bs_state_step_int(st->edit_dt.second, delta, 0, 59, true);
+        }
+        int8_t md = ui_media_days_in_month(st->edit_dt.year, st->edit_dt.month);
+        if(st->edit_dt.day > md) st->edit_dt.day = md;
+    } else if(cmd_id == 6U) {
+        st->now = st->edit_dt;
+        UiRequestSetSystemTime req = {
+            st->edit_dt.year, st->edit_dt.month, st->edit_dt.day,
+            st->edit_dt.hour, st->edit_dt.minute, st->edit_dt.second
+        };
+        (void)ui_ipc_send_set_system_time(&req);
+        bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
+    }
+}
+
+static void exec_wireless(bs_state_t * st, uint16_t cmd_id, bool is_step)
+{
+    if(is_step) return;
+    if(cmd_id == 0U) {
+        st->wifi_on = !st->wifi_on;
+        UiRequestAdjustWifiSwitch req = { st->wifi_on ? 1U : 0U };
+        (void)ui_ipc_send_wifi_switch(&req);
+    } else if(cmd_id == 1U) {
+        st->bt_on = !st->bt_on;
+        UiRequestAdjustBluetoothSwitch req = { st->bt_on ? 1U : 0U };
+        (void)ui_ipc_send_bluetooth_switch(&req);
+    } else if(cmd_id == 2U) {
+        st->sle_on = !st->sle_on;
+        UiRequestAdjustStarFlashSwitch req = { st->sle_on ? 1U : 0U };
+        (void)ui_ipc_send_star_flash_switch(&req);
+    } else if(cmd_id == 3U) {
+        (void)ui_ipc_send_get_app_version();
+        (void)ui_ipc_send_get_wifi_info();
+    }
+}
+
+static void exec_media_cfg(bs_state_t * st, uint16_t cmd_id, bool is_step, int delta)
+{
+    static const uint8_t k_burst[3] = { 0U, 3U, 5U };
+    static const int16_t k_maxrec[4] = { 0, 300, 600, 1800 };
+    static const int16_t k_rav[3] = { 10, 15, 30 };
+
+    if(cmd_id == 0U && is_step) {
+        int cur = 0;
+        for(int i = 0; i < 3; i++) if(k_burst[i] == st->burst_count) { cur = i; break; }
+        cur = bs_state_step_int(cur, delta, 0, 2, true);
+        st->burst_count = k_burst[cur];
+        send_media_cfg(st);
+    } else if(cmd_id == 1U && is_step) {
+        int cur = 0;
+        for(int i = 0; i < 4; i++) if(k_maxrec[i] == st->max_record_sec) { cur = i; break; }
+        cur = bs_state_step_int(cur, delta, 0, 3, true);
+        st->max_record_sec = k_maxrec[cur];
+        send_media_cfg(st);
+    } else if(cmd_id == 2U && !is_step) {
+        st->rav_on = !st->rav_on;
+        send_media_cfg(st);
+    } else if(cmd_id == 3U && is_step) {
+        int cur = 0;
+        for(int i = 0; i < 3; i++) if(k_rav[i] == st->rav_duration_sec) { cur = i; break; }
+        cur = bs_state_step_int(cur, delta, 0, 2, true);
+        st->rav_duration_sec = k_rav[cur];
+        send_media_cfg(st);
+    } else if(cmd_id == 4U && !is_step) {
+        st->mic_on = !st->mic_on;
+        send_media_cfg(st);
+    }
+}
+
+void bs_settings_exec(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cmd_id,
+                      bool is_step, int delta, bool is_lock_enter, bool is_cancel)
+{
+    (void)is_lock_enter;
+    if(ctx == NULL) return;
+    if(page == BS_PAGE_SYSTEM) exec_system(ctx, cmd_id, is_step, delta);
+    else if(page == BS_PAGE_DATETIME) exec_datetime(ctx, cmd_id, is_step, delta, is_cancel);
+    else if(page == BS_PAGE_WIRELESS) exec_wireless(&ctx->state, cmd_id, is_step);
+    else if(page == BS_PAGE_MEDIA_CFG) exec_media_cfg(&ctx->state, cmd_id, is_step, delta);
+}
+
 void bs_settings_apply_user_common(bs_app_ctx_t * ctx, const UiResponseGetUserCommonConfig * cfg)
 {
     if(ctx == NULL || cfg == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    bs_status_bar_view_t * sb = &ctx->views.status_bar;
-
-    ctx->state.distance_unit = (cfg->distanceUnit < 2U) ? cfg->distanceUnit : 0U;
-    ctx->state.osd_datetime_on = (cfg->showDateTime != 0U);
-    if(sb->date_item != NULL) lv_obj_set_hidden(sb->date_item, !ctx->state.osd_datetime_on);
-    if(sb->time_item != NULL) lv_obj_set_hidden(sb->time_item, !ctx->state.osd_datetime_on);
-
-    lv_label_set_text(m->lrf_unit.label, ctx->state.distance_unit == 0U ? "M" : "Y");
-    convert_distance_label_unit(sb->range_label, ctx->state.distance_unit);
-    convert_distance_label_unit(sb->osd_off_range_label, ctx->state.distance_unit);
-
-    ctx->state.standby_on = (cfg->standbyTimeout != 0U);
-    ctx->state.standby_min = standby_sec_to_min(cfg->standbyTimeout, ctx->state.standby_min);
-    bs_row_switch_set_checked(&m->standby_switch, ctx->state.standby_on);
-    bs_menu_view_refresh_standby_minutes(m, ctx->state.standby_min);
+    bs_state_t * st = &ctx->state;
+    st->osd_datetime_on = (cfg->showDateTime != 0U);
+    st->standby_sec = (int16_t)cfg->standbyTimeout;
+    st->shutdown_sec = (int16_t)cfg->shutdownTimeout;
+    st->distance_unit = cfg->distanceUnit;
+    bs_sync_ui(ctx);
 }
 
-/* get_user_media_config 响应回填：麦克风与 RAV（后坐力预录）开关勾选态 */
 void bs_settings_apply_user_media(bs_app_ctx_t * ctx, const UiResponseGetUserMediaConfig * cfg)
 {
     if(ctx == NULL || cfg == NULL) return;
-    ctx->state.mic_on = (cfg->micSwitch != 0U);
-    ctx->state.rav_on = (cfg->recoilPreRecordSwitch != 0U);
-    bs_row_switch_set_checked(&ctx->views.menu.row_mic, ctx->state.mic_on);
-    bs_row_switch_set_checked(&ctx->views.menu.row_rav, ctx->state.rav_on);
+    bs_state_t * st = &ctx->state;
+    st->burst_count = cfg->burstCount;
+    st->max_record_sec = (int16_t)cfg->maxRecordDuration;
+    st->rav_on = (cfg->recoilPreRecordSwitch != 0U);
+    st->rav_duration_sec = (int16_t)cfg->recoilPreRecordDuration;
+    st->mic_on = (cfg->micSwitch != 0U);
+    bs_sync_ui(ctx);
 }
 
-/* ---- 1. 顶层 Mic / RAV / Standby / Setting ---- */
-/* Mic/RAV 两行共用回调（user_data 0=Mic 1=RAV）：不做本地乐观翻转，
- * ENTER 只发 set_user_media_config 请求（注：当前桥仅订阅 on_get_user_media_config，
- * 未订阅 on_set_user_media_config） */
-static void top_mic_rav_event_cb(lv_event_t * e)
-{
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    bool is_rav = ((uintptr_t)lv_event_get_user_data(e) != 0U);
-    lv_obj_t * row = lv_event_get_current_target(e);
-    lv_event_code_t code = lv_event_get_code(e);
-
-    if(code == LV_EVENT_FOCUSED) {
-        bs_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src),
-                               is_rav ? "RAV Recording" : "Microphone");
-        return;
-    }
-    if(code != LV_EVENT_KEY) return;
-
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        bs_menu_hide_top(ctx);
-    } else if(key == LV_KEY_ENTER) {
-        /* 不做本地乐观翻转，只发 set_user_media_config 请求（桥当前未订阅 on_set_user_media_config） */
-        if(is_rav) {
-            bool cur = bs_row_switch_is_checked(&m->row_rav);
-            send_media_cfg_partial(cur ? 0 : 1, -1);
-        } else {
-            bool cur = bs_row_switch_is_checked(&m->row_mic);
-            send_media_cfg_partial(-1, cur ? 0 : 1);
-        }
-    }
-}
-
-static void top_standby_event_cb(lv_event_t * e)
-{
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_t * row = m->row_standby.root;
-    lv_event_code_t code = lv_event_get_code(e);
-
-    if(code == LV_EVENT_FOCUSED) {
-        bs_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "Standby Timer");
-        return;
-    }
-    if(code != LV_EVENT_KEY) return;
-
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key == LV_KEY_ENTER) {
-        lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
-        bs_menu_show_standby_submenu(ctx);
-    } else if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        bs_menu_hide_top(ctx);
-    }
-}
-
-/*
- * 待机子菜单（user_data 0=开关 1=分钟数 2=返回）：
- * 开关 ENTER 立即翻转并发请求（关=standbyTimeout 0）；分钟行 ENTER 进出
- * 编辑态，编辑态 UP/DOWN 按 1/5/10..60 序列步进，仅在待机开启时才发请求
- * （关闭状态下改分钟只改草稿，避免误开启待机）。
- */
-static void standby_sub_event_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    uint32_t idx = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    lv_obj_t * row = lv_event_get_current_target(e);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        bs_menu_hide_standby_submenu(ctx);
-        return;
-    }
-
-    if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    } else if(idx == 1U && (key == LV_KEY_UP || key == LV_KEY_DOWN)) {
-        ctx->state.standby_min = step_standby_minutes(ctx->state.standby_min,
-                                                      (key == LV_KEY_UP) ? 1 : -1);
-        bs_menu_view_refresh_standby_minutes(m, ctx->state.standby_min);
-        if(ctx->state.standby_on) {
-            send_common_cfg_partial(-1, (int16_t)(ctx->state.standby_min * 60), -1);
-        }
-        return;
-    }
-
-    if(key != LV_KEY_ENTER) return;
-    if(idx == 0U) {
-        bool next = !bs_row_switch_is_checked(&m->standby_switch);
-        ctx->state.standby_on = next;
-        bs_row_switch_set_checked(&m->standby_switch, next);
-        int16_t sec = next ? (int16_t)(ctx->state.standby_min * 60) : 0;
-        send_common_cfg_partial(-1, sec, -1);
-    } else if(idx == 1U) {
-        lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
-    } else if(idx == 2U) {
-        bs_menu_hide_standby_submenu(ctx);
-    }
-}
-
-/* ---- 2. 设置二级菜单与 5 个下挂弹框/编辑器 ---- */
-/* 打开日期编辑器：以当前时钟为草稿（秒清零，编辑器只开放到分钟精度） */
-static void show_date_editor(bs_app_ctx_t * ctx)
-{
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    ctx->state.edit_dt = ctx->state.now;
-    ctx->state.edit_dt.second = 0;
-
-    lv_label_set_text_fmt(d->date_editor.year.label, "%d", ctx->state.edit_dt.year);
-    lv_label_set_text_fmt(d->date_editor.month.label, "%d", ctx->state.edit_dt.month);
-    lv_label_set_text_fmt(d->date_editor.day.label, "%d", ctx->state.edit_dt.day);
-    lv_obj_set_hidden(d->date_editor.root, false);
-
-    lv_obj_t * objs[] = {
-        d->date_editor.year.root,  d->date_editor.month.root,
-        d->date_editor.day.root,   d->date_editor.confirm.root,
-    };
-    (void)ui_focus_set_list(objs, 4U, objs[0]);
-    bs_menu_relayout(ctx);
-}
-
-static void hide_date_editor(bs_app_ctx_t * ctx)
-{
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(d->date_editor.root, true);
-    lv_obj_set_state(d->date_editor.year.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(d->date_editor.month.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(d->date_editor.day.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->settings_date.root, LV_STATE_USER_1, false);
-    bs_menu_show_settings_submenu(ctx);
-    (void)ui_focus_obj(m->settings_date.root);
-}
-
-static void show_time_editor(bs_app_ctx_t * ctx)
-{
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    ctx->state.edit_dt = ctx->state.now;
-    ctx->state.edit_dt.second = 0;
-
-    lv_label_set_text_fmt(d->time_editor.hour.label, "%02d", ctx->state.edit_dt.hour);
-    lv_label_set_text_fmt(d->time_editor.minute.label, "%02d", ctx->state.edit_dt.minute);
-    lv_obj_set_hidden(d->time_editor.root, false);
-
-    lv_obj_t * objs[] = {
-        d->time_editor.hour.root, d->time_editor.minute.root, d->time_editor.confirm.root
-    };
-    (void)ui_focus_set_list(objs, 3U, objs[0]);
-    bs_menu_relayout(ctx);
-}
-
-static void hide_time_editor(bs_app_ctx_t * ctx)
-{
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(d->time_editor.root, true);
-    lv_obj_set_state(d->time_editor.hour.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(d->time_editor.minute.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->settings_time.root, LV_STATE_USER_1, false);
-    bs_menu_show_settings_submenu(ctx);
-    (void)ui_focus_obj(m->settings_time.root);
-}
-
-/* 通用设置弹窗展示：双按钮默认焦点落在 Cancel（危险操作防误触），单按钮落 OK */
-static void show_settings_dialog(bs_app_ctx_t * ctx, lv_obj_t * dlg_root,
-                                 lv_obj_t * ok_root, lv_obj_t * cancel_root)
-{
-    lv_obj_set_hidden(dlg_root, false);
-    if(cancel_root != NULL) {
-        lv_obj_t * objs[] = { ok_root, cancel_root };
-        (void)ui_focus_set_list(objs, 2U, cancel_root);
-    } else {
-        lv_obj_t * objs[] = { ok_root };
-        (void)ui_focus_set_list(objs, 1U, ok_root);
-    }
-    bs_menu_relayout(ctx);
-}
-
-static void hide_settings_dialog(bs_app_ctx_t * ctx, lv_obj_t * dlg_root, lv_obj_t * owner_row)
-{
-    lv_obj_set_hidden(dlg_root, true);
-    if(owner_row != NULL) lv_obj_set_state(owner_row, LV_STATE_USER_1, false);
-    bs_menu_show_settings_submenu(ctx);
-    if(owner_row != NULL) (void)ui_focus_obj(owner_row);
-}
-
-/*
- * get_wifi_info 响应：缓存 SSID/密码/取流地址，置 info_has_wifi=true 并弹出系统信息框。
- * 隐式时序约束：System Info 行顺序发送 get_app_version + get_wifi_info 双请求，
- * 依赖 get_app_version 先于 get_wifi_info 到达（若乱序，后到达的 show_app_version
- * 会把 info_has_wifi 覆写为 false，冲掉已展示的 WIFI 信息形态）。
- */
 void bs_settings_show_wifi_info(bs_app_ctx_t * ctx, const ui_ipc_wifi_info_t * wifi)
 {
     if(ctx == NULL || wifi == NULL) return;
-    snprintf(ctx->state.info_ssid, sizeof(ctx->state.info_ssid), "%s", wifi->ssid);
-    snprintf(ctx->state.info_password, sizeof(ctx->state.info_password), "%s", wifi->password);
-    snprintf(ctx->state.info_video_url, sizeof(ctx->state.info_video_url), "%s", wifi->video_url);
-    ctx->state.info_has_wifi = true;
-    bs_dialogs_refresh_info_text(&ctx->views.dialogs, &ctx->state);
-    show_settings_dialog(ctx,
-                         ctx->views.dialogs.info.root,
-                         ctx->views.dialogs.info.ok_btn.root,
-                         NULL);
+    snprintf(ctx->state.wifi_ssid, sizeof(ctx->state.wifi_ssid), "%s", wifi->ssid);
+    snprintf(ctx->state.wifi_password, sizeof(ctx->state.wifi_password), "%s", wifi->password);
+    snprintf(ctx->state.wifi_video_url, sizeof(ctx->state.wifi_video_url), "%s", wifi->video_url);
+    bs_sync_ui(ctx);
 }
 
-/*
- * get_app_version 响应：缓存版本号并置 info_has_wifi=false 刷新文本，但不弹窗；
- * 信息框依赖随后到达的 get_wifi_info 响应统一弹出（隐式要求本响应先于 wifi 到达，
- * 见上方 bs_settings_show_wifi_info 注释）。
- */
 void bs_settings_show_app_version(bs_app_ctx_t * ctx, const char * version)
 {
     if(ctx == NULL || version == NULL) return;
-    snprintf(ctx->state.info_version, sizeof(ctx->state.info_version), "%s", version);
-    ctx->state.info_has_wifi = false;
-    bs_dialogs_refresh_info_text(&ctx->views.dialogs, &ctx->state);
+    snprintf(ctx->state.app_version, sizeof(ctx->state.app_version), "%s", version);
+    bs_sync_ui(ctx);
 }
 
-static void top_settings_event_cb(lv_event_t * e)
-{
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_t * row = m->row_setting.root;
-    lv_event_code_t code = lv_event_get_code(e);
-
-    if(code == LV_EVENT_FOCUSED) {
-        bs_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "Setting");
-        return;
-    }
-    if(code != LV_EVENT_KEY) return;
-
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key == LV_KEY_ENTER) {
-        lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
-        bs_menu_show_settings_submenu(ctx);
-    } else if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        bs_menu_hide_top(ctx);
-    }
-}
-
-/*
- * 语言环形切换：加载相邻语言包成功后立即持久化 lang_id 到主控
- * （save_language_config），并广播观察者让全部视图重译。
- * lang_id 无效时兜底传包下标（与桥侧开机语言解析的兜底一致）。
- */
-static void step_language(bs_app_ctx_t * ctx, int delta)
-{
-    int count = ui_i18n_pack_count();
-    if(count <= 1) return;
-    int cur = ui_i18n_current_index();
-    int next = (cur + delta + count) % count;
-    if(ui_i18n_load_index(next) != 0) return;
-
-    int active = ui_i18n_current_index();
-    lv_label_set_text(ctx->views.menu.settings_language.label,
-                      ui_i18n_pack_lang_name(active));
-    int pack_id = ui_i18n_pack_lang_id(active);
-    UiRequestSaveLanguageConfig req = {
-        .langType = (pack_id >= 0) ? (ROE_U8)pack_id : (ROE_U8)active,
-    };
-    (void)ui_ipc_send_save_language_config(&req);
-    ui_i18n_notify_listeners();
-}
-
-/*
- * 设置二级菜单统一回调（user_data=行下标 0..5，见 k_set_titles）：
- * 日期/时间开编辑器；语言 ENTER 进编辑态后 UP/DOWN 环形切语言；
- * 恢复出厂/格式化弹确认框；系统信息并发版本+WIFI 两条查询。
- */
-static void settings_sub_event_cb(lv_event_t * e)
-{
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    uint32_t idx = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    lv_obj_t * row = lv_event_get_current_target(e);
-    lv_event_code_t code = lv_event_get_code(e);
-
-    static const char * const k_set_titles[6] = {
-        "Date", "Time", "Language", "Factory Reset", "Formatting SD", "System Info"
-    };
-    if(code == LV_EVENT_FOCUSED && idx < 6U) {
-        bs_menu_view_set_title(m->settings_title, m->settings_title_src,
-                               sizeof(m->settings_title_src), k_set_titles[idx]);
-        return;
-    }
-    if(code != LV_EVENT_KEY) return;
-
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        bs_menu_hide_settings_submenu(ctx);
-        return;
-    }
-
-    if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    } else if(idx == 2U && (key == LV_KEY_UP || key == LV_KEY_DOWN)) {
-        step_language(ctx, (key == LV_KEY_UP) ? 1 : -1);
-        return;
-    }
-
-    if(key != LV_KEY_ENTER) return;
-    lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
-
-    switch(idx) {
-    case 0U: show_date_editor(ctx); break;
-    case 1U: show_time_editor(ctx); break;
-    case 2U: break; /* Language 仅切换 USER_1 编辑态 */
-    case 3U:
-        show_settings_dialog(ctx, d->factory_reset.root,
-                             d->factory_reset.ok_btn.root,
-                             d->factory_reset.cancel_btn.root);
-        break;
-    case 4U:
-        show_settings_dialog(ctx, d->format_sd.root,
-                             d->format_sd.ok_btn.root,
-                             d->format_sd.cancel_btn.root);
-        break;
-    case 5U:
-        (void)ui_ipc_send_get_app_version();
-        (void)ui_ipc_send_get_wifi_info();
-        break;
-    default:
-        break;
-    }
-}
-
-/* ---- 3. 日期 / 时间编辑器回调 ---- */
-/* 确认编辑后把草稿整包下发主控设置系统时间 */
-static void send_system_time(const ui_datetime_t * dt)
-{
-    UiRequestSetSystemTime req = {
-        .year   = (ROE_U16)dt->year,
-        .month  = (ROE_U8)dt->month,
-        .day    = (ROE_U8)dt->day,
-        .hour   = (ROE_U8)dt->hour,
-        .minute = (ROE_U8)dt->minute,
-        .second = (ROE_U8)dt->second,
-    };
-    (void)ui_ipc_send_set_system_time(&req);
-}
-
-/*
- * 日期编辑器（user_data 0=年 1=月 2=日 3=确认）：各字段 ENTER 进出编辑态，
- * 编辑态 UP/DOWN 环形步进；年域固定 2026..2099，日域随大小月/闰月动态
- * 取天数，改年/月后把越界的日钳回当月末（如 1/31 -> 2/28）。
- * 确认行 ENTER：下发 set_system_time 并立即用草稿刷新本地时钟显示。
- */
-static void date_editor_event_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    uint32_t field = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    lv_obj_t * row = lv_event_get_current_target(e);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        hide_date_editor(ctx);
-        return;
-    }
-
-    if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    } else if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
-        int step = (key == LV_KEY_UP) ? 1 : -1;
-        ui_datetime_t * dt = &ctx->state.edit_dt;
-        if(field == 0U) {
-            dt->year += step;
-            /* 年份环形域 2026..2099：产品定义的合法设置范围 */
-            if(dt->year > 2099) dt->year = 2026;
-            if(dt->year < 2026) dt->year = 2099;
-        } else if(field == 1U) {
-            dt->month += step;
-            if(dt->month > 12) dt->month = 1;
-            if(dt->month < 1) dt->month = 12;
-        } else if(field == 2U) {
-            int dim = (int)ui_media_days_in_month((int16_t)dt->year, (int8_t)dt->month);
-            dt->day += step;
-            if(dt->day > dim) dt->day = 1;
-            if(dt->day < 1) dt->day = dim;
-        }
-        int dim = (int)ui_media_days_in_month((int16_t)dt->year, (int8_t)dt->month);
-        if(dt->day > dim) dt->day = dim;
-
-        lv_label_set_text_fmt(d->date_editor.year.label, "%d", dt->year);
-        lv_label_set_text_fmt(d->date_editor.month.label, "%d", dt->month);
-        lv_label_set_text_fmt(d->date_editor.day.label, "%d", dt->day);
-        return;
-    }
-
-    if(key != LV_KEY_ENTER) return;
-    if(field == 3U) {
-        send_system_time(&ctx->state.edit_dt);
-        ctx->state.now = ctx->state.edit_dt;
-        bs_status_bar_set_datetime(&ctx->views.status_bar, &ctx->state.now, ctx->state.osd_datetime_on);
-        hide_date_editor(ctx);
-    } else {
-        lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
-    }
-}
-
-/* 时间编辑器（0=时 1=分 2=确认）：模 24/60 环形步进，确认逻辑同日期 */
-static void time_editor_event_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    uint32_t field = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    lv_obj_t * row = lv_event_get_current_target(e);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        hide_time_editor(ctx);
-        return;
-    }
-
-    if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    } else if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
-        int step = (key == LV_KEY_UP) ? 1 : -1;
-        ui_datetime_t * dt = &ctx->state.edit_dt;
-        if(field == 0U) {
-            dt->hour = (dt->hour + step + 24) % 24;
-            lv_label_set_text_fmt(d->time_editor.hour.label, "%02d", dt->hour);
-        } else if(field == 1U) {
-            dt->minute = (dt->minute + step + 60) % 60;
-            lv_label_set_text_fmt(d->time_editor.minute.label, "%02d", dt->minute);
-        }
-        return;
-    }
-
-    if(key != LV_KEY_ENTER) return;
-    if(field == 2U) {
-        send_system_time(&ctx->state.edit_dt);
-        ctx->state.now = ctx->state.edit_dt;
-        bs_status_bar_set_datetime(&ctx->views.status_bar, &ctx->state.now, ctx->state.osd_datetime_on);
-        hide_time_editor(ctx);
-    } else {
-        lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
-    }
-}
-
-/* ---- 4. FactoryReset / FormatSD / SystemInfo / PowerOff / SelfTest 弹框 ---- */
-/* 恢复出厂确认：OK 先关弹窗再发无参数请求（对应响应未在桥侧订阅，UI 侧发后即忘） */
-static void factory_reset_btn_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    if(key == LV_KEY_ESC || (key == LV_KEY_ENTER && !is_ok)) {
-        hide_settings_dialog(ctx, ctx->views.dialogs.factory_reset.root,
-                             ctx->views.menu.settings_factory_reset.root);
-    } else if(key == LV_KEY_ENTER && is_ok) {
-        hide_settings_dialog(ctx, ctx->views.dialogs.factory_reset.root,
-                             ctx->views.menu.settings_factory_reset.root);
-        (void)ui_ipc_send_restore_factory();
-    }
-}
-
-/* 格式化 SD 确认：OK 关弹窗并发格式化请求 */
-static void format_sd_btn_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    if(key == LV_KEY_ESC || (key == LV_KEY_ENTER && !is_ok)) {
-        hide_settings_dialog(ctx, ctx->views.dialogs.format_sd.root,
-                             ctx->views.menu.settings_format_sd.root);
-    } else if(key == LV_KEY_ENTER && is_ok) {
-        hide_settings_dialog(ctx, ctx->views.dialogs.format_sd.root,
-                             ctx->views.menu.settings_format_sd.root);
-        (void)ui_ipc_send_format_disk();
-    }
-}
-
-static void info_ok_btn_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
-        hide_settings_dialog(ctx, ctx->views.dialogs.info.root,
-                             ctx->views.menu.settings_system_info.root);
-    }
-}
-
-/*
- * 关机确认（由主控 dialog_box_display 通知弹出，走 popup_stack 而非
- * 菜单焦点链）：OK 发 shutdown；无论确认/取消都弹栈，栈空时回发
- * exit_dialog_box 通知主控恢复按键路由。
- */
-static void power_off_btn_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
-    lv_group_t * grp = ctx->views.dialogs.power_off_popup.group;
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_UP) {
-        if(grp != NULL) lv_group_focus_next(grp);
-    } else if(key == LV_KEY_DOWN) {
-        if(grp != NULL) lv_group_focus_prev(grp);
-    } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
-        if(key == LV_KEY_ENTER && is_ok) {
-            (void)ui_ipc_send_shutdown();
-        }
-        (void)ui_popup_stack_pop(&ctx->views.popup_stack);
-        if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
-            (void)ui_ipc_send_exit_dialog_box();
-        }
-    }
-}
-
-/* 自检异常结果确认：任意确认键弹栈回主屏，栈空同样回发 exit_dialog_box */
-static void self_test_confirm_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
-        (void)ui_popup_stack_pop(&ctx->views.popup_stack);
-        if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
-            (void)ui_ipc_send_exit_dialog_box();
-        }
-        lv_screen_load(ctx->views.main_screen);
-    }
-}
-
-/* 绑定设置域全部行/弹窗按钮回调；user_data 编码行下标或按钮身份(1=OK) */
 void bs_settings_ctrl_bind(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-
-    lv_obj_add_event_cb(m->row_mic.root, top_mic_rav_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(m->row_rav.root, top_mic_rav_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(m->row_standby.root, top_standby_event_cb, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(m->row_setting.root, top_settings_event_cb, LV_EVENT_ALL, NULL);
-
-    lv_obj_add_event_cb(m->standby_switch.root, standby_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(m->standby_time.root, standby_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(m->standby_return.root, standby_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)2U);
-
-    lv_obj_add_event_cb(m->settings_date.root, settings_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(m->settings_time.root, settings_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(m->settings_language.root, settings_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)2U);
-    lv_obj_add_event_cb(m->settings_factory_reset.root, settings_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)3U);
-    lv_obj_add_event_cb(m->settings_format_sd.root, settings_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)4U);
-    lv_obj_add_event_cb(m->settings_system_info.root, settings_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)5U);
-
-    lv_obj_add_event_cb(d->date_editor.year.root, date_editor_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(d->date_editor.month.root, date_editor_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(d->date_editor.day.root, date_editor_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)2U);
-    lv_obj_add_event_cb(d->date_editor.confirm.root, date_editor_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)3U);
-
-    lv_obj_add_event_cb(d->time_editor.hour.root, time_editor_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(d->time_editor.minute.root, time_editor_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(d->time_editor.confirm.root, time_editor_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)2U);
-
-    lv_obj_add_event_cb(d->factory_reset.ok_btn.root, factory_reset_btn_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(d->factory_reset.cancel_btn.root, factory_reset_btn_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-
-    lv_obj_add_event_cb(d->format_sd.ok_btn.root, format_sd_btn_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(d->format_sd.cancel_btn.root, format_sd_btn_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-
-    lv_obj_add_event_cb(d->info.ok_btn.root, info_ok_btn_cb, LV_EVENT_ALL, NULL);
-
-    lv_obj_add_event_cb(d->power_off.ok_btn.root, power_off_btn_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(d->power_off.cancel_btn.root, power_off_btn_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-
-    lv_obj_add_event_cb(ctx->views.self_test.confirm_label, self_test_confirm_cb, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ctx->views.dialogs.btn_cancel.root, on_modal_btn_key, LV_EVENT_KEY, ctx);
+    lv_obj_add_event_cb(ctx->views.dialogs.btn_confirm.root, on_modal_btn_key, LV_EVENT_KEY, ctx);
+    lv_obj_add_event_cb(ctx->views.self_test.confirm_btn.root, on_self_test_confirm_key, LV_EVENT_KEY, ctx);
 }

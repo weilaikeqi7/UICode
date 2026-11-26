@@ -1,8 +1,5 @@
 /*
- * bs7535 字体规格表：交公共 ui/kit/font_loader 表驱动加载。
- * 每行 = {目标槽位, 主 TTF, fallback1, fallback2, 像素字号}。
- * 槽位名中的数字即 bs7535(1280x1024) 实际加载的像素字号（15/16/19/22/25/30/40）。
- * 西文主字体 Webnar 缺中文字形时沿 fallback 链回退 MiSans，保证多语言覆盖。
+ * font_table.c —— BS7535 纯 MiSans 字体表（Regular / Medium / Semibold 三字重）。
  */
 #include "ui/products/bs7535/resources/font_table.h"
 #include "ui/kit/font_loader.h"
@@ -10,18 +7,23 @@
 static bs_fonts_t s_fonts;
 
 static const ui_font_spec_t s_font_specs[] = {
-    {&s_fonts.italic_30,   "Webnar-Italic.ttf",   "MiSans-Regular.ttf", NULL, 30},
-    {&s_fonts.italic_40,   "Webnar-Italic.ttf",   "MiSans-Regular.ttf", NULL, 40},
-    {&s_fonts.medium_19,   "Webnar-Medium.ttf",   "MiSans-Regular.ttf", NULL, 19},
-    {&s_fonts.medium_22,   "Webnar-Medium.ttf",   "MiSans-Regular.ttf", NULL, 22},
-    {&s_fonts.regular_16,  "Webnar-Regular.ttf",  "MiSans-Regular.ttf", NULL, 16},
-    {&s_fonts.regular_19,  "Webnar-Regular.ttf",  "MiSans-Regular.ttf", NULL, 19},
-    {&s_fonts.regular_22,  "Webnar-Regular.ttf",  "MiSans-Regular.ttf", NULL, 22},
-    {&s_fonts.regular_25,  "Webnar-Regular.ttf",  "MiSans-Regular.ttf", NULL, 25},
-    {&s_fonts.regular_30,  "Webnar-Regular.ttf",  "MiSans-Regular.ttf", NULL, 30},
-    {&s_fonts.semibold_15, "Webnar-SemiBold.ttf", "MiSans-Regular.ttf", NULL, 15},
-    {&s_fonts.semibold_22, "Webnar-SemiBold.ttf", "MiSans-Regular.ttf", NULL, 22},
-    {&s_fonts.semibold_30, "Webnar-SemiBold.ttf", "MiSans-Regular.ttf", NULL, 30},
+    {&s_fonts.reg_14,  "MiSans-Regular.ttf",  NULL, NULL, 14},
+    {&s_fonts.reg_16,  "MiSans-Regular.ttf",  NULL, NULL, 16},
+    {&s_fonts.reg_18,  "MiSans-Regular.ttf",  NULL, NULL, 18},
+    {&s_fonts.reg_20,  "MiSans-Regular.ttf",  NULL, NULL, 20},
+    {&s_fonts.reg_24,  "MiSans-Regular.ttf",  NULL, NULL, 24},
+
+    {&s_fonts.med_16,  "MiSans-Medium.ttf",   "MiSans-Regular.ttf", NULL, 16},
+    {&s_fonts.med_18,  "MiSans-Medium.ttf",   "MiSans-Regular.ttf", NULL, 18},
+    {&s_fonts.med_20,  "MiSans-Medium.ttf",   "MiSans-Regular.ttf", NULL, 20},
+    {&s_fonts.med_22,  "MiSans-Medium.ttf",   "MiSans-Regular.ttf", NULL, 22},
+    {&s_fonts.med_24,  "MiSans-Medium.ttf",   "MiSans-Regular.ttf", NULL, 24},
+
+    {&s_fonts.semi_18, "MiSans-Semibold.ttf", "MiSans-Regular.ttf", NULL, 18},
+    {&s_fonts.semi_20, "MiSans-Semibold.ttf", "MiSans-Regular.ttf", NULL, 20},
+    {&s_fonts.semi_24, "MiSans-Semibold.ttf", "MiSans-Regular.ttf", NULL, 24},
+    {&s_fonts.semi_28, "MiSans-Semibold.ttf", "MiSans-Regular.ttf", NULL, 28},
+    {&s_fonts.semi_32, "MiSans-Semibold.ttf", "MiSans-Regular.ttf", NULL, 32},
 };
 
 void bs_fonts_init(const char * fonts_path)

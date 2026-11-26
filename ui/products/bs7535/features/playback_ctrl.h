@@ -1,10 +1,5 @@
 /*
- * playback_ctrl.h — bs7535 回放（媒体浏览/播放/删除）控制器对外接口
- *
- * bind：装配回放页与顶层 Playback 行的按键回调；
- * enter/leave：切入/切出回放屏幕（含分划叠加层的隐藏与恢复）；
- * on_rsp_*：由 bs_ipc_bridge 转投的 4 条媒体响应
- * （文件列表 9.3 / 删除 9.5 / 播放 9.6 / 停止播放 9.8）。
+ * playback_ctrl.h —— BS7535 方案 5A 回放业务控制器 (4x2 纯 5:4 网格 + A05 全屏播放器)。
  */
 #ifndef BS7535_PLAYBACK_CTRL_H
 #define BS7535_PLAYBACK_CTRL_H
@@ -17,21 +12,15 @@
 extern "C" {
 #endif
 
-/* 列表响应到达后焦点落点：发请求时预置（playback_pending_focus），
- * 响应处理时消费一次后复位 KEEP，避免迟到响应抢焦点 */
-typedef enum {
-    BS_PB_FOCUS_KEEP = 0,   /* 维持当前焦点（默认/已消费） */
-    BS_PB_FOCUS_FIRST_ROW,  /* 首行（空列表则落 All 按钮） */
-    BS_PB_FOCUS_SEARCH,     /* Search 按钮（筛选查询后） */
-    BS_PB_FOCUS_PREV,       /* 上一页按钮（翻页后停留在原按钮） */
-    BS_PB_FOCUS_NEXT,       /* 下一页按钮 */
-} bs_pb_focus_target_t;
+/* Q4: 包装协议「年份不限」哨兵 2024，一行宏即可随固件调整 */
+#define BS_PB_YEAR_ALL UI_MEDIA_YEAR_ALL
 
 void bs_playback_ctrl_bind(bs_app_ctx_t * ctx);
 void bs_playback_enter(bs_app_ctx_t * ctx);
-void bs_playback_leave(bs_app_ctx_t * ctx);
+void bs_playback_exit(bs_app_ctx_t * ctx, bool return_to_l1);
+void bs_playback_confirm_delete(bs_app_ctx_t * ctx);
 
-ROE_S32 bs_playback_on_rsp_file_list(const ui_ipc_media_list_t * view);
+ROE_S32 bs_playback_on_rsp_file_list(const ui_ipc_media_list_t * list);
 ROE_S32 bs_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res);
 ROE_S32 bs_playback_on_rsp_play(const UiResponsePlayMediaFile * res);
 ROE_S32 bs_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res);

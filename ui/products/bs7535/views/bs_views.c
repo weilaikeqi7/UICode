@@ -1,10 +1,5 @@
 /*
- * bs_views.c —— BS7535 视图总装配：创建/销毁/重译全部子视图。
- *
- * 呈现内容：主屏（透明底，透出底层视频）+ 自检屏 + 回放屏 + OSD-Off 屏。
- * 交互关系：product_descriptor.c 在 ui_app 生命周期内调用本文件三个入口；
- *           子视图创建后由 features 控制器与 ipc/bs_ipc_bridge.c 刷新。
- * 生命周期：init 一次性构建全部对象（含隐藏层），deinit 按引用依赖顺序释放。
+ * bs_views.c —— BS7535 方案A 视图层总装配实现。
  */
 #include "ui/products/bs7535/views/bs_views.h"
 #include "ui/base/keypad_indev.h"
@@ -12,8 +7,6 @@
 
 #include <string.h>
 
-/* 总装配：先建弹窗栈（依赖键盘 indev），再按依赖顺序建各子视图；
- * 全部层一次性预建（默认隐藏），运行期只做显隐切换，零动态分配 */
 void bs_views_init(bs_views_t * views, const bs_state_t * st)
 {
     if(views == NULL || st == NULL) return;
@@ -21,41 +14,36 @@ void bs_views_init(bs_views_t * views, const bs_state_t * st)
 
     ui_popup_stack_init(&views->popup_stack, ui_keypad_get_indev());
 
-    /* 主屏全透明：真机视频由底层硬件图层渲染，LVGL 只画 OSD 叠加 */
     views->main_screen = lv_obj_create(NULL);
     lv_obj_set_scrollable(views->main_screen, false);
     lv_obj_set_style_bg_color(views->main_screen, lv_color_hex(BS_COLOR_TRANSPARENT), 0);
     lv_obj_set_style_bg_opa(views->main_screen, 0, 0);
 
     bs_self_test_view_init(&views->self_test);
-    bs_status_bar_view_init(&views->status_bar, views->main_screen);
+    bs_hud_bar_view_init(&views->hud, views->main_screen, st);
     bs_attitude_view_init(&views->attitude, views->main_screen);
-    bs_menu_view_init(&views->menu, views->main_screen, st);
-    bs_dialogs_view_init(&views->dialogs, views->main_screen);
-    bs_playback_view_init(&views->playback, st);
+    bs_drawer_view_init(&views->drawer, views->main_screen);
+    bs_aux_cards_view_init(&views->aux_cards, views->main_screen);
+    bs_playback_view_init(&views->playback, views->main_screen, st);
+    bs_dialogs_view_init(&views->dialogs);
 
-    /* 默认开启罗盘与姿态横滚/俯仰刻度 */
-    bs_attitude_set_compass_visible(&views->attitude, st->compass_on);
-    bs_attitude_set_tilt_visible(&views->attitude, st->tilt_on, false);
-    bs_status_bar_update_reticle_summary(&views->status_bar, st);
+    bs_views_relocalize(views, st);
+    bs_views_sync_all(views, st, NULL, 0U);
 
-    /* 启动参数 self_pass_index==1：开机进自检屏（0 则直接进主屏） */
-    if(st->args.self_pass_index == 1) {
+    if(st->self_test_active) {
         lv_screen_load(views->self_test.screen);
     } else {
         lv_screen_load(views->main_screen);
     }
 
-/* 模拟器无视频底层，bottom 层铺灰底模拟画面；真机保持透明露出视频层 */
 #if defined(_WIN32) || defined(_WIN64)
     lv_obj_set_style_bg_color(lv_layer_bottom(), lv_color_hex(BS_COLOR_SIM_BG), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_COVER, LV_PART_MAIN);
 #else
     lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, LV_PART_MAIN);
 #endif
 }
 
-/* 按引用依赖顺序释放（先弹窗栈，再各子视图与样式，最后删主屏）；
- * menu 无独立 deinit —— 其对象全部挂 main_screen，随主屏删除一并释放 */
 void bs_views_deinit(bs_views_t * views)
 {
     if(views == NULL) return;
@@ -64,7 +52,9 @@ void bs_views_deinit(bs_views_t * views)
     bs_dialogs_view_deinit(&views->dialogs);
     bs_self_test_view_deinit(&views->self_test);
     bs_playback_view_deinit(&views->playback);
-    bs_status_bar_view_deinit(&views->status_bar);
+    bs_aux_cards_view_deinit(&views->aux_cards);
+    bs_drawer_view_deinit(&views->drawer);
+    bs_hud_bar_view_deinit(&views->hud);
     bs_attitude_view_deinit(&views->attitude);
 
     if(views->main_screen != NULL) {
@@ -74,12 +64,22 @@ void bs_views_deinit(bs_views_t * views)
     memset(views, 0, sizeof(*views));
 }
 
-/* 语言切换入口：只重译文案不重建对象；状态栏/姿态无文字词条故不参与 */
 void bs_views_relocalize(bs_views_t * views, const bs_state_t * st)
 {
     if(views == NULL || st == NULL) return;
     bs_self_test_view_relocalize(&views->self_test, st);
     bs_dialogs_view_relocalize(&views->dialogs, st);
-    bs_menu_view_relocalize(&views->menu, st);
+    bs_hud_bar_view_relocalize(&views->hud, st);
     bs_playback_view_relocalize(&views->playback, st);
+}
+
+void bs_views_sync_all(bs_views_t * views, const bs_state_t * st,
+                       const int dist_digits[4], uint8_t dist_active_digit)
+{
+    if(views == NULL || st == NULL) return;
+    bs_hud_bar_sync(&views->hud, st);
+    bs_attitude_sync_visibility(&views->attitude, st);
+    bs_aux_cards_sync(&views->aux_cards, st, dist_digits, dist_active_digit);
+    bs_playback_sync(&views->playback, st);
+    bs_dialogs_sync_low_bat(&views->dialogs, st);
 }
