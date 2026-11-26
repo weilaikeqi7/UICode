@@ -142,7 +142,7 @@ void rg_self_test_view_apply_states(rg_self_test_view_t * v, const uint8_t state
 void rg_self_test_view_relocalize(rg_self_test_view_t * v, const rg_state_t * st)
 {
     if(v == NULL) return;
-    bool rtl = (ui_i18n_current_lang_id() == 3);
+    bool rtl = ui_i18n_is_rtl();
     lv_base_dir_t dir = rtl ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
 
     if(v->title_label != NULL) {

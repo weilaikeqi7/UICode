@@ -10,7 +10,6 @@
 [meta]
 langId   = 2
 language = Русский
-langType = Русский
 
 # 通用操作与状态 / Common Actions & States
 [common]

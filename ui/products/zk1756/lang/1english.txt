@@ -10,7 +10,6 @@
 [meta]
 langId   = 1
 language = English
-langType = English
 
 # 通用操作与状态 / Common Actions & States
 [common]

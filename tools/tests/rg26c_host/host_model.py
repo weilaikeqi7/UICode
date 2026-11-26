@@ -361,7 +361,7 @@ class HostControllerModel(object):
         return accepted, detail
 
     def send_resource_paths(self, album="ui/products/rg26c", thumb="mock_thumbs",
-                            reticle="reticle", translate="translate"):
+                            reticle="reticle", translate="ui/products/rg26c/lang"):
         if self.sim is None:
             raise RuntimeError("simulator not connected")
         msg_id, mtext = link.encode_notify_resource_paths(album, thumb, reticle, translate)

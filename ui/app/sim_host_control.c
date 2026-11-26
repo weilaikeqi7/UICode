@@ -10,6 +10,7 @@
 #include "ui/base/log.h"
 #include "ui/ipc/protocol/message.h"
 #include "ui/ipc/protocol/protocol.h"
+#include "ui/ipc/dispatch/dispatcher.h"
 
 #include "lvgl/lvgl.h"
 
@@ -63,8 +64,16 @@ static void handle_hello(uint16_t op, uint32_t seq)
     reply_text(op, seq, n);
 }
 
+static void drain_pending_ipc(void)
+{
+    /* 确保同一 rx_pull 循环内刚 ACK 的入站 IPC 在读状态/几何/截帧前已消费完毕 */
+    for(int i = 0; i < 4 && ui_ipc_process_pending_events() > 0U; i++) {
+    }
+}
+
 static void handle_geo(uint16_t op, uint32_t seq)
 {
+    drain_pending_ipc();
     size_t len = ui_sim_geo_dump_json(s_geo_buf, sizeof(s_geo_buf));
     if(len == 0U) {
         ui_sim_host_bridge_reply_error(op, seq, "geo dump failed");
@@ -75,6 +84,7 @@ static void handle_geo(uint16_t op, uint32_t seq)
 
 static void handle_state(uint16_t op, uint32_t seq)
 {
+    drain_pending_ipc();
     if(s_state_fn == NULL) {
         const ui_product_descriptor_t * desc = ui_sim_host_bridge_descriptor();
         const ui_sim_hooks_t * hooks = desc != NULL ? desc->sim_hooks : NULL;
@@ -153,6 +163,7 @@ static void decode_fb_pixel(const uint8_t * row, int32_t sx, lv_color_format_t c
 
 static void handle_frame(uint16_t op, uint32_t seq, const uint8_t * payload, uint32_t len)
 {
+    drain_pending_ipc();
     lv_display_t * disp = lv_display_get_default();
     if(disp == NULL) {
         ui_sim_host_bridge_reply_error(op, seq, "no default display");

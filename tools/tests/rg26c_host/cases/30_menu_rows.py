@@ -9,6 +9,12 @@
   - 关键子菜单与弹窗展开态均通过 geo.audit_geometry() 校验。
 """
 
+import os
+import shutil
+import tempfile
+
+import link
+
 NAME = "30 menu_rows"
 ARGS = []
 
@@ -151,8 +157,12 @@ def run(env):
     env.state_is("menu_state", 7, label="enter SETTINGS")
     env.audit("menu_settings")
     settings_msgs = []
-    # Row 0: 语言 (切到英文1，校验完后切回中文0)
+    # Row 0: 语言 (切到英文1，校验原生自称，后续再切回中文0)
     env.press_key(ENTER); env.press_key(DOWN); env.press_key(ENTER)
+    env.state_is("lang_id", 1, label="settings switched to EN(1)")
+    lang1_audit = env.audit("menu_settings_en")
+    env.check("SETTINGS shows English autonym",
+              any("English" in (n.text or "") for n in lang1_audit["nodes"] if not n.hidden))
     # Row 1: 恢复出厂 ASK -> 确定 -> 收到自动回复 END -> 确定关闭
     env.press_key(DOWN); env.press_key(ENTER); env.press_key(ENTER)
     m_part, _ = _take_reqs(env); settings_msgs.extend(m_part)
@@ -186,6 +196,66 @@ def run(env):
         env.press_key(UP)
     env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
     m_part, _ = _take_reqs(env); settings_msgs.extend(m_part)
+    env.state_is("lang_id", 0, label="settings restored to ZH(0)")
+    lang0_audit = env.audit("menu_settings_zh")
+    env.check("SETTINGS shows Chinese autonym",
+              any("中文" in (n.text or "") for n in lang0_audit["nodes"] if not n.hidden))
+
+    # 动态第 5 语言包 IPC 热加载验证（此时焦点仍在 row 0 且 lang_id == 0）
+    lang_root = os.path.abspath(os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "..", "..", "..", "..", "ui", "products", "rg26c", "lang",
+    ))
+    res_msg_id = link.find_msg("MSG_4_NOTIFY_RESOURCE_PATH_INFO", exact=True)
+    with tempfile.TemporaryDirectory(prefix="rg26c_i18n_") as tmp_lang_dir:
+        try:
+            for fn in ("0chinese.txt", "1english.txt", "2russian.txt", "3arabic.txt"):
+                shutil.copy2(os.path.join(lang_root, fn), os.path.join(tmp_lang_dir, fn))
+            with open(os.path.join(lang_root, "1english.txt"), "r", encoding="utf-8") as f:
+                fr_lines = []
+                for ln in f:
+                    if ln.startswith("langId "):
+                        fr_lines.append("langId   = 4\n")
+                    elif ln.startswith("language "):
+                        fr_lines.append("language = Français\n")
+                    elif ln.startswith("setup "):
+                        fr_lines.append("setup                 = Paramètres\n")
+                    elif ln.startswith("languageMenu "):
+                        fr_lines.append("languageMenu          = Langue\n")
+                    else:
+                        fr_lines.append(ln)
+            with open(os.path.join(tmp_lang_dir, "4french.txt"), "w", encoding="utf-8", newline="\n") as f:
+                f.writelines(fr_lines)
+
+            ok5, det5 = env.sim.push_ipc(
+                res_msg_id, b"",
+                ["ui/products/rg26c", "mock_thumbs", "reticle", tmp_lang_dir.replace("\\", "/")],
+            )
+            env.check("IPC sync 5-lang dir", ok5, det5 or "accepted")
+            env.state_is("lang_pack_count", 5, label="5 language packs loaded dynamically")
+
+            # 从 0 向上步进绕回第 5 语言 (idx 4, langId=4)
+            env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
+            m_fr, h_fr = _take_reqs(env)
+            env.check("5th lang saved via IPC", "MSG_4_REQ_RES_SAVE_LANGUAGE_CONFIG" in m_fr, m_fr)
+            save_lang4 = [h["fields"]["langType"] for h in h_fr
+                          if h["msg_name"] == "MSG_4_REQ_RES_SAVE_LANGUAGE_CONFIG"]
+            env.check("5th lang save langType==4", 4 in save_lang4, save_lang4)
+            env.state_is("lang_id", 4, label="active lang_id == 4")
+            fr_audit = env.audit("menu_settings_lang5")
+            fr_texts = [n.text or "" for n in fr_audit["nodes"] if not n.hidden]
+            env.check("5th lang translated title Paramètres", any("Paramètres" in t for t in fr_texts), fr_texts)
+            env.check("5th lang shows Français autonym", any("Français" in t for t in fr_texts), fr_texts)
+            env.check("5th lang translated row Langue", any("Langue" in t for t in fr_texts), fr_texts)
+        finally:
+            ok_rst, det_rst = env.sim.push_ipc(
+                res_msg_id, b"",
+                ["ui/products/rg26c", "mock_thumbs", "reticle", "ui/products/rg26c/lang"],
+            )
+            env.check("restore 4-lang dir", ok_rst, det_rst or "accepted")
+            env.state_is("lang_pack_count", 4, label="restored 4 language packs")
+            env.state_is("lang_id", 0, label="fallback to lang_id == 0 after restore")
+
     for exp in ("MSG_4_REQ_RES_SAVE_LANGUAGE_CONFIG",
                 "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING",
                 "MSG_4_REQ_RES_FORMAT_DISK_PARTITION",

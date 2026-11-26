@@ -36,20 +36,34 @@ static void on_device_init_config(void * user_ctx, const UiNotificationDeviceIni
 
     ctx->state.gnss_sys_idx = msg->satelliteSystem & 3U;
     ctx->state.detect_sw_idx = (msg->targetRecognitionSwitch != 0U) ? 0U : 1U;
-    if(msg->language <= 3U && msg->language != ctx->state.lang_idx) {
-        ctx->state.lang_idx = msg->language;
-        if(ui_i18n_select_by_lang_id((int)msg->language) >= 0) {
+    int idx = ui_i18n_find_by_lang_id((int)msg->language);
+    if(idx < 0) idx = (int)msg->language;
+    int count = ui_i18n_pack_count();
+    if(idx >= 0 && idx < count && idx != ui_i18n_current_index()) {
+        if(ui_i18n_load_index(idx) == 0) {
+            int active = ui_i18n_current_index();
+            int pack_id = ui_i18n_pack_lang_id(active);
+            ctx->state.lang_idx = (pack_id >= 0) ? (uint8_t)pack_id : (uint8_t)active;
             ui_i18n_notify_listeners();
         }
     }
 }
 
-/* 业务端下发相册/缩略图目录（可能带 "A:" 盘符），落库供回放拼路径 */
+/* 业务端下发相册/缩略图/翻译目录（可能带 "A:" 盘符）：
+ * 落库相册缩略图路径，translate 目录非空时重扫语言包并全量重译 */
 static void on_resource_path(void * user_ctx, const ui_ipc_resource_paths_t * paths)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
     if(ctx == NULL || paths == NULL) return;
     rg_state_set_thumbnail_dir(&ctx->state, paths->album, paths->thumbnail);
+    if(paths->translate[0] != '\0') {
+        if(ui_i18n_sync_ipc_dir(paths->translate) == 0) {
+            int active = ui_i18n_current_index();
+            int pack_id = ui_i18n_pack_lang_id(active);
+            ctx->state.lang_idx = (pack_id >= 0) ? (uint8_t)pack_id : (uint8_t)active;
+            ui_i18n_notify_listeners();
+        }
+    }
 }
 
 /* 物理按键通知：inMenu=1 时把协议键码转成 LVGL 键值注入输入设备

@@ -487,7 +487,7 @@ lv_obj_t * rg_playback_view_focus_obj_at(rg_playback_view_t * v,
 void rg_playback_view_relocalize(rg_playback_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
-    bool rtl = (ui_i18n_current_lang_id() == 3);
+    bool rtl = ui_i18n_is_rtl();
     lv_base_dir_t dir = rtl ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
 
     lv_obj_t * const btn_labels[] = {

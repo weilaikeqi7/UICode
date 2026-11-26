@@ -602,8 +602,12 @@ int ui_i18n_sync_ipc_dir(const char * ipc_translate_dir)
     int keep_lang_id = ui_i18n_current_lang_id();
     if(keep_lang_id < 0) keep_lang_id = s_pending_lang_id; /* 尚未加载过语言时退而保持意向语言 */
     int rc = scan_directory_and_merge_builtins(target);
-    if(rc == 0 && keep_lang_id >= 0) {
-        int idx = ui_i18n_find_by_lang_id(keep_lang_id);
+    if(rc == 0) {
+        int idx = (keep_lang_id >= 0) ? ui_i18n_find_by_lang_id(keep_lang_id) : -1;
+        if(idx < 0 && s_current >= 0 && s_pack_count > 0) {
+            idx = (s_catalog != NULL) ? ui_i18n_find_by_lang_id(s_catalog->source_lang_id) : 0;
+            if(idx < 0) idx = 0;
+        }
         if(idx >= 0) (void)ui_i18n_load_index(idx);
     }
     return rc;
@@ -633,6 +637,25 @@ int ui_i18n_current_lang_id(void)
     return (s_current >= 0 && s_current < s_pack_count) ? s_packs[s_current].lang_id : -1;
 }
 bool ui_i18n_is_source_lang(void) { return s_is_source_lang; }
+bool ui_i18n_is_rtl(void)
+{
+    if(s_current < 0 || s_current >= s_pack_count) return false;
+    const i18n_pack_t * p = &s_packs[s_current];
+    if(p->plural_rule == UI_I18N_PLURAL_ARABIC) return true;
+    if(p->lang_name[0] != '\0') {
+        if(strstr(p->lang_name, "فارسی") != NULL ||
+           strstr(p->lang_name, "עברית") != NULL ||
+           strstr(p->lang_name, "اردو") != NULL ||
+           strstr(p->lang_name, "Persian") != NULL ||
+           strstr(p->lang_name, "Farsi") != NULL ||
+           strstr(p->lang_name, "Hebrew") != NULL ||
+           strstr(p->lang_name, "Urdu") != NULL ||
+           strstr(p->lang_name, "RTL") != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
 const char * ui_i18n_directory(void) { return s_dir; }
 
 const char * ui_i18n_pack_lang_name(int index)

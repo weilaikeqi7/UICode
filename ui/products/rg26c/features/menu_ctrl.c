@@ -758,12 +758,20 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
 
     case RG_MENU_SETTINGS:
         if(idx == 0U) { /* 0: 语言 */
-            /* 语言切换三连：切 i18n 引擎 → 持久化到主控 → 通知监听者全视图重翻译 */
-            st->lang_idx = (uint8_t)(((int)st->lang_idx + dir + 4) % 4);
-            (void)ui_i18n_select_by_lang_id((int)st->lang_idx);
-            UiRequestSaveLanguageConfig req = { .langType = st->lang_idx };
-            (void)ui_ipc_send_save_language_config(&req);
-            ui_i18n_notify_listeners();
+            /* 动态语言包环形切换：按已加载包数步进 -> 持久化 pack_lang_id 到主控 -> 通知全视图重译 */
+            int count = ui_i18n_pack_count();
+            if(count > 1) {
+                int cur = ui_i18n_current_index();
+                int next = (cur + dir + count) % count;
+                if(ui_i18n_load_index(next) == 0) {
+                    int active = ui_i18n_current_index();
+                    int pack_id = ui_i18n_pack_lang_id(active);
+                    st->lang_idx = (pack_id >= 0) ? (uint8_t)pack_id : (uint8_t)active;
+                    UiRequestSaveLanguageConfig req = { .langType = st->lang_idx };
+                    (void)ui_ipc_send_save_language_config(&req);
+                    ui_i18n_notify_listeners();
+                }
+            }
         } else if(idx == 4U) { /* 4: WIFI开关 */
             st->wifi_sw_idx ^= 1U;
             bool on = (st->wifi_sw_idx == 0U);

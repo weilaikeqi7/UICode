@@ -72,7 +72,7 @@ void rg_state_init(rg_state_t * st, const ui_app_args_t * args)
     st->declination_total = 0;
 
     /* 7. 设置默认状态 */
-    st->lang_idx    = (st->args.language_index >= 0 && st->args.language_index <= 3)
+    st->lang_idx    = (st->args.language_index >= 0 && st->args.language_index <= 255)
                           ? (uint8_t)st->args.language_index
                           : 0U;
     st->wifi_sw_idx = 1U; /* 关 */

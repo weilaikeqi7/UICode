@@ -446,7 +446,6 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
     static const char * const k_day_night[2] = { "白天", "黑夜" };
     static const char * const k_fusion[3] = { "可见光", "红外", "融合" };
     static const char * const k_gnss_sys[4] = { "BD", "GPS", "GLONASS", "GNSS" };
-    static const char * const k_langs[4] = { "中文", "英文", "俄文", "阿拉伯语" };
     static const char * const k_pseudos[8] = {
         "白热", "黑热", "铁红", "沙漠黄", "绿热", "红热", "凸显", "勾边"
     };
@@ -507,9 +506,10 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
         setup_submenu_row(v, 5, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
         break;
 
-    case RG_MENU_SETTINGS:
+    case RG_MENU_SETTINGS: {
+        const char * lang_name = ui_i18n_pack_lang_name(ui_i18n_current_index());
         setup_submenu_row(v, 0, IMAGES_PATH "modesetitem1.png", false, "语言",
-                          ui_i18n_tr(k_langs[st->lang_idx & 3U]), true);
+                          (lang_name != NULL) ? lang_name : "", true);
         setup_submenu_row(v, 1, IMAGES_PATH "modesetitem2.png", false, "恢复出厂设置", "", false);
         setup_submenu_row(v, 2, IMAGES_PATH "modesetitem3.png", false, "格式化", "", false);
         setup_submenu_row(v, 3, IMAGES_PATH "modesetitem4.png", false, "日期时间设置", "", false);
@@ -519,6 +519,7 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
         setup_submenu_row(v, 6, IMAGES_PATH "modesetitem7.png", false, "版本", "", false);
         setup_submenu_row(v, 7, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
         break;
+    }
 
     case RG_MENU_PSEUDOCOLOR:
         setup_submenu_row(v, 0, IMAGES_PATH "modepseudoitem2.png", false, "类型",
@@ -632,7 +633,7 @@ void rg_menu_view_hide_window(rg_menu_view_t * v)
 void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
-    bool rtl = (ui_i18n_current_lang_id() == 3);
+    bool rtl = ui_i18n_is_rtl();
     lv_base_dir_t dir = rtl ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
     lv_text_align_t name_align = rtl ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
 

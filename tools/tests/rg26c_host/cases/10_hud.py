@@ -30,11 +30,12 @@ def run(env):
     accepted, detail = env.sim.push_ipc(
         link.find_msg("MSG_4_NOTIFY_RESOURCE_PATH_INFO", exact=True),
         b"",
-        ["ui/products/rg26c", "mock_thumbs", "reticle", "translate"],
+        ["ui/products/rg26c", "mock_thumbs", "reticle", "ui/products/rg26c/lang"],
     )
     env.check("resource paths", accepted, detail or "accepted")
     if accepted:
         env.model.covered_notify.add("MSG_4_NOTIFY_RESOURCE_PATH_INFO")
+    env.state_is("lang_pack_count", 4, label="resource paths loaded 4 lang packs")
 
     # ---- 4. 罗盘 / 磁偏角 / 校准得分 / GNSS / 外设实时 / 外接电池 ----
     env.notify("UiNotificationCompassData", {"yaw": 45.0, "pitch": 3.25, "roll": 12.5})

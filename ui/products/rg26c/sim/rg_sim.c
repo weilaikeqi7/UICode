@@ -7,6 +7,7 @@
  */
 #include "ui/products/rg26c/sim/rg_sim.h"
 #include "ui/base/keypad_indev.h"
+#include "ui/kit/i18n.h"
 #include "ui/products/rg26c/features/rg_features.h"
 
 #include <stdio.h>
@@ -37,7 +38,8 @@ static const char * state_json(char * buf, size_t cap)
         "\"in_playback_list\":%d,\"in_video_play\":%d,\"pb_delete_confirm_open\":%d,"
         "\"dialog_mask\":%u,"
         "\"top_icon_count\":%u,\"hot_icons\":%d,\"hot_index\":%d,"
-        "\"focused\":%d,\"page_rows\":%u}",
+        "\"focused\":%d,\"page_rows\":%u,"
+        "\"lang_id\":%d,\"lang_pack_count\":%d}",
         (unsigned)ctx->state.current_menu_state,
         (int)ctx->state.top_menu_open,
         menu_hidden,
@@ -49,7 +51,9 @@ static const char * state_json(char * buf, size_t cap)
         hot,
         hot_index,
         (focused != NULL) ? 1 : 0,
-        (unsigned)ctx->state.playback.paging.page_rows);
+        (unsigned)ctx->state.playback.paging.page_rows,
+        ui_i18n_current_lang_id(),
+        ui_i18n_pack_count());
     if(n < 0) return NULL;
     return buf;
 }

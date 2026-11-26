@@ -142,7 +142,7 @@ typedef struct {
     float   roll_deg;
 
     /* 7. 设置与日期时间编辑 */
-    uint8_t       lang_idx;    /* 0=中文, 1=英文, 2=俄文, 3=阿拉伯语 */
+    uint8_t       lang_idx;    /* 当前生效语言包 lang_id（动态支持 0..255） */
     uint8_t       wifi_sw_idx; /* 0=开, 1=关 */
     bool          date_editor_open;
     uint8_t       date_editor_index; /* 0..7 */

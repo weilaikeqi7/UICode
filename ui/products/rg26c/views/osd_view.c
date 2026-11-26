@@ -541,7 +541,7 @@ void rg_osd_view_deinit(rg_osd_view_t * v)
 void rg_osd_view_relocalize(rg_osd_view_t * v)
 {
     if(v == NULL) return;
-    bool rtl = (ui_i18n_current_lang_id() == 3);
+    bool rtl = ui_i18n_is_rtl();
     lv_base_dir_t dir = rtl ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
     lv_text_align_t align = rtl ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
 

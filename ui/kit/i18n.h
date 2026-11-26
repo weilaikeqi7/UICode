@@ -104,6 +104,7 @@ int ui_i18n_pack_count(void);
 int ui_i18n_current_index(void);
 int ui_i18n_current_lang_id(void);
 bool ui_i18n_is_source_lang(void);
+bool ui_i18n_is_rtl(void);
 const char * ui_i18n_directory(void);
 
 const char * ui_i18n_pack_lang_name(int index);
