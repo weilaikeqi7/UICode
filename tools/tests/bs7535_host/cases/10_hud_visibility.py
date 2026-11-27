@@ -1,4 +1,7 @@
-"""10 hud_visibility：所有实况 HUD 显隐规则、ROE_S8 -1 不变哨兵与 Roll 菜单避让。"""
+"""10 hud_visibility：所有实况 HUD 显隐规则、ROE_S8 -1 不变哨兵、菜单常驻日期/电量与零按键提示。"""
+
+import _kit
+import geo
 
 NAME = "10_hud_visibility"
 ARGS = []
@@ -49,10 +52,31 @@ def run(env):
               and st2["lrf_countdown"] == 0 and st2["low_bat_visible"] == 0, st2)
 
     # 3. 实况下 RollScale_L 可见 -> 打开 L1 菜单后必须强制隐藏 -> 关闭菜单后恢复
+    #    同时验证菜单态 BottomBar 右侧日期时间与电量(%)常驻显示、响应 datetime=0/1，且无按键提示
     env.state_is("roll_hidden", 0, "RollScale_L visible in LIVE")
     env.open_menu()
     env.state_is("drawer_visible", 1, "Drawer visible in L1")
     env.state_is("roll_hidden", 1, "RollScale_L hidden when Drawer opens")
+
+    dump = _kit.audit_geo_clean(env, "l1_menu_botbar")
+    audit = geo.audit_geometry(dump, canvas_w=1280, canvas_h=1024, fb_w=1280, fb_h=1024)
+    vis_labels = [n for n in audit["nodes"] if n.root_name == "screen" and not n.hidden and n.cls == "label"]
+    dt_nodes = [n for n in vis_labels if n.y >= 960 and n.x >= 900 and "-" in n.text and ":" in n.text]
+    bat_nodes = [n for n in vis_labels if n.y >= 960 and n.x >= 1100 and "%" in n.text]
+    env.check("menu BottomBar keeps datetime visible", len(dt_nodes) == 1, [n.text for n in vis_labels if n.y >= 960])
+    env.check("menu BottomBar keeps battery% visible", len(bat_nodes) == 1, [n.text for n in vis_labels if n.y >= 960])
+
+    banned = ("ESC", "确认(M)", "+/-", "+ / -", "返回 退出", "返回 L1", "[M]")
+    leaked = [n.text for n in vis_labels if any(b in (n.text or "") for b in banned)]
+    env.check("no key-hint labels visible in L1", len(leaked) == 0, leaked)
+
+    env.notify("UiNotificationOsdShowSwitch", {"all": -1, "datetime": 0})
+    dump_nodt = env.geo()
+    vis_nodt = [n for n in geo.audit_geometry(dump_nodt, 1280, 1024, 1280, 1024)["nodes"]
+                if n.root_name == "screen" and not n.hidden and n.cls == "label" and n.y >= 960 and n.x >= 900 and "-" in n.text and ":" in n.text]
+    env.check("menu BottomBar honors osd_datetime=0", len(vis_nodt) == 0, [n.text for n in vis_nodt])
+    env.notify("UiNotificationOsdShowSwitch", {"all": -1, "datetime": 1})
+
     env.esc()
     env.state_is("page", 0, "Returned to LIVE")
     env.state_is("roll_hidden", 0, "RollScale_L restored in LIVE")

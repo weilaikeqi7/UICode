@@ -11,7 +11,7 @@ _CLIPPING_CONTAINER_SIZES = {
     (125, 348),   # BS_ATT_PITCH_W x BS_ATT_PITCH_SCALE_BOX_H
     (125, 390),   # BS_ATT_PITCH_W x BS_ATT_PITCH_H
     (280, 224),   # BS_PB_THUMB_W x BS_PB_THUMB_H (strict 5:4)
-    (360, 724),   # drawer.row_list (400 - 2*20) x BS_DRAWER_LIST_H
+    (360, 768),   # drawer.row_list (400 - 2*20) x BS_DRAWER_LIST_H
     (400, 860),   # BS_DRAWER_W x BS_DRAWER_H
     (1280, 64),   # BS_TOP_BAR / BS_BOT_BAR (1px border clips inner 1280x64 flex container)
 }
@@ -224,6 +224,12 @@ def audit_geometry(dump, canvas_w=1280, canvas_h=1024, fb_w=None, fb_h=None):
         bot_bar = next((n for n in vis_screen if n.w == 1280 and n.h == 64 and n.y == 960), None)
         _add_anchor(anchors, "BS_TOP_BAR", top_bar, 0, 0, 1280, 64)
         _add_anchor(anchors, "BS_BOT_BAR", bot_bar, 0, 960, 1280, 64)
+        calib_card = next((n for n in vis_screen if n.cls == "obj" and n.w == 680 and n.h == 660), None)
+        if calib_card is not None:
+            _add_anchor(anchors, "BS_AUX_CALIB", calib_card, 24, 104, 680, 660)
+            calib_save = next((n for n in vis_screen if n.cls == "obj" and n.w == 490 and n.h == 280), None)
+            if calib_save is not None:
+                _add_anchor(anchors, "BS_AUX_CAL_SAVE", calib_save, 744, 280, 490, 280)
         if screen_kind == "drawer":
             drawer = next((n for n in vis_screen if n.w == 400 and n.h == 860), None)
             _add_anchor(anchors, "BS_DRAWER", drawer, 24, 82, 400, 860)

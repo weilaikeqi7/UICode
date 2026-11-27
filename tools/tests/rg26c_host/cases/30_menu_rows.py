@@ -202,10 +202,17 @@ def run(env):
               any("中文" in (n.text or "") for n in lang0_audit["nodes"] if not n.hidden))
 
     # 动态第 5 语言包 IPC 热加载验证（此时焦点仍在 row 0 且 lang_id == 0）
+    case_root = os.path.dirname(os.path.abspath(__file__))
     lang_root = os.path.abspath(os.path.join(
-        os.path.dirname(os.path.abspath(__file__)),
-        "..", "..", "..", "..", "ui", "products", "rg26c", "lang",
+        case_root, "..", "..", "..", "..", "ui", "products", "rg26c", "lang",
     ))
+    if not os.path.isdir(lang_root):
+        # Frozen vendor layout: <bundle>/_internal/vendor/rg26c_host/cases
+        lang_root = os.path.abspath(os.path.join(
+            case_root, "..", "..", "..", "..", "assets", "ui", "products", "rg26c", "lang",
+        ))
+    if not os.path.isdir(lang_root):
+        raise FileNotFoundError("RG26C language resources not found: %s" % lang_root)
     res_msg_id = link.find_msg("MSG_4_NOTIFY_RESOURCE_PATH_INFO", exact=True)
     with tempfile.TemporaryDirectory(prefix="rg26c_i18n_") as tmp_lang_dir:
         try:

@@ -138,3 +138,25 @@ void bs_button_set_danger(bs_button_t * btn, bool danger_style)
                                 lv_color_hex(danger_style ? BS_COL_DANGER : BS_COL_TEXT_PRIMARY),
                                 0);
 }
+
+void bs_button_set_primary(bs_button_t * btn, bool primary_style)
+{
+    if(btn == NULL || btn->root == NULL || btn->label == NULL) return;
+    if(!primary_style) {
+        bs_button_set_danger(btn, false);
+        lv_obj_set_style_text_font(btn->label, bs_fonts()->med_20, 0);
+        return;
+    }
+    lv_obj_set_style_bg_color(btn->root, lv_color_hex(BS_COL_ACCENT), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(btn->root, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(btn->root, BS_BORDER_THIN, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(btn->root, lv_color_hex(BS_COL_ACCENT), LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    lv_obj_set_style_bg_color(btn->root, lv_color_hex(BS_COL_ACCENT), LV_PART_MAIN | LV_STATE_FOCUSED);
+    lv_obj_set_style_bg_opa(btn->root, LV_OPA_COVER, LV_PART_MAIN | LV_STATE_FOCUSED);
+    lv_obj_set_style_border_width(btn->root, BS_BORDER_FOCUS, LV_PART_MAIN | LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(btn->root, lv_color_hex(BS_COL_TEXT_PRIMARY), LV_PART_MAIN | LV_STATE_FOCUSED);
+
+    lv_obj_set_style_text_font(btn->label, bs_fonts()->semi_20, 0);
+    lv_obj_set_style_text_color(btn->label, lv_color_hex(BS_COL_TEXT_DARK), 0);
+}

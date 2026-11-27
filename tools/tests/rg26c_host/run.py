@@ -65,14 +65,14 @@ def load_cases():
     return out
 
 
-def run_case(module, exe, variant, args_ns):
+def run_case(module, exe, variant, args_ns, sim_cwd=None, sim_extra_args=()):
     label = module.NAME + ((" [" + variant["suffix"] + "]") if variant.get("suffix") else "")
     v_args = list(variant.get("args") or [])
     cw, ch, fb_w, fb_h = _parse_canvas_from_args(v_args)
     launch_args = ([] if ("-W" in v_args or "--width" in v_args) else ["-W", "1024", "-H", "768"])
-    launch_args += ["--host-port", str(args_ns.port)] + v_args
+    launch_args += list(sim_extra_args) + ["--host-port", str(args_ns.port)] + v_args
 
-    sim = simproc.SimProc(exe, launch_args, headless=not args_ns.show_window)
+    sim = simproc.SimProc(exe, launch_args, cwd=sim_cwd, headless=not args_ns.show_window)
     env = _kit.Env(None, args_ns.product, BASELINE_DIR, args_ns.update_baseline,
                    canvas_w=cw, canvas_h=ch, fb_w=fb_w, fb_h=fb_h)
     try:
@@ -95,6 +95,30 @@ def run_case(module, exe, variant, args_ns):
     finally:
         sim.stop(graceful=True)
     return label, (GREEN if not env.failures() else RED), env.checks, ""
+
+
+def run_suite(cases=None, exe=DEFAULT_EXE, port=29341, product="rg26c", filter_name="",
+              update_baseline=False, show_window=False, progress_cb=None,
+              sim_cwd=None, sim_extra_args=()):
+    """Programmatic, Tk-free suite entry used by the unified Qt worker."""
+    cases = load_cases() if cases is None else list(cases)
+    selected = [case for case in cases if filter_name in case.NAME]
+    args_ns = argparse.Namespace(
+        product=product, port=int(port), update_baseline=bool(update_baseline),
+        show_window=bool(show_window),
+    )
+    results = []
+    for case in selected:
+        variants = getattr(case, "VARIANTS", [{"suffix": "", "args": []}])
+        for variant in variants:
+            label, status, checks, extra = run_case(case, exe, variant, args_ns,
+                                                   sim_cwd=sim_cwd,
+                                                   sim_extra_args=sim_extra_args)
+            item = {"name": label, "status": status, "checks": checks, "error": extra}
+            results.append(item)
+            if progress_cb:
+                progress_cb({"type": "case_finished", **item})
+    return results
 
 
 def main(argv):
@@ -124,28 +148,25 @@ def main(argv):
         print("no cases matched filter %r" % args_ns.filter)
         return 2
 
-    total = 0
-    failed = 0
-    skipped = 0
-    for case in selected:
-        variants = getattr(case, "VARIANTS", [{"suffix": "", "args": []}])
-        for variant in variants:
-            label, status, checks, extra = run_case(case, args_ns.exe, variant, args_ns)
-            total += 1
-            if status == RED:
-                failed += 1
-            elif status == YELLOW:
-                skipped += 1
-            print("[%s] %s%s" % (status, label, ("" if not extra else "  <- " + extra)))
-            for check in checks:
-                if not check["ok"] or args_ns.verbose:
-                    print("       %s %s  %s" % ("ok  " if check["ok"] else "FAIL",
-                                                check["name"], check["detail"]))
-            if status == YELLOW:
-                print("       loopback unavailable here; run this suite on a host that allows bind()")
-                print("")
-                print("summary: 0 passed, 0 failed, %d skipped (network blocked)" % total)
-                return 0
+    results = run_suite(
+        cases=selected, exe=args_ns.exe, port=args_ns.port, product=args_ns.product,
+        update_baseline=args_ns.update_baseline, show_window=args_ns.show_window,
+    )
+    total = len(results)
+    failed = sum(1 for item in results if item["status"] == RED)
+    skipped = sum(1 for item in results if item["status"] == YELLOW)
+    for item in results:
+        print("[%s] %s%s" % (item["status"], item["name"],
+                              ("  <- " + item["error"]) if item["error"] else ""))
+        for check in item["checks"]:
+            if not check["ok"] or args_ns.verbose:
+                print("       %s %s  %s" % ("ok  " if check["ok"] else "FAIL",
+                                            check["name"], check["detail"]))
+        if item["status"] == YELLOW:
+            print("       loopback unavailable here; run this suite on a host that allows bind()")
+            print("")
+            print("summary: 0 passed, 0 failed, %d skipped (network blocked)" % total)
+            return 0
 
     print("")
     print("summary: %d passed, %d failed, %d skipped" % (total - failed - skipped, failed, skipped))

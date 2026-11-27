@@ -167,7 +167,7 @@ void bs_dialogs_show_toast(bs_dialogs_view_t * v, const char * text, bool is_err
 void bs_dialogs_sync_low_bat(bs_dialogs_view_t * v, const bs_state_t * st)
 {
     if(v == NULL || st == NULL || v->low_bat_box == NULL) return;
-    bool show = (st->battery_percent <= BS_LOW_BAT_PCT) && !st->ext_power &&
+    bool show = (st->battery_percent < BS_LOW_BAT_STRONG_PCT) && !st->ext_power &&
                 !st->in_fullscreen_play && !st->self_test_active;
     lv_obj_set_hidden(v->low_bat_box, !show);
     if(show) {

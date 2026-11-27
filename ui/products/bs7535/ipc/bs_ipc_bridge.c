@@ -83,7 +83,7 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
         if(msg->option == 0U) {
             if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
                 ctx->state.self_test_active = false;
-                lv_screen_load(ctx->views.main_screen);
+                lv_screen_load(ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen);
             }
             (void)ui_popup_stack_pop(stack);
             if(ui_popup_stack_depth(stack) == 0U) {
@@ -95,7 +95,7 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
             for(uint16_t i = 0; i < d; i++) {
                 if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
                     ctx->state.self_test_active = false;
-                    lv_screen_load(ctx->views.main_screen);
+                    lv_screen_load(ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen);
                 }
                 (void)ui_popup_stack_pop(stack);
             }
@@ -157,10 +157,13 @@ static void on_osd_show_switch(void * user_ctx, const UiNotificationOsdShowSwitc
     /* 协议规定 ROE_S8 < 0 表示保持不变，严禁把 -1 当成关 */
     if(msg->all >= 0) {
         ctx->state.osd_all_on = (msg->all == 1);
-        if(msg->all == 1) {
-            lv_screen_load(ctx->views.main_screen);
-        } else {
-            lv_screen_load(ctx->views.hud.osd_off_screen);
+        /* 自检进行中仅记录期望 OSD 状态，等自检完成后再切到主屏/纯观屏 */
+        if(!ctx->state.self_test_active) {
+            if(msg->all == 1) {
+                lv_screen_load(ctx->views.main_screen);
+            } else {
+                lv_screen_load(ctx->views.hud.osd_off_screen);
+            }
         }
     }
     if(msg->datetime >= 0) {
@@ -269,6 +272,16 @@ static void on_device_status(void * user_ctx, const UiNotificationDeviceStatus *
     bs_menu_nav_refresh(ctx);
 }
 
+static void detach_self_test_popup(bs_app_ctx_t * ctx)
+{
+    ui_popup_stack_t * stack = &ctx->views.popup_stack;
+    if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
+        (void)ui_popup_stack_pop(stack);
+    } else if(ui_popup_stack_contains(stack, &ctx->views.self_test.popup)) {
+        (void)ui_popup_stack_remove(stack, &ctx->views.self_test.popup);
+    }
+}
+
 static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTestInfo * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
@@ -279,16 +292,35 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
     }
     bs_self_test_view_apply_states(&ctx->views.self_test, ctx->state.self_test_items);
 
-    if(msg->selfCheckState != 1U) return;
-
-    int sum = 0;
-    for(uint32_t i = 0; i < BS_SELF_TEST_ITEMS; i++) {
-        sum += (int)ctx->state.self_test_items[i];
+    if(ctx->self_test_timer != NULL) {
+        lv_timer_delete(ctx->self_test_timer);
+        ctx->self_test_timer = NULL;
     }
-    if(sum == (int)BS_SELF_TEST_ITEMS) {
-        if(ctx->self_test_timer != NULL) {
-            lv_timer_delete(ctx->self_test_timer);
-            ctx->self_test_timer = NULL;
+
+    if(msg->selfCheckState != 1U) {
+        detach_self_test_popup(ctx);
+        ctx->state.self_test_active = true;
+        lv_obj_set_hidden(ctx->views.self_test.confirm_btn.root, true);
+        if(lv_screen_active() != ctx->views.self_test.screen) {
+            lv_screen_load(ctx->views.self_test.screen);
+        }
+        bs_sync_ui(ctx);
+        return;
+    }
+
+    bool all_pass = true;
+    for(uint32_t i = 0; i < BS_SELF_TEST_ITEMS; i++) {
+        if(ctx->state.self_test_items[i] != 1U) {
+            all_pass = false;
+            break;
+        }
+    }
+    if(all_pass) {
+        detach_self_test_popup(ctx);
+        ctx->state.self_test_active = true;
+        lv_obj_set_hidden(ctx->views.self_test.confirm_btn.root, true);
+        if(lv_screen_active() != ctx->views.self_test.screen) {
+            lv_screen_load(ctx->views.self_test.screen);
         }
         ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000U, ctx);
     } else {
@@ -297,9 +329,11 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
         if(lv_screen_active() != ctx->views.self_test.screen) {
             lv_screen_load(ctx->views.self_test.screen);
         }
-        (void)ui_popup_stack_push(&ctx->views.popup_stack, &ctx->views.self_test.popup);
-        bs_sync_ui(ctx);
+        if(!ui_popup_stack_contains(&ctx->views.popup_stack, &ctx->views.self_test.popup)) {
+            (void)ui_popup_stack_push(&ctx->views.popup_stack, &ctx->views.self_test.popup);
+        }
     }
+    bs_sync_ui(ctx);
 }
 
 static void on_peripheral_realtime(void * user_ctx, const UiNotificationPeripheralRealTimeInfo * msg)
@@ -365,6 +399,15 @@ static void on_compass_calibration_score(void * user_ctx, const UiNotificationCo
     ctx->state.compass_calib_score = msg->score;
     ctx->state.compass_calib_total = msg->totalPoints;
     ctx->state.compass_calib_pts = msg->calibratedPoints;
+    if(ctx->state.page == BS_PAGE_COMPASS_CAL &&
+       ctx->state.compass_calib_step == 1U &&
+       !ctx->state.compass_calib_auto_prompted &&
+       msg->totalPoints > 0U &&
+       msg->calibratedPoints >= msg->totalPoints) {
+        ctx->state.compass_calib_auto_prompted = true;
+        bs_compass_open_save_modal(ctx);
+        return;
+    }
     bs_sync_ui(ctx);
 }
 

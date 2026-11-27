@@ -3,8 +3,10 @@
 import datetime
 import importlib.util
 import json
+import math
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _RG26C_HOST = os.path.abspath(os.path.join(HERE, "..", "rg26c_host"))
@@ -218,6 +220,58 @@ def make_default_reticle_profiles():
     }
 
 
+def make_bs7535_media_library():
+    """生成 BS7535 模拟媒体库（28 条，含视频/照片/音频，当日日期预填充以支持今天时间筛选）。
+
+    * 1..8  : mock_01.mp4 .. mock_08.mp4 (视频, 前4条在今天, 对应 mock_01..08.jpg 5:4 缩略图)
+    * 9..12 : mock_09.jpg .. mock_12.jpg (照片, 当天/昨天, 对应 mock_09..12.jpg 缩略图)
+    * 13..20: vid_recent_01..08.mp4 (近期视频)
+    * 21..24: pic_recent_01..04.jpg (近期照片)
+    * 25..28: aud_01..04.wav (音频条目, 验证 Type=Audio 筛选与 AUD 标签)
+    """
+    now = datetime.datetime.now().replace(second=0, microsecond=0)
+    today_base = now
+    yday_base = now - datetime.timedelta(days=1)
+    items = []
+    for i in range(1, 29):
+        if i <= 8:
+            name = "mock_%02d.mp4" % i
+            mtype = 1
+            dur = 68 + (i - 1) * 45
+            dt = (today_base - datetime.timedelta(hours=i - 1)) if i <= 4 else (yday_base - datetime.timedelta(hours=i - 5))
+        elif i <= 12:
+            name = "mock_%02d.jpg" % i
+            mtype = 0
+            dur = 0
+            dt = (today_base - datetime.timedelta(hours=i - 7)) if i <= 10 else (yday_base - datetime.timedelta(hours=i - 9))
+        elif i <= 20:
+            idx = i - 12
+            name = "vid_recent_%02d.mp4" % idx
+            mtype = 1
+            dur = 120 + idx * 15
+            dt = now - datetime.timedelta(days=2 + idx // 3, hours=idx % 5)
+        elif i <= 24:
+            idx = i - 20
+            name = "pic_recent_%02d.jpg" % idx
+            mtype = 0
+            dur = 0
+            dt = now - datetime.timedelta(days=3 + idx // 2, hours=idx)
+        else:
+            idx = i - 24
+            name = "aud_%02d.wav" % idx
+            mtype = 2
+            dur = 45 * idx
+            dt = (today_base - datetime.timedelta(hours=idx)) if idx <= 2 else (yday_base - datetime.timedelta(hours=idx))
+        items.append({
+            "type": mtype,
+            "size": i * 1024 * 1024 + 512 * 1024,
+            "duration": dur,
+            "createTime": int(dt.timestamp()),
+            "name": name,
+        })
+    return items
+
+
 class BsHostControllerModel(object):
     """BS7535 9341 主控替身模型：组包下发、解析请求并自动/手动回包。"""
 
@@ -229,26 +283,32 @@ class BsHostControllerModel(object):
         self.auto_reply = True
         self.closed_loop = True
         self.result_code = 0
+        self.live_sensor_sim = False
 
         self.version_str = "BS7535_V01.01_HOST"
         self.wifi_ssid = "BS7535_AP_HOST"
         self.wifi_password = "12345678"
         self.wifi_url = "rtsp://192.168.1.1/live"
-        self.media_library = _rg_model.make_default_media_library()
+        self.media_library = make_bs7535_media_library()
         self.reticle = make_default_reticle_profiles()
         self.playing_file = ""
 
         self.state = {
             "lang": 0,
-            "zoom_value": 4.0,
+            "zoom_value": 1.0,
             "zoom_precision": 1,
-            "standby_timeout": 0,
+            "standby_timeout": 300,
+            "shutdown_timeout": 0,
             "distance_unit": 0,
             "show_datetime": 1,
-            "mic_sw": 0,
+            "battery_level": 86,
+            "burst_count": 1,
+            "max_record_sec": 300,
             "rav_sw": 0,
+            "rav_dur": 10,
+            "mic_sw": 0,
             "main_mode": 2,
-            "pip_mode": 0,
+            "pip_mode": 1,
             "pip_sw": 0,
             "extend_sw": 0,
             "freeze_sw": 0,
@@ -261,7 +321,7 @@ class BsHostControllerModel(object):
             "cam_sat": 50,
             "cam_hue": 50,
             "fog_sw": 0,
-            "fog_str": 50,
+            "fog_str": 40,
             "ae_auto": 1,
             "exposure_us": 10000,
             "min_exposure_us": 100,
@@ -270,7 +330,7 @@ class BsHostControllerModel(object):
             "pseudo_color_count": 15,
             "ir_brightness": 50,
             "ir_contrast": 50,
-            "ir_enhance": 2,
+            "ir_enhance": 5,
             "ir_scenario": 0,
             "ir_hotspot": 0,
             "nuc_op": 0,
@@ -287,20 +347,32 @@ class BsHostControllerModel(object):
                 "supportsCalibrationEvaluation": 1,
                 "supportsSampleCountDuringCalibration": 1,
             },
-            "wifi_sw": 0,
-            "bt_sw": 0,
+            "wifi_sw": 1,
+            "bt_sw": 1,
             "sle_sw": 0,
+            "sd_percent": 62,
+            "sd_avail_gb": 30.1,
+            "ext_power": 0,
             "range_sw": 0,
             "range_freq": 0,
-            "range_dur": 30,
-            "bad_pixel_count": 3,
+            "range_dur": 60,
+            "bad_pixel_count": 5,
             "bad_pixel_thresh": 120,
             "hot_pixel_val": 12,
             "compass_sw": 1,
-            "declination": 0.0,
+            "yaw": 358.0,
+            "pitch": 1.5,
+            "roll": -2.0,
+            "declination": 2.5,
             "system_time": "",
             "last_pb_query": {},
         }
+
+        self.calib_sim = {"active": False, "points": 0, "total": 24, "score": 0, "last_ts": 0.0}
+        self.lrf_sim = {"active": False, "countdown": 0, "continuous": False, "step": 0, "last_ts": 0.0}
+        self.selftest_sim = {"active": False, "idx": 0, "items": [0, 0, 0, 0, 0, 0, 0], "last_ts": 0.0}
+        self._sensor_phase = 0
+        self._sensor_last_ts = 0.0
 
         self.records = []
         self.tx_history = []
@@ -312,8 +384,8 @@ class BsHostControllerModel(object):
         self.sim = sim
 
     def reset_media_library(self):
-        self.media_library = _rg_model.make_default_media_library()
-        self._emit("HANDLE", "重置模拟媒体库 (%d 条)" % len(self.media_library), {})
+        self.media_library = make_bs7535_media_library()
+        self._emit("HANDLE", "重置模拟媒体库 (%d 条, 含视频/照片/音频及当日记录)" % len(self.media_library), {})
 
     def clear_media_library(self):
         self.media_library = []
@@ -322,6 +394,187 @@ class BsHostControllerModel(object):
     def reset_reticle_profiles(self):
         self.reticle = make_default_reticle_profiles()
         self._emit("HANDLE", "重置分划板模拟数据 (4 枪 / 6 样式 / 5 颜色)", {})
+
+    def start_selftest_sim(self):
+        if self.sim is None:
+            raise RuntimeError("simulator not connected")
+        self.selftest_sim = {
+            "active": True,
+            "idx": 0,
+            "items": [0, 0, 0, 0, 0, 0, 0],
+            "last_ts": time.monotonic(),
+        }
+        return self.send_notify("UiNotificationPeripheralSelfTestInfo", {
+            "selfCheckState": 0, "selfItem": list(self.selftest_sim["items"]), "reserved": 0,
+        })
+
+    def send_initial_mock_snapshot(self, album="ui/products/bs7535", thumb="mock_thumbs",
+                                   reticle="reticle", translate="ui/products/bs7535/lang",
+                                   start_selftest=False):
+        """建立连接后一次性推送全量模拟硬件基线，确保每个页面都有可测模拟数据。"""
+        if self.sim is None:
+            raise RuntimeError("simulator not connected")
+        self.send_resource_paths(album=album, thumb=thumb, reticle=reticle, translate=translate)
+        self.send_notify("UiNotificationDeviceAbility", {
+            "cameraVideoInputCount": 1,
+            "lowLightVideoInputCount": 0,
+            "infraredVideoInputCount": 1,
+            "remoteVideoInputCount": 0,
+            "mcfVideoInputCount": 1,
+            "mainDisplayCount": 1,
+            "extendedDisplayCount": 1,
+            "remoteDisplayCount": 0,
+            "audioInputCount": 1,
+            "audioOutputCount": 1,
+            "usbCount": 1,
+            "wifiCount": 1,
+            "bleCount": 1,
+            "sleCount": 1,
+            "compassCount": 1,
+            "gnssCount": 0,
+            "rangeFinderCount": 1,
+            "panTiltCount": 0,
+        })
+        self.send_notify("UiNotificationDeviceStatus", {
+            "wifi": int(self.state["wifi_sw"]),
+            "bluetooth": int(self.state["bt_sw"]),
+            "sle": int(self.state["sle_sw"]),
+        })
+        self.send_notify("UiNotificationPeripheralRealTimeInfo", {
+            "sdPercent": int(self.state["sd_percent"]),
+            "externalPower": int(self.state["ext_power"]),
+            "batteryPercent": int(self.state["battery_level"]),
+            "sdAvailableGB": float(self.state["sd_avail_gb"]),
+        })
+        self.send_notify("UiNotificationObserveMode", {
+            "mainScreenMode": int(self.state["main_mode"]),
+            "pipMode": int(self.state["pip_mode"]),
+        })
+        self.send_notify("UiNotificationInfraredPseudoColorMode", {
+            "mode": int(self.state["pseudo_color"]),
+        })
+        self.send_notify("UiNotificationVideoZoomInfo", {
+            "zoomValue": float(self.state["zoom_value"]),
+            "precision": int(self.state["zoom_precision"]),
+        })
+        self.send_notify("UiNotificationCompassData", {
+            "yaw": float(self.state["yaw"]),
+            "pitch": float(self.state["pitch"]),
+            "roll": float(self.state["roll"]),
+        })
+        self.send_notify("UiNotificationInitialMagneticDeclination", {
+            "magneticDeclination": float(self.state["declination"]),
+        })
+        self.send_notify("UiNotificationInfraredBadPixelThreshold", {
+            "minValue": 0,
+            "maxValue": 1000,
+            "defaultValue": int(self.state["bad_pixel_thresh"]),
+        })
+        self.send_notify("UiNotificationInfraredBadPixelCount", {
+            "badPixelCount": int(self.state["bad_pixel_count"]),
+        })
+        self.send_notify("UiNotificationInfraredHotPixelRepairCorrection", {
+            "value": int(self.state["hot_pixel_val"]),
+        })
+        self.send_reticle_overall()
+        self.send_notify("UiNotificationOsdShowSwitch", {
+            "all": 1,
+            "datetime": int(self.state["show_datetime"]),
+        })
+        if start_selftest:
+            self.start_selftest_sim()
+
+    def tick_simulations(self, now_ts=None):
+        """周期驱动罗盘 24 点校准、测距连测倒计时、逐步自检与可选实时姿态。"""
+        if self.sim is None or not self.closed_loop:
+            return False
+        now = time.monotonic() if now_ts is None else float(now_ts)
+        changed = False
+
+        if self.calib_sim["active"] and (now - self.calib_sim["last_ts"]) >= 0.45:
+            self.calib_sim["last_ts"] = now
+            tot = max(1, int(self.calib_sim["total"]))
+            pts = min(tot, int(self.calib_sim["points"]) + 2)
+            self.calib_sim["points"] = pts
+            done = pts >= tot
+            score = 92 if done else 255
+            self.calib_sim["score"] = score
+            self.send_notify("UiNotificationCompassCalibrationScore", {
+                "score": score,
+                "totalPoints": tot,
+                "calibratedPoints": pts,
+            })
+            ang = (pts * 15) % 360
+            self.state["yaw"] = float(ang)
+            self.state["pitch"] = round(6.0 * math.sin(pts * 0.4), 1)
+            self.state["roll"] = round(10.0 * math.cos(pts * 0.4), 1)
+            self.send_notify("UiNotificationCompassData", {
+                "yaw": self.state["yaw"],
+                "pitch": self.state["pitch"],
+                "roll": self.state["roll"],
+            })
+            if done:
+                self.calib_sim["active"] = False
+            changed = True
+
+        if self.lrf_sim["active"] and (now - self.lrf_sim["last_ts"]) >= 1.0:
+            self.lrf_sim["last_ts"] = now
+            if self.state["range_sw"]:
+                st_idx = int(self.lrf_sim["step"])
+                self.lrf_sim["step"] = st_idx + 1
+                jitter = (st_idx % 5) * 1.2 - 2.4
+                self.send_notify("UiNotificationRangeData", {
+                    "targetCount": 2,
+                    "hasLocation": 0,
+                    "firstDistance": round(1000.0 + jitter, 1),
+                    "lastDistance": round(1240.0 + jitter * 1.5, 1),
+                })
+                if not self.lrf_sim["continuous"] and int(self.lrf_sim["countdown"]) > 0:
+                    self.lrf_sim["countdown"] = max(0, int(self.lrf_sim["countdown"]) - 1)
+                    self.send_notify("UiNotificationRangeCountdown", {
+                        "countDown": int(self.lrf_sim["countdown"]),
+                    })
+                    if self.lrf_sim["countdown"] == 0:
+                        self.lrf_sim["active"] = False
+                elif int(self.state["range_freq"]) == 0 and int(self.state["range_dur"]) == 0:
+                    self.lrf_sim["active"] = False
+                changed = True
+            else:
+                self.lrf_sim["active"] = False
+
+        if self.selftest_sim["active"] and (now - self.selftest_sim["last_ts"]) >= 0.6:
+            self.selftest_sim["last_ts"] = now
+            idx = int(self.selftest_sim["idx"])
+            if idx < 6:
+                self.selftest_sim["items"][idx] = 1
+                self.selftest_sim["idx"] = idx + 1
+                done = self.selftest_sim["idx"] >= 6
+                self.send_notify("UiNotificationPeripheralSelfTestInfo", {
+                    "selfCheckState": 1 if done else 0,
+                    "selfItem": list(self.selftest_sim["items"]),
+                    "reserved": 0,
+                })
+                if done:
+                    self.selftest_sim["active"] = False
+                changed = True
+            else:
+                self.selftest_sim["active"] = False
+
+        if self.live_sensor_sim and not self.calib_sim["active"] and (now - self._sensor_last_ts) >= 0.8:
+            self._sensor_last_ts = now
+            self._sensor_phase = (self._sensor_phase + 1) % 360
+            ph = self._sensor_phase * 0.12
+            self.state["yaw"] = round((self.state["yaw"] + 1.5) % 360.0, 1)
+            self.state["pitch"] = round(4.5 * math.sin(ph), 1)
+            self.state["roll"] = round(8.0 * math.cos(ph), 1)
+            self.send_notify("UiNotificationCompassData", {
+                "yaw": self.state["yaw"],
+                "pitch": self.state["pitch"],
+                "roll": self.state["roll"],
+            })
+            changed = True
+
+        return changed
 
     def _cur_weapon(self, w_idx1=None):
         weapons = self.reticle["weapons"]
@@ -594,20 +847,52 @@ class BsHostControllerModel(object):
             return "保存语言配置 langType=%s" % self.state["lang"]
 
         if msg_name == "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG":
-            if f.get("distanceUnit", -1) >= 0:
-                self.state["distance_unit"] = f["distanceUnit"]
-            if f.get("standbyTimeout", -1) >= 0:
-                self.state["standby_timeout"] = f["standbyTimeout"]
-            if f.get("showDateTime", -1) >= 0:
-                self.state["show_datetime"] = f["showDateTime"]
+            if int(f.get("distanceUnit", -1)) >= 0:
+                self.state["distance_unit"] = int(f["distanceUnit"])
+            if int(f.get("standbyTimeout", -1)) >= 0:
+                self.state["standby_timeout"] = int(f["standbyTimeout"])
+            if int(f.get("shutdownTimeout", -1)) >= 0:
+                self.state["shutdown_timeout"] = int(f["shutdownTimeout"])
+            if int(f.get("showDateTime", -1)) >= 0:
+                self.state["show_datetime"] = int(f["showDateTime"])
+            if int(f.get("batteryLevel", -1)) >= 0:
+                self.state["battery_level"] = int(f["batteryLevel"])
             return "更新通用配置 %s" % f
 
         if msg_name == "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG":
-            if f.get("micSwitch", -1) >= 0:
-                self.state["mic_sw"] = f["micSwitch"]
-            if f.get("recoilPreRecordSwitch", -1) >= 0:
-                self.state["rav_sw"] = f["recoilPreRecordSwitch"]
+            if int(f.get("burstCount", -1)) >= 0:
+                self.state["burst_count"] = int(f["burstCount"])
+            if int(f.get("maxRecordDuration", -1)) >= 0:
+                self.state["max_record_sec"] = int(f["maxRecordDuration"])
+            if int(f.get("recoilPreRecordSwitch", -1)) >= 0:
+                self.state["rav_sw"] = int(f["recoilPreRecordSwitch"])
+            if int(f.get("recoilPreRecordDuration", -1)) >= 0:
+                self.state["rav_dur"] = int(f["recoilPreRecordDuration"])
+            if int(f.get("micSwitch", -1)) >= 0:
+                self.state["mic_sw"] = int(f["micSwitch"])
             return "更新媒体配置 %s" % f
+
+        if msg_name == "MSG_4_REQ_RES_SET_SYSTEM_TIME":
+            self.state["system_time"] = "%04d-%02d-%02d %02d:%02d:%02d" % (
+                int(f.get("year", 2026)), int(f.get("month", 11)), int(f.get("day", 27)),
+                int(f.get("hour", 0)), int(f.get("minute", 0)), int(f.get("second", 0)),
+            )
+            return "设置系统时间 %s" % self.state["system_time"]
+
+        if msg_name == "MSG_4_REQ_RES_FORMAT_DISK_PARTITION":
+            self.media_library = []
+            self.state["sd_percent"] = 0
+            self.state["sd_avail_gb"] = 64.0
+            return "模拟格式化 SD 卡 (剩余 64.0GB)"
+
+        if msg_name == "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING":
+            self.reticle = make_default_reticle_profiles()
+            self.media_library = make_bs7535_media_library()
+            self.state["pseudo_color"] = 0
+            self.state["zoom_value"] = 1.0
+            self.state["freeze_sw"] = 0
+            self.state["declination"] = 0.0
+            return "模拟恢复出厂默认配置"
 
         if msg_name == "MSG_4_REQ_RES_MAIN_OBSERVE_MODE_SWITCHING":
             self.state["main_mode"] = int(f.get("mode", 2))
@@ -653,9 +938,9 @@ class BsHostControllerModel(object):
             self.state["fog_str"] = int(f.get("intensity", 50))
             return "透雾强度=%s" % self.state["fog_str"]
         if msg_name == "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST":
-            self.state["ae_auto"] = int(f.get("autoExposure", 1))
+            self.state["ae_auto"] = int(f.get("exposureType", f.get("autoExposure", 1)))
             self.state["exposure_us"] = int(f.get("exposureTimeUs", self.state["exposure_us"]))
-            return "可见光曝光 auto=%d exp=%dus" % (self.state["ae_auto"], self.state["exposure_us"])
+            return "可见光曝光 type=%d exp=%dus" % (self.state["ae_auto"], self.state["exposure_us"])
 
         if msg_name == "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING":
             self.state["pseudo_color"] = int(f.get("mode", 0))
@@ -667,7 +952,7 @@ class BsHostControllerModel(object):
             self.state["ir_contrast"] = int(f.get("contrast", 50))
             return "红外对比度=%s" % self.state["ir_contrast"]
         if msg_name == "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST":
-            self.state["ir_enhance"] = int(f.get("sharpness", 2))
+            self.state["ir_enhance"] = int(f.get("strength", 2))
             return "红外细节增强=%s" % self.state["ir_enhance"]
         if msg_name == "MSG_4_REQ_RES_INFRARED_SCENARIO_MODE_SWITCHING":
             self.state["ir_scenario"] = int(f.get("mode", 0))
@@ -686,6 +971,14 @@ class BsHostControllerModel(object):
         if msg_name == "MSG_4_REQ_RES_PLAY_MEDIA_FILE":
             self.playing_file = f.get("fileName", "")
             return "播放媒体文件 %s" % self.playing_file
+        if msg_name == "MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE":
+            direction = int(f.get("direction", 1))
+            names = [m["name"] for m in self.media_library]
+            if names:
+                idx = names.index(self.playing_file) if self.playing_file in names else 0
+                idx = (idx + 1) % len(names) if direction else (idx - 1) % len(names)
+                self.playing_file = names[idx]
+            return "切换相邻媒体(%s) -> %s" % ("下一条" if direction else "上一条", self.playing_file or "--")
         if msg_name == "MSG_4_REQ_RES_DEL_MEDIA_FILE":
             fn = f.get("fileName", "")
             self.media_library = [m for m in self.media_library if m["name"] != fn]
@@ -805,32 +1098,80 @@ class BsHostControllerModel(object):
             self.state["sle_sw"] = int(f.get("sw", 0))
             return "星闪SLE=%s" % self.state["sle_sw"]
 
+        if msg_name == "MSG_4_REQ_RES_RANGE_FREQUENCY_ADJUST":
+            self.state["range_freq"] = int(f.get("freq", 0))
+            return "测距频率=%s" % ("连测" if self.state["range_freq"] else "单次")
+        if msg_name == "MSG_4_REQ_RES_RANGE_TIME_DURATION_ADJUST":
+            self.state["range_dur"] = int(f.get("duration", 60))
+            return "测距时长=%ss" % self.state["range_dur"]
         if msg_name == "MSG_4_REQ_RES_RANGE_FINDER_OPERATE":
             if int(f.get("sw", -1)) >= 0:
                 self.state["range_sw"] = int(f["sw"])
+                if self.state["range_sw"] == 0:
+                    self.lrf_sim["active"] = False
+            if int(f.get("rangeSwitch", -1)) == 1:
+                self.state["range_sw"] = 1
+                dur = int(self.state["range_dur"])
+                self.lrf_sim.update({
+                    "active": True,
+                    "countdown": max(0, dur),
+                    "continuous": (dur < 0),
+                    "step": 0,
+                    "last_ts": time.monotonic(),
+                })
+            elif int(f.get("rangeSwitch", -1)) == 0:
+                self.lrf_sim["active"] = False
             return "测距机操作 sw=%s rangeSwitch=%s" % (f.get("sw"), f.get("rangeSwitch"))
 
         if msg_name == "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD":
-            self.state["bad_pixel_thresh"] = int(f.get("threshold", self.state["bad_pixel_thresh"]))
-            return "坏点阈值=%d" % self.state["bad_pixel_thresh"]
+            thresh = int(f.get("threshold", self.state["bad_pixel_thresh"]))
+            self.state["bad_pixel_thresh"] = thresh
+            self.state["bad_pixel_count"] = max(0, (300 - min(300, thresh)) // 30)
+            return "坏点阈值=%d -> 坏点数=%d" % (thresh, self.state["bad_pixel_count"])
+        if msg_name == "MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL":
+            op_type = int(f.get("operationType", 0))
+            bp_op = int(f.get("badPixelOperation", 0))
+            if op_type == 3 and bp_op == 1:
+                self.state["bad_pixel_count"] = int(self.state["bad_pixel_count"]) + 1
+            return "手动去坏点 op=%d cursor=%s mark=%d count=%d" % (
+                op_type, f.get("cursorOperation", 0), bp_op, self.state["bad_pixel_count"])
         if msg_name == "MSG_4_REQ_RES_INFRARED_BAD_PIXEL_OPERATE":
             op = int(f.get("opType", 0))
             if op == 0:
                 self.state["bad_pixel_count"] = 0
             elif op == 1:
-                self.state["bad_pixel_count"] = 3
+                self.state["bad_pixel_count"] = max(0, int(self.state["bad_pixel_count"]) - 1)
             return "坏点操作 op=%d count=%d" % (op, self.state["bad_pixel_count"])
         if msg_name == "MSG_4_REQ_RES_INFRARED_HOT_PIXEL_REPAIR_OPERATE":
             op = int(f.get("opType", 0))
             if op == 0:
                 self.state["hot_pixel_val"] = 0
             elif op == 1:
-                self.state["hot_pixel_val"] = 12
+                self.state["hot_pixel_val"] = 8
+            elif op == 2:
+                self.state["hot_pixel_val"] = max(12, int(self.state["hot_pixel_val"]))
             return "热像素操作 op=%d val=%d" % (op, self.state["hot_pixel_val"])
 
+        if msg_name == "MSG_4_REQ_RES_COMPASS_SWITCH":
+            self.state["compass_sw"] = int(f.get("sw", 1))
+            return "罗盘开关=%d" % self.state["compass_sw"]
         if msg_name == "MSG_4_REQ_RES_COMPASS_SET_MAGNETIC_DECLINATION":
             self.state["declination"] = float(f.get("declination", 0.0))
             return "设置磁偏角=%.2f°" % self.state["declination"]
+        if msg_name == "MSG_4_REQ_RES_COMPASS_START_CALIBRATION":
+            total = max(1, int(f.get("number", 24) or 24))
+            self.calib_sim = {
+                "active": True,
+                "points": 2,
+                "total": total,
+                "score": 255,
+                "last_ts": time.monotonic(),
+            }
+            return "启动罗盘 24 点自动校准模拟 (2/%d)" % total
+        if msg_name == "MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION":
+            self.calib_sim["active"] = False
+            return "结束罗盘校准 saveFlag=%s (完成 %d/%d)" % (
+                f.get("saveFlag", 0), self.calib_sim["points"], self.calib_sim["total"])
 
         return "处理 %s" % msg_name
 
@@ -867,9 +1208,9 @@ class BsHostControllerModel(object):
                 "result": res_u8,
                 "showDateTime": self.state["show_datetime"],
                 "standbyTimeout": self.state["standby_timeout"],
-                "shutdownTimeout": 0,
+                "shutdownTimeout": self.state["shutdown_timeout"],
                 "distanceUnit": self.state["distance_unit"],
-                "batteryLevel": 0,
+                "batteryLevel": self.state["battery_level"],
             })
             return
 
@@ -878,19 +1219,23 @@ class BsHostControllerModel(object):
                 "result": res_u8,
                 "showDateTime": self.state["show_datetime"],
                 "standbyTimeout": self.state["standby_timeout"],
-                "shutdownTimeout": 0,
+                "shutdownTimeout": self.state["shutdown_timeout"],
                 "distanceUnit": self.state["distance_unit"],
-                "batteryLevel": 0,
+                "batteryLevel": self.state["battery_level"],
             })
+            if self.closed_loop and res == 0 and int(f.get("showDateTime", -1)) >= 0:
+                self.send_notify("UiNotificationOsdShowSwitch", {
+                    "all": -1, "datetime": int(self.state["show_datetime"]),
+                })
             return
 
         if msg_name == "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG":
             self.send_response_struct(msg_name, "UiResponseGetUserMediaConfig", {
                 "result": res_u8,
-                "burstCount": 1,
-                "maxRecordDuration": 300,
+                "burstCount": self.state["burst_count"],
+                "maxRecordDuration": self.state["max_record_sec"],
                 "recoilPreRecordSwitch": self.state["rav_sw"],
-                "recoilPreRecordDuration": 10,
+                "recoilPreRecordDuration": self.state["rav_dur"],
                 "micSwitch": self.state["mic_sw"],
             })
             return
@@ -898,10 +1243,10 @@ class BsHostControllerModel(object):
         if msg_name == "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG":
             self.send_response_struct(msg_name, "UiResponseSetUserMediaConfig", {
                 "result": res_u8,
-                "burstCount": 1,
-                "maxRecordDuration": 300,
+                "burstCount": self.state["burst_count"],
+                "maxRecordDuration": self.state["max_record_sec"],
                 "recoilPreRecordSwitch": self.state["rav_sw"],
-                "recoilPreRecordDuration": 10,
+                "recoilPreRecordDuration": self.state["rav_dur"],
                 "micSwitch": self.state["mic_sw"],
             })
             return
@@ -932,6 +1277,16 @@ class BsHostControllerModel(object):
                 "supportsAutoBadPixelRemoval": int(ic["supportsAutoBadPixelRemoval"]),
                 "supportsHotPixelRepair": int(ic["supportsHotPixelRepair"]),
             })
+            if self.closed_loop and res == 0:
+                self.send_notify("UiNotificationInfraredBadPixelThreshold", {
+                    "minValue": 0, "maxValue": 1000, "defaultValue": int(self.state["bad_pixel_thresh"]),
+                })
+                self.send_notify("UiNotificationInfraredBadPixelCount", {
+                    "badPixelCount": int(self.state["bad_pixel_count"]),
+                })
+                self.send_notify("UiNotificationInfraredHotPixelRepairCorrection", {
+                    "value": int(self.state["hot_pixel_val"]),
+                })
             return
 
         if msg_name == "MSG_4_REQ_RES_GET_PERIPHERAL_COMPASS_PARA":
@@ -1082,14 +1437,45 @@ class BsHostControllerModel(object):
         elif msg_name == "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING":
             self.send_notify("UiNotificationInfraredPseudoColorMode", {"mode": self.state["pseudo_color"]})
         elif msg_name == "MSG_4_REQ_RES_RANGE_FINDER_OPERATE":
+            sent_status = False
             if int(f.get("sw", -1)) >= 0:
                 self.send_notify("UiNotificationRangeFinderStatus", {"state": 1 if self.state["range_sw"] else 0})
+                sent_status = True
+                if not self.state["range_sw"]:
+                    self.send_notify("UiNotificationRangeCountdown", {"countDown": 0})
             if int(f.get("rangeSwitch", -1)) == 1 and self.state["range_sw"]:
+                if not sent_status:
+                    self.send_notify("UiNotificationRangeFinderStatus", {"state": 1})
                 self.send_notify("UiNotificationRangeData", {
-                    "targetCount": 1,
+                    "targetCount": 2,
                     "hasLocation": 0,
-                    "firstDistance": 256.4,
-                    "lastDistance": 256.4,
+                    "firstDistance": 1000.0,
+                    "lastDistance": 1240.0,
+                })
+                if not self.lrf_sim["continuous"] and int(self.lrf_sim["countdown"]) > 0:
+                    self.send_notify("UiNotificationRangeCountdown", {
+                        "countDown": int(self.lrf_sim["countdown"]),
+                    })
+            elif int(f.get("rangeSwitch", -1)) == 0:
+                self.send_notify("UiNotificationRangeCountdown", {"countDown": 0})
+        elif msg_name == "MSG_4_REQ_RES_COMPASS_START_CALIBRATION":
+            self.send_notify("UiNotificationCompassCalibrationScore", {
+                "score": int(self.calib_sim["score"]),
+                "totalPoints": int(self.calib_sim["total"]),
+                "calibratedPoints": int(self.calib_sim["points"]),
+            })
+        elif msg_name == "MSG_4_REQ_RES_COMPASS_SAVE_CONFIG":
+            self.send_notify("UiNotificationInitialMagneticDeclination", {
+                "magneticDeclination": float(self.state["declination"]),
+            })
+        elif msg_name == "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD":
+            self.send_notify("UiNotificationInfraredBadPixelCount", {
+                "badPixelCount": int(self.state["bad_pixel_count"]),
+            })
+        elif msg_name == "MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL":
+            if int(f.get("operationType", 0)) == 3 and int(f.get("badPixelOperation", 0)) == 1:
+                self.send_notify("UiNotificationInfraredBadPixelCount", {
+                    "badPixelCount": int(self.state["bad_pixel_count"]),
                 })
         elif msg_name == "MSG_4_REQ_RES_INFRARED_BAD_PIXEL_OPERATE":
             self.send_notify("UiNotificationInfraredBadPixelCount", {
@@ -1099,6 +1485,26 @@ class BsHostControllerModel(object):
             self.send_notify("UiNotificationInfraredHotPixelRepairCorrection", {
                 "value": int(self.state["hot_pixel_val"]),
             })
+        elif msg_name == "MSG_4_REQ_RES_FORMAT_DISK_PARTITION":
+            self.send_notify("UiNotificationPeripheralRealTimeInfo", {
+                "sdPercent": int(self.state["sd_percent"]),
+                "externalPower": int(self.state["ext_power"]),
+                "batteryPercent": int(self.state["battery_level"]),
+                "sdAvailableGB": float(self.state["sd_avail_gb"]),
+            })
+        elif msg_name == "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING":
+            self.send_notify("UiNotificationObserveMode", {
+                "mainScreenMode": int(self.state["main_mode"]),
+                "pipMode": int(self.state["pip_mode"]),
+            })
+            self.send_notify("UiNotificationInfraredPseudoColorMode", {
+                "mode": int(self.state["pseudo_color"]),
+            })
+            self.send_notify("UiNotificationVideoZoomInfo", {
+                "zoomValue": float(self.state["zoom_value"]),
+                "precision": int(self.state["zoom_precision"]),
+            })
+            self.send_reticle_overall()
 
     def coverage_summary(self):
         return {

@@ -24,6 +24,7 @@ static void open_dist_editor(bs_app_ctx_t * ctx, bool is_modify, uint16_t init_d
     if(init_dist > 9999U) init_dist = 9999U;
     ctx->dist_editor_open = true;
     ctx->dist_editor_is_modify = is_modify;
+    ctx->dist_editor_initial = init_dist;
     ctx->dist_active_digit = 0U;
     ctx->dist_digits[0] = (int)((init_dist / 1000U) % 10U);
     ctx->dist_digits[1] = (int)((init_dist / 100U) % 10U);
@@ -55,7 +56,6 @@ static void on_dist_editor_key(lv_event_t * e)
                                       ctx->dist_digits[1] * 100 +
                                       ctx->dist_digits[2] * 10 +
                                       ctx->dist_digits[3]);
-            if(val == 0U) val = 100U;
             ctx->dist_editor_open = false;
             ctx->state.aux_card = BS_AUX_NONE;
 
@@ -70,9 +70,18 @@ static void on_dist_editor_key(lv_event_t * e)
             bs_menu_nav_refresh(ctx);
         }
     } else if(key == LV_KEY_ESC) {
-        ctx->dist_editor_open = false;
-        ctx->state.aux_card = BS_AUX_NONE;
-        bs_menu_nav_refresh(ctx);
+        uint16_t val = (uint16_t)(ctx->dist_digits[0] * 1000 +
+                                  ctx->dist_digits[1] * 100 +
+                                  ctx->dist_digits[2] * 10 +
+                                  ctx->dist_digits[3]);
+        if(val == ctx->dist_editor_initial) {
+            ctx->dist_editor_open = false;
+            ctx->state.aux_card = BS_AUX_NONE;
+            bs_menu_nav_refresh(ctx);
+        } else {
+            bs_open_modal(ctx, BS_MODAL_DIST_EDITOR_DISCARD, "dlgDistDirty",
+                          "discard", "continue", false);
+        }
     }
 }
 
@@ -143,9 +152,7 @@ static bool exec_reticle_l2(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, i
         return true;
     } else if(cmd_id == 10U && !is_step) {
         r->save_pending = 0U;
-        r->dirty = false;
         (void)ui_ipc_send_weapon_save_config();
-        bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
         return true;
     }
     (void)entering_lock;
@@ -228,12 +235,17 @@ static bool exec_reticle_calib(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step
         return true;
     }
     if(cmd_id == 4U && !is_step) {
+        r->save_pending = 2U;
+        bs_open_modal(ctx, BS_MODAL_RETICLE_ZERO_ACTION, "dlgRetSaveCalib", "save", "cancel", false);
+        return true;
+    }
+    if(cmd_id == 5U && !is_step) {
         UiRequestWeaponSetShootZero req = { 0U, w, d, 0U };
         r->dirty = true;
         (void)ui_ipc_send_weapon_set_shoot_zero(&req);
         return true;
     }
-    if(cmd_id == 5U && !is_step) {
+    if(cmd_id == 6U && !is_step) {
         UiRequestWeaponSetShootZero req = { 0U, w, d, 1U };
         r->dirty = true;
         (void)ui_ipc_send_weapon_set_shoot_zero(&req);
@@ -332,7 +344,8 @@ ROE_S32 bs_reticle_on_rsp_save_config(const UiResponseWeaponSaveConfig * res)
         return ROE_FAILURE;
     }
     ctx->state.reticle.dirty = false;
-    if(ctx->state.reticle.save_pending == 1U) {
+    bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
+    if(ctx->state.reticle.save_pending == 1U || ctx->state.reticle.save_pending == 3U) {
         ctx->state.reticle.save_pending = 0U;
         bs_menu_nav_go_back(ctx);
     } else {
@@ -439,7 +452,12 @@ ROE_S32 bs_reticle_on_rsp_set_shoot_zero(const UiResponseWeaponSetShootZero * re
             d->zero.rel_y = res->relY;
         }
     }
-    bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
-    bs_menu_nav_refresh(ctx);
+    if(ctx->state.reticle.save_pending == 2U) {
+        ctx->state.reticle.save_pending = 3U;
+        (void)ui_ipc_send_weapon_save_config();
+    } else {
+        bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
+        bs_menu_nav_refresh(ctx);
+    }
     return ROE_SUCCESS;
 }

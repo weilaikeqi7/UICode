@@ -71,7 +71,7 @@ void bs_drawer_view_init(bs_drawer_view_t * v, lv_obj_t * main_screen)
         lv_obj_set_style_text_font(r->label, f->med_18, 0);
         lv_obj_set_style_text_color(r->label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
         lv_label_set_long_mode(r->label, LV_LABEL_LONG_DOT);
-        lv_obj_set_width(r->label, 185);
+        lv_obj_set_width(r->label, 164);
         lv_obj_align(r->label, LV_ALIGN_LEFT_MID, 44, 0);
 
         r->chevron = bs_icon_create(r->root, BS_ICON_CHEVRON_R, 14, 16, lv_color_hex(BS_COL_ACCENT));
@@ -80,19 +80,24 @@ void bs_drawer_view_init(bs_drawer_view_t * v, lv_obj_t * main_screen)
         r->sw = bs_switch_create(r->root);
         lv_obj_align(r->sw.root, LV_ALIGN_RIGHT_MID, -14, 0);
 
-        r->right_arrow = bs_icon_create(r->root, BS_ICON_ARROW_R, 12, 16, lv_color_hex(BS_COL_AMBER));
-        lv_obj_align(r->right_arrow, LV_ALIGN_RIGHT_MID, -14, 0);
+        /* 紧凑自适应右值组: 仅锁定态显示左右实心三角，紧贴数值消除多余留白 */
+        r->value_box = bs_panel_create(r->root);
+        lv_obj_set_size(r->value_box, LV_SIZE_CONTENT, 32);
+        lv_obj_set_flex_flow(r->value_box, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(r->value_box, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(r->value_box, 8, 0);
+        lv_obj_align(r->value_box, LV_ALIGN_RIGHT_MID, -14, 0);
 
-        r->value_label = lv_label_create(r->root);
+        r->left_arrow = bs_icon_create(r->value_box, BS_ICON_TRI_L, 12, 14, lv_color_hex(BS_COL_AMBER));
+
+        r->value_label = lv_label_create(r->value_box);
         lv_obj_set_style_text_font(r->value_label, f->med_18, 0);
         lv_obj_set_style_text_color(r->value_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
-        lv_obj_set_style_text_align(r->value_label, LV_TEXT_ALIGN_RIGHT, 0);
-        lv_label_set_long_mode(r->value_label, LV_LABEL_LONG_DOT);
-        lv_obj_set_width(r->value_label, 120);
-        lv_obj_align(r->value_label, LV_ALIGN_RIGHT_MID, -14, 0);
+        lv_label_set_long_mode(r->value_label, LV_LABEL_LONG_CLIP);
+        lv_obj_set_width(r->value_label, LV_SIZE_CONTENT);
+        lv_obj_set_style_max_width(r->value_label, 108, 0);
 
-        r->left_arrow = bs_icon_create(r->root, BS_ICON_ARROW_L, 12, 16, lv_color_hex(BS_COL_AMBER));
-        lv_obj_align(r->left_arrow, LV_ALIGN_RIGHT_MID, -126, 0);
+        r->right_arrow = bs_icon_create(r->value_box, BS_ICON_TRI_R, 12, 14, lv_color_hex(BS_COL_AMBER));
 
         r->action_pill = bs_pill_create(r->root, 84, 30, BS_COL_ACCENT, 34U,
                                         BS_COL_ACCENT, LV_OPA_COVER, "", f->med_16, BS_COL_ACCENT);
@@ -100,26 +105,6 @@ void bs_drawer_view_init(bs_drawer_view_t * v, lv_obj_t * main_screen)
 
         lv_obj_set_hidden(r->root, true);
     }
-
-    /* ---- Footer ---- */
-    lv_obj_t * ftr = bs_panel_create(v->root);
-    lv_obj_set_size(ftr, BS_DRAWER_W - 2 * BS_DRAWER_PAD_X, BS_DRAWER_FTR_H);
-    lv_obj_set_pos(ftr, BS_DRAWER_PAD_X, BS_DRAWER_H - BS_DRAWER_FTR_H - 6);
-    lv_obj_set_style_border_side(ftr, LV_BORDER_SIDE_TOP, 0);
-    lv_obj_set_style_border_width(ftr, 1, 0);
-    lv_obj_set_style_border_color(ftr, lv_color_hex(BS_COL_DIVIDER), 0);
-
-    v->ftr_left = lv_label_create(ftr);
-    lv_obj_set_style_text_font(v->ftr_left, f->reg_14, 0);
-    lv_obj_set_style_text_color(v->ftr_left, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
-    lv_label_set_long_mode(v->ftr_left, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(v->ftr_left, 240);
-    lv_obj_align(v->ftr_left, LV_ALIGN_LEFT_MID, 0, 0);
-
-    v->ftr_right = lv_label_create(ftr);
-    lv_obj_set_style_text_font(v->ftr_right, f->reg_14, 0);
-    lv_obj_set_style_text_color(v->ftr_right, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
-    lv_obj_align(v->ftr_right, LV_ALIGN_RIGHT_MID, 0, 0);
 }
 
 void bs_drawer_view_deinit(bs_drawer_view_t * v)
@@ -135,15 +120,12 @@ void bs_drawer_set_visible(bs_drawer_view_t * v, bool visible)
 }
 
 void bs_drawer_set_header(bs_drawer_view_t * v, bs_icon_id_t icon,
-                          const char * title, const char * tag,
-                          const char * ftr_left, const char * ftr_right)
+                          const char * title, const char * tag)
 {
     if(v == NULL || v->root == NULL) return;
     bs_icon_set_id(v->hdr_icon, icon);
     lv_label_set_text(v->hdr_title, title ? title : "");
     lv_label_set_text(v->hdr_tag, tag ? tag : "");
-    lv_label_set_text(v->ftr_left, ftr_left ? ftr_left : "");
-    lv_label_set_text(v->ftr_right, ftr_right ? ftr_right : "");
 }
 
 void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
@@ -160,6 +142,7 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
     /* 先全部隐藏右侧可互换部件 */
     lv_obj_set_hidden(r->chevron, true);
     lv_obj_set_hidden(r->sw.root, true);
+    lv_obj_set_hidden(r->value_box, true);
     lv_obj_set_hidden(r->left_arrow, true);
     lv_obj_set_hidden(r->right_arrow, true);
     lv_obj_set_hidden(r->value_label, true);
@@ -167,6 +150,7 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
 
     bool is_danger = (kind == BS_ROW_DANGER);
     bool is_lock = lock_edit && focused && (kind == BS_ROW_VALUE);
+    const bs_fonts_t * f = bs_fonts();
 
     /* 背景与描边态 */
     if(is_lock) {
@@ -205,9 +189,11 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
             lv_obj_set_hidden(r->chevron, false);
             if(value_text != NULL && value_text[0] != '\0') {
                 lv_label_set_text(r->value_label, value_text);
+                lv_obj_set_style_text_font(r->value_label, f->med_18, 0);
                 lv_obj_set_style_text_color(r->value_label, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
-                lv_obj_align(r->value_label, LV_ALIGN_RIGHT_MID, -34, 0);
+                lv_obj_align(r->value_box, LV_ALIGN_RIGHT_MID, -34, 0);
                 lv_obj_set_hidden(r->value_label, false);
+                lv_obj_set_hidden(r->value_box, false);
             }
             break;
 
@@ -218,14 +204,16 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
 
         case BS_ROW_VALUE:
             lv_label_set_text(r->value_label, value_text ? value_text : "");
+            lv_obj_align(r->value_box, LV_ALIGN_RIGHT_MID, -14, 0);
             lv_obj_set_hidden(r->value_label, false);
+            lv_obj_set_hidden(r->value_box, false);
             if(is_lock) {
                 lv_obj_set_hidden(r->left_arrow, false);
                 lv_obj_set_hidden(r->right_arrow, false);
-                lv_obj_align(r->value_label, LV_ALIGN_RIGHT_MID, -34, 0);
+                lv_obj_set_style_text_font(r->value_label, f->semi_18, 0);
                 lv_obj_set_style_text_color(r->value_label, lv_color_hex(BS_COL_AMBER), 0);
             } else {
-                lv_obj_align(r->value_label, LV_ALIGN_RIGHT_MID, -14, 0);
+                lv_obj_set_style_text_font(r->value_label, f->med_18, 0);
                 lv_obj_set_style_text_color(r->value_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
             }
             break;

@@ -51,6 +51,7 @@ void bs_switch_set_checked(bs_switch_t * sw, bool checked);
 bs_button_t bs_button_create(lv_obj_t * parent, int32_t w, int32_t h,
                              const char * text, bool danger_style);
 void bs_button_set_danger(bs_button_t * btn, bool danger_style);
+void bs_button_set_primary(bs_button_t * btn, bool primary_style);
 
 #ifdef __cplusplus
 }

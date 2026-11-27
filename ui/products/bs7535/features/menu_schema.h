@@ -29,8 +29,6 @@ typedef struct {
     bs_icon_id_t     icon;
     char             title[64];
     char             tag[24];
-    char             ftr_left[64];
-    char             ftr_right[32];
     bs_menu_page_t   parent_page;
     bs_drawer_item_t items[BS_DRAWER_MAX_ROWS];
     uint8_t          item_count;
@@ -48,7 +46,8 @@ void bs_menu_dispatch_step(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cmd
 void bs_menu_dispatch_cancel_lock(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cmd_id);
 
 /* 四大域子处理器接口（分别实现在对应 ctrl.c） */
-void bs_isp_lrf_exec(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cmd_id, bool is_step, int delta);
+void bs_isp_lrf_exec(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cmd_id,
+                     bool is_step, int delta, bool is_lock_enter, bool is_cancel);
 void bs_ir_compass_exec(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cmd_id,
                         bool is_step, int delta, bool is_lock_enter, bool is_cancel);
 void bs_settings_exec(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cmd_id,

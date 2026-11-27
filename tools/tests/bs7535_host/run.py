@@ -33,37 +33,38 @@ def load_cases():
     return out
 
 
-def main(argv):
-    parser = argparse.ArgumentParser(description="bs7535 host simulator test suite")
-    parser.add_argument("--exe", default=DEFAULT_EXE)
-    parser.add_argument("--port", type=int, default=29342)
-    parser.add_argument("--filter", default="")
-    args_ns = parser.parse_args(argv)
-
-    if not os.path.isfile(args_ns.exe):
-        print("missing simulator executable: %s" % args_ns.exe)
-        return 2
-
-    cases = load_cases()
-    passed, failed, skipped = 0, 0, 0
+def run_suite(cases=None, exe=DEFAULT_EXE, port=29342, filter_name="", progress_cb=None,
+              sim_cwd=None, sim_extra_args=()):
+    """Programmatic, Tk-free suite entry used by the unified Qt worker."""
+    cases = load_cases() if cases is None else list(cases)
+    results = []
 
     for idx, mod in enumerate(cases):
-        if args_ns.filter and args_ns.filter.lower() not in mod.NAME.lower():
+        if filter_name and filter_name.lower() not in mod.NAME.lower():
             continue
-        port = args_ns.port + idx
-        launch = ["-W", "1280", "-H", "1024", "-l", "0", "--host-port", str(port)]
-        sim = simproc.SimProc(args_ns.exe, launch, headless=True)
+        case_port = int(port) + idx
+        launch = ["-W", "1280", "-H", "1024", "-l", "0"]
+        launch += list(sim_extra_args)
+        launch += ["--host-port", str(case_port)]
+        sim = simproc.SimProc(exe, launch, cwd=sim_cwd, headless=True)
+        result = {"name": mod.NAME, "port": case_port, "status": "FAIL", "checks": [], "error": ""}
+        if progress_cb:
+            progress_cb({"type": "case_started", "name": mod.NAME, "index": idx, "port": case_port})
         try:
             sim.start_and_connect()
         except simproc.HostUnavailable as exc:
             sim.kill()
-            skipped += 1
-            print("[SKIP] %s (%s)" % (mod.NAME, exc))
+            result.update(status="SKIP", error=str(exc))
+            results.append(result)
+            if progress_cb:
+                progress_cb({"type": "case_finished", **result})
             continue
         except simproc.SimDied as exc:
             sim.kill()
-            failed += 1
-            print("[FAIL] %s (sim died: %s)" % (mod.NAME, exc))
+            result.update(error=str(exc))
+            results.append(result)
+            if progress_cb:
+                progress_cb({"type": "case_finished", **result})
             continue
 
         env = _kit.BsEnv(sim)
@@ -76,15 +77,40 @@ def main(argv):
             sim.stop(graceful=True)
 
         fails = env.failures()
+        result["checks"] = list(env.checks)
+        result["status"] = "FAIL" if fails else "PASS"
         if fails:
-            failed += 1
-            print("[FAIL] %s (%d/%d checks failed)" % (mod.NAME, len(fails), len(env.checks)))
-            for f in fails:
-                print("   - %s: %s" % (f["name"], f["detail"]))
-        else:
-            passed += 1
-            print("[PASS] %s (%d/%d checks)" % (mod.NAME, len(env.checks), len(env.checks)))
+            result["error"] = "; ".join("%s: %s" % (f["name"], f["detail"]) for f in fails[:10])
+        results.append(result)
+        if progress_cb:
+            progress_cb({"type": "case_finished", **result})
+    return results
 
+
+def main(argv):
+    parser = argparse.ArgumentParser(description="bs7535 host simulator test suite")
+    parser.add_argument("--exe", default=DEFAULT_EXE)
+    parser.add_argument("--port", type=int, default=29342)
+    parser.add_argument("--filter", default="")
+    args_ns = parser.parse_args(argv)
+
+    if not os.path.isfile(args_ns.exe):
+        print("missing simulator executable: %s" % args_ns.exe)
+        return 2
+
+    results = run_suite(exe=args_ns.exe, port=args_ns.port, filter_name=args_ns.filter)
+    passed = sum(1 for item in results if item["status"] == "PASS")
+    failed = sum(1 for item in results if item["status"] == "FAIL")
+    skipped = sum(1 for item in results if item["status"] == "SKIP")
+    for item in results:
+        print("[%s] %s%s" % (item["status"], item["name"],
+                              (" (%s)" % item["error"]) if item["error"] else ""))
+        if item["status"] == "FAIL":
+            for check in item["checks"]:
+                if not check["ok"]:
+                    print("   - %s: %s" % (check["name"], check["detail"]))
+        elif item["status"] == "PASS":
+            print("   %d/%d checks" % (len(item["checks"]), len(item["checks"])))
     print("Summary: %d PASS, %d FAIL, %d SKIP" % (passed, failed, skipped))
     return 0 if failed == 0 else 1
 

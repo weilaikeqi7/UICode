@@ -332,6 +332,66 @@ static void on_icon_draw(lv_event_t * e)
             draw_line(layer, (float)(cx - 3), (float)cy, (float)(cx + 3), (float)(cy + 5), lw, col);
             break;
         }
+        case BS_ICON_CALIB_RING: {
+            draw_circle_outline(layer, cx, cy, (uint16_t)((s * 3) / 8), lw, col);
+            draw_circle_outline(layer, cx, cy, (uint16_t)(s / 6), lw, col);
+            break;
+        }
+        case BS_ICON_CHECK: {
+            draw_line(layer, (float)(cx - s / 4), (float)cy,
+                      (float)(cx - s / 16), (float)(cy + s / 4), lw, col);
+            draw_line(layer, (float)(cx - s / 16), (float)(cy + s / 4),
+                      (float)(cx + s / 3), (float)(cy - s / 4), lw, col);
+            break;
+        }
+        case BS_ICON_STEP_PLAY: {
+            draw_rect(layer, x + 2, y + 2, w - 4, h - 4, 4, 0, col, col, 48U);
+            draw_rect(layer, x + 2, y + 2, w - 4, h - 4, 4, 1, col, col, LV_OPA_TRANSP);
+            lv_draw_triangle_dsc_t tri;
+            lv_draw_triangle_dsc_init(&tri);
+            tri.color = col;
+            tri.opa = LV_OPA_COVER;
+            tri.p[0].x = (float)(cx - 3);
+            tri.p[0].y = (float)(cy - 5);
+            tri.p[1].x = (float)(cx + 5);
+            tri.p[1].y = (float)cy;
+            tri.p[2].x = (float)(cx - 3);
+            tri.p[2].y = (float)(cy + 5);
+            lv_draw_triangle(layer, &tri);
+            break;
+        }
+        case BS_ICON_CIRCLE: {
+            draw_circle_outline(layer, cx, cy, (uint16_t)((s * 3) / 10), lw, col);
+            break;
+        }
+        case BS_ICON_TRI_L: {
+            lv_draw_triangle_dsc_t tri;
+            lv_draw_triangle_dsc_init(&tri);
+            tri.color = col;
+            tri.opa = LV_OPA_COVER;
+            tri.p[0].x = (float)(x + 2);
+            tri.p[0].y = (float)cy;
+            tri.p[1].x = (float)(x + w - 2);
+            tri.p[1].y = (float)(cy - 5);
+            tri.p[2].x = (float)(x + w - 2);
+            tri.p[2].y = (float)(cy + 5);
+            lv_draw_triangle(layer, &tri);
+            break;
+        }
+        case BS_ICON_TRI_R: {
+            lv_draw_triangle_dsc_t tri;
+            lv_draw_triangle_dsc_init(&tri);
+            tri.color = col;
+            tri.opa = LV_OPA_COVER;
+            tri.p[0].x = (float)(x + 2);
+            tri.p[0].y = (float)(cy - 5);
+            tri.p[1].x = (float)(x + w - 2);
+            tri.p[1].y = (float)cy;
+            tri.p[2].x = (float)(x + 2);
+            tri.p[2].y = (float)(cy + 5);
+            lv_draw_triangle(layer, &tri);
+            break;
+        }
         default:
             break;
     }

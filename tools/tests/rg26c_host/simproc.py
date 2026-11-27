@@ -22,6 +22,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from dataclasses import dataclass
 
 import link
 
@@ -40,12 +41,40 @@ class SimDied(RuntimeError):
     """模拟器进程提前退出。"""
 
 
-def _build_sim_env(base_env=None, headless=False):
+@dataclass
+class SimConfig:
+    """Simulator launch policy; paths are injected so frozen runs need no MSYS2."""
+
+    dll_dirs: tuple = ()
+    ready_timeout: float = READY_TIMEOUT
+    reply_timeout: float = REPLY_TIMEOUT
+    shutdown_timeout: float = 6.0
+    terminate_timeout: float = 4.0
+    verify_hello: bool = True
+    allow_stage_retry: bool = False
+    create_no_window: bool = True
+
+
+def _build_sim_env(base_env=None, headless=False, dll_dirs=()):
     env = dict(os.environ if base_env is None else base_env)
-    mingw_bin = r"D:\msys64\ucrt64\bin"
-    if os.path.isdir(mingw_bin):
-        parts = [p for p in env.get("PATH", "").split(os.pathsep) if p and p.lower() != mingw_bin.lower()]
-        env["PATH"] = mingw_bin + os.pathsep + os.pathsep.join(parts)
+    path_parts = [p for p in env.get("PATH", "").split(os.pathsep) if p]
+
+    # Discover an existing MinGW runtime only from the caller's PATH.  Packaged
+    # launches pass their own simulator bin directory explicitly and never rely
+    # on a build-machine path such as D:\\msys64\\ucrt64\\bin.
+    runtime_dlls = ("libwinpthread-1.dll", "libstdc++-6.dll", "libgcc_s_seh-1.dll")
+    discovered = []
+    for part in path_parts:
+        if any(os.path.isfile(os.path.join(part, name)) for name in runtime_dlls):
+            discovered.append(part)
+
+    prepend = []
+    for part in list(dll_dirs) + discovered + path_parts:
+        normalized = os.path.normcase(os.path.abspath(os.path.expanduser(str(part))))
+        if normalized not in [os.path.normcase(os.path.abspath(p)) for p in prepend]:
+            prepend.append(os.path.abspath(os.path.expanduser(str(part))))
+    env["PATH"] = os.pathsep.join(prepend)
+
     if headless:
         env.setdefault("SDL_VIDEODRIVER", "dummy")
         env.setdefault("SDL_RENDER_DRIVER", "software")
@@ -59,9 +88,10 @@ def _build_sim_env(base_env=None, headless=False):
 
 
 class SimProc(object):
-    def __init__(self, exe, args, cwd=None, env=None, headless=False):
+    def __init__(self, exe, args, cwd=None, env=None, headless=False, config=None):
         self.exe = exe
         self.args = list(args)
+        self.config = config or SimConfig()
         self.cwd = cwd or _UICODE_ROOT
         self.env = env
         self.headless = headless
@@ -74,6 +104,7 @@ class SimProc(object):
         self._stderr = []
         self._lock = threading.Lock()
         self._seq = 1000
+        self._stage_dir = None
 
     # ---------------- 进程 ----------------
     def _spawn(self, exe_path, env):
@@ -81,11 +112,15 @@ class SimProc(object):
         with self._lock:
             self._lines = []
         self._stderr = []
+        kwargs = {}
+        if os.name == "nt" and self.config.create_no_window:
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         self.proc = subprocess.Popen(
             [exe_path] + self.args,
             cwd=self.cwd, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             bufsize=1, universal_newlines=True, errors="replace",
+            **kwargs,
         )
         for target in (self._drain, self._drain_err):
             thread = threading.Thread(target=target, name="simproc-io")
@@ -93,16 +128,30 @@ class SimProc(object):
             thread.start()
 
     def _stage_exe_copy(self):
-        stage_dir = os.path.join(tempfile.gettempdir(), "rg26c_host_sim_stage")
-        os.makedirs(stage_dir, exist_ok=True)
+        """Copy the simulator and sibling DLLs into a unique writable directory."""
+        stage_dir = tempfile.mkdtemp(prefix="bs_host_sim_stage_")
+        self._stage_dir = stage_dir
         staged = os.path.join(stage_dir, os.path.basename(self.exe))
         shutil.copy2(self.exe, staged)
+        source_dirs = [os.path.dirname(os.path.abspath(self.exe))] + list(self.config.dll_dirs)
+        copied = set()
+        for source_dir in source_dirs:
+            if not source_dir or not os.path.isdir(source_dir):
+                continue
+            for name in os.listdir(source_dir):
+                if not name.lower().endswith(".dll") or name in copied:
+                    continue
+                shutil.copy2(os.path.join(source_dir, name), os.path.join(stage_dir, name))
+                copied.add(name)
         return staged
 
-    def start(self, timeout=READY_TIMEOUT):
+    def start(self, timeout=None):
         import re
         listen_pat = re.compile(LISTEN_RE)
-        env = _build_sim_env(self.env, headless=self.headless)
+        timeout = self.config.ready_timeout if timeout is None else float(timeout)
+        dll_dirs = tuple(self.config.dll_dirs) + ((os.path.dirname(os.path.abspath(self.exe)),)
+                                                  if self.exe else ())
+        env = _build_sim_env(self.env, headless=self.headless, dll_dirs=dll_dirs)
         retried_stage = False
         self._spawn(self.exe, env)
 
@@ -110,15 +159,21 @@ class SimProc(object):
         while time.time() < deadline:
             if self.proc.poll() is not None:
                 rc = self.proc.returncode
-                if not retried_stage and rc in (3221225794, -1073741502):
-                    # 沙箱外运行带 Low Mandatory Integrity 标签的 bin\ DLL 会触发 0xC0000142；
-                    # 仅复制单 exe 到临时目录并走 PATH 前置的 MSYS2 DLL 重试一次。
+                if (self.config.allow_stage_retry and not retried_stage
+                        and rc in (3221225794, -1073741502)):
                     retried_stage = True
                     staged = self._stage_exe_copy()
-                    self._spawn(staged, env)
+                    stage_env = _build_sim_env(env, headless=self.headless,
+                                               dll_dirs=(self._stage_dir,))
+                    self._spawn(staged, stage_env)
                     continue
-                raise SimDied("simulator exited rc=%s before listen:\n%s" % (
-                    rc, "\n".join(self.log_lines()[-20:])))
+                detail = "simulator exited rc=%s before listen:\n%s" % (
+                    rc, "\n".join((self.log_lines() + self.stderr_lines())[-20:]))
+                if rc in (3221225794, -1073741502):
+                    detail += ("\n0xC0000142 usually means a missing/incompatible DLL or a "
+                               "blocked low-integrity image; package SDL2 and the complete "
+                               "MinGW runtime beside the simulator.")
+                raise SimDied(detail)
             with self._lock:
                 for line in self._lines:
                     match = listen_pat.search(line)
@@ -128,7 +183,7 @@ class SimProc(object):
             if self.port:
                 return self.port
             time.sleep(0.05)
-        tail = "\n".join(self.log_lines()[-25:])
+        tail = "\n".join((self.log_lines() + self.stderr_lines())[-25:])
         if "cannot listen" in tail:
             raise HostUnavailable("bridge cannot listen on loopback (bind denied):\n" + tail)
         raise HostUnavailable("no listen line within %.1fs:\n%s" % (timeout, tail))
@@ -162,7 +217,12 @@ class SimProc(object):
 
     def start_and_connect(self):
         self.start()
-        return self.connect()
+        self.connect()
+        if self.config.verify_hello:
+            # A successful HELLO proves the control bridge is usable, not merely
+            # that the process printed a listen line.
+            self.hello()
+        return self
 
     @classmethod
     def connect_existing(cls, port, host="127.0.0.1", timeout=4.0):
@@ -366,6 +426,10 @@ class SimProc(object):
         with self._lock:
             return len(self._lines)
 
+    def stderr_lines(self, start=0):
+        with self._lock:
+            return list(self._stderr[start:])
+
     def wait_log(self, needle, timeout=5.0, start=0):
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -376,7 +440,7 @@ class SimProc(object):
         return None
 
     def errors(self):
-        return [line for line in self.log_lines() if "[Error]" in line]
+        return [line for line in self.log_lines() + self.stderr_lines() if "[Error]" in line]
 
     # ---------------- 收尾 ----------------
     def close(self):
@@ -387,27 +451,60 @@ class SimProc(object):
             pass
         self.sock = None
 
+    def _terminate_process_tree(self):
+        if self.proc is None or self.proc.poll() is not None:
+            return
+        if os.name == "nt":
+            try:
+                subprocess.run(
+                    ["taskkill", "/PID", str(self.proc.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=5.0,
+                    check=False,
+                )
+                return
+            except Exception:
+                pass
+        try:
+            self.proc.terminate()
+        except Exception:
+            pass
+
     def stop(self, graceful=True):
         if graceful and self.sock is not None:
             self.quit()
         self.close()
         if self.proc is not None and self.proc.poll() is None:
             try:
-                self.proc.wait(timeout=6.0)
+                self.proc.wait(timeout=self.config.shutdown_timeout)
             except Exception:
-                self.proc.terminate()
+                self._terminate_process_tree()
                 try:
-                    self.proc.wait(timeout=4.0)
+                    self.proc.wait(timeout=self.config.terminate_timeout)
                 except Exception:
-                    self.proc.kill()
+                    try:
+                        self.proc.kill()
+                    except Exception:
+                        pass
+        if self._stage_dir:
+            shutil.rmtree(self._stage_dir, ignore_errors=True)
+            self._stage_dir = None
 
     def kill(self):
         self.close()
-        if self.proc is not None and self.proc.poll() is None:
+        self._terminate_process_tree()
+        if self.proc is not None:
             try:
-                self.proc.kill()
+                self.proc.wait(timeout=self.config.terminate_timeout)
             except Exception:
-                pass
+                try:
+                    self.proc.kill()
+                except Exception:
+                    pass
+        if self._stage_dir:
+            shutil.rmtree(self._stage_dir, ignore_errors=True)
+            self._stage_dir = None
 
 
 def _split_tx(payload):

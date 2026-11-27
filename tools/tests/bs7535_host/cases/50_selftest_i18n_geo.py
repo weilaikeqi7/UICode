@@ -1,19 +1,78 @@
-"""50 selftest_i18n_geo：6项自检、全局弹窗 EXIT_DIALOG_BOX 与 中/英/俄 三语零溢出体检。"""
+"""50 selftest_i18n_geo：6项自检、系统设置 saveFlag、只读版本自检页与三语零溢出体检。"""
+
+import time
 
 import _kit
+import geo
 
 NAME = "50_selftest_i18n_geo"
 ARGS = []
 
+UP = 0
 DOWN = 1
 ENTER = 4
+
+
+def _screen_kind(dump):
+    return geo.audit_geometry(dump, canvas_w=1280, canvas_h=1024, fb_w=1280, fb_h=1024)["screen_kind"]
+
+
+def _visible_texts(env):
+    return [n.get("text", "") for _, n, _, _, _ in _kit.walk_geo_nodes(env.geo())
+            if not n.get("hidden") and n.get("cls") == "label" and n.get("text")]
+
+
+def _requests(handled, msg_name):
+    return [h["fields"] for h in handled if h["msg_name"] == msg_name]
+
+
+def _value_after(texts, label):
+    index = texts.index(label)
+    return texts[index + 1] if index + 1 < len(texts) else None
+
+
+def _switch_language(env, lang_id):
+    env.notify("UiNotificationDeviceInitConfig", {"satelliteSystem": 0, "language": lang_id})
 
 
 def run(env):
     env.model.auto_reply = True
     env.model.closed_loop = True
 
-    # 1. 6项自检 (索引 0..5) 失败确认 + 恢复主屏
+    # 0. 逐步自检流程 (selfCheckState=0) -> OSD 开关不可抢占自检屏 -> 6/6 全通过后自动进主屏。
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 0, "selfItem": [1, 1, 0, 0, 0, 0, 0], "reserved": 0,
+    })
+    env.state_is("self_test_active", 1, "SelfTest shows progress screen")
+    env.state_is("popup_depth", 0, "SelfTest progress has no confirm popup")
+    dump_prog = _kit.audit_geo_clean(env, "selftest_progress")
+    env.check("selftest_progress_screen", _screen_kind(dump_prog) == "self_test", _screen_kind(dump_prog))
+
+    env.notify("UiNotificationOsdShowSwitch", {"all": 1, "datetime": 1})
+    env.state_is("self_test_active", 1, "OSD switch does not exit active self-test")
+    kind_after_osd = _screen_kind(env.geo())
+    env.check("selftest_stays_on_screen", kind_after_osd == "self_test", kind_after_osd)
+
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 1, 1, 1, 1, 0], "reserved": 0,
+    })
+    env.state_is("self_test_active", 1, "SelfTest holds briefly after 6/6 pass")
+    time.sleep(1.25)
+    env.sim.ping()
+    env.state_is("self_test_active", 0, "SelfTest auto-enters main screen after 1s")
+    kind_after_pass = _screen_kind(env.geo())
+    env.check("selftest_auto_enter_osd", kind_after_pass == "osd", kind_after_pass)
+
+    # 0b. 边界保护: 3 项异常求和虽为 6，但并非全正常，必须弹出确认而非误判通过。
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [2, 2, 2, 0, 0, 0, 0], "reserved": 0,
+    })
+    env.state_is("self_test_active", 1, "SelfTest [2,2,2,0,0,0] treated as abnormal")
+    env.state_is("popup_depth", 1, "SelfTest [2,2,2,0,0,0] pushes confirm popup")
+    env.press_key(ENTER)
+    env.state_is("self_test_active", 0, "SelfTest abnormal dismissed cleanly")
+
+    # 1. 6项自检失败确认 + 恢复主屏。
     env.notify("UiNotificationPeripheralSelfTestInfo", {
         "selfCheckState": 1, "selfItem": [1, 1, 1, 2, 1, 1, 2], "reserved": 0,
     })
@@ -23,7 +82,7 @@ def run(env):
     env.press_key(ENTER)
     env.state_is("self_test_active", 0, "SelfTest dismissed cleanly")
 
-    # 2. 关机对话框 (dialogType=2) 与主控撤销 (dialogType=0, option=0)
+    # 2. 关机对话框与主控撤销。
     env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 2, "option": 0})
     env.state_is("popup_depth", 1, "PowerOff modal pushed")
     env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 0})
@@ -32,11 +91,167 @@ def run(env):
     env.check("dismiss sent EXIT_DIALOG_BOX", "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
     env.state_is("popup_depth", 0, "Dialog stack empty")
 
-    # 3. 三语 (zh=0 / en=1 / ru=2) 切换并抽样 L1 + A03 几何零溢出体检
+    # 3. 三语切换并抽样 L1 几何零溢出体检。
     env.open_menu()
     for lang_id, tag in ((0, "zh"), (1, "en"), (2, "ru")):
-        env.notify("UiNotificationDeviceInitConfig", {"satelliteSystem": 0, "language": lang_id})
+        _switch_language(env, lang_id)
         env.state_is("lang_id", lang_id, "switched lang_id=%d" % lang_id)
         _kit.audit_geo_clean(env, "l1_%s" % tag)
-    env.notify("UiNotificationDeviceInitConfig", {"satelliteSystem": 0, "language": 0})
+    _switch_language(env, 0)
+
+    # 4. NUC 辅助卡：坏点数量/阈值随语言切换；旧热像素维护行已移除。
+    for _ in range(2):
+        env.press_key(DOWN)
+    env.press_key(ENTER)  # L1 -> 红外图像
+    env.notify("UiNotificationInfraredBadPixelCount", {"badPixelCount": 5})
+    for _ in range(5):
+        env.press_key(DOWN)
+    env.press_key(ENTER)  # 红外图像 -> NUC
+    env.state_is("aux_card", 1, "NUC status card visible")
+    nuc_expected = {
+        0: ("坏点数量：5", "去坏点阈值: 120 (0..1000)"),
+        1: ("Bad Pixels: 5", "BP Threshold: 120 (0..1000)"),
+        2: ("Битые пиксели: 5", "Порог пикс.: 120 (0..1000)"),
+    }
+    for lang_id, expected in nuc_expected.items():
+        _switch_language(env, lang_id)
+        texts = _visible_texts(env)
+        env.check("NUC card i18n lang=%d" % lang_id,
+                  all(text in texts for text in expected),
+                  {"expected": expected, "texts": texts[-12:]})
+        env.check("NUC card has no legacy hot-pixel correction lang=%d" % lang_id,
+                  not any(("热像素校正" in text or "Hot Pixel Correction" in text or "Корр. горячих" in text)
+                          for text in texts), texts[-12:])
+
+    # 5. 系统设置 -> 日期时间：普通编辑 saveFlag=0，明确保存 saveFlag=1，含电量显示。
+    _switch_language(env, 0)
+    env.force_close_menu()
+    env.open_menu()
+    for _ in range(5):
+        env.press_key(DOWN)
+    env.press_key(ENTER)  # L1 -> 系统设置
+    env.state_is("page", 16, "Opened System settings")
+    env.press_key(DOWN)
+    env.press_key(ENTER)  # 日期与时间
+    env.state_is("page", 18, "Opened Date & Time page")
+    env.state_is("drawer_rows", 11, "Date & Time has eleven rows including battery display")
+    env.check("Date & Time includes battery display mode",
+              "电量显示" in _visible_texts(env), _visible_texts(env))
+
+    for _ in range(8):
+        env.press_key(DOWN)  # row 8: 距离单位
+    env.press_key(ENTER)
+    env.press_key(UP)
+    env.press_key(ENTER)
+    common_preview = env.drain(0.3)
+    unit_reqs = _requests(common_preview, "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG")
+    env.check("common preview uses explicit saveFlag=0",
+              len(unit_reqs) == 1 and unit_reqs[0].get("saveFlag") == 0
+              and unit_reqs[0].get("distanceUnit") == 1, unit_reqs)
+
+    env.press_key(DOWN)  # row 9: 电量显示
+    env.press_key(ENTER)
+    env.press_key(UP)
+    env.press_key(ENTER)
+    battery_preview = env.drain(0.3)
+    battery_reqs = _requests(battery_preview, "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG")
+    env.check("battery display preview uses saveFlag=0",
+              len(battery_reqs) == 1 and battery_reqs[0].get("saveFlag") == 0
+              and battery_reqs[0].get("batteryLevel") == 0, battery_reqs)
+
+    env.press_key(DOWN)  # row 10: 保存系统设置
+    env.press_key(ENTER)
+    common_save = env.drain(0.35)
+    saved_common = _requests(common_save, "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG")
+    saved_time = _requests(common_save, "MSG_4_REQ_RES_SET_SYSTEM_TIME")
+    env.check("explicit system save uses saveFlag=1",
+              len(saved_common) == 1 and saved_common[0].get("saveFlag") == 1
+              and saved_common[0].get("distanceUnit") == 1
+              and saved_common[0].get("batteryLevel") == 0, saved_common)
+    env.check("system save also writes date/time", len(saved_time) == 1, saved_time)
+
+    # 6. 无线 cmd3 打开版本与自检只读页；设备信息卡三语本地化。
+    env.esc()  # 日期时间 -> 系统设置
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [0, 1, 2, 1, 2, 0, 0], "reserved": 0,
+    })
+    env.state_is("self_test_active", 1, "Mixed 0/1/2 self-test states open result screen")
+    env.state_is("popup_depth", 1, "Mixed self-test states require confirmation")
+    env.press_key(ENTER)
+    env.state_is("self_test_active", 0, "Mixed self-test states dismissed")
+    env.force_close_menu()
+    env.open_menu()
+    for _ in range(5):
+        env.press_key(DOWN)
+    env.press_key(ENTER)  # 系统设置
+    env.press_key(DOWN)
+    env.press_key(DOWN)
+    env.press_key(ENTER)  # 无线与设备信息
+    env.state_is("page", 19, "Opened Wireless & Info page")
+    env.state_is("aux_card", 3, "Device info card visible")
+    env.drain(0.4)
+    info_expected = {
+        0: ("软件版本：BS7535_V01.01_HOST", "热点名称：BS7535_AP_HOST",
+            "连接密码：12345678", "视频地址：rtsp://192.168.1.1/live"),
+        1: ("Firmware: BS7535_V01.01_HOST", "SSID: BS7535_AP_HOST",
+            "Password: 12345678", "RTSP URL: rtsp://192.168.1.1/live"),
+        2: ("Прошивка: BS7535_V01.01_HOST", "Имя сети: BS7535_AP_HOST",
+            "Пароль: 12345678", "URL видео: rtsp://192.168.1.1/live"),
+    }
+    for lang_id, expected in info_expected.items():
+        _switch_language(env, lang_id)
+        texts = _visible_texts(env)
+        env.check("Device info i18n lang=%d" % lang_id,
+                  all(text in texts for text in expected),
+                  {"expected": expected, "texts": texts[-12:]})
+
+    for _ in range(3):
+        env.press_key(DOWN)  # cmd3: 开机自检结果
+    env.press_key(ENTER)
+    env.state_is("page", 17, "Wireless cmd3 opened read-only Version & Self-Test page")
+    env.state_is("aux_card", 0, "System Info page has no auxiliary editor card")
+    env.state_is("drawer_rows", 8, "Version & Self-Test has model/version/six result rows")
+    info_open = env.drain(0.4)
+    request_names = [h["msg_name"] for h in info_open]
+    env.check("Wireless cmd3 requests version and Wi-Fi info",
+              "MSG_4_REQ_RES_GET_VERSION_INFO" in request_names
+              and "MSG_4_REQ_RES_GET_WIFI_INFO" in request_names, request_names)
+
+    system_info_expected = {
+        0: {
+            "labels": ("产品型号", "软件版本", "可见光光学模组", "红外热成像模组", "存储卡 (SD)",
+                       "无线通信模组", "激光测距仪", "电子罗盘传感器"),
+            "results": {"可见光光学模组": "检测中", "红外热成像模组": "通过", "存储卡 (SD)": "失败",
+                        "无线通信模组": "通过", "激光测距仪": "失败", "电子罗盘传感器": "检测中"},
+        },
+        1: {
+            "labels": ("Product Model", "Software Version", "Visible Camera", "Thermal Module", "SD Storage",
+                       "Wi-Fi Module", "Laser Rangefinder", "E-Compass"),
+            "results": {"Visible Camera": "Testing", "Thermal Module": "PASS", "SD Storage": "FAIL",
+                        "Wi-Fi Module": "PASS", "Laser Rangefinder": "FAIL", "E-Compass": "Testing"},
+        },
+        2: {
+            "labels": ("Модель", "Версия ПО", "Камера видим.", "Тепловизор", "Карта SD",
+                       "Модуль Wi-Fi", "Дальномер", "Компас"),
+            "results": {"Камера видим.": "Тест", "Тепловизор": "ОК", "Карта SD": "ОШИБ",
+                        "Модуль Wi-Fi": "ОК", "Дальномер": "ОШИБ", "Компас": "Тест"},
+        },
+    }
+    for lang_id, expected in system_info_expected.items():
+        _switch_language(env, lang_id)
+        texts = _visible_texts(env)
+        env.check("System Info i18n lang=%d" % lang_id,
+                  all(text in texts for text in expected["labels"]),
+                  {"expected": expected["labels"], "texts": texts[-16:]})
+        actual_results = {label: _value_after(texts, label) for label in expected["results"]}
+        env.check("System Info maps self-test 0/1/2 to testing/pass/fail lang=%d" % lang_id,
+                  actual_results == expected["results"],
+                  {"expected": expected["results"], "actual": actual_results, "texts": texts[-16:]})
+
+    tx_before = len(env.model.tx_history)
+    env.press_key(0)  # UP
+    env.press_key(DOWN)
+    env.drain(0.2)
+    env.check("System Info page is read-only",
+              len(env.model.tx_history) == tx_before, env.model.tx_history[tx_before:])
     env.force_close_menu()

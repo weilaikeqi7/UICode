@@ -79,6 +79,7 @@ class BsHostSimulatorApp(object):
 
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(40, self._poll_loop)
+        self.root.after(300, self._sim_tick)
         self.root.after(600, self._screen_tick)
         self.root.after(1000, self._record_tick)
         if auto_start:
@@ -132,7 +133,10 @@ class BsHostSimulatorApp(object):
         cb_res.pack(side=tk.LEFT, padx=(2, 8))
         cb_res.bind("<<ComboboxSelected>>", lambda _e: self._sync_policy())
         self.var_auto_geo = tk.BooleanVar(value=True)
-        ttk.Checkbutton(bar2, text="操作后自动刷画面/几何", variable=self.var_auto_geo).pack(side=tk.LEFT, padx=(0, 12))
+        ttk.Checkbutton(bar2, text="操作后自动刷画面/几何", variable=self.var_auto_geo).pack(side=tk.LEFT, padx=(0, 8))
+        self.var_live_sim = tk.BooleanVar(value=False)
+        ttk.Checkbutton(bar2, text="动态姿态模拟", variable=self.var_live_sim,
+                        command=self._sync_policy).pack(side=tk.LEFT, padx=(0, 8))
         self.var_status = tk.StringVar(value="未连接")
         ttk.Label(bar2, textvariable=self.var_status, foreground="#0066CC",
                   font=("Microsoft YaHei UI", 9, "bold")).pack(side=tk.RIGHT)
@@ -273,10 +277,11 @@ class BsHostSimulatorApp(object):
         ttk.Label(sb, text="总态:").pack(side=tk.LEFT)
         ttk.Spinbox(sb, from_=0, to=1, textvariable=self.var_st_state, width=3).pack(side=tk.LEFT, padx=(2, 4))
         ttk.Button(sb, text="按面板发送", command=self._send_self_test).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
+        ttk.Button(sb, text="模拟逐步自检", command=self._start_selftest_sim).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
         ttk.Button(sb, text="全正常完成", command=lambda: self._send("UiNotificationPeripheralSelfTestInfo", {
             "selfCheckState": 1, "selfItem": [1, 1, 1, 1, 1, 1, 0], "reserved": 0,
         })).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
-        ttk.Button(sb, text="WiFi异常弹出", command=lambda: self._send("UiNotificationPeripheralSelfTestInfo", {
+        ttk.Button(sb, text="WiFi异常", command=lambda: self._send("UiNotificationPeripheralSelfTestInfo", {
             "selfCheckState": 1, "selfItem": [1, 1, 1, 2, 1, 1, 0], "reserved": 0,
         })).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
 
@@ -400,7 +405,8 @@ class BsHostSimulatorApp(object):
         ttk.Checkbutton(rc, text="拖动实时下发", variable=self.var_live_compass).pack(side=tk.LEFT)
         ttk.Button(rc, text="发送姿态", command=self._send_compass).pack(side=tk.LEFT, padx=4)
         self.var_decl = tk.DoubleVar(value=2.5)
-        ttk.Entry(rc, textvariable=self.var_decl, width=6).pack(side=tk.LEFT, padx=2)
+        ttk.Spinbox(rc, from_=-180.0, to=180.0, increment=0.01, format="%.2f",
+                    textvariable=self.var_decl, width=8).pack(side=tk.LEFT, padx=2)
         ttk.Button(rc, text="发磁偏角", command=lambda: self._send("UiNotificationInitialMagneticDeclination", {
             "magneticDeclination": float(self.var_decl.get()),
         })).pack(side=tk.LEFT, padx=2)
@@ -669,6 +675,7 @@ class BsHostSimulatorApp(object):
         self.model.auto_reply = bool(self.var_auto_reply.get())
         self.model.closed_loop = bool(self.var_closed_loop.get())
         self.model.result_code = int(self.var_result.get().split(":")[0])
+        self.model.live_sensor_sim = bool(self.var_live_sim.get())
 
     def start_and_connect_sim(self):
         self.stop_sim()
@@ -689,9 +696,10 @@ class BsHostSimulatorApp(object):
             self._sync_policy()
             hello = self.sim.hello()
             self.model._emit("INFO", "已启动并连接 BS7535 模拟器 port=%d" % self.sim.port, hello)
-            self.model.send_resource_paths(self.var_album.get(), self.var_thumb.get(),
-                                           translate=self.var_lang_dir.get())
-            self.model.send_reticle_overall()
+            self.model.send_initial_mock_snapshot(
+                album=self.var_album.get(), thumb=self.var_thumb.get(),
+                translate=self.var_lang_dir.get(), start_selftest=(sp == "1"),
+            )
             self.model.drain_and_handle(settle=0.2)
             self.refresh_inspection()
         except Exception as exc:
@@ -707,9 +715,10 @@ class BsHostSimulatorApp(object):
             self._sync_policy()
             hello = self.sim.hello()
             self.model._emit("INFO", "已连接外部 BS7535 模拟器 port=%d" % port, hello)
-            self.model.send_resource_paths(self.var_album.get(), self.var_thumb.get(),
-                                           translate=self.var_lang_dir.get())
-            self.model.send_reticle_overall()
+            self.model.send_initial_mock_snapshot(
+                album=self.var_album.get(), thumb=self.var_thumb.get(),
+                translate=self.var_lang_dir.get(), start_selftest=False,
+            )
             self.model.drain_and_handle(settle=0.2)
             self.refresh_inspection()
         except Exception as exc:
@@ -765,6 +774,18 @@ class BsHostSimulatorApp(object):
                 self.model._emit("REJECT", "轮询异常: %s" % exc)
 
         self.root.after(40, self._poll_loop)
+
+    def _sim_tick(self):
+        if self.sim is not None and not self._auto_suite_running and not self._refreshing:
+            try:
+                was_st = bool(self.model.selftest_sim.get("active"))
+                if self.model.tick_simulations() and self.var_auto_geo.get():
+                    self._schedule_refresh(80)
+                    if was_st and not self.model.selftest_sim.get("active"):
+                        self.root.after(1250, lambda: self._schedule_refresh(40))
+            except Exception:
+                pass
+        self.root.after(300, self._sim_tick)
 
     def _record_tick(self):
         if self.sim is not None and not self._auto_suite_running and self.var_rec_auto.get():
@@ -860,6 +881,13 @@ class BsHostSimulatorApp(object):
             "selfItem": items,
             "reserved": 0,
         })
+
+    def _start_selftest_sim(self):
+        if not self._ensure_connected():
+            return
+        self._sync_policy()
+        self.model.start_selftest_sim()
+        self.root.after(40, self._post_send_pump)
 
     def _send_res_paths(self):
         if not self._ensure_connected():
@@ -1417,30 +1445,19 @@ class BsHostSimulatorApp(object):
 
         def worker():
             try:
-                import _kit
-                cases_dir = os.path.join(HERE, "cases")
-                self.sim.drain_tx(settle=0.05, timeout=0.5)
-                self.model.auto_reply = True
-                self.model.closed_loop = True
-                self.model.result_code = 0
-                self.model.reset_reticle_profiles()
-                self.model.send_reticle_overall()
-                env = _kit.BsEnv(self.sim, model=self.model)
-                for fname in sorted(os.listdir(cases_dir)):
-                    if not fname.endswith(".py") or fname.startswith("_"):
-                        continue
-                    cpath = os.path.join(cases_dir, fname)
-                    spec = importlib.util.spec_from_file_location("bs_gui_case_" + fname[:-3], cpath)
-                    mod = importlib.util.module_from_spec(spec)
-                    spec.loader.exec_module(mod)
-                    self.model._emit("INFO", ">>> 运行模块: %s" % mod.NAME)
-                    mod.run(env)
-                fails = env.failures()
+                from workflows import run_auto
+
+                def emit(event, payload):
+                    if event == "case_started":
+                        self.model._emit("INFO", ">>> 运行模块: %s" % payload.get("name", ""))
+
+                report = run_auto(self.model, self.sim, emit=emit)
+                fails = report.get("failures", [])
                 for fail_item in fails[:20]:
                     self.model._emit("REJECT", "  FAIL %s -> %s" % (fail_item["name"], fail_item["detail"]), fail_item)
                 self.model._emit(
                     "INFO" if not fails else "REJECT",
-                    "BS7535 遍历完成: 检查项 %d, 失败 %d" % (len(env.checks), len(fails)),
+                    "BS7535 遍历完成: 检查项 %d, 失败 %d" % (len(report.get("checks", [])), len(fails)),
                     {"failures": fails[:20]},
                 )
             except Exception as exc:
@@ -1566,6 +1583,46 @@ def run_selftest():
     app._on_log_select(None)
     txt = app.txt_log_detail.get("1.0", tk.END).strip()
     assert "MSG_4_REQ_RES_DEL_MEDIA_FILE" in txt and "mock_01.mp4" in txt, txt
+
+    # 5. 验证罗盘 24 点自动校准、手动去坏点计数、通用/媒体配置保存与今日多类型媒体库
+    lib = host_model.make_bs7535_media_library()
+    types = {m["type"] for m in lib}
+    assert types == {0, 1, 2}, types
+    today_dt = host_model.datetime.date.today()
+    assert any(host_model.datetime.datetime.fromtimestamp(m["createTime"]).date() == today_dt for m in lib)
+
+    app.model.auto_reply = False
+    mid_cal = link.find_msg("MSG_4_REQ_RES_COMPASS_START_CALIBRATION", exact=True)
+    app.model.handle_tx_frame(mid_cal, link.ipc_frame(
+        mid_cal, link.pack_struct("UiRequestStartCompassCalibration", {"method": 0, "number": 24}, header=False)))
+    assert app.model.calib_sim["active"] and app.model.calib_sim["total"] == 24
+    mid_stop = link.find_msg("MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION", exact=True)
+    app.model.handle_tx_frame(mid_stop, link.ipc_frame(
+        mid_stop, link.pack_struct("UiRequestStopCompassCalibration", {"saveFlag": 1}, header=False)))
+    assert not app.model.calib_sim["active"]
+
+    bp_before = app.model.state["bad_pixel_count"]
+    mid_bp = link.find_msg("MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL", exact=True)
+    app.model.handle_tx_frame(mid_bp, link.ipc_frame(
+        mid_bp, link.pack_struct("UiRequestInfraredManualRemoveBadPixel",
+                                 {"operationType": 3, "functionOperation": 1, "cursorOperation": 0, "badPixelOperation": 1},
+                                 header=False)))
+    assert app.model.state["bad_pixel_count"] == bp_before + 1
+
+    mid_cc = link.find_msg("MSG_4_REQ_RES_SET_USER_COMMON_CONFIG", exact=True)
+    app.model.handle_tx_frame(mid_cc, link.ipc_frame(
+        mid_cc, link.pack_struct("UiRequestSetUserCommonConfig",
+                                 {"saveFlag": 1, "showDateTime": 0, "standbyTimeout": 600, "shutdownTimeout": 900,
+                                  "distanceUnit": 1, "batteryLevel": -1}, header=False)))
+    assert app.model.state["shutdown_timeout"] == 900 and app.model.state["distance_unit"] == 1
+
+    mid_mc = link.find_msg("MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG", exact=True)
+    app.model.handle_tx_frame(mid_mc, link.ipc_frame(
+        mid_mc, link.pack_struct("UiRequestSetUserMediaConfig",
+                                 {"saveFlag": 1, "burstCount": 3, "maxRecordDuration": 600,
+                                  "recoilPreRecordSwitch": 1, "recoilPreRecordDuration": 15, "micSwitch": 1}, header=False)))
+    assert app.model.state["burst_count"] == 3 and app.model.state["mic_sw"] == 1
+    app.model.auto_reply = True
 
     root.update_idletasks()
     root.destroy()

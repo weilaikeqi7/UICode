@@ -31,6 +31,7 @@ typedef struct {
     lv_obj_t *  root;
     lv_obj_t *  icon;
     lv_obj_t *  label;
+    lv_obj_t *  value_box;
     lv_obj_t *  left_arrow;
     lv_obj_t *  value_label;
     lv_obj_t *  right_arrow;
@@ -47,8 +48,6 @@ typedef struct {
     lv_obj_t *      hdr_tag;
     lv_obj_t *      row_list;
     bs_drawer_row_t rows[BS_DRAWER_MAX_ROWS];
-    lv_obj_t *      ftr_left;
-    lv_obj_t *      ftr_right;
     uint8_t         visible_count;
 } bs_drawer_view_t;
 
@@ -56,8 +55,7 @@ void bs_drawer_view_init(bs_drawer_view_t * v, lv_obj_t * main_screen);
 void bs_drawer_view_deinit(bs_drawer_view_t * v);
 void bs_drawer_set_visible(bs_drawer_view_t * v, bool visible);
 void bs_drawer_set_header(bs_drawer_view_t * v, bs_icon_id_t icon,
-                          const char * title, const char * tag,
-                          const char * ftr_left, const char * ftr_right);
+                          const char * title, const char * tag);
 
 /* 配置某行槽的显示形态、图标、标题、当前值、开关态与焦点/锁定状态 */
 void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,

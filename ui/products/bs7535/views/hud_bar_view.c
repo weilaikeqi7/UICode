@@ -165,7 +165,21 @@ void bs_hud_bar_view_init(bs_hud_bar_view_t * v, lv_obj_t * main_screen, const b
                                     ui_i18n_text("freezeTag"), f->semi_20, BS_COL_CYAN);
     lv_obj_set_hidden(v->freeze_pill.root, true);
 
-    v->bot_right_box = bs_panel_create(v->live_bot_box);
+    /* 菜单区底部条 (A02-A25，左侧业务摘要 + 复用顶部/右下常驻日期电量) */
+    v->menu_bot_box = bs_panel_create(v->bot_bar);
+    lv_obj_set_size(v->menu_bot_box, BS_SCREEN_W, BS_BOT_BAR_H);
+    lv_obj_set_pos(v->menu_bot_box, 0, 0);
+    lv_obj_set_hidden(v->menu_bot_box, true);
+
+    v->menu_summary_label = lv_label_create(v->menu_bot_box);
+    lv_obj_set_style_text_font(v->menu_summary_label, f->med_20, 0);
+    lv_obj_set_style_text_color(v->menu_summary_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+    lv_label_set_long_mode(v->menu_summary_label, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(v->menu_summary_label, 860);
+    lv_obj_align(v->menu_summary_label, LV_ALIGN_LEFT_MID, BS_HUD_PAD_X, 0);
+
+    /* BottomBar 右侧日期时间 + 电池图标/电量在实况、菜单、回放与校准屏常驻显示 */
+    v->bot_right_box = bs_panel_create(v->bot_bar);
     lv_obj_set_size(v->bot_right_box, BS_HUD_BOTRIGHT_W, BS_HUD_BOTRIGHT_H);
     lv_obj_align(v->bot_right_box, LV_ALIGN_RIGHT_MID, -BS_HUD_PAD_X, 0);
     lv_obj_set_flex_flow(v->bot_right_box, LV_FLEX_FLOW_ROW);
@@ -182,22 +196,6 @@ void bs_hud_bar_view_init(bs_hud_bar_view_t * v, lv_obj_t * main_screen, const b
     lv_obj_set_style_text_font(v->bat_pct_label, f->semi_24, 0);
     lv_obj_set_style_text_color(v->bat_pct_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
     lv_label_set_text(v->bat_pct_label, "86%");
-
-    /* 菜单区底部条 (A02-A25) */
-    v->menu_bot_box = bs_panel_create(v->bot_bar);
-    lv_obj_set_size(v->menu_bot_box, BS_SCREEN_W, BS_BOT_BAR_H);
-    lv_obj_set_pos(v->menu_bot_box, 0, 0);
-    lv_obj_set_hidden(v->menu_bot_box, true);
-
-    v->menu_summary_label = lv_label_create(v->menu_bot_box);
-    lv_obj_set_style_text_font(v->menu_summary_label, f->reg_18, 0);
-    lv_obj_set_style_text_color(v->menu_summary_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
-    lv_obj_align(v->menu_summary_label, LV_ALIGN_LEFT_MID, BS_HUD_PAD_X, 0);
-
-    v->menu_hint_label = lv_label_create(v->menu_bot_box);
-    lv_obj_set_style_text_font(v->menu_hint_label, f->med_18, 0);
-    lv_obj_set_style_text_color(v->menu_hint_label, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
-    lv_obj_align(v->menu_hint_label, LV_ALIGN_RIGHT_MID, -BS_HUD_PAD_X, 0);
 
     /* ---- OSD-Off 极简透明屏 ---- */
     v->osd_off_screen = lv_obj_create(NULL);
@@ -380,46 +378,49 @@ void bs_hud_bar_sync(bs_hud_bar_view_t * v, const bs_state_t * st)
         lv_label_set_text_fmt(v->mode_sub_label, "%s · %s", pcolor_name, zbuf);
         lv_obj_set_hidden(v->freeze_pill.root, !st->freeze_on);
         lv_label_set_text(v->freeze_pill.label, ui_i18n_text("freezeTag"));
-
-        lv_obj_set_hidden(v->bot_datetime_label, !st->osd_datetime_on);
-        if(st->osd_datetime_on) {
-            lv_label_set_text_fmt(v->bot_datetime_label, "%04d-%02d-%02d %02d:%02d",
-                                  (int)st->now.year, (int)st->now.month, (int)st->now.day,
-                                  (int)st->now.hour, (int)st->now.minute);
-        }
-
-        bool low_bat = (st->battery_percent <= BS_LOW_BAT_PCT) && !st->ext_power;
-        bs_icon_set_level(v->bat_icon, st->battery_percent);
-        bs_icon_set_color(v->bat_icon,
-                          lv_color_hex(low_bat ? BS_COL_DANGER : BS_COL_ACCENT));
-        lv_obj_set_style_text_color(v->bat_pct_label,
-                                    lv_color_hex(low_bat ? BS_COL_DANGER : BS_COL_TEXT_PRIMARY), 0);
-        if(low_bat) {
-            lv_label_set_text_fmt(v->bat_pct_label, "%u%% !", (unsigned)st->battery_percent);
-        } else {
-            lv_label_set_text_fmt(v->bat_pct_label, "%u%%", (unsigned)st->battery_percent);
-        }
     } else {
         char zbuf[24];
         snprintf(zbuf, sizeof(zbuf), "×%.*f", (int)st->zoom_precision, (double)st->zoom_value);
-        lv_label_set_text_fmt(v->menu_summary_label, "%.1fG   %s   G%u/S%u   %s",
-                              (double)st->sd_avail_gb,
-                              pcolor_name,
-                              (unsigned)st->reticle.cur_gun + 1U,
-                              gun != NULL ? (unsigned)gun->style : 1U,
-                              zbuf);
-
-        const char * hint_key = "hintBrowse";
-        uint32_t hint_col = BS_COL_TEXT_SECONDARY;
-        if(st->page == BS_PAGE_PLAYBACK) {
-            hint_key = st->pb_filter_lock ? "hintLock" : "hintPb";
-            hint_col = st->pb_filter_lock ? BS_COL_AMBER : BS_COL_TEXT_SECONDARY;
-        } else if(st->lock_edit) {
-            hint_key = "hintLock";
-            hint_col = BS_COL_AMBER;
+        if(st->page == BS_PAGE_COMPASS_CAL) {
+            uint32_t tot = (st->compass_calib_total > 0U) ? st->compass_calib_total : 24U;
+            uint32_t pts = (st->compass_calib_pts <= tot) ? st->compass_calib_pts : tot;
+            char scbuf[32];
+            if(pts >= tot && st->compass_calib_score <= 100U) {
+                snprintf(scbuf, sizeof(scbuf), ui_i18n_text("calBotScoreFmt"), (unsigned)st->compass_calib_score);
+            } else {
+                snprintf(scbuf, sizeof(scbuf), "%s", ui_i18n_text("calBotWaitScore"));
+            }
+            lv_label_set_text_fmt(v->menu_summary_label, "%.1fG   CAL %u/%u PTS   %s",
+                                  (double)st->sd_avail_gb, (unsigned)pts, (unsigned)tot, scbuf);
+        } else {
+            lv_label_set_text_fmt(v->menu_summary_label, "%.1fG   %s   G%u/S%u   %s",
+                                  (double)st->sd_avail_gb,
+                                  pcolor_name,
+                                  (unsigned)st->reticle.cur_gun + 1U,
+                                  gun != NULL ? (unsigned)gun->style : 1U,
+                                  zbuf);
         }
-        lv_label_set_text(v->menu_hint_label, ui_i18n_text(hint_key));
-        lv_obj_set_style_text_color(v->menu_hint_label, lv_color_hex(hint_col), 0);
+    }
+
+    /* BottomBar 右侧日期时间与电池状态在实况与菜单模式均常驻刷新 */
+    lv_obj_set_hidden(v->bot_datetime_label, !st->osd_datetime_on);
+    if(st->osd_datetime_on) {
+        lv_label_set_text_fmt(v->bot_datetime_label, "%04d-%02d-%02d %02d:%02d",
+                              (int)st->now.year, (int)st->now.month, (int)st->now.day,
+                              (int)st->now.hour, (int)st->now.minute);
+    }
+
+    bool low_bat = (st->battery_percent < BS_LOW_BAT_ICON_PCT) && !st->ext_power;
+    bs_icon_set_level(v->bat_icon, st->battery_percent);
+    bs_icon_set_color(v->bat_icon,
+                      lv_color_hex(low_bat ? BS_COL_DANGER : BS_COL_ACCENT));
+    lv_obj_set_hidden(v->bat_pct_label, st->battery_display_mode == 0U);
+    lv_obj_set_style_text_color(v->bat_pct_label,
+                                lv_color_hex(low_bat ? BS_COL_DANGER : BS_COL_TEXT_PRIMARY), 0);
+    if(low_bat) {
+        lv_label_set_text_fmt(v->bat_pct_label, "%u%% !", (unsigned)st->battery_percent);
+    } else {
+        lv_label_set_text_fmt(v->bat_pct_label, "%u%%", (unsigned)st->battery_percent);
     }
 
     /* 6. 分划板 BMP 物理叠加层互斥避让 */

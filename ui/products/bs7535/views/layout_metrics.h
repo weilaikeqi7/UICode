@@ -37,13 +37,12 @@
 #define BS_DRAWER_H               860
 #define BS_DRAWER_PAD_X           20
 #define BS_DRAWER_HDR_H           56
-#define BS_DRAWER_FTR_H           44
 #define BS_DRAWER_LIST_Y          72
-#define BS_DRAWER_LIST_H          724
+#define BS_DRAWER_LIST_H          768
 #define BS_DRAWER_ROW_W           360
 #define BS_DRAWER_ROW_H           54
 #define BS_DRAWER_ROW_GAP         6
-#define BS_DRAWER_MAX_ROWS        16U /* 行池上限（足以覆盖 A15 全部 15 种伪彩 + 扩展留余） */
+#define BS_DRAWER_MAX_ROWS        21U /* 20 个分划距离槽 + 1 个新增行 */
 
 #define BS_SW_W                   58
 #define BS_SW_H                   28
@@ -53,10 +52,16 @@
 #define BS_AUX_CARD_Y             82
 #define BS_AUX_CARD_W             420
 #define BS_AUX_INFO_W             520
-#define BS_AUX_CALIB_W            560
-#define BS_AUX_CALIB_H            340
+#define BS_AUX_CALIB_X            24
+#define BS_AUX_CALIB_Y            104
+#define BS_AUX_CALIB_W            680
+#define BS_AUX_CALIB_H            660
+#define BS_AUX_CAL_SAVE_X         744
+#define BS_AUX_CAL_SAVE_Y         280
+#define BS_AUX_CAL_SAVE_W         490
+#define BS_AUX_CAL_SAVE_H         280
 #define BS_AUX_DIST_W             420
-#define BS_AUX_DIST_H             270
+#define BS_AUX_DIST_H             210
 
 /* ---- 回放中心面板（方案 5A：4列x2行，严格 5:4 纯缩略图网格，零列表模式） ---- */
 #define BS_PB_PANEL_X             24

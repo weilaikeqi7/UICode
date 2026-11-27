@@ -19,13 +19,11 @@ typedef struct {
     lv_timer_t *     self_test_timer;
 
     /* 4 位射击距离编辑器瞬态 (A11) */
-    bool    dist_editor_open;
-    bool    dist_editor_is_modify;
-    uint8_t dist_active_digit;
-    int     dist_digits[4];
-
-    /* 磁偏角 6 位逐步编辑游标 (0..5) */
-    uint8_t dec_active_digit;
+    bool     dist_editor_open;
+    bool     dist_editor_is_modify;
+    uint8_t  dist_active_digit;
+    int      dist_digits[4];
+    uint16_t dist_editor_initial;
 
     /* 锁定行编辑前快照（ESC 撤销用） */
     int      snap_i;
@@ -43,6 +41,8 @@ void bs_sync_ui(bs_app_ctx_t * ctx);
 void bs_open_modal(bs_app_ctx_t * ctx, bs_modal_kind_t kind, const char * msg_key,
                    const char * confirm_key, const char * cancel_key, bool danger);
 void bs_close_modal(bs_app_ctx_t * ctx);
+void bs_compass_open_save_modal(bs_app_ctx_t * ctx);
+void bs_compass_close_save_modal(bs_app_ctx_t * ctx);
 
 /* 各业务模块控制器绑定与外部事件入口 */
 void bs_image_isp_ctrl_bind(bs_app_ctx_t * ctx);

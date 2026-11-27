@@ -49,6 +49,12 @@ typedef enum {
     BS_ICON_ARROW_L,
     BS_ICON_ARROW_R,
     BS_ICON_REC_DOT,
+    BS_ICON_CALIB_RING,
+    BS_ICON_CHECK,
+    BS_ICON_STEP_PLAY,
+    BS_ICON_CIRCLE,
+    BS_ICON_TRI_L,
+    BS_ICON_TRI_R,
 } bs_icon_id_t;
 
 /* 创建矢量图标控件（宽 w × 高 h），内部通过 LV_EVENT_DRAW_MAIN 使用 lv_draw_* 绘制。 */

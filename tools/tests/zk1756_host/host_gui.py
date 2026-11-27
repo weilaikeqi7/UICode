@@ -948,29 +948,19 @@ class ZkHostSimulatorApp(object):
 
         def worker():
             try:
-                import _kit
-                import importlib
-                cases_dir = os.path.join(HERE, "cases")
-                if cases_dir not in sys.path:
-                    sys.path.insert(0, cases_dir)
-                self.sim.drain_tx(settle=0.05, timeout=0.5)
-                self.model.auto_reply = True
-                self.model.closed_loop = True
-                self.model.result_code = 0
-                self.model.reset_reticle_profiles()
-                self.model.send_reticle_overall()
-                env = _kit.Env(self.sim, "zk1756", os.path.join(HERE, "baseline"), False,
-                               canvas_w=1024, canvas_h=768, fb_w=1024, fb_h=768, model=self.model)
-                for mod_name in ("10_hud", "20_menu", "30_playback", "50_robust"):
-                    mod = importlib.import_module(mod_name)
-                    self.model._emit("INFO", ">>> 运行模块: %s" % mod.NAME)
-                    mod.run(env)
-                fails = env.failures()
+                from workflows import run_auto
+
+                def emit(event, payload):
+                    if event == "case_started":
+                        self.model._emit("INFO", ">>> 运行模块: %s" % payload.get("name", ""))
+
+                report = run_auto(self.model, self.sim, emit=emit)
+                fails = report.get("failures", [])
                 for fail_item in fails[:20]:
                     self.model._emit("REJECT", "  FAIL %s -> %s" % (fail_item["name"], fail_item["detail"]), fail_item)
                 self.model._emit(
                     "INFO" if not fails else "REJECT",
-                    "ZK1756 遍历完成: 检查项 %d, 失败 %d" % (len(env.checks), len(fails)),
+                    "ZK1756 遍历完成: 检查项 %d, 失败 %d" % (len(report.get("checks", [])), len(fails)),
                     {"failures": fails[:20]},
                 )
             except Exception as exc:

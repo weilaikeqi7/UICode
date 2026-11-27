@@ -22,7 +22,8 @@ extern "C" {
 #define BS_RETICLE_MAX_DIST_ITEMS 20U
 #define BS_SELF_TEST_ITEMS        6U /* BS7535 A00 自检展示前 6 项 [0..5]，无 GNSS */
 #define BS_PSEUDO_COLOR_MAX       15U
-#define BS_LOW_BAT_PCT            15U
+#define BS_LOW_BAT_ICON_PCT       20U
+#define BS_LOW_BAT_STRONG_PCT     10U
 #define BS_PB_PAGE_SIZE_VAL       8U
 
 typedef enum {
@@ -33,7 +34,8 @@ typedef enum {
     BS_PAGE_VIS_ISP,       /* A08 */
     BS_PAGE_VIS_EXP,       /* A25 */
     BS_PAGE_IR_ISP,        /* A09 */
-    BS_PAGE_IR_NUC,        /* A21 (+ NucStatusCard / BadPixelCursor) */
+    BS_PAGE_IR_NUC,        /* A21 NUC */
+    BS_PAGE_IR_BADPIXEL,   /* A21 手动去坏点 */
     BS_PAGE_RETICLE_L2,    /* A03 */
     BS_PAGE_RETICLE_DIST,  /* A11 (+ DistanceEditorCard) */
     BS_PAGE_RETICLE_CALIB, /* A12 */
@@ -42,6 +44,7 @@ typedef enum {
     BS_PAGE_COMPASS_CAL,   /* A17 (CalibCard + SaveCalModal) */
     BS_PAGE_DISPLAY,       /* A14 */
     BS_PAGE_SYSTEM,        /* A20 */
+    BS_PAGE_SYSTEM_INFO,   /* A20 版本与开机自检结果 */
     BS_PAGE_DATETIME,      /* A22 */
     BS_PAGE_WIRELESS,      /* A23 (+ DeviceInfoCard) */
     BS_PAGE_MEDIA_CFG,     /* A24 */
@@ -55,7 +58,6 @@ typedef enum {
     BS_AUX_COMPASS_CAL,
     BS_AUX_DEVICE_INFO,
     BS_AUX_DIST_EDITOR,
-    BS_AUX_BADPIXEL_CURSOR,
 } bs_aux_card_kind_t;
 
 typedef enum {
@@ -67,6 +69,7 @@ typedef enum {
     BS_MODAL_RETICLE_EXIT_DIRTY,
     BS_MODAL_RETICLE_ZERO_ACTION,
     BS_MODAL_RETICLE_DEL_DIST,
+    BS_MODAL_DIST_EDITOR_DISCARD,
     BS_MODAL_IR_CLEAR_BP,
     BS_MODAL_COMPASS_CAL_SAVE,
     BS_MODAL_PB_DELETE,
@@ -208,10 +211,9 @@ typedef struct {
     uint8_t  pseudo_color_count; /* 默认 15，受红外能力限制 */
     uint8_t  ir_brightness;      /* 0..100 */
     uint8_t  ir_contrast;        /* 0..100 */
-    uint8_t  ir_enhance;         /* 0..10 */
-    uint8_t  ir_scenario;        /* 0室内 1户外 */
+    uint8_t  ir_enhance;         /* 0..100，步进 10 */
     bool     hot_track_on;
-    uint8_t  nuc_mode;           /* 0快门 1背景 2虚焦 3渐晕 */
+    uint8_t  nuc_mode;           /* 0快门 1背景 3渐晕；HM-TM36 不支持 2 虚焦 */
     uint8_t  nuc_status;         /* 0空闲 1成功 2失败 */
     uint32_t bad_pixel_count;
     uint32_t bad_pixel_min;
@@ -219,13 +221,12 @@ typedef struct {
     uint32_t bad_pixel_max;
     uint32_t hot_pixel_correction;
     bool     manual_bp_active;
-    uint8_t  manual_bp_dir;      /* 0..4 */
 
     /* 激光测距 LRF */
     bool    lrf_power_on;
     bool    lrf_ranging_on;
     uint8_t lrf_freq;          /* 0单次 1连续1Hz */
-    int8_t  lrf_duration;      /* 0单次 -1持续 正数秒数 */
+    int8_t  lrf_duration;      /* 0单次 -1持续 正数分钟（IPC 值） */
     uint8_t lrf_target_count;
     float   lrf_first_dist;
     float   lrf_last_dist;
@@ -239,10 +240,11 @@ typedef struct {
     float                  pitch_deg;
     float                  roll_deg;
     bs_declination_state_t declination;
-    uint8_t                compass_calib_step;  /* 0=空闲 1=采集中 2=待保存 */
+    uint8_t                compass_calib_step;          /* 0=空闲 1=采集中 2=保存弹框 */
     uint8_t                compass_calib_score;
     uint32_t               compass_calib_pts;
     uint32_t               compass_calib_total;
+    bool                   compass_calib_auto_prompted; /* 采满后是否已自动弹出保存确认 */
 
     /* 系统、无线与媒体配置 */
     bool     osd_all_on;
@@ -257,6 +259,7 @@ typedef struct {
     char     wifi_password[256];
     char     wifi_video_url[256];
     char     app_version[256];
+    uint8_t  battery_display_mode; /* 0图标 1百分比 */
     uint8_t  burst_count;      /* 0=单拍 */
     int16_t  max_record_sec;   /* 0=无限制 */
     bool     rav_on;
@@ -305,6 +308,7 @@ bs_reticle_dist_t * bs_reticle_find_dist(bs_reticle_gun_t * gun, uint8_t tag_idx
 int bs_state_step_int(int cur, int delta, int min_v, int max_v, bool wrap);
 const char * bs_pseudo_color_key(uint8_t mode);
 const char * bs_nuc_mode_key(uint8_t mode);
+uint8_t bs_nuc_mode_step(uint8_t mode, int delta);
 
 #ifdef __cplusplus
 }

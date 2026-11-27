@@ -1415,36 +1415,20 @@ class HostSimulatorApp(object):
 
         def worker():
             try:
-                import _kit
-                cases_dir = os.path.join(HERE, "cases")
-                if cases_dir not in sys.path:
-                    sys.path.insert(0, cases_dir)
-                import importlib
-                c10 = importlib.import_module("10_hud")
-                c30 = importlib.import_module("30_menu_rows")
-                c50 = importlib.import_module("50_playback")
-                c80 = importlib.import_module("80_robust")
-                # 清空先前人工操作遗留的出站缓冲与策略状态，保证遍历环境干净
-                self.sim.drain_tx(settle=0.05, timeout=0.5)
-                self.model.auto_reply = True
-                self.model.closed_loop = True
-                self.model.result_code = 0
-                self.model.send_notify("UiNotificationObserveMode", {"mainScreenMode": 2, "pipMode": 0})
-                self.model.send_notify("UiNotificationMainMenuOperate", {"action": 0, "option": 1})
-                self.model.send_notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 1})
-                self.model.drain_and_handle(settle=0.1, timeout=0.5)
+                from workflows import run_auto
 
-                env = _kit.Env(self.sim, "rg26c", os.path.join(HERE, "baseline"), False,
-                               canvas_w=cw, canvas_h=ch, fb_w=fb_w, fb_h=fb_h, model=self.model)
-                for mod in (c10, c30, c50, c80):
-                    self.model._emit("INFO", ">>> 运行模块: %s" % mod.NAME)
-                    mod.run(env)
-                fails = env.failures()
+                def emit(event, payload):
+                    if event == "case_started":
+                        self.model._emit("INFO", ">>> 运行模块: %s" % payload.get("name", ""))
+
+                report = run_auto(self.model, self.sim, emit=emit,
+                                  canvas=(cw, ch, fb_w, fb_h))
+                fails = report.get("failures", [])
                 for fail_item in fails[:20]:
                     self.model._emit("REJECT", "  FAIL %s -> %s" % (fail_item["name"], fail_item["detail"]), fail_item)
                 self.model._emit(
                     "INFO" if not fails else "REJECT",
-                    "一键全功能遍历完成: 检查项 %d, 失败 %d" % (len(env.checks), len(fails)),
+                    "一键全功能遍历完成: 检查项 %d, 失败 %d" % (len(report.get("checks", [])), len(fails)),
                     {"failures": fails[:20]},
                 )
             except Exception as exc:

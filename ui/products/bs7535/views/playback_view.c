@@ -17,7 +17,7 @@ static void format_size(int64_t bytes, char * out, size_t cap)
 {
     if(bytes < 0) bytes = 0;
     if(bytes >= 1024LL * 1024LL) {
-        snprintf(out, cap, "%.1fMB", (double)bytes / (1024.0 * 1024.0));
+        snprintf(out, cap, "%.2fMB", (double)bytes / (1024.0 * 1024.0));
     } else if(bytes >= 1024LL) {
         snprintf(out, cap, "%.1fKB", (double)bytes / 1024.0);
     } else {
@@ -32,17 +32,18 @@ static void format_ctime(uint32_t ts, char * out, size_t cap)
     memset(&tm_val, 0, sizeof(tm_val));
 #if defined(_WIN32)
     if(localtime_s(&tm_val, &t) != 0) {
-        snprintf(out, cap, "-- --:--");
+        snprintf(out, cap, "---- -- --:--:--");
         return;
     }
 #else
     if(localtime_r(&t, &tm_val) == NULL) {
-        snprintf(out, cap, "-- --:--");
+        snprintf(out, cap, "---- -- --:--:--");
         return;
     }
 #endif
-    snprintf(out, cap, "%02d-%02d %02d:%02d",
-             tm_val.tm_mon + 1, tm_val.tm_mday, tm_val.tm_hour, tm_val.tm_min);
+    snprintf(out, cap, "%04d-%02d-%02d %02d:%02d:%02d",
+             tm_val.tm_year + 1900, tm_val.tm_mon + 1, tm_val.tm_mday,
+             tm_val.tm_hour, tm_val.tm_min, tm_val.tm_sec);
 }
 
 void bs_playback_view_init(bs_playback_view_t * v, lv_obj_t * main_screen, const bs_state_t * st)
@@ -213,7 +214,7 @@ void bs_playback_view_init(bs_playback_view_t * v, lv_obj_t * main_screen, const
         v->filter_rows[r] = row;
     }
 
-    /* ---- A05 全屏播放器（零暂停、零进度条） ---- */
+    /* ---- A05 全屏播放器（零暂停、零进度条、零按键提示） ---- */
     v->fullscreen_layer = bs_panel_create(main_screen);
     lv_obj_set_size(v->fullscreen_layer, BS_SCREEN_W, BS_SCREEN_H);
     lv_obj_set_pos(v->fullscreen_layer, 0, 0);
@@ -226,17 +227,29 @@ void bs_playback_view_init(bs_playback_view_t * v, lv_obj_t * main_screen, const
     v->full_filename = lv_label_create(v->full_top_bar);
     lv_obj_set_style_text_font(v->full_filename, f->med_20, 0);
     lv_obj_set_style_text_color(v->full_filename, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+    lv_label_set_long_mode(v->full_filename, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(v->full_filename, 700);
     lv_obj_align(v->full_filename, LV_ALIGN_LEFT_MID, 24, 0);
+
+    v->full_meta = lv_label_create(v->full_top_bar);
+    lv_obj_set_style_text_font(v->full_meta, f->reg_18, 0);
+    lv_obj_set_style_text_color(v->full_meta, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
+    lv_obj_align(v->full_meta, LV_ALIGN_RIGHT_MID, -24, 0);
 
     v->full_bot_bar = bs_panel_create(v->fullscreen_layer);
     lv_obj_set_size(v->full_bot_bar, BS_SCREEN_W, 56);
     lv_obj_set_pos(v->full_bot_bar, 0, BS_SCREEN_H - 56);
     lv_obj_set_style_bg_color(v->full_bot_bar, lv_color_hex(BS_COL_HUD_BG), 0);
     lv_obj_set_style_bg_opa(v->full_bot_bar, BS_OPA_FULLSCREEN_BAR, 0);
-    v->full_hint = lv_label_create(v->full_bot_bar);
-    lv_obj_set_style_text_font(v->full_hint, f->med_18, 0);
-    lv_obj_set_style_text_color(v->full_hint, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
-    lv_obj_center(v->full_hint);
+    v->full_dur = lv_label_create(v->full_bot_bar);
+    lv_obj_set_style_text_font(v->full_dur, f->med_20, 0);
+    lv_obj_set_style_text_color(v->full_dur, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+    lv_obj_align(v->full_dur, LV_ALIGN_LEFT_MID, 24, 0);
+
+    v->full_size = lv_label_create(v->full_bot_bar);
+    lv_obj_set_style_text_font(v->full_size, f->reg_18, 0);
+    lv_obj_set_style_text_color(v->full_size, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
+    lv_obj_align(v->full_size, LV_ALIGN_RIGHT_MID, -24, 0);
 
     bs_playback_view_relocalize(v, st);
 }
@@ -268,7 +281,6 @@ void bs_playback_view_relocalize(bs_playback_view_t * v, const bs_state_t * st)
     lv_label_set_text(v->btn_next.label, ui_i18n_text("pbNext"));
     lv_label_set_text(v->empty_label, ui_i18n_text("pbEmpty"));
     lv_label_set_text(v->filter_title, ui_i18n_text("pbFilterTitle"));
-    lv_label_set_text(v->full_hint, ui_i18n_text("hintPlay"));
     if(st != NULL) bs_playback_sync(v, st);
 }
 
@@ -279,10 +291,33 @@ void bs_playback_sync(bs_playback_view_t * v, const bs_state_t * st)
     lv_obj_set_hidden(v->fullscreen_layer, !st->in_fullscreen_play);
     if(st->in_fullscreen_play) {
         lv_obj_set_hidden(v->panel, true);
-        const char * fn = (st->playback_selected < st->playback.paging.item_count &&
-                           st->playback_selected < BS_PB_PAGE_SIZE_VAL)
-                          ? st->playback_items[st->playback_selected].filename : "";
-        lv_label_set_text(v->full_filename, fn);
+        const ui_ipc_media_item_t * item =
+            (st->playback_selected < st->playback.paging.item_count &&
+             st->playback_selected < BS_PB_PAGE_SIZE_VAL)
+            ? &st->playback_items[st->playback_selected] : NULL;
+        lv_label_set_text_fmt(v->full_filename, "%s%s", ui_i18n_text("pbPlaying"),
+                              item != NULL ? item->filename : "");
+        if(item != NULL) {
+            char tbuf[40], sbuf[24];
+            format_ctime(item->create_time, tbuf, sizeof(tbuf));
+            format_size(item->size, sbuf, sizeof(sbuf));
+            uint32_t abs_idx = (st->playback.paging.page > 0U ? (st->playback.paging.page - 1U) * BS_PB_PAGE_SIZE_VAL : 0U)
+                               + st->playback_selected + 1U;
+            lv_label_set_text_fmt(v->full_meta, "%u / %u · %s",
+                                  (unsigned)abs_idx, (unsigned)st->playback.paging.total_files, tbuf);
+            lv_label_set_text(v->full_size, sbuf);
+            if(item->type == 0U) {
+                lv_obj_set_hidden(v->full_dur, true);
+            } else {
+                int dur = (item->duration > 0) ? item->duration : 0;
+                lv_label_set_text_fmt(v->full_dur, ui_i18n_text("pbDuration"), dur / 60, dur % 60);
+                lv_obj_set_hidden(v->full_dur, false);
+            }
+        } else {
+            lv_label_set_text(v->full_meta, "");
+            lv_label_set_text(v->full_size, "");
+            lv_obj_set_hidden(v->full_dur, true);
+        }
         return;
     }
 
@@ -297,7 +332,8 @@ void bs_playback_sync(bs_playback_view_t * v, const bs_state_t * st)
                           (unsigned)st->playback.paging.total_files,
                           (unsigned)st->playback.paging.page,
                           (unsigned)st->playback.paging.page_count);
-    lv_label_set_text_fmt(v->page_indicator, "%u / %u",
+    lv_label_set_text_fmt(v->page_indicator, ui_i18n_text("pbPageInfo"),
+                          (unsigned)BS_PB_PAGE_SIZE_VAL,
                           (unsigned)st->playback.paging.page,
                           (unsigned)st->playback.paging.page_count);
 
@@ -338,7 +374,7 @@ void bs_playback_sync(bs_playback_view_t * v, const bs_state_t * st)
         }
 
         lv_label_set_text(c->name_label, item->filename);
-        char sbuf[24], tbuf[32];
+        char sbuf[24], tbuf[40];
         format_size(item->size, sbuf, sizeof(sbuf));
         format_ctime(item->create_time, tbuf, sizeof(tbuf));
         lv_label_set_text_fmt(c->meta_label, "%s · %s", tbuf, sbuf);
@@ -365,8 +401,8 @@ void bs_playback_sync(bs_playback_view_t * v, const bs_state_t * st)
         ui_media_filter_text(&st->playback, UI_MEDIA_FIELD_DAY, ui_i18n_text("pbTypeAll"), vbufs[3], 32);
         ui_media_filter_text(&st->playback, UI_MEDIA_FIELD_HOUR, ui_i18n_text("pbTypeAll"), vbufs[4], 32);
         ui_media_filter_text(&st->playback, UI_MEDIA_FIELD_MINUTE, ui_i18n_text("pbTypeAll"), vbufs[5], 32);
-        snprintf(vbufs[6], 32, "[M]");
-        snprintf(vbufs[7], 32, "[M]");
+        vbufs[6][0] = '\0';
+        vbufs[7][0] = '\0';
 
         for(uint32_t r = 0; r < 8U; r++) {
             bool foc = (r == st->pb_filter_focus);

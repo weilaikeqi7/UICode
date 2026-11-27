@@ -1,0 +1,2411 @@
+{
+  "product": "bs7535",
+  "title": "BS7535",
+  "defaults": {
+    "language": 0,
+    "playback_view": 1,
+    "first_screen": 0,
+    "port": 29342,
+    "auto_reply": true,
+    "closed_loop": true,
+    "auto_refresh": true,
+    "result_code": 0,
+    "in_menu": 1
+  },
+  "launch_options": [
+    {
+      "id": "language",
+      "parity_id": "language",
+      "type": "select",
+      "label": "语言:",
+      "default": 0,
+      "options": [
+        {
+          "value": 0,
+          "label": "0:中文"
+        },
+        {
+          "value": 1,
+          "label": "1:English"
+        },
+        {
+          "value": 2,
+          "label": "2:Русский"
+        }
+      ],
+      "note": "Launch argument -l; changing this option does not itself send a notification.",
+      "launch_arg": "-l"
+    },
+    {
+      "id": "first_screen",
+      "parity_id": "first_screen",
+      "type": "select",
+      "label": "首屏:",
+      "default": 0,
+      "options": [
+        {
+          "value": 0,
+          "label": "0:主观察屏"
+        },
+        {
+          "value": 1,
+          "label": "1:6项自检屏(-p 1)"
+        }
+      ],
+      "note": "Launch argument -p. Value 1 starts the legacy six-item self-test simulation after the initial snapshot.",
+      "launch_arg": "-p"
+    },
+    {
+      "id": "port",
+      "parity_id": "port",
+      "type": "entry",
+      "label": "端口:",
+      "default": "29342",
+      "note": "Start-and-connect falls back to 29342 for non-integer text; connect-existing instead reports the conversion error, matching the legacy handlers."
+    },
+    {
+      "id": "start_and_connect",
+      "parity_id": "start_and_connect",
+      "type": "button",
+      "label": "启动并连接 UI",
+      "action": [
+        {
+          "op": "custom",
+          "name": "start_and_connect"
+        }
+      ],
+      "note": "Adapter action: stop any current simulator, launch at 1280x1024 with -l/-p/--host-port from launch_options, attach the model, synchronize policies, send the initial mock snapshot and refresh inspection."
+    },
+    {
+      "id": "connect_existing",
+      "parity_id": "connect_existing",
+      "type": "button",
+      "label": "连接已有端口",
+      "action": [
+        {
+          "op": "custom",
+          "name": "connect_existing"
+        }
+      ],
+      "note": "Adapter action: stop any current simulator, connect to the selected port, attach the model, synchronize policies, send the initial mock snapshot without -p self-test and refresh inspection."
+    },
+    {
+      "id": "stop_simulator",
+      "parity_id": "stop_simulator",
+      "type": "button",
+      "label": "停止模拟器",
+      "action": [
+        {
+          "op": "custom",
+          "name": "stop_simulator"
+        }
+      ],
+      "note": "Adapter action: gracefully stop and detach the simulator, clear cached preview frame data and refresh the coverage/status view."
+    },
+    {
+      "id": "refresh_inspection",
+      "parity_id": "refresh_inspection",
+      "type": "button",
+      "label": "抓几何&状态",
+      "action": [
+        {
+          "op": "custom",
+          "name": "refresh_inspection"
+        }
+      ],
+      "note": "Adapter action: poll traffic, capture geometry and STATE_DUMP, fetch the optional preview frame, then redraw canvas/audit/tree/state/coverage."
+    },
+    {
+      "id": "auto_walkthrough",
+      "parity_id": "auto_walkthrough",
+      "type": "button",
+      "label": "一键全自动遍历测试",
+      "action": [
+        {
+          "op": "custom",
+          "name": "run_auto_walkthrough"
+        }
+      ],
+      "note": "Adapter action preserving the legacy six-module suite: 00_hello, 10_hud_visibility, 20_menu_and_ability, 30_reticle, 40_playback_5x4 and 50_selftest_i18n_geo. It forces auto-reply/closed-loop/result=0, resets reticle profiles and sends overall config before running."
+    }
+  ],
+  "policies": [
+    {
+      "id": "auto_reply",
+      "parity_id": "auto_reply",
+      "type": "check",
+      "label": "自动回复UI请求",
+      "default": true,
+      "policy": "auto_reply",
+      "note": "Synchronized to model.auto_reply before sends and when this policy changes."
+    },
+    {
+      "id": "closed_loop",
+      "parity_id": "closed_loop",
+      "type": "check",
+      "label": "闭环物理联动",
+      "default": true,
+      "policy": "closed_loop",
+      "note": "Synchronized to model.closed_loop; enables calibration, range, self-test and live-sensor ticks."
+    },
+    {
+      "id": "auto_refresh",
+      "parity_id": "auto_refresh",
+      "type": "check",
+      "label": "操作后自动刷画面/几何",
+      "default": true,
+      "note": "Host-only refresh policy. Legacy schedules inspection after handled traffic and simulation ticks.",
+      "policy": "auto_refresh"
+    },
+    {
+      "id": "dynamic_attitude",
+      "parity_id": "dynamic_attitude",
+      "type": "check",
+      "label": "动态姿态模拟",
+      "default": false,
+      "policy": "live_sensor_sim",
+      "note": "Synchronized to model.live_sensor_sim; the model emits changing compass data every 0.8 seconds while connected."
+    }
+  ],
+  "result_options": [
+    {
+      "id": "result_code",
+      "parity_id": "result_code",
+      "type": "select",
+      "label": "应答Result:",
+      "default": 0,
+      "options": [
+        {
+          "value": 0,
+          "label": "0:成功"
+        },
+        {
+          "value": 1,
+          "label": "1:失败"
+        }
+      ],
+      "note": "Manual response result. Legacy masks the selected value with 0xFF when encoding responses.",
+      "policy": "result_code"
+    }
+  ],
+  "remote_controls": [
+    {
+      "id": "remote_open_menu",
+      "parity_id": "remote_open_menu",
+      "type": "button",
+      "label": "开菜单",
+      "action": [
+        {
+          "op": "menu",
+          "action": 1,
+          "option": 0
+        }
+      ]
+    },
+    {
+      "id": "remote_esc",
+      "parity_id": "remote_esc",
+      "type": "button",
+      "label": "ESC 退回",
+      "action": [
+        {
+          "op": "menu",
+          "action": 0,
+          "option": 0
+        }
+      ]
+    },
+    {
+      "id": "remote_close_all_menus",
+      "parity_id": "remote_close_all_menus",
+      "type": "button",
+      "label": "关全部菜单",
+      "action": [
+        {
+          "op": "menu",
+          "action": 0,
+          "option": 1
+        }
+      ]
+    },
+    {
+      "id": "remote_up",
+      "parity_id": "remote_up",
+      "type": "button",
+      "label": "▲ UP (+/上移/+1)",
+      "action": [
+        {
+          "op": "key",
+          "code": 0,
+          "in_menu": {
+            "control": "in_menu"
+          },
+          "event": 1
+        }
+      ]
+    },
+    {
+      "id": "remote_down",
+      "parity_id": "remote_down",
+      "type": "button",
+      "label": "▼ DOWN (-/下移/-1)",
+      "action": [
+        {
+          "op": "key",
+          "code": 1,
+          "in_menu": {
+            "control": "in_menu"
+          },
+          "event": 1
+        }
+      ]
+    },
+    {
+      "id": "remote_enter",
+      "parity_id": "remote_enter",
+      "type": "button",
+      "label": "⏎ ENTER (M)",
+      "action": [
+        {
+          "op": "key",
+          "code": 4,
+          "in_menu": {
+            "control": "in_menu"
+          },
+          "event": 1
+        }
+      ]
+    },
+    {
+      "id": "in_menu",
+      "parity_id": "in_menu",
+      "type": "spin",
+      "label": "inMenu=1",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "step": 1,
+      "note": "Legacy uses an IntVar-backed checkbutton, so any nonzero displayed value is truthy; normal values are 0/1. Arrow/Return/Escape hotkeys are ignored while a text widget has focus."
+    }
+  ],
+  "left_tabs": [
+    {
+      "id": "sys",
+      "label": "系统/能力/自检",
+      "groups": [
+        {
+          "id": "sys_initial_config",
+          "label": "初始配置 (DeviceInitConfig 热切换语言与 AI 开关)",
+          "controls": [
+            {
+              "id": "init_language_zh",
+              "parity_id": "init_language_zh",
+              "type": "button",
+              "label": "中文(0)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDeviceInitConfig",
+                  "values": {
+                    "language": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO"
+                }
+              ]
+            },
+            {
+              "id": "init_language_en",
+              "parity_id": "init_language_en",
+              "type": "button",
+              "label": "English(1)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDeviceInitConfig",
+                  "values": {
+                    "language": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO"
+                }
+              ]
+            },
+            {
+              "id": "init_language_ru",
+              "parity_id": "init_language_ru",
+              "type": "button",
+              "label": "Русский(2)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDeviceInitConfig",
+                  "values": {
+                    "language": 2
+                  },
+                  "msg": "MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys_device_ability",
+          "label": "设备外设能力 (DeviceAbility L1 菜单动态裁剪)",
+          "controls": [
+            {
+              "id": "ability_cameraVideoInputCount",
+              "parity_id": "ability_cameraVideoInputCount",
+              "type": "check",
+              "label": "可见光",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_infraredVideoInputCount",
+              "parity_id": "ability_infraredVideoInputCount",
+              "type": "check",
+              "label": "红外",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_mcfVideoInputCount",
+              "parity_id": "ability_mcfVideoInputCount",
+              "type": "check",
+              "label": "双光融合",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_mainDisplayCount",
+              "parity_id": "ability_mainDisplayCount",
+              "type": "check",
+              "label": "主显示",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_extendedDisplayCount",
+              "parity_id": "ability_extendedDisplayCount",
+              "type": "check",
+              "label": "扩展CVBS",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_wifiCount",
+              "parity_id": "ability_wifiCount",
+              "type": "check",
+              "label": "WiFi",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_bleCount",
+              "parity_id": "ability_bleCount",
+              "type": "check",
+              "label": "蓝牙",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_sleCount",
+              "parity_id": "ability_sleCount",
+              "type": "check",
+              "label": "星闪SLE",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_compassCount",
+              "parity_id": "ability_compassCount",
+              "type": "check",
+              "label": "电子罗盘",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_rangeFinderCount",
+              "parity_id": "ability_rangeFinderCount",
+              "type": "check",
+              "label": "测距机",
+              "default": true,
+              "note": "DeviceAbility L1 count; legacy IntVar-backed checkbutton sends 1 when checked and 0 otherwise. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "ability_send",
+              "parity_id": "ability_send",
+              "type": "button",
+              "label": "下发能力配置",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDeviceAbility",
+                  "values": {
+                    "cameraVideoInputCount": {
+                      "control": "ability_cameraVideoInputCount"
+                    },
+                    "infraredVideoInputCount": {
+                      "control": "ability_infraredVideoInputCount"
+                    },
+                    "mcfVideoInputCount": {
+                      "control": "ability_mcfVideoInputCount"
+                    },
+                    "mainDisplayCount": {
+                      "control": "ability_mainDisplayCount"
+                    },
+                    "extendedDisplayCount": {
+                      "control": "ability_extendedDisplayCount"
+                    },
+                    "wifiCount": {
+                      "control": "ability_wifiCount"
+                    },
+                    "bleCount": {
+                      "control": "ability_bleCount"
+                    },
+                    "sleCount": {
+                      "control": "ability_sleCount"
+                    },
+                    "compassCount": {
+                      "control": "ability_compassCount"
+                    },
+                    "rangeFinderCount": {
+                      "control": "ability_rangeFinderCount"
+                    },
+                    "lowLightVideoInputCount": 0,
+                    "remoteVideoInputCount": 0,
+                    "remoteDisplayCount": 0,
+                    "audioInputCount": 1,
+                    "audioOutputCount": 1,
+                    "usbCount": 1,
+                    "gnssCount": 0,
+                    "panTiltCount": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_DEVICE_ABILITY"
+                }
+              ],
+              "note": "Legacy always adds low-light/remote-video/remote-display/GNSS/pan-tilt counts of 0 and audio-input/audio-output/USB counts of 1."
+            },
+            {
+              "id": "ability_all_on",
+              "parity_id": "ability_all_on",
+              "type": "button",
+              "label": "全开(10项)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDeviceAbility",
+                  "values": {
+                    "cameraVideoInputCount": 1,
+                    "infraredVideoInputCount": 1,
+                    "mcfVideoInputCount": 1,
+                    "mainDisplayCount": 1,
+                    "extendedDisplayCount": 1,
+                    "wifiCount": 1,
+                    "bleCount": 1,
+                    "sleCount": 1,
+                    "compassCount": 1,
+                    "rangeFinderCount": 1,
+                    "lowLightVideoInputCount": 0,
+                    "remoteVideoInputCount": 0,
+                    "remoteDisplayCount": 0,
+                    "audioInputCount": 1,
+                    "audioOutputCount": 1,
+                    "usbCount": 1,
+                    "gnssCount": 0,
+                    "panTiltCount": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_DEVICE_ABILITY"
+                }
+              ],
+              "note": "Legacy first updates all ten checkboxes and sends immediately only when connected."
+            },
+            {
+              "id": "ability_trim_range_compass",
+              "parity_id": "ability_trim_range_compass",
+              "type": "button",
+              "label": "裁减测距+罗盘(8项)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDeviceAbility",
+                  "values": {
+                    "cameraVideoInputCount": 1,
+                    "infraredVideoInputCount": 1,
+                    "mcfVideoInputCount": 1,
+                    "mainDisplayCount": 1,
+                    "extendedDisplayCount": 1,
+                    "wifiCount": 0,
+                    "bleCount": 0,
+                    "sleCount": 0,
+                    "compassCount": 0,
+                    "rangeFinderCount": 0,
+                    "lowLightVideoInputCount": 0,
+                    "remoteVideoInputCount": 0,
+                    "remoteDisplayCount": 0,
+                    "audioInputCount": 1,
+                    "audioOutputCount": 1,
+                    "usbCount": 1,
+                    "gnssCount": 0,
+                    "panTiltCount": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_DEVICE_ABILITY"
+                }
+              ],
+              "note": "Preserved legacy quirk: despite the '(8项)' label, this also disables WiFi, Bluetooth and SLE, leaving five L1 capabilities enabled. It updates the checkboxes and sends only when connected."
+            }
+          ]
+        },
+        {
+          "id": "sys_osd_wireless",
+          "label": "OSD 显隐 & 无线连接状态 (支持 ROE_S8 = -1 不变哨兵)",
+          "controls": [
+            {
+              "id": "osd_all",
+              "parity_id": "osd_all",
+              "type": "spin",
+              "label": "OSD总(-1/0/1):",
+              "default": 1,
+              "min": -1,
+              "max": 1,
+              "step": 1,
+              "note": "-1 means unchanged on the UI side; 0 hides and 1 shows."
+            },
+            {
+              "id": "osd_datetime",
+              "parity_id": "osd_datetime",
+              "type": "spin",
+              "label": "日期时间:",
+              "default": 1,
+              "min": -1,
+              "max": 1,
+              "step": 1,
+              "note": "-1 means unchanged; 0 hides and 1 shows date/time independently."
+            },
+            {
+              "id": "osd_send",
+              "parity_id": "osd_send",
+              "type": "button",
+              "label": "发OSD开关",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationOsdShowSwitch",
+                  "values": {
+                    "all": {
+                      "control": "osd_all"
+                    },
+                    "datetime": {
+                      "control": "osd_datetime"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_OSD_INFO_SHOW_SWITCH"
+                }
+              ]
+            },
+            {
+              "id": "osd_all_show",
+              "parity_id": "osd_all_show",
+              "type": "button",
+              "label": "全显",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationOsdShowSwitch",
+                  "values": {
+                    "all": 1,
+                    "datetime": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_OSD_INFO_SHOW_SWITCH"
+                }
+              ]
+            },
+            {
+              "id": "osd_pure_view",
+              "parity_id": "osd_pure_view",
+              "type": "button",
+              "label": "纯观(OSD关)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationOsdShowSwitch",
+                  "values": {
+                    "all": 0,
+                    "datetime": -1
+                  },
+                  "msg": "MSG_4_NOTIFY_OSD_INFO_SHOW_SWITCH"
+                }
+              ],
+              "note": "Preserved sentinel behavior: all=0 while datetime=-1 leaves date/time state unchanged."
+            },
+            {
+              "id": "device_wifi",
+              "parity_id": "device_wifi",
+              "type": "spin",
+              "label": "WiFi:",
+              "default": 1,
+              "min": -1,
+              "max": 1,
+              "step": 1,
+              "note": "-1 leaves the wireless state unchanged."
+            },
+            {
+              "id": "device_bluetooth",
+              "parity_id": "device_bluetooth",
+              "type": "spin",
+              "label": "蓝牙:",
+              "default": 0,
+              "min": -1,
+              "max": 1,
+              "step": 1,
+              "note": "-1 leaves the wireless state unchanged."
+            },
+            {
+              "id": "device_sle",
+              "parity_id": "device_sle",
+              "type": "spin",
+              "label": "星闪:",
+              "default": 0,
+              "min": -1,
+              "max": 1,
+              "step": 1,
+              "note": "-1 leaves the wireless state unchanged."
+            },
+            {
+              "id": "device_status_send",
+              "parity_id": "device_status_send",
+              "type": "button",
+              "label": "发DeviceStatus",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDeviceStatus",
+                  "values": {
+                    "wifi": {
+                      "control": "device_wifi"
+                    },
+                    "bluetooth": {
+                      "control": "device_bluetooth"
+                    },
+                    "sle": {
+                      "control": "device_sle"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_DEVICE_STATUS"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys_selftest",
+          "label": "6 项外设自检 (PeripheralSelfTestInfo [0..5])",
+          "controls": [
+            {
+              "id": "selftest_item_1",
+              "parity_id": "selftest_item_1",
+              "type": "spin",
+              "label": "可见光",
+              "default": 1,
+              "min": 0,
+              "max": 2,
+              "step": 1,
+              "note": "PeripheralSelfTestInfo item state: 0 not tested, 1 normal, 2 abnormal."
+            },
+            {
+              "id": "selftest_item_2",
+              "parity_id": "selftest_item_2",
+              "type": "spin",
+              "label": "红外",
+              "default": 1,
+              "min": 0,
+              "max": 2,
+              "step": 1,
+              "note": "PeripheralSelfTestInfo item state: 0 not tested, 1 normal, 2 abnormal."
+            },
+            {
+              "id": "selftest_item_3",
+              "parity_id": "selftest_item_3",
+              "type": "spin",
+              "label": "SD卡",
+              "default": 1,
+              "min": 0,
+              "max": 2,
+              "step": 1,
+              "note": "PeripheralSelfTestInfo item state: 0 not tested, 1 normal, 2 abnormal."
+            },
+            {
+              "id": "selftest_item_4",
+              "parity_id": "selftest_item_4",
+              "type": "spin",
+              "label": "WiFi",
+              "default": 1,
+              "min": 0,
+              "max": 2,
+              "step": 1,
+              "note": "PeripheralSelfTestInfo item state: 0 not tested, 1 normal, 2 abnormal."
+            },
+            {
+              "id": "selftest_item_5",
+              "parity_id": "selftest_item_5",
+              "type": "spin",
+              "label": "测距",
+              "default": 1,
+              "min": 0,
+              "max": 2,
+              "step": 1,
+              "note": "PeripheralSelfTestInfo item state: 0 not tested, 1 normal, 2 abnormal."
+            },
+            {
+              "id": "selftest_item_6",
+              "parity_id": "selftest_item_6",
+              "type": "spin",
+              "label": "罗盘",
+              "default": 1,
+              "min": 0,
+              "max": 2,
+              "step": 1,
+              "note": "PeripheralSelfTestInfo item state: 0 not tested, 1 normal, 2 abnormal."
+            },
+            {
+              "id": "selftest_state",
+              "parity_id": "selftest_state",
+              "type": "spin",
+              "label": "总态:",
+              "default": 1,
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "note": "Overall self-check state: 0 testing, 1 complete."
+            },
+            {
+              "id": "selftest_send_panel",
+              "parity_id": "selftest_send_panel",
+              "type": "button",
+              "label": "按面板发送",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationPeripheralSelfTestInfo",
+                  "values": {
+                    "selfCheckState": {
+                      "control": "selftest_state"
+                    },
+                    "selfItem": [
+                      {
+                        "control": "selftest_item_1"
+                      },
+                      {
+                        "control": "selftest_item_2"
+                      },
+                      {
+                        "control": "selftest_item_3"
+                      },
+                      {
+                        "control": "selftest_item_4"
+                      },
+                      {
+                        "control": "selftest_item_5"
+                      },
+                      {
+                        "control": "selftest_item_6"
+                      },
+                      0
+                    ],
+                    "reserved": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_PERIPHERAL_SELF_TEST_INFO"
+                }
+              ],
+              "note": "Six panel states plus a trailing zero item; reserved is always zero."
+            },
+            {
+              "id": "selftest_simulate_steps",
+              "parity_id": "selftest_simulate_steps",
+              "type": "button",
+              "label": "模拟逐步自检",
+              "action": [
+                {
+                  "op": "model",
+                  "method": "start_selftest_sim",
+                  "args": [],
+                  "kwargs": {}
+                }
+              ],
+              "note": "Starts the model timer: initial all-zero/testing state, then one normal item every 0.6 seconds, ending with overall state 1."
+            },
+            {
+              "id": "selftest_all_normal",
+              "parity_id": "selftest_all_normal",
+              "type": "button",
+              "label": "全正常完成",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationPeripheralSelfTestInfo",
+                  "values": {
+                    "selfCheckState": 1,
+                    "selfItem": [
+                      1,
+                      1,
+                      1,
+                      1,
+                      1,
+                      1,
+                      0
+                    ],
+                    "reserved": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_PERIPHERAL_SELF_TEST_INFO"
+                }
+              ]
+            },
+            {
+              "id": "selftest_wifi_abnormal",
+              "parity_id": "selftest_wifi_abnormal",
+              "type": "button",
+              "label": "WiFi异常",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationPeripheralSelfTestInfo",
+                  "values": {
+                    "selfCheckState": 1,
+                    "selfItem": [
+                      1,
+                      1,
+                      1,
+                      2,
+                      1,
+                      1,
+                      0
+                    ],
+                    "reserved": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_PERIPHERAL_SELF_TEST_INFO"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys_dialog",
+          "label": "全局弹窗 (DialogBoxDisplay)",
+          "controls": [
+            {
+              "id": "dialog_shutdown_confirm",
+              "parity_id": "dialog_shutdown_confirm",
+              "type": "button",
+              "label": "关机确认弹窗(type=2)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDialogBoxDisplay",
+                  "values": {
+                    "dialogType": 2,
+                    "option": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"
+                }
+              ]
+            },
+            {
+              "id": "dialog_dismiss_top",
+              "parity_id": "dialog_dismiss_top",
+              "type": "button",
+              "label": "撤销顶层(opt=0)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDialogBoxDisplay",
+                  "values": {
+                    "dialogType": 0,
+                    "option": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"
+                }
+              ]
+            },
+            {
+              "id": "dialog_dismiss_all",
+              "parity_id": "dialog_dismiss_all",
+              "type": "button",
+              "label": "撤销全部(opt=1)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDialogBoxDisplay",
+                  "values": {
+                    "dialogType": 0,
+                    "option": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hud",
+      "label": "HUD/图像/拍摄",
+      "controls": [
+        {
+          "id": "hud_full_a01_sample",
+          "parity_id": "hud_full_a01_sample",
+          "type": "button",
+          "label": "一键推送 A01 评审满态 HUD (融合/1000-1240m/58s/N358°/录像/满电)",
+          "action": [
+            {
+              "op": "notify",
+              "struct": "UiNotificationObserveMode",
+              "values": {
+                "mainScreenMode": 2,
+                "pipMode": 0
+              },
+              "msg": "MSG_4_NOTIFY_OBSERVE_MODE"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationRangeFinderStatus",
+              "values": {
+                "state": 1
+              },
+              "msg": "MSG_4_NOTIFY_RANGE_FINDER_STATUS"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationRangeData",
+              "values": {
+                "targetCount": 2,
+                "hasLocation": 0,
+                "firstDistance": 1000.0,
+                "lastDistance": 1240.0
+              },
+              "msg": "MSG_4_NOTIFY_RANGE_DATA"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationRangeCountdown",
+              "values": {
+                "countDown": 58
+              },
+              "msg": "MSG_4_NOTIFY_RANGE_COUNT_DOWN"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationCompassData",
+              "values": {
+                "yaw": 358.0,
+                "pitch": 0.0,
+                "roll": 0.0
+              },
+              "msg": "MSG_4_NOTIFY_COMPASS_DATA"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationRecordStatus",
+              "values": {
+                "countUpTime": 83
+              },
+              "msg": "MSG_4_NOTIFY_RECORD_STATUS"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationCaptureStatus",
+              "values": {
+                "action": 1
+              },
+              "msg": "MSG_4_NOTIFY_CAPTURE_STATUS"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationPeripheralRealTimeInfo",
+              "values": {
+                "sdPercent": 62,
+                "externalPower": 0,
+                "batteryPercent": 86,
+                "sdAvailableGB": 30.1
+              },
+              "msg": "MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationDeviceStatus",
+              "values": {
+                "wifi": 1,
+                "bluetooth": 1,
+                "sle": 0
+              },
+              "msg": "MSG_4_NOTIFY_DEVICE_STATUS"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationVideoZoomInfo",
+              "values": {
+                "zoomValue": 4.0,
+                "precision": 1
+              },
+              "msg": "MSG_4_NOTIFY_VIDEO_ZOOM_INFO"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationInfraredPseudoColorMode",
+              "values": {
+                "mode": 0
+              },
+              "msg": "MSG_4_NOTIFY_INFRARED_PSEUDO_COLOR_MODE"
+            },
+            {
+              "op": "notify",
+              "struct": "UiNotificationOsdShowSwitch",
+              "values": {
+                "all": 1,
+                "datetime": 1
+              },
+              "msg": "MSG_4_NOTIFY_OSD_INFO_SHOW_SWITCH"
+            }
+          ],
+          "note": "Composite sequence preserves all 12 legacy notifications in exact order with no inserted delay."
+        }
+      ],
+      "groups": [
+        {
+          "id": "hud_observe",
+          "label": "观察模式 / 15 色伪彩 / 数字变倍 / 冻结",
+          "controls": [
+            {
+              "id": "observe_main_mode",
+              "parity_id": "observe_main_mode",
+              "type": "spin",
+              "label": "主(0可见/1红/2融):",
+              "default": 2,
+              "min": 0,
+              "max": 2,
+              "step": 1
+            },
+            {
+              "id": "observe_pip_mode",
+              "parity_id": "observe_pip_mode",
+              "type": "spin",
+              "label": "PIP:",
+              "default": 0,
+              "min": 0,
+              "max": 1,
+              "step": 1,
+              "note": "Legacy panel defaults to 0 even though the model's initial internal pip_mode is 1."
+            },
+            {
+              "id": "observe_send",
+              "parity_id": "observe_send",
+              "type": "button",
+              "label": "发ObserveMode",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationObserveMode",
+                  "values": {
+                    "mainScreenMode": {
+                      "control": "observe_main_mode"
+                    },
+                    "pipMode": {
+                      "control": "observe_pip_mode"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_OBSERVE_MODE"
+                }
+              ]
+            },
+            {
+              "id": "infrared_pseudo_color",
+              "parity_id": "infrared_pseudo_color",
+              "type": "spin",
+              "label": "伪彩(0..14):",
+              "default": 0,
+              "min": 0,
+              "max": 14,
+              "step": 1,
+              "note": "Fifteen numeric modes; the legacy panel does not provide the unverified 0..14 color-name table."
+            },
+            {
+              "id": "infrared_pseudo_color_send",
+              "parity_id": "infrared_pseudo_color_send",
+              "type": "button",
+              "label": "发伪彩",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationInfraredPseudoColorMode",
+                  "values": {
+                    "mode": {
+                      "control": "infrared_pseudo_color"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_INFRARED_PSEUDO_COLOR_MODE"
+                }
+              ]
+            },
+            {
+              "id": "video_zoom",
+              "parity_id": "video_zoom",
+              "type": "entry",
+              "label": "变倍:",
+              "default": 4.0,
+              "note": "Unbounded numeric-text entry; legacy casts to float and always sends precision=1."
+            },
+            {
+              "id": "video_zoom_send",
+              "parity_id": "video_zoom_send",
+              "type": "button",
+              "label": "发Zoom",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationVideoZoomInfo",
+                  "values": {
+                    "zoomValue": {
+                      "control": "video_zoom"
+                    },
+                    "precision": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_VIDEO_ZOOM_INFO"
+                }
+              ]
+            },
+            {
+              "id": "video_freeze_on",
+              "parity_id": "video_freeze_on",
+              "type": "button",
+              "label": "冻结开(1)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationVideoOutputFreezing",
+                  "values": {
+                    "state": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_VIDEO_OUTPUT_FREEZING"
+                }
+              ]
+            },
+            {
+              "id": "video_freeze_off",
+              "parity_id": "video_freeze_off",
+              "type": "button",
+              "label": "冻结算解(0)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationVideoOutputFreezing",
+                  "values": {
+                    "state": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_VIDEO_OUTPUT_FREEZING"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hud_capture_record",
+          "label": "拍照指示 & 录像计时",
+          "controls": [
+            {
+              "id": "capture_start",
+              "parity_id": "capture_start",
+              "type": "button",
+              "label": "拍照中(1)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationCaptureStatus",
+                  "values": {
+                    "action": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_CAPTURE_STATUS"
+                }
+              ]
+            },
+            {
+              "id": "capture_stop",
+              "parity_id": "capture_stop",
+              "type": "button",
+              "label": "拍照结束(0)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationCaptureStatus",
+                  "values": {
+                    "action": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_CAPTURE_STATUS"
+                }
+              ]
+            },
+            {
+              "id": "record_seconds",
+              "parity_id": "record_seconds",
+              "type": "spin",
+              "label": "录像秒数:",
+              "default": 83,
+              "min": -1,
+              "max": 36000,
+              "step": 1,
+              "note": "-1 stops recording; legacy permits values through 36000 seconds."
+            },
+            {
+              "id": "record_seconds_send",
+              "parity_id": "record_seconds_send",
+              "type": "button",
+              "label": "发录像秒数",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationRecordStatus",
+                  "values": {
+                    "countUpTime": {
+                      "control": "record_seconds"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_RECORD_STATUS"
+                }
+              ]
+            },
+            {
+              "id": "record_stop",
+              "parity_id": "record_stop",
+              "type": "button",
+              "label": "停录(-1)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationRecordStatus",
+                  "values": {
+                    "countUpTime": -1
+                  },
+                  "msg": "MSG_4_NOTIFY_RECORD_STATUS"
+                }
+              ]
+            },
+            {
+              "id": "record_auto",
+              "parity_id": "record_auto",
+              "type": "check",
+              "label": "自动每秒递增录像计时",
+              "default": false,
+              "note": "Host timer behavior, independent of the 83-second panel value: legacy starts its private counter at 0 and increments once per second while connected and the auto suite is idle. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            }
+          ]
+        },
+        {
+          "id": "hud_sd_battery",
+          "label": "SD 卡与电池电量 (PeripheralRealTimeInfo)",
+          "controls": [
+            {
+              "id": "sd_percent",
+              "parity_id": "sd_percent",
+              "type": "entry",
+              "label": "SD%:",
+              "default": 62,
+              "note": "Unbounded numeric-text entry; legacy casts to int."
+            },
+            {
+              "id": "sd_available_gb",
+              "parity_id": "sd_available_gb",
+              "type": "entry",
+              "label": "GB:",
+              "default": 30.1,
+              "note": "Unbounded numeric-text entry; legacy casts to float."
+            },
+            {
+              "id": "battery_percent",
+              "parity_id": "battery_percent",
+              "type": "entry",
+              "label": "电%:",
+              "default": 86,
+              "note": "Unbounded numeric-text entry; legacy casts to int."
+            },
+            {
+              "id": "external_power",
+              "parity_id": "external_power",
+              "type": "entry",
+              "label": "外电:",
+              "default": 0,
+              "note": "Unbounded numeric-text entry; legacy casts to int."
+            },
+            {
+              "id": "realtime_send",
+              "parity_id": "realtime_send",
+              "type": "button",
+              "label": "发RealTime",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationPeripheralRealTimeInfo",
+                  "values": {
+                    "sdPercent": {
+                      "control": "sd_percent"
+                    },
+                    "externalPower": {
+                      "control": "external_power"
+                    },
+                    "batteryPercent": {
+                      "control": "battery_percent"
+                    },
+                    "sdAvailableGB": {
+                      "control": "sd_available_gb"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO"
+                }
+              ]
+            },
+            {
+              "id": "battery_low_alert",
+              "parity_id": "battery_low_alert",
+              "type": "button",
+              "label": "低电警报(8% 无外电)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationPeripheralRealTimeInfo",
+                  "values": {
+                    "sdPercent": 62,
+                    "externalPower": 0,
+                    "batteryPercent": 8,
+                    "sdAvailableGB": 30.1
+                  },
+                  "msg": "MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO"
+                }
+              ]
+            },
+            {
+              "id": "external_power_restored",
+              "parity_id": "external_power_restored",
+              "type": "button",
+              "label": "外电恢复(86%)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationPeripheralRealTimeInfo",
+                  "values": {
+                    "sdPercent": 62,
+                    "externalPower": 1,
+                    "batteryPercent": 86,
+                    "sdAvailableGB": 30.1
+                  },
+                  "msg": "MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sensors",
+      "label": "姿态/测距/坏点",
+      "groups": [
+        {
+          "id": "sensors_compass",
+          "label": "电子罗盘姿态 / 磁偏角 / 24 点校准",
+          "controls": [
+            {
+              "id": "compass_yaw",
+              "parity_id": "compass_yaw",
+              "type": "slider",
+              "label": "Yaw:",
+              "default": 358.0,
+              "min": 0,
+              "max": 359,
+              "step": 0.5,
+              "note": "Legacy upper limit is 359, not 360; resolution is 0.5 degrees."
+            },
+            {
+              "id": "compass_pitch",
+              "parity_id": "compass_pitch",
+              "type": "slider",
+              "label": "Pitch:",
+              "default": 0.0,
+              "min": -90,
+              "max": 90,
+              "step": 0.5,
+              "note": "Resolution is 0.5 degrees."
+            },
+            {
+              "id": "compass_roll",
+              "parity_id": "compass_roll",
+              "type": "slider",
+              "label": "Roll:",
+              "default": 0.0,
+              "min": -180,
+              "max": 180,
+              "step": 0.5,
+              "note": "Resolution is 0.5 degrees."
+            },
+            {
+              "id": "compass_live_send",
+              "parity_id": "compass_live_send",
+              "type": "check",
+              "label": "拖动实时下发",
+              "default": false,
+              "note": "Host change behavior: sends current yaw/pitch/roll on slider movement only when checked and connected. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "compass_send",
+              "parity_id": "compass_send",
+              "type": "button",
+              "label": "发送姿态",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationCompassData",
+                  "values": {
+                    "yaw": {
+                      "control": "compass_yaw"
+                    },
+                    "pitch": {
+                      "control": "compass_pitch"
+                    },
+                    "roll": {
+                      "control": "compass_roll"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_COMPASS_DATA"
+                }
+              ]
+            },
+            {
+              "id": "magnetic_declination",
+              "parity_id": "magnetic_declination",
+              "type": "spin",
+              "label": "磁偏角:",
+              "default": 2.5,
+              "min": -180.0,
+              "max": 180.0,
+              "step": 0.01,
+              "note": "Legacy Spinbox increment and display precision are 0.01 degrees."
+            },
+            {
+              "id": "magnetic_declination_send",
+              "parity_id": "magnetic_declination_send",
+              "type": "button",
+              "label": "发磁偏角",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationInitialMagneticDeclination",
+                  "values": {
+                    "magneticDeclination": {
+                      "control": "magnetic_declination"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_MAGNETIC_DECLINATION"
+                }
+              ]
+            },
+            {
+              "id": "compass_calibration_sample",
+              "parity_id": "compass_calibration_sample",
+              "type": "button",
+              "label": "校准采样(12/24)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationCompassCalibrationScore",
+                  "values": {
+                    "score": 255,
+                    "totalPoints": 24,
+                    "calibratedPoints": 12
+                  },
+                  "msg": "MSG_4_NOTIFY_COMPASS_CALIBRATION_SCORE"
+                }
+              ]
+            },
+            {
+              "id": "compass_calibration_success",
+              "parity_id": "compass_calibration_success",
+              "type": "button",
+              "label": "完成成功(92分)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationCompassCalibrationScore",
+                  "values": {
+                    "score": 92,
+                    "totalPoints": 24,
+                    "calibratedPoints": 24
+                  },
+                  "msg": "MSG_4_NOTIFY_COMPASS_CALIBRATION_SCORE"
+                }
+              ]
+            },
+            {
+              "id": "compass_calibration_failure",
+              "parity_id": "compass_calibration_failure",
+              "type": "button",
+              "label": "失败(15分)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationCompassCalibrationScore",
+                  "values": {
+                    "score": 15,
+                    "totalPoints": 24,
+                    "calibratedPoints": 8
+                  },
+                  "msg": "MSG_4_NOTIFY_COMPASS_CALIBRATION_SCORE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sensors_range",
+          "label": "激光测距机 (Status / RangeData / Countdown)",
+          "controls": [
+            {
+              "id": "range_power_on",
+              "parity_id": "range_power_on",
+              "type": "button",
+              "label": "开测距电源(1)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationRangeFinderStatus",
+                  "values": {
+                    "state": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_RANGE_FINDER_STATUS"
+                }
+              ]
+            },
+            {
+              "id": "range_power_off",
+              "parity_id": "range_power_off",
+              "type": "button",
+              "label": "关测距电源(0)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationRangeFinderStatus",
+                  "values": {
+                    "state": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_RANGE_FINDER_STATUS"
+                }
+              ]
+            },
+            {
+              "id": "range_double_target",
+              "parity_id": "range_double_target",
+              "type": "button",
+              "label": "双目标(1000/1240m)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationRangeData",
+                  "values": {
+                    "targetCount": 2,
+                    "hasLocation": 0,
+                    "firstDistance": 1000.0,
+                    "lastDistance": 1240.0
+                  },
+                  "msg": "MSG_4_NOTIFY_RANGE_DATA"
+                }
+              ]
+            },
+            {
+              "id": "range_single_target",
+              "parity_id": "range_single_target",
+              "type": "button",
+              "label": "单目标(256.4m)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationRangeData",
+                  "values": {
+                    "targetCount": 1,
+                    "hasLocation": 0,
+                    "firstDistance": 256.4,
+                    "lastDistance": 256.4
+                  },
+                  "msg": "MSG_4_NOTIFY_RANGE_DATA"
+                }
+              ]
+            },
+            {
+              "id": "range_cooldown_58",
+              "parity_id": "range_cooldown_58",
+              "type": "button",
+              "label": "冷却倒计时(58s)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationRangeCountdown",
+                  "values": {
+                    "countDown": 58
+                  },
+                  "msg": "MSG_4_NOTIFY_RANGE_COUNT_DOWN"
+                }
+              ]
+            },
+            {
+              "id": "range_cooldown_clear",
+              "parity_id": "range_cooldown_clear",
+              "type": "button",
+              "label": "清倒计时(0s)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationRangeCountdown",
+                  "values": {
+                    "countDown": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_RANGE_COUNT_DOWN"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sensors_bad_pixels",
+          "label": "红外坏点 / 热像素参数推送",
+          "controls": [
+            {
+              "id": "bad_pixel_threshold",
+              "parity_id": "bad_pixel_threshold",
+              "type": "entry",
+              "label": "阈值:",
+              "default": 120,
+              "note": "Unbounded numeric-text entry; sent as defaultValue with fixed minValue=0 and maxValue=1000."
+            },
+            {
+              "id": "bad_pixel_threshold_send",
+              "parity_id": "bad_pixel_threshold_send",
+              "type": "button",
+              "label": "发阈值",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationInfraredBadPixelThreshold",
+                  "values": {
+                    "minValue": 0,
+                    "maxValue": 1000,
+                    "defaultValue": {
+                      "control": "bad_pixel_threshold"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_INFRARED_BAD_PIXEL_THRESHOLD"
+                }
+              ]
+            },
+            {
+              "id": "bad_pixel_count",
+              "parity_id": "bad_pixel_count",
+              "type": "entry",
+              "label": "坏点:",
+              "default": 3,
+              "note": "Panel default 3 differs from model.state.bad_pixel_count=5; legacy casts the entry to int."
+            },
+            {
+              "id": "bad_pixel_count_send",
+              "parity_id": "bad_pixel_count_send",
+              "type": "button",
+              "label": "发数量",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationInfraredBadPixelCount",
+                  "values": {
+                    "badPixelCount": {
+                      "control": "bad_pixel_count"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_INFRARED_BAD_PIXEL_NUM"
+                }
+              ]
+            },
+            {
+              "id": "hot_pixel_value",
+              "parity_id": "hot_pixel_value",
+              "type": "entry",
+              "label": "热值:",
+              "default": 12,
+              "note": "Unbounded numeric-text entry; legacy casts the entry to int."
+            },
+            {
+              "id": "hot_pixel_value_send",
+              "parity_id": "hot_pixel_value_send",
+              "type": "button",
+              "label": "发热值",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationInfraredHotPixelRepairCorrection",
+                  "values": {
+                    "value": {
+                      "control": "hot_pixel_value"
+                    }
+                  },
+                  "msg": "MSG_4_NOTIFY_INFRARED_HOT_PIXEL_REPAIRED_CORRECTED_VALUE"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reticle",
+      "label": "分划板/校枪",
+      "groups": [
+        {
+          "id": "reticle_overall",
+          "label": "UiNotificationReticleOverallInfo (全局规格与开关)",
+          "controls": [
+            {
+              "id": "reticle_gun_count",
+              "parity_id": "reticle_gun_count",
+              "type": "spin",
+              "label": "枪数:",
+              "default": 4,
+              "min": 1,
+              "max": 20,
+              "step": 1
+            },
+            {
+              "id": "reticle_style_count",
+              "parity_id": "reticle_style_count",
+              "type": "spin",
+              "label": "样式数:",
+              "default": 6,
+              "min": 1,
+              "max": 20,
+              "step": 1
+            },
+            {
+              "id": "reticle_color_count",
+              "parity_id": "reticle_color_count",
+              "type": "spin",
+              "label": "颜色数:",
+              "default": 5,
+              "min": 1,
+              "max": 20,
+              "step": 1,
+              "note": "Legacy gives all three count controls the same 1..20 range."
+            },
+            {
+              "id": "reticle_visible",
+              "parity_id": "reticle_visible",
+              "type": "check",
+              "label": "显隐",
+              "default": true,
+              "note": "Legacy IntVar-backed checkbutton emits 1/0 rather than a JSON boolean. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "reticle_rotate",
+              "parity_id": "reticle_rotate",
+              "type": "check",
+              "label": "旋转跟随",
+              "default": false,
+              "note": "Legacy IntVar-backed checkbutton emits 1/0 rather than a JSON boolean. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "reticle_luma_auto",
+              "parity_id": "reticle_luma_auto",
+              "type": "check",
+              "label": "亮度自适应",
+              "default": true,
+              "note": "Legacy IntVar-backed checkbutton emits 1/0 rather than a JSON boolean. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "reticle_ballistic",
+              "parity_id": "reticle_ballistic",
+              "type": "check",
+              "label": "弹道解算",
+              "default": true,
+              "note": "Legacy IntVar-backed checkbutton emits 1/0 rather than a JSON boolean. Schema stores a boolean; the worker converts it to legacy 1/0 at the action boundary."
+            },
+            {
+              "id": "reticle_overall_send",
+              "parity_id": "reticle_overall_send",
+              "type": "button",
+              "label": "下发分划板总配置",
+              "action": [
+                {
+                  "op": "reticle_overall",
+                  "values": {
+                    "gun_count": {
+                      "control": "reticle_gun_count"
+                    },
+                    "style_count": {
+                      "control": "reticle_style_count"
+                    },
+                    "color_count": {
+                      "control": "reticle_color_count"
+                    },
+                    "visible": {
+                      "control": "reticle_visible"
+                    },
+                    "rotate": {
+                      "control": "reticle_rotate"
+                    },
+                    "luma_auto": {
+                      "control": "reticle_luma_auto"
+                    },
+                    "ballistic": {
+                      "control": "reticle_ballistic"
+                    }
+                  }
+                }
+              ],
+              "note": "Adapter fills currentWeaponIndex=1, maxDistanceCount=20 and the current weapon's default distance index/value, matching model.send_reticle_overall."
+            },
+            {
+              "id": "reticle_reset_profiles",
+              "parity_id": "reticle_reset_profiles",
+              "type": "button",
+              "label": "重置4枪模拟数据并下发",
+              "action": [
+                {
+                  "op": "model",
+                  "method": "reset_reticle_profiles",
+                  "args": [],
+                  "kwargs": {}
+                },
+                {
+                  "op": "reticle_overall",
+                  "values": {
+                    "gun_count": 4,
+                    "style_count": 6,
+                    "color_count": 5,
+                    "visible": 1,
+                    "rotate": 0,
+                    "luma_auto": 1,
+                    "ballistic": 1
+                  }
+                }
+              ],
+              "note": "Composite action resets model profiles, then sends the default overall configuration. Legacy also resets the seven panel controls to 4/6/5/1/0/1/1 and sends only when connected."
+            },
+            {
+              "id": "reticle_clear_overlay",
+              "parity_id": "reticle_clear_overlay",
+              "type": "button",
+              "label": "清空叠加裁剪框 (RETICLE_INFO_UPDATING count=0)",
+              "action": [
+                {
+                  "op": "reticle_update",
+                  "entries": []
+                }
+              ],
+              "note": "Sends the legacy variable-length reticle update with zero entries, not a generic fixed struct notification."
+            }
+          ]
+        },
+        {
+          "id": "reticle_profiles",
+          "label": "当前模拟枪型 / 距离零位 / 手动亮度状态",
+          "controls": [
+            {
+              "id": "reticle_profiles_text",
+              "parity_id": "reticle_profiles_text",
+              "type": "text",
+              "label": "当前模拟枪型 / 距离零位 / 手动亮度状态",
+              "default": "",
+              "source": "reticle",
+              "readonly": true,
+              "note": "Read-only equivalent of the legacy Consolas text area, including current/default weapon, counts, switches, manual luma and each weapon's distance/relative-zero rows."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "label": "媒体/应答/坏帧/覆盖",
+      "groups": [
+        {
+          "id": "media_resources",
+          "label": "资源路径 & 5:4 模拟媒体库",
+          "controls": [
+            {
+              "id": "album_path",
+              "parity_id": "album_path",
+              "type": "entry",
+              "label": "相册:",
+              "default": "ui/products/bs7535"
+            },
+            {
+              "id": "thumbnail_path",
+              "parity_id": "thumbnail_path",
+              "type": "entry",
+              "label": "缩略图:",
+              "default": "mock_thumbs"
+            },
+            {
+              "id": "resource_paths_send",
+              "parity_id": "resource_paths_send",
+              "type": "button",
+              "label": "下发路径",
+              "action": [
+                {
+                  "op": "resource_paths",
+                  "album": {
+                    "control": "album_path"
+                  },
+                  "thumb": {
+                    "control": "thumbnail_path"
+                  },
+                  "reticle": "reticle",
+                  "translate": "ui/products/bs7535/lang"
+                }
+              ],
+              "note": "Legacy language-directory and reticle paths are hidden variables, not visible inputs; their exact defaults are preserved here."
+            },
+            {
+              "id": "media_library_reset",
+              "parity_id": "media_library_reset",
+              "type": "button",
+              "label": "重置媒体库(28条)",
+              "action": [
+                {
+                  "op": "model",
+                  "method": "reset_media_library",
+                  "args": [],
+                  "kwargs": {}
+                }
+              ],
+              "note": "Regenerates 28 video/photo/audio entries; timestamps are computed at reset time and include records from today."
+            },
+            {
+              "id": "media_library_clear",
+              "parity_id": "media_library_clear",
+              "type": "button",
+              "label": "清空媒体库(0条)",
+              "action": [
+                {
+                  "op": "model",
+                  "method": "clear_media_library",
+                  "args": [],
+                  "kwargs": {}
+                }
+              ]
+            },
+            {
+              "id": "media_stop_fullscreen",
+              "parity_id": "media_stop_fullscreen",
+              "type": "button",
+              "label": "主控停全屏",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationMediaFilePlayOperate",
+                  "values": {
+                    "action": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_MEDIA_FILE_PLAY_OPERATE"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "media_responses",
+          "label": "自定义应答内容 & 手动补发",
+          "controls": [
+            {
+              "id": "response_version",
+              "parity_id": "response_version",
+              "type": "entry",
+              "label": "版本:",
+              "default": "BS7535_V01.01_HOST",
+              "note": "Legacy strips surrounding whitespace before saving model.version_str and encoding the raw response."
+            },
+            {
+              "id": "response_version_send",
+              "parity_id": "response_version_send",
+              "type": "button",
+              "label": "发版本响应",
+              "action": [
+                {
+                  "op": "response",
+                  "msg": "MSG_4_REQ_RES_GET_VERSION_INFO",
+                  "struct": "UiResponseGetVersionInfo",
+                  "values": {
+                    "result": {
+                      "control": "result_code"
+                    },
+                    "version": {
+                      "control": "response_version"
+                    }
+                  }
+                }
+              ],
+              "note": "Adapter must use the legacy raw version encoder (one result byte plus a variable-length UTF-8 string), not fixed-struct packing."
+            },
+            {
+              "id": "wifi_ssid",
+              "parity_id": "wifi_ssid",
+              "type": "entry",
+              "label": "SSID:",
+              "default": "BS7535_AP_HOST",
+              "note": "Legacy strips surrounding whitespace before saving model.wifi_ssid."
+            },
+            {
+              "id": "wifi_password",
+              "parity_id": "wifi_password",
+              "type": "entry",
+              "label": "WiFi密码:",
+              "default": "12345678",
+              "note": "Unlabeled legacy password entry beside SSID; surrounding whitespace is stripped before saving model.wifi_password."
+            },
+            {
+              "id": "response_wifi_send",
+              "parity_id": "response_wifi_send",
+              "type": "button",
+              "label": "发WiFi响应",
+              "action": [
+                {
+                  "op": "response",
+                  "msg": "MSG_4_REQ_RES_GET_WIFI_INFO",
+                  "struct": "UiResponseGetWifiInfo",
+                  "values": {
+                    "result": {
+                      "control": "result_code"
+                    },
+                    "ssid": {
+                      "control": "wifi_ssid"
+                    },
+                    "password": {
+                      "control": "wifi_password"
+                    },
+                    "url": "rtsp://192.168.1.1/live"
+                  }
+                }
+              ],
+              "note": "Adapter must use the legacy raw WiFi encoder (result plus three variable-length UTF-8 strings). The RTSP URL is a hidden model default, not a visible legacy input."
+            },
+            {
+              "id": "response_nuc_send",
+              "parity_id": "response_nuc_send",
+              "type": "button",
+              "label": "发NUC响应",
+              "action": [
+                {
+                  "op": "response",
+                  "msg": "MSG_4_REQ_RES_INFRARED_SD_NUC",
+                  "struct": "UiResponseInfraredSdNuc",
+                  "values": {
+                    "result": {
+                      "control": "result_code"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "response_factory_send",
+              "parity_id": "response_factory_send",
+              "type": "button",
+              "label": "发恢复出厂响应",
+              "action": [
+                {
+                  "op": "response",
+                  "msg": "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING",
+                  "struct": "UiResponseRestoreFactory",
+                  "values": {
+                    "result": {
+                      "control": "result_code"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "response_format_send",
+              "parity_id": "response_format_send",
+              "type": "button",
+              "label": "发格式化响应",
+              "action": [
+                {
+                  "op": "response",
+                  "msg": "MSG_4_REQ_RES_FORMAT_DISK_PARTITION",
+                  "struct": "UiResponseFormatDisk",
+                  "values": {
+                    "result": {
+                      "control": "result_code"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "media_bad_frames",
+          "label": "异常坏帧注入 (验证协议接收守卫)",
+          "controls": [
+            {
+              "id": "bad_frame_unknown",
+              "parity_id": "bad_frame_unknown",
+              "type": "button",
+              "label": "坏帧:未知消息号",
+              "action": [
+                {
+                  "op": "bad_frame",
+                  "kind": "unknown"
+                }
+              ],
+              "note": "Legacy pushes message id 0x00010203 with an empty payload."
+            },
+            {
+              "id": "bad_frame_concrete",
+              "parity_id": "bad_frame_concrete",
+              "type": "button",
+              "label": "坏帧:帧头类型错位",
+              "action": [
+                {
+                  "op": "bad_frame",
+                  "kind": "concrete"
+                }
+              ],
+              "note": "Legacy uses VIDEO_ZOOM_INFO payload with concrete header type 0x0999."
+            },
+            {
+              "id": "bad_frame_truncated",
+              "parity_id": "bad_frame_truncated",
+              "type": "button",
+              "label": "坏帧:截断载荷",
+              "action": [
+                {
+                  "op": "bad_frame",
+                  "kind": "truncated"
+                }
+              ],
+              "note": "Legacy sends only the VIDEO_ZOOM_INFO header and omits its payload."
+            }
+          ]
+        },
+        {
+          "id": "media_coverage",
+          "label": "协议覆盖矩阵看板 (实时统计)",
+          "controls": [
+            {
+              "id": "coverage_text",
+              "parity_id": "coverage_text",
+              "type": "text",
+              "label": "协议覆盖矩阵看板 (实时统计)",
+              "default": "",
+              "source": "coverage",
+              "readonly": true,
+              "note": "Read-only equivalent of the legacy coverage text area; lists uncovered inbound notifications, outbound requests and subscribed responses."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "log_controls": [
+    {
+      "id": "export_report",
+      "parity_id": "export_report",
+      "type": "button",
+      "label": "导出测试报告(.md)",
+      "action": [
+        {
+          "op": "custom",
+          "name": "export_report"
+        }
+      ],
+      "note": "Adapter action: opens the legacy Markdown save dialog and exports coverage, latest geometry audit and the last 200 UI log entries."
+    },
+    {
+      "id": "clear_logs",
+      "parity_id": "clear_logs",
+      "type": "button",
+      "label": "清空日志",
+      "action": [
+        {
+          "op": "custom",
+          "name": "clear_logs"
+        }
+      ],
+      "note": "Adapter action: clears visible log rows and selected-message detail only; legacy model.records and tx_history remain intact."
+    },
+    {
+      "id": "log_stream",
+      "parity_id": "log_stream",
+      "type": "text",
+      "label": "后台双向报文流水 & 主控处理日志 (同步实时输出到控制台)",
+      "default": "",
+      "source": "logs",
+      "readonly": true,
+      "note": "Read-only equivalent of the legacy time/direction/summary Treeview; TX->UI, RX<-UI, HANDLE, REJECT and INFO rows retain their legacy categories."
+    },
+    {
+      "id": "log_detail",
+      "parity_id": "log_detail",
+      "type": "text",
+      "label": "选中报文解析详情 (结构体字段 & Hex)",
+      "default": "",
+      "source": "log_detail",
+      "readonly": true,
+      "note": "Read-only JSON detail for the selected log row; legacy renders bytes as hexadecimal."
+    }
+  ],
+  "status_controls": [
+    {
+      "id": "status",
+      "parity_id": "status",
+      "type": "text",
+      "label": "连接与覆盖状态",
+      "default": "未连接",
+      "source": "state",
+      "readonly": true,
+      "note": "Legacy status label combines connection/port, notification/request/response coverage and geometry PASS/FAIL counts."
+    }
+  ],
+  "view_controls": [
+    {
+      "id": "show_screen",
+      "parity_id": "show_screen",
+      "type": "check",
+      "label": "显示模拟器实景",
+      "default": true,
+      "note": "Host view option. Legacy fetches a new frame when enabled; preview capture remains capped at 960x768 for the 3 MB IPC limit."
+    },
+    {
+      "id": "show_wireframe",
+      "parity_id": "show_wireframe",
+      "type": "check",
+      "label": "叠加控件线框",
+      "default": false,
+      "note": "Host redraw option. Legacy forces wireframes when the simulator image is hidden or unavailable."
+    },
+    {
+      "id": "show_hidden",
+      "parity_id": "show_hidden",
+      "type": "check",
+      "label": "显示隐藏控件",
+      "default": false,
+      "note": "Host redraw option; includes hidden nodes and uses dashed outlines for them."
+    },
+    {
+      "id": "show_unclipped",
+      "parity_id": "show_unclipped",
+      "type": "check",
+      "label": "显示未裁剪原始框",
+      "default": false,
+      "note": "Host redraw option; switches from clipped geometry to each node's raw bounds."
+    },
+    {
+      "id": "selected_info",
+      "parity_id": "selected_info",
+      "type": "entry",
+      "label": "选中控件坐标与尺寸",
+      "default": "点击画布中的任意控件或控件树行查看精确坐标与尺寸 (1280x1024)",
+      "readonly": true,
+      "note": "Legacy read-only Entry, updated synchronously by both canvas clicks and control-tree selection."
+    }
+  ],
+  "right_tabs": [
+    {
+      "id": "view_canvas",
+      "label": "模拟器实景 & 空间透视",
+      "groups": [
+        {
+          "id": "view_canvas_display",
+          "label": "模拟器实景 & 空间透视",
+          "controls": [
+            {
+              "id": "geometry_canvas",
+              "parity_id": "geometry_canvas",
+              "type": "text",
+              "label": "模拟器实景 & 空间透视",
+              "default": "",
+              "source": "canvas",
+              "readonly": true,
+              "note": "Read-only schema representation of the interactive legacy canvas; the shell should retain canvas rendering and hit testing for geometry inspection."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "view_audit",
+      "label": "位置与大小合理性体检",
+      "groups": [
+        {
+          "id": "view_audit_report",
+          "label": "位置与大小合理性体检",
+          "controls": [
+            {
+              "id": "geometry_audit",
+              "parity_id": "geometry_audit",
+              "type": "text",
+              "label": "位置与大小合理性体检",
+              "default": "",
+              "source": "audit",
+              "readonly": true,
+              "note": "Read-only equivalent of the legacy geometry audit text area, including screen kind, PASS/FAIL, absolute errors, layout anchors and up to 60 warnings."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "view_tree",
+      "label": "LVGL 控件树 & STATE_DUMP",
+      "groups": [
+        {
+          "id": "view_tree_filter",
+          "label": "控件树过滤",
+          "controls": [
+            {
+              "id": "tree_filter",
+              "parity_id": "tree_filter",
+              "type": "entry",
+              "label": "过滤(路径/文本):",
+              "default": "",
+              "note": "Legacy filters case-insensitively on every key release against both node path and node text."
+            }
+          ]
+        },
+        {
+          "id": "view_tree_nodes",
+          "label": "LVGL 控件树",
+          "controls": [
+            {
+              "id": "control_tree",
+              "parity_id": "control_tree",
+              "type": "text",
+              "label": "LVGL 控件树",
+              "default": "",
+              "source": "tree",
+              "readonly": true,
+              "note": "Read-only equivalent of the legacy Treeview columns: node path, cls, x, y, w, h, rx, ry, visibility and text. Row selection remains a shell view interaction."
+            }
+          ]
+        },
+        {
+          "id": "view_tree_state",
+          "label": "STATE_DUMP 业务态",
+          "controls": [
+            {
+              "id": "state_dump",
+              "parity_id": "state_dump",
+              "type": "text",
+              "label": "STATE_DUMP 业务态",
+              "default": "",
+              "source": "state",
+              "readonly": true,
+              "note": "Read-only equivalent of the legacy JSON state text area."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

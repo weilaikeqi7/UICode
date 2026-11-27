@@ -55,12 +55,14 @@ typedef struct {
     lv_obj_t *   filter_names[8];
     lv_obj_t *   filter_vals[8];
 
-    /* A05 全屏播放器（零暂停、零进度条） */
+    /* A05 全屏播放器（零暂停、零进度条、零按键提示） */
     lv_obj_t *   fullscreen_layer;
     lv_obj_t *   full_top_bar;
     lv_obj_t *   full_filename;
+    lv_obj_t *   full_meta;
     lv_obj_t *   full_bot_bar;
-    lv_obj_t *   full_hint;
+    lv_obj_t *   full_dur;
+    lv_obj_t *   full_size;
 } bs_playback_view_t;
 
 void bs_playback_view_init(bs_playback_view_t * v, lv_obj_t * main_screen, const bs_state_t * st);

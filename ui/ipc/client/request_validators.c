@@ -9,7 +9,7 @@
 
 #include <limits.h>
 
-/* 曝光参数：三个增益合法域 0-100，0xFF(UCHAR_MAX) 为协议"不修改"哨兵，
+/* 曝光参数：三个增益合法域 0-100，0xFF(UCHAR_MAX) 为协议自动/不手动指定哨兵，
  * 故用 ">100 且 != UCHAR_MAX" 而非简单上界判断。 */
 ROE_S32 ui_ipc_validate_camera_exposure(const void * payload)
 {

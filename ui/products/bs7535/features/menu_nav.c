@@ -22,7 +22,8 @@ void bs_menu_nav_refresh(bs_app_ctx_t * ctx)
     if(ctx == NULL) return;
     bs_state_t * st = &ctx->state;
 
-    if(st->page == BS_PAGE_LIVE || st->page == BS_PAGE_PLAYBACK || st->page == BS_PAGE_PLAYBACK_FULL) {
+    if(st->page == BS_PAGE_LIVE || st->page == BS_PAGE_PLAYBACK ||
+       st->page == BS_PAGE_PLAYBACK_FULL || st->page == BS_PAGE_COMPASS_CAL) {
         bs_drawer_set_visible(&ctx->views.drawer, false);
         bs_sync_ui(ctx);
         return;
@@ -37,8 +38,7 @@ void bs_menu_nav_refresh(bs_app_ctx_t * ctx)
 
     bs_drawer_set_visible(&ctx->views.drawer, true);
     bs_drawer_set_header(&ctx->views.drawer, s_cur_model.icon,
-                         s_cur_model.title, s_cur_model.tag,
-                         s_cur_model.ftr_left, s_cur_model.ftr_right);
+                         s_cur_model.title, s_cur_model.tag);
 
     for(uint8_t i = 0; i < s_cur_model.item_count; i++) {
         const bs_drawer_item_t * it = &s_cur_model.items[i];
@@ -65,12 +65,18 @@ void bs_menu_nav_focus_aux(bs_app_ctx_t * ctx, bs_aux_card_kind_t kind)
 {
     if(ctx == NULL) return;
     ctx->state.aux_card = kind;
-    lv_obj_t * target = NULL;
-    if(kind == BS_AUX_COMPASS_CAL) target = ctx->views.aux_cards.calib_card;
-    else if(kind == BS_AUX_DIST_EDITOR) target = ctx->views.aux_cards.dist_card;
-    else if(kind == BS_AUX_BADPIXEL_CURSOR) target = ctx->views.aux_cards.bp_cursor_layer;
-    if(target != NULL) {
-        (void)ui_focus_set_list(&target, 1U, target);
+    if(kind == BS_AUX_COMPASS_CAL) {
+        lv_obj_t * btns[2] = {
+            ctx->views.aux_cards.calib_btn_cancel.root,
+            ctx->views.aux_cards.calib_btn_finish.root,
+        };
+        (void)ui_focus_set_list(btns, 2U, btns[1]);
+    } else {
+        lv_obj_t * target = NULL;
+        if(kind == BS_AUX_DIST_EDITOR) target = ctx->views.aux_cards.dist_card;
+        if(target != NULL) {
+            (void)ui_focus_set_list(&target, 1U, target);
+        }
     }
     bs_sync_ui(ctx);
 }
@@ -103,6 +109,7 @@ void bs_menu_nav_open_page(bs_app_ctx_t * ctx, bs_menu_page_t page)
         st->edit_dt = st->now;
         st->aux_card = BS_AUX_NONE;
     } else if(page == BS_PAGE_COMPASS_CAL) {
+        bs_drawer_set_visible(&ctx->views.drawer, false);
         bs_menu_nav_focus_aux(ctx, BS_AUX_COMPASS_CAL);
         return;
     } else {
@@ -143,6 +150,12 @@ void bs_menu_nav_go_back(bs_app_ctx_t * ctx)
         return;
     }
 
+    if(st->page == BS_PAGE_IR_BADPIXEL) {
+        UiRequestInfraredManualRemoveBadPixel req = { 1U, 0U, 0U, 0U };
+        (void)ui_ipc_send_infrared_manual_remove_bad_pixel(&req);
+        st->manual_bp_active = false;
+    }
+
     bs_menu_build_page_model(st, st->page, &s_cur_model);
     bs_menu_page_t next = s_cur_model.parent_page;
     st->lock_edit = false;
@@ -172,6 +185,7 @@ void bs_menu_nav_force_close_all(bs_app_ctx_t * ctx)
         UiRequestStopCompassCalibration req = { 0U };
         (void)ui_ipc_send_stop_compass_calibration(&req);
         st->compass_calib_step = 0U;
+        st->compass_calib_auto_prompted = false;
     }
     if(st->in_fullscreen_play) {
         (void)ui_ipc_send_stop_media_file_play();
@@ -212,11 +226,6 @@ static void on_drawer_row_key(lv_event_t * e)
             bs_menu_dispatch_step(ctx, st->page, item->cmd_id, -1);
             bs_menu_nav_refresh(ctx);
         } else if(key == LV_KEY_ENTER) {
-            if(st->page == BS_PAGE_COMPASS && item->cmd_id == 2U && ctx->dec_active_digit < 5U) {
-                ctx->dec_active_digit++;
-                bs_menu_nav_refresh(ctx);
-                return;
-            }
             st->lock_edit = false;
             (void)bs_menu_dispatch_enter(ctx, st->page, item->cmd_id, item->kind, false);
             bs_menu_nav_refresh(ctx);
@@ -237,7 +246,6 @@ static void on_drawer_row_key(lv_event_t * e)
     } else if(key == LV_KEY_ENTER) {
         if(item->kind == BS_ROW_VALUE) {
             st->lock_edit = true;
-            ctx->dec_active_digit = 0U;
             (void)bs_menu_dispatch_enter(ctx, st->page, item->cmd_id, item->kind, true);
             bs_menu_nav_refresh(ctx);
         } else {

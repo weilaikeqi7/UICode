@@ -3,21 +3,30 @@
  */
 #include "ui/products/bs7535/state/bs_state.h"
 
+#include <math.h>
 #include <string.h>
 
 void bs_declination_from_deg(bs_declination_state_t * dec, float deg, bool update_committed)
 {
     if(dec == NULL) return;
-    if(update_committed) dec->committed_deg = deg;
-    dec->editing_deg = deg;
+    if(deg > 180.0f) deg = 180.0f;
+    if(deg < -180.0f) deg = -180.0f;
 
-    float abs_v = (deg < 0.0f) ? -deg : deg;
-    dec->sign = (deg < 0.0f) ? '-' : '+';
-    dec->hundreds = ((int)(abs_v / 100.0f)) % 10;
-    dec->tens = ((int)(abs_v / 10.0f)) % 10;
-    dec->ones = ((int)abs_v) % 10;
-    dec->tenths = ((int)(abs_v * 10.0f + 0.0001f)) % 10;
-    dec->hundredths = ((int)(abs_v * 100.0f + 0.0001f)) % 10;
+    int32_t cdeg = (int32_t)lroundf(deg * 100.0f);
+    if(cdeg > 18000) cdeg = 18000;
+    if(cdeg < -18000) cdeg = -18000;
+
+    float norm = (cdeg == 0) ? 0.0f : ((float)cdeg / 100.0f);
+    if(update_committed) dec->committed_deg = norm;
+    dec->editing_deg = norm;
+
+    int32_t abs_c = (cdeg < 0) ? -cdeg : cdeg;
+    dec->sign = (cdeg < 0) ? '-' : '+';
+    dec->hundreds = (int)((abs_c / 10000) % 10);
+    dec->tens = (int)((abs_c / 1000) % 10);
+    dec->ones = (int)((abs_c / 100) % 10);
+    dec->tenths = (int)((abs_c / 10) % 10);
+    dec->hundredths = (int)(abs_c % 10);
 }
 
 float bs_declination_to_deg(const bs_declination_state_t * dec)
@@ -49,12 +58,13 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     st->ability.compass = 1U;
     st->ability.range_finder = 1U;
 
+    /* HM-TM36：支持手动单点 NUC 与手动去坏点；不支持两点 NUC、自动坏点、热像素修复。 */
     st->ir_cap.manual_nuc = true;
-    st->ir_cap.auto_nuc = true;
-    st->ir_cap.two_point_nuc = true;
+    st->ir_cap.auto_nuc = false;
+    st->ir_cap.two_point_nuc = false;
     st->ir_cap.manual_bp = true;
-    st->ir_cap.auto_bp = true;
-    st->ir_cap.hot_pixel = true;
+    st->ir_cap.auto_bp = false;
+    st->ir_cap.hot_pixel = false;
 
     st->compass_cap.manual_cal = true;
     st->compass_cap.cal_eval = true;
@@ -87,13 +97,14 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     st->pseudo_color_count = BS_PSEUDO_COLOR_MAX;
     st->ir_brightness = 50U;
     st->ir_contrast = 50U;
-    st->ir_enhance = 5U;
+    st->ir_enhance = 50U;
+    st->nuc_mode = 1U; /* 背景校正 */
     st->bad_pixel_min = 0U;
     st->bad_pixel_threshold = 30U;
     st->bad_pixel_max = 100U;
 
     /* 测距与罗盘 */
-    st->lrf_duration = 60;
+    st->lrf_duration = 10; /* IPC 分钟 */
     st->compass_on = true;
     st->tilt_on = true;
     st->compass_calib_total = 24U;
@@ -105,6 +116,7 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     st->status_bar_on = true;
     st->standby_sec = 300;
     st->shutdown_sec = 0;
+    st->battery_display_mode = 1U;
     st->record_sec = -1;
     st->battery_percent = 86U;
     st->sd_percent = 62U;
@@ -195,8 +207,17 @@ const char * bs_pseudo_color_key(uint8_t mode)
 
 const char * bs_nuc_mode_key(uint8_t mode)
 {
-    static const char * const k_keys[4] = {
-        "nucShutter", "nucBackground", "nucDefocus", "nucVignette",
-    };
-    return (mode < 4U) ? k_keys[mode] : k_keys[0];
+    if(mode == 3U) return "nucVignette";
+    if(mode == 1U) return "nucBackground";
+    return "nucShutter";
+}
+
+uint8_t bs_nuc_mode_step(uint8_t mode, int delta)
+{
+    static const uint8_t k_modes[3] = { 0U, 1U, 3U };
+    uint8_t idx = 0U;
+    for(uint8_t i = 0U; i < 3U; i++) {
+        if(k_modes[i] == mode) idx = i;
+    }
+    return k_modes[(uint8_t)bs_state_step_int((int)idx, delta, 0, 2, true)];
 }

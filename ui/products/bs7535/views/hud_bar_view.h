@@ -52,7 +52,6 @@ typedef struct {
     /* 菜单底部条 (A02-A25) */
     lv_obj_t * menu_bot_box;
     lv_obj_t * menu_summary_label;
-    lv_obj_t * menu_hint_label;
 
     /* OSD-Off 极简透明屏（仅保留测距与倒计时，不含主 HUD/菜单） */
     lv_obj_t * osd_off_screen;

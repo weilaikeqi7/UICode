@@ -225,11 +225,12 @@ typedef struct {
 
 /* 7.2.9 可见光曝光调节（8B，含非对齐 U32 字段 exposureTimeUs（偏移 1），
  * 靠 pack(1) 保证直接 memcpy 不错位）。
- * 三个增益字段 0xFF(UCHAR_MAX) 为"不修改"哨兵，其余合法域 0-100，
+ * exposureTimeUs 单位为微秒，UINT32_MAX(-1) 表示自动；三个增益字段
+ * 0xFF(UCHAR_MAX) 表示自动/不手动指定，其余合法域 0-100，
  * 由 request_validators.c 出站前校验。 */
 typedef struct {
     ROE_U8  exposureType; /* 0手动 1自动 */
-    ROE_U32 exposureTimeUs;
+    ROE_U32 exposureTimeUs; /* 微秒；UINT32_MAX=自动 */
     ROE_U8  manualIspDigitalGain;
     ROE_U8  manualSensorDigitalGain;
     ROE_U8  manualSensorAnalogGain;
@@ -237,7 +238,7 @@ typedef struct {
 
 /* 7.4.2 红外伪彩模式切换 */
 typedef struct {
-    ROE_U8 mode; /* 0-7 */
+    ROE_U8 mode; /* 0-14，HM-TM36 共 15 色；名称以厂商映射表为准 */
 } UiRequestAdjustInfraredPseudoColor;
 
 /* 7.4.3 红外亮度调节 */
