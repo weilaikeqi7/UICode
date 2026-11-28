@@ -130,9 +130,14 @@ def response(request_id: int, ok: bool, result: Any = None, error: str | None = 
 
 
 def event(event_type: str, **fields: Any) -> dict[str, Any]:
-    message: dict[str, Any] = {"type": "event", "event": event_type}
-    message.update(fields)
-    return message
+    # Progress payloads use ``type`` for their own phase (case_started,
+    # case_finished, ...).  Keep that value without letting it overwrite the
+    # outer WorkerClient envelope's ``type: event`` marker.
+    fields = dict(fields)
+    if "type" in fields:
+        fields.setdefault("progress_type", fields.pop("type"))
+    fields.pop("event", None)
+    return {"type": "event", "event": event_type, **fields}
 
 
 def iter_json_lines(messages: Iterable[dict[str, Any]]) -> Iterable[bytes]:

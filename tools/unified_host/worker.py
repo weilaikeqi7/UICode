@@ -82,7 +82,7 @@ class Worker:
             elif name == "selftest":
                 result = self.adapter._start_selftest()
             elif name == "suite":
-                result = self.adapter.run_full_suite(params)
+                result = self.adapter._start_suite(params)
             elif name == "shutdown":
                 result = self.adapter.close()
                 self.emit("shutdown", {"ok": True})

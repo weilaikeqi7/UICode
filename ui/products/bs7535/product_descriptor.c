@@ -13,6 +13,7 @@
 #include "ui/products/bs7535/resources/font_table.h"
 #include "ui/products/bs7535/resources/i18n_catalog.h"
 #include "ui/products/bs7535/sim/bs_sim.h"
+#include "ui/products/bs7535/sim/video_underlay.h"
 #include "ui/products/bs7535/views/layout_metrics.h"
 
 #include <string.h>
@@ -102,6 +103,9 @@ static ROE_S32 bs_product_init(const ui_app_args_t * args)
     }
 
     bs_ipc_bridge_init(&s_ctx);
+#if defined(_WIN32) || defined(_WIN64)
+    bs_video_underlay_set_animated(args != NULL && args->sim_host_port == 0);
+#endif
     bs_views_init(&s_ctx.views, &s_ctx.state);
 
     bs_menu_nav_bind(&s_ctx);

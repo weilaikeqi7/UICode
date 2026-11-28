@@ -1,6 +1,6 @@
 /*
  * Layer 3b 模拟器专用：LVGL 控件树导出的 JSON 序列化。
- * 只依赖 LVGL 与 ui/base，不认识任何具体产品（arch_guard Layer 3b 约束），
+ * 只依赖 LVGL 与 ui/base，不认识任何具体产品（Layer 3b 架构约束），
  * 产品私有业务状态请走 ui_sim_hooks_t::state_json。
  *
  * 输出结构（紧凑 JSON，UTF-8）：

@@ -30,12 +30,26 @@ class ControlBinding:
         self.on_action = on_action
         self.on_value = on_value
         self._syncing = False
+        self.value_label = None
         kind = control["type"]
+        step_text = str(control.get("step", 1))
+        self._slider_decimals = len(step_text.partition(".")[2])
+        self._slider_scale = 10 ** self._slider_decimals
         self.label = QLabel(control.get("label", self.control_id), parent)
         self.label.setObjectName(self.control_id + "_label")
         if control.get("note"):
             self.label.setToolTip(control["note"])
+        if kind == "slider":
+            self.value_label = QLabel(parent)
+            self.value_label.setObjectName(self.control_id + "_value")
+            self.value_label.setMinimumWidth(52)
+            self.value_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.widget = self._create(kind, parent)
+        if kind == "button":
+            # Button text belongs to QPushButton.  Leaving this extra QLabel
+            # visible puts every button caption at the parent's (0, 0), where
+            # native Windows painting draws them over the section title.
+            self.label.hide()
         self._sync(self._default())
 
     def _default(self):
@@ -74,9 +88,12 @@ class ControlBinding:
         if kind == "slider":
             widget = QSlider(Qt.Horizontal, parent)
             widget.setObjectName(self.control_id)
-            widget.setRange(int(self.control.get("min", 0)), int(self.control.get("max", 100)))
-            widget.setSingleStep(int(self.control.get("step", 1)))
-            widget.valueChanged.connect(lambda value: self._changed(value))
+            scale = self._slider_scale
+            widget.setRange(round(float(self.control.get("min", 0)) * scale),
+                            round(float(self.control.get("max", 100)) * scale))
+            widget.setSingleStep(max(1, round(float(self.control.get("step", 1)) * scale)))
+            widget.valueChanged.connect(lambda value: self._changed(value / scale))
+            widget.valueChanged.connect(lambda _value: self._update_slider_label())
             return widget
         if kind == "text":
             widget = QPlainTextEdit(parent)
@@ -111,7 +128,7 @@ class ControlBinding:
             elif kind == "spin":
                 widget.setValue(float(value))
             elif kind == "slider":
-                widget.setSliderPosition(int(float(value)))
+                widget.setSliderPosition(round(float(value) * self._slider_scale))
             elif kind == "text":
                 widget.setPlainText("" if value is None else str(value))
             elif kind == "entry":
@@ -119,13 +136,27 @@ class ControlBinding:
         finally:
             self._syncing = False
 
+    def _update_slider_label(self):
+        if self.value_label is None:
+            return
+        self.value_label.setText("%.*f" % (self._slider_decimals,
+                                          float(self.widget.value()) / self._slider_scale))
+
     def set_value(self, value):
         self._sync(value)
+        self._update_slider_label()
 
     def add_to_form(self, layout: QFormLayout):
         if self.control["type"] == "text":
-            layout.addRow(QLabel(self.control.get("label", self.control_id)), self.widget)
+            layout.addRow(self.label, self.widget)
         elif self.control["type"] == "button":
             layout.addRow(self.widget)
+        elif self.control["type"] == "slider":
+            row = QWidget()
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.addWidget(self.widget, 1)
+            row_layout.addWidget(self.value_label)
+            layout.addRow(self.label, row)
         else:
             layout.addRow(self.label, self.widget)

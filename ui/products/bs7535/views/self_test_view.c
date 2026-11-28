@@ -23,10 +23,10 @@ void bs_self_test_view_init(bs_self_test_view_t * v)
     v->screen = lv_obj_create(NULL);
     lv_obj_set_scrollable(v->screen, false);
     lv_obj_set_style_bg_color(v->screen, lv_color_hex(BS_COL_HUD_BG), 0);
-    lv_obj_set_style_bg_opa(v->screen, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_opa(v->screen, LV_OPA_TRANSP, 0);
 
     v->panel = bs_glass_box_create(v->screen, BS_SELF_PANEL_W, BS_SELF_PANEL_H,
-                                   BS_COL_DRAWER_BG, BS_OPA_DRAWER_BG, BS_RADIUS_PANEL);
+                                   BS_COL_DRAWER_BG, BS_OPA_SELF_TEST_BG, BS_RADIUS_PANEL);
     lv_obj_center(v->panel);
 
     lv_obj_t * hdr_icon = bs_icon_create(v->panel, BS_ICON_SHIELD, 28, 28, lv_color_hex(BS_COL_ACCENT));

@@ -51,7 +51,7 @@ void bs_hud_bar_view_init(bs_hud_bar_view_t * v, lv_obj_t * main_screen, const b
     lv_obj_set_style_border_color(v->top_bar, lv_color_hex(BS_COL_BORDER_SUBTLE), 0);
 
     v->mode_pill = bs_pill_create(v->top_bar, BS_HUD_MODE_PILL_W, BS_HUD_MODE_PILL_H,
-                                  BS_COL_ACCENT, 38U, BS_COL_ACCENT, LV_OPA_COVER,
+                                  BS_COL_ACCENT, BS_OPA_MODE_BADGE_BG, BS_COL_ACCENT, LV_OPA_COVER,
                                   ui_i18n_text("fusion"), f->med_20, BS_COL_ACCENT);
     lv_obj_align(v->mode_pill.root, LV_ALIGN_LEFT_MID, BS_HUD_PAD_X, 0);
 
@@ -63,7 +63,7 @@ void bs_hud_bar_view_init(bs_hud_bar_view_t * v, lv_obj_t * main_screen, const b
     lv_obj_set_hidden(v->range_label, true);
 
     v->countdown_pill = bs_pill_create(v->top_bar, BS_HUD_COUNTDOWN_W, BS_HUD_COUNTDOWN_H,
-                                       BS_COL_AMBER, 42U, BS_COL_AMBER, LV_OPA_COVER,
+                                       BS_COL_AMBER, BS_OPA_COUNTDOWN_BG, BS_COL_AMBER, LV_OPA_COVER,
                                        "0s", f->semi_20, BS_COL_AMBER);
     lv_obj_align(v->countdown_pill.root, LV_ALIGN_LEFT_MID, BS_HUD_PAD_X + BS_HUD_MODE_PILL_W + 240, 0);
     lv_obj_set_hidden(v->countdown_pill.root, true);
@@ -82,7 +82,7 @@ void bs_hud_bar_view_init(bs_hud_bar_view_t * v, lv_obj_t * main_screen, const b
     lv_label_set_text(v->azi_left_label, "NW 315");
 
     v->azi_center_pill = bs_pill_create(v->azimuth_box, BS_HUD_HEADING_PILL_W, BS_HUD_HEADING_PILL_H,
-                                        BS_COL_ACCENT, 34U, BS_COL_ACCENT, LV_OPA_COVER,
+                                        BS_COL_ACCENT, BS_OPA_PILL_BG, BS_COL_ACCENT, LV_OPA_COVER,
                                         "N 000°", f->semi_20, BS_COL_ACCENT);
 
     v->azi_right_label = lv_label_create(v->azimuth_box);
@@ -161,7 +161,7 @@ void bs_hud_bar_view_init(bs_hud_bar_view_t * v, lv_obj_t * main_screen, const b
     lv_label_set_text(v->mode_sub_label, "白热 · ×1.0");
 
     v->freeze_pill = bs_pill_create(bot_mid, BS_HUD_FREEZE_W, BS_HUD_FREEZE_H,
-                                    BS_COL_CYAN, 40U, BS_COL_CYAN, LV_OPA_COVER,
+                                    BS_COL_CYAN, BS_OPA_FREEZE_BG, BS_COL_CYAN, LV_OPA_COVER,
                                     ui_i18n_text("freezeTag"), f->semi_20, BS_COL_CYAN);
     lv_obj_set_hidden(v->freeze_pill.root, true);
 
@@ -209,7 +209,7 @@ void bs_hud_bar_view_init(bs_hud_bar_view_t * v, lv_obj_t * main_screen, const b
     lv_obj_set_hidden(v->osd_off_range_label, true);
 
     v->osd_off_countdown_pill = bs_pill_create(v->osd_off_screen, BS_HUD_COUNTDOWN_W, BS_HUD_COUNTDOWN_H,
-                                               BS_COL_AMBER, 42U, BS_COL_AMBER, LV_OPA_COVER,
+                                               BS_COL_AMBER, BS_OPA_COUNTDOWN_BG, BS_COL_AMBER, LV_OPA_COVER,
                                                "0s", f->semi_20, BS_COL_AMBER);
     lv_obj_align(v->osd_off_countdown_pill.root, LV_ALIGN_TOP_RIGHT, -32, 70);
     lv_obj_set_hidden(v->osd_off_countdown_pill.root, true);

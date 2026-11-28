@@ -213,14 +213,14 @@ footer{color:var(--muted);font-size:12.4px;border-top:1px solid var(--line);padd
 <div class="grid2">
   <div class="card"><h3 style="margin-top:0">① 把字节变成类型</h3><p class="muted" style="margin:0">校验帧长/帧头/消息号/变长段边界 → 定长消息直接 <code>memcpy</code> 成 <code>UiNotification*</code> 结构体，变长消息交给 5 个解码器转成 DTO。</p></div>
   <div class="card"><h3 style="margin-top:0">② 把类型变成动作</h3><p class="muted" style="margin:0">统一分发表 <code>ui_ipc_handlers_t</code>（40 通知槽 + 93 响应槽），产品只填自己关心的槽位，其余 NULL 直接跳过 —— 这就是「零产品分支」。</p></div>
-  <div class="card"><h3 style="margin-top:0">③ 把请求变成字节</h3><p class="muted" style="margin:0">91 个具名发送函数由一张 X-Macro 清单生成，载荷尺寸在编译期锁定，组帧后 <code>msgsnd(IPC_NOWAIT)</code>，队列满就丢，绝不让 UI 卡住。</p></div>
+  <div class="card"><h3 style="margin-top:0">③ 把请求变成字节</h3><p class="muted" style="margin:0">91 个具名发送函数由 X-Macro 清单生成，另有 2 个手写变长请求 API，共 93 个发送入口。载荷尺寸在编译期锁定，组帧后 <code>msgsnd(IPC_NOWAIT)</code>，队列满就丢，绝不让 UI 卡住。</p></div>
   <div class="card"><h3 style="margin-top:0">④ 把线程隔开</h3><p class="muted" style="margin:0">收包线程只做搬运（收包 → 32 槽事件队列），LVGL 只在自己的线程里跑；两条线程靠 <code>quit</code> 原子标志 + 队列 <code>stop</code> 广播一起退出。</p></div>
 </div>
 <div class="note ok"><b>一句话总结</b>Layer 2 是一条<b>单向管道</b>：<code>protocol</code> 定字节，<code>codec</code> 守边界，<code>client</code> 出站，<code>transport</code> 过河，<code>dispatch</code> 上岸后按表分发。产品层只在上岸之后出现。</div>
 </section>
 <section id="layers">
 <h2><span class="no">01</span>分层与边界</h2>
-<p>仓库用 <code>tools/tests/arch_guard/run.py</code> 强守四层单向依赖：<b>上层可以包含下层，下层绝不反向包含上层</b>。IPC SDK 位于 Layer 2，所以它里面找不到 <code>lv_</code> 开头的符号，也找不到 <code>bs_</code> 开头的产品符号 —— 这是能有三套产品共用一套协议代码的前提。</p>
+<p>仓库遵循四层单向依赖：<b>上层可以包含下层，下层绝不反向包含上层</b>。IPC SDK 位于 Layer 2，所以它里面找不到 <code>lv_</code> 开头的符号，也找不到 <code>bs_</code> 开头的产品符号 —— 这是能有三套产品共用一套协议代码的前提。</p>
 <div class="layers">
   <div class="layer"><div class="lv">L4</div><div><div class="nm">产品层</div><div class="path">ui/products/{zk1756,bs7535,rg26c}/{state,views,features,ipc,resources,sim}</div></div><div class="tag">产品独有逻辑</div></div>
   <div class="layer"><div class="lv">L3</div><div><div class="nm">宿主框架 + 控件库</div><div class="path">ui/app（linux_main / runtime_linux） · ui/kit</div></div><div class="tag">三线程 · LVGL</div></div>
@@ -241,7 +241,7 @@ footer{color:var(--muted);font-size:12.4px;border-top:1px solid var(--line);padd
 <tr><td rowspan="5"><code>codec/</code></td><td><code>validator.c/.h</code></td><td>入站唯一闸门：长度/帧头/消息号/变长段，fail-closed</td></tr>
 <tr><td><code>decoder.c/.h</code></td><td>出站组帧 + 5 个变长解码器</td></tr>
 <tr><td><code>decoded_types.h</code></td><td>变长消息的 DTO（定长 <code>char[256]</code> 等）</td></tr>
-<tr><td><code>client.c/.h</code></td><td>93 条请求的描述表 + 91 个具名发送函数</td></tr>
+<tr><td><code>client.c/.h</code></td><td>93 条请求的描述表 + 91 个宏生成发送函数 + 2 个手写变长 API</td></tr>
 <tr><td><code>request_list.h</code></td><td>X-Macro 单一真源</td></tr>
 <tr><td rowspan="4"><code>transport/</code></td><td><code>transport.h</code></td><td>tx 函数指针抽象，真机/模拟器共用</td></tr>
 <tr><td><code>sysv_transport.c</code></td><td>msgget / msgsnd / msgrcv 与收包线程</td></tr>
@@ -300,7 +300,7 @@ typedef struct {
 <p>出站只有一条路，而且每个环节都能单点维护。注意 <span class="who ui">UI 线程</span> 标记：整条链路都是同步的，没有线程切换。</p>
 <ol class="steps">
 <li><div class="st">业务调用具名 API <span class="who ui">UI 线程</span></div>
-<p class="muted">例如 <code>ui_ipc_send_set_reticle_brightness(&amp;req)</code>。这 91 个函数是宏展开出来的薄封装，函数体只有一行 —— 校验和组帧逻辑都在下游，改一处等于改全部。</p></li>
+<p class="muted">例如 <code>ui_ipc_send_set_reticle_brightness(&amp;req)</code>。这 91 个函数是宏展开出来的薄封装；另外 2 个变长请求使用手写 API。校验和组帧逻辑都在下游，改一处等于改全部。</p></li>
 <li><div class="st">查描述表 <code>ui_ipc_request(id, payload)</code> <span class="who ui">UI 线程</span></div>
 <p class="muted">表里存的是：消息号、<code>sizeof(payload)</code>、类型（<code>FIXED</code>/<code>EMPTY</code>/<code>VAR</code>）、可选校验器、可读名字。<b>调用方永远不传尺寸</b>，尺寸错配在编译期就被 <code>sizeof</code> 拦住。</p></li>
 <li><div class="st">业务校验（可选）</div>
@@ -455,7 +455,7 @@ ROE_SIZE min_size = is_response ? response_min_size(msgType, &amp;known)
 </section>
 <section id="product">
 <h2><span class="no">08</span>产品桥接实例：bs7535</h2>
-<p><code>ui/products/bs7535/ipc/bs_ipc_bridge.c</code> 是「协议」与「界面」之间唯一的接缝。它订阅了 <b>23 条通知 + 18 条响应</b>，其余 92 条（40−23 通知、93−18 响应）在本产品上不关心，直接由分发器丢弃。</p>
+<p><code>ui/products/bs7535/ipc/bs_ipc_bridge.c</code> 是「协议」与「界面」之间唯一的接缝。它订阅了 <b>28 条通知 + 23 条响应</b>，其余 82 条（40−28 通知、93−23 响应）在本产品上不关心，直接由分发器丢弃。</p>
 <h3>一个典型的翻译</h3>
 <figure class="code"><figcaption><span>ui/products/bs7535/ipc/bs_ipc_bridge.c · 通知 → 视图</span><button class="copy">复制</button></figcaption><pre><code><span class="c">/* 测距结果：targetCount==0 时视图显示 「----」，单位换算在视图内完成 */</span>
 <span class="k">static void</span> on_range_data(<span class="k">void</span> * user_ctx, <span class="k">const</span> UiNotificationRangeData * msg)
@@ -463,15 +463,15 @@ ROE_SIZE min_size = is_response ? response_min_size(msgType, &amp;known)
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     <span class="k">if</span>(ctx == NULL || msg == NULL) <span class="k">return</span>;
 
-    bs_status_bar_set_range(&amp;ctx-&gt;views.status_bar,
-                            msg-&gt;targetCount,
-                            msg-&gt;firstDistance,
-                            ctx-&gt;state.distance_unit);
+    ctx-&gt;state.lrf_target_count = msg-&gt;targetCount;
+    ctx-&gt;state.lrf_first_dist = msg-&gt;firstDistance;
+    ctx-&gt;state.lrf_last_dist = msg-&gt;lastDistance;
+    bs_sync_ui(ctx);
 }</code></pre></figure>
 <h3>三类回调，三种写法</h3>
 <table>
 <tr><th>类别</th><th>例子</th><th>桥里做什么</th></tr>
-<tr><td>直接刷视图</td><td><code>on_range_data</code> / <code>on_video_zoom</code></td><td>写 <code>state</code> 缓存 + 直接调 <code>bs_status_bar_set_*</code></td></tr>
+<tr><td>更新状态后同步视图</td><td><code>on_range_data</code> / <code>on_video_zoom</code></td><td>写 <code>state</code> 缓存，再调用 <code>bs_sync_ui()</code> 统一刷新</td></tr>
 <tr><td>转给状态机</td><td><code>on_reticle_overall</code> / <code>on_rsp_weapon_*</code></td><td>一行转发给 <code>features/reticle_ctrl</code>，桥不做判断</td></tr>
 <tr><td>需要上下文</td><td><code>on_dialog_box_display</code></td><td>操作弹窗栈；栈清空后回发 <code>exit_dialog_box</code> 请求，通知固件恢复按键路由</td></tr>
 </table>
@@ -514,10 +514,9 @@ ROE_SIZE min_size = is_response ? response_min_size(msgType, &amp;known)
 </section>
 <section id="lab">
 <h2><span class="no">11</span>动手验证</h2>
-<p>这套代码自带单测与守卫脚本，改动前后的第一手证据应该来自它们，而不是肉眼看代码。</p>
-<figure class="code"><figcaption><span>在 UICode/ 目录下</span><button class="copy">复制</button></figcaption><pre><code>python3 tools/tests/ipc_sdk/run.py       <span class="c"># 93 请求 / 40 通知 / 93 响应 / 5 解码器</span>
-python3 tools/tests/arch_guard/run.py    <span class="c"># 四层依赖方向</span>
-python3 tools/tests/sim_regression/run.py</code></pre></figure>
+<p>旧单测与守卫脚本已在目录清理时移除；当前使用交付包执行三产品离线自检和完整回归。</p>
+<figure class="code"><figcaption><span>在 UICode/ 目录下</span><button class="copy">复制</button></figcaption><pre><code>dist\UnifiedBSHost\UnifiedBSHost.exe --selftest --all
+dist\UnifiedBSHost\UnifiedBSHost.exe --suite --all</code></pre></figure>
 <p>模拟器不需要真机：<code>ui_ipc_sim_transport_init()</code> 替换 tx，<code>ui_ipc_sim_push_frame()</code> 扮演固件。它复用<b>真实的</b>组帧器与校验派发链，所以模拟器上通过的帧，在真机上字节完全一致。</p>
 <figure class="code"><figcaption><span>模拟器注入一帧（走真实校验 + 派发）</span><button class="copy">复制</button></figcaption><pre><code>ui_ipc_sim_transport_init();
 ui_ipc_sim_set_tx_observer(on_tx, NULL);      <span class="c">/* 观察出站字节，别在里面注帧 */</span>

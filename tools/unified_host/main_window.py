@@ -41,7 +41,9 @@ class MainWindow(QMainWindow):
         self.bindings = {}
         self.left_pages: dict[str, ControlPage] = {}
         self.current_product = ""
+        self._connected = False
         self._building = True
+        self._workflow_running = False
 
         root = QWidget()
         root_layout = QVBoxLayout(root)
@@ -88,7 +90,7 @@ class MainWindow(QMainWindow):
         self.log_panel.export_requested.connect(lambda: self._on_action("export_report"))
         self.workflow_panel = WorkflowPanel()
         self.workflow_panel.auto_requested.connect(lambda: self._run_auto())
-        self.workflow_panel.selftest_requested.connect(lambda: self.worker.request("selftest"))
+        self.workflow_panel.selftest_requested.connect(self._run_selftest)
         self.workflow_panel.suite_requested.connect(lambda: self._run_suite())
         self.bottom_tabs.addTab(self.log_panel, "协议日志 / 详情")
         self.bottom_tabs.addTab(self.workflow_panel, "自动走查 / 自检 / 回归")
@@ -118,16 +120,25 @@ class MainWindow(QMainWindow):
             return
         product = self.product_selector.itemData(index)
         if product and product != self.current_product:
+            if self._workflow_running:
+                self.product_selector.setCurrentIndex(self.product_selector.findData(self.current_product))
+                self.log_panel.add_record({"direction": "ERROR", "summary": "请等待当前测试结束再切换产品",
+                                           "time": __import__("time").time()})
+                return
             self._select_product(product)
 
     def _select_product(self, product: str):
         self.current_product = product
+        self._connected = False
         self.worker.stop()
         self.schema = load_schema(product)
         self._building = True
         try:
-            self.centralWidget().layout().removeWidget(self.global_bar)
-            self.global_bar.deleteLater()
+            old_bar = self.global_bar
+            self.centralWidget().layout().removeWidget(old_bar)
+            old_bar.hide()
+            old_bar.setParent(None)
+            old_bar.deleteLater()
             self.global_bar = GlobalBar(self.schema)
             self.global_bar.action_triggered.connect(self._on_action)
             self.global_bar.value_changed.connect(self._on_value)
@@ -135,6 +146,8 @@ class MainWindow(QMainWindow):
             while self.left_tabs.count():
                 page = self.left_tabs.widget(0)
                 self.left_tabs.removeTab(0)
+                page.hide()
+                page.setParent(None)
                 page.deleteLater()
             self.left_pages.clear()
             self.bindings = dict(self.global_bar.bindings)
@@ -158,6 +171,10 @@ class MainWindow(QMainWindow):
         if running:
             self.connection_label.setText("%s：Worker 已启动" % get_product(self.current_product).title)
         else:
+            self._connected = False
+            self._workflow_running = False
+            self._set_workflow_controls_enabled(True)
+            self.workflow_panel.set_running(False)
             self.connection_label.setText("%s：Worker 已停止" % get_product(self.current_product).title)
 
     def _on_process_error(self, message):
@@ -193,7 +210,20 @@ class MainWindow(QMainWindow):
         elif event_type == "log_cleared":
             self.log_panel.clear()
         elif event_type == "status":
+            # Automation status updates do not always include connection
+            # state.  They must not turn a live simulator into "未连接" or
+            # stop frame polling when a self-test finishes.
+            if payload.get("auto_running") or payload.get("selftest_running") or payload.get("suite_running"):
+                self._workflow_running = True
+                if self.workflow_panel.suite_button.isEnabled():
+                    text = "完整回归运行中（模拟器窗口可见）" if payload.get("suite_running") else \
+                        "自动遍历运行中（模拟器窗口可见）" if payload.get("auto_running") else \
+                        "离线自检运行中"
+                    self.workflow_panel.set_running(True, text)
+            if "connected" not in payload:
+                return
             connected = bool(payload.get("connected"))
+            self._connected = connected
             port = payload.get("port")
             self.connection_label.setText("%s：%s%s" % (
                 get_product(self.current_product).title,
@@ -203,10 +233,14 @@ class MainWindow(QMainWindow):
         elif event_type == "workflow_progress":
             self.workflow_panel.add_progress(payload)
         elif event_type == "workflow_result":
-            self.workflow_panel.set_result(payload)
+            self._workflow_running = False
+            self._set_workflow_controls_enabled(True)
+            if payload.get("kind") == "suite":
+                self._show_suite_result(payload)
+            else:
+                self.workflow_panel.set_result(payload)
         elif event_type == "suite_progress":
-            item = payload.get("result", payload)
-            self.workflow_panel.status.setText("%s %s" % (item.get("status", ""), item.get("name", "")))
+            self.workflow_panel.add_suite_progress(payload)
         elif event_type == "shutdown":
             pass
 
@@ -228,11 +262,17 @@ class MainWindow(QMainWindow):
                         binding.set_value(json.dumps(result.get("model_state", {}), ensure_ascii=False,
                                                      indent=2, default=str))
         status = result.get("status") or {}
-        if result.get("connected"):
+        self._connected = bool(result.get("connected"))
+        if self._connected:
             self.connection_label.setText("%s：已连接 port=%s" % (
                 get_product(self.current_product).title, result.get("port")))
-        if result.get("auto_running") or result.get("selftest_running"):
-            self.workflow_panel.set_running(True)
+        if result.get("auto_running") or result.get("selftest_running") or result.get("suite_running"):
+            self._workflow_running = True
+            if self.workflow_panel.suite_button.isEnabled():
+                self.workflow_panel.set_running(
+                    True, "完整回归运行中（模拟器窗口可见）" if result.get("suite_running")
+                    else "自动遍历运行中（模拟器窗口可见）" if result.get("auto_running")
+                    else "离线自检运行中")
 
     def _apply_values(self, values):
         if self._building:
@@ -259,6 +299,9 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ input
     def _on_value(self, control_id, value):
+        if self._workflow_running and control_id not in (
+                "show_screen", "show_wireframe", "show_hidden", "show_unclipped", "tree_filter"):
+            return
         self.worker.request("set_control", {"id": control_id, "value": value})
         if control_id in ("show_screen", "show_wireframe", "show_hidden", "show_unclipped"):
             self.geometry.set_view_values({control_id: value})
@@ -282,6 +325,8 @@ class MainWindow(QMainWindow):
                 self.worker.request("set_control", {"id": control_id, "value": text})
 
     def _on_action(self, control_id: str):
+        if self._workflow_running and control_id not in ("clear_logs", "export_report"):
+            return
         if control_id == "export_report":
             path, _ = QFileDialog.getSaveFileName(self, "导出测试报告", "bs-host-report.md",
                                                   "Markdown (*.md)")
@@ -300,24 +345,46 @@ class MainWindow(QMainWindow):
             self.log_panel.add_record({"direction": "INFO", "summary": "报告已导出: %s" % result["path"],
                                        "time": __import__("time").time()})
 
+    def _set_workflow_controls_enabled(self, enabled):
+        self.global_bar.setEnabled(enabled)
+        self.product_selector.setEnabled(enabled)
+        for page in self.left_pages.values():
+            page.setEnabled(enabled)
+
+    def _begin_workflow(self, text):
+        self._workflow_running = True
+        self._set_workflow_controls_enabled(False)
+        self.bottom_tabs.setCurrentWidget(self.workflow_panel)
+        self.workflow_panel.set_running(True, text)
+
+    def _workflow_start_failed(self, error):
+        self._workflow_running = False
+        self._set_workflow_controls_enabled(True)
+        self.workflow_panel.set_running(False)
+        self.workflow_panel.status.setText(error)
+
     def _run_auto(self):
-        self.workflow_panel.set_running(True)
+        self._begin_workflow("自动遍历运行中（模拟器窗口可见）")
         self.worker.request("auto", callback=self._automation_started)
 
     def _automation_started(self, ok, _result, error):
         if not ok:
-            self.workflow_panel.set_running(False)
-            self.workflow_panel.status.setText(error)
+            self._workflow_start_failed(error)
+
+    def _run_selftest(self):
+        self._begin_workflow("离线自检运行中")
+        self.worker.request("selftest", callback=self._automation_started)
 
     def _run_suite(self):
-        self.workflow_panel.set_running(True, "完整回归运行中")
-        self.worker.request("suite", callback=self._suite_done)
+        self._begin_workflow("完整回归运行中（模拟器窗口可见）")
+        self.worker.request("suite", callback=self._suite_started)
 
-    def _suite_done(self, ok, result, error):
+    def _suite_started(self, ok, _result, error):
         if not ok:
-            self.workflow_panel.set_running(False)
-            self.workflow_panel.status.setText(error)
-            return
+            self._workflow_start_failed(error)
+
+    def _show_suite_result(self, result):
+        self._workflow_running = False
         checks = []
         for item in (result or {}).get("results", []):
             for check in item.get("checks", []):
@@ -325,21 +392,24 @@ class MainWindow(QMainWindow):
                                "ok": check.get("ok"), "detail": check.get("detail", "")})
         self.workflow_panel.set_result({"status": (result or {}).get("status", "FAIL"),
                                         "checks": checks,
-                                        "failures": [check for check in checks if not check["ok"]]})
+                                        "failures": [check for check in checks if not check["ok"]],
+                                        "error": (result or {}).get("error", "")})
 
     def _poll_state(self):
         if self.worker.running:
             self.worker.request("state", callback=self._apply_state, timeout_ms=3000)
 
     def _poll_frame(self):
-        if not self.worker.running or self.geometry.currentIndex() != 0:
+        if self._workflow_running:
+            return
+        if not self._connected or not self.worker.running or self.geometry.currentIndex() != 0:
             return
         if not self.geometry.check_screen.isChecked():
             return
         self.worker.request("frame", callback=lambda ok, _result, error:
                             self.log_panel.add_record({"direction": "ERROR", "summary": error,
                                                        "time": __import__("time").time()})
-                            if not ok else None, timeout_ms=4000)
+                            if not ok and self._connected else None, timeout_ms=4000)
 
     def keyPressEvent(self, event):
         focus = self.focusWidget()

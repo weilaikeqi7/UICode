@@ -29,11 +29,11 @@ void bs_dialogs_view_init(bs_dialogs_view_t * v)
     v->modal_backdrop = bs_panel_create(top);
     lv_obj_set_size(v->modal_backdrop, BS_SCREEN_W, BS_SCREEN_H);
     lv_obj_set_style_bg_color(v->modal_backdrop, lv_color_hex(0x000000U), 0);
-    lv_obj_set_style_bg_opa(v->modal_backdrop, 140U, 0);
+    lv_obj_set_style_bg_opa(v->modal_backdrop, LV_OPA_TRANSP, 0);
     lv_obj_set_hidden(v->modal_backdrop, true);
 
     v->modal_box = bs_glass_box_create(v->modal_backdrop, BS_MODAL_W, BS_MODAL_H,
-                                       BS_COL_CARD_BG, LV_OPA_COVER, BS_RADIUS_PANEL);
+                                       BS_COL_CARD_BG, BS_OPA_MODAL_BG, BS_RADIUS_PANEL);
     lv_obj_center(v->modal_box);
 
     v->modal_icon = bs_icon_create(v->modal_box, BS_ICON_WARN, 32, 32, lv_color_hex(BS_COL_ACCENT));
@@ -61,7 +61,7 @@ void bs_dialogs_view_init(bs_dialogs_view_t * v)
 
     /* ---- 2. ToastOverlay ---- */
     v->toast_box = bs_glass_box_create(top, LV_SIZE_CONTENT, 44,
-                                       BS_COL_CARD_BG, LV_OPA_COVER, BS_RADIUS_PILL);
+                                       BS_COL_CARD_BG, BS_OPA_MODAL_BG, BS_RADIUS_PILL);
     lv_obj_set_style_pad_hor(v->toast_box, 22, 0);
     lv_obj_set_style_pad_ver(v->toast_box, 8, 0);
     lv_obj_align(v->toast_box, LV_ALIGN_TOP_MID, 0, BS_TOAST_Y);
@@ -77,7 +77,7 @@ void bs_dialogs_view_init(bs_dialogs_view_t * v)
 
     /* ---- 3. LowBatBanner ---- */
     v->low_bat_box = bs_glass_box_create(top, BS_LOWBAT_W, BS_LOWBAT_H,
-                                         BS_COL_DANGER, 46U, BS_RADIUS_PILL);
+                                         BS_COL_DANGER, BS_OPA_MODAL_BG, BS_RADIUS_PILL);
     lv_obj_set_style_border_color(v->low_bat_box, lv_color_hex(BS_COL_DANGER), 0);
     lv_obj_set_style_border_width(v->low_bat_box, BS_BORDER_FOCUS, 0);
     lv_obj_align(v->low_bat_box, LV_ALIGN_TOP_MID, 0, 84);

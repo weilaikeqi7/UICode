@@ -1,7 +1,7 @@
 /*
  * Layer 3b 模拟器专用：把 LVGL 控件树导成 JSON，供控制器核对位置/大小。
  * ---------------------------------------------------------------------------
- * 只认识 LVGL 与 ui/base，不认识任何产品（arch_guard Layer 3b 约束）；
+ * 只认识 LVGL 与 ui/base，不认识任何产品（Layer 3b 架构约束）；
  * 产品私有状态请走 ui_sim_hooks_t::state_json。
  *
  * 坐标语义：绝对坐标（相对 root 的左上角），与 lv_obj_get_coords 一致，

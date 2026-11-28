@@ -21,4 +21,5 @@ features/reticle_ctrl.c
 features/playback_ctrl.c
 ipc/bs_ipc_bridge.c
 sim/bs_sim.c
+sim/video_underlay.c
 product_descriptor.c

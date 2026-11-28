@@ -91,14 +91,28 @@ class ProductAdapter:
                        self.product.canvas_width, self.product.canvas_height]
         self.auto_running = False
         self.selftest_running = False
+        self.suite_running = False
         self._frame_seq = 0
         self._record_timer_sec = 0
         self._stop_event = threading.Event()
         self._lock = threading.RLock()
+        # SimProc owns one TCP stream and one incremental frame decoder.  All
+        # interactive socket reads must be serialized with an automated walk,
+        # otherwise two readers can split the same envelope and corrupt it.
+        self._io_lock = threading.Lock()
         self._load_product_modules()
         self._record_thread = threading.Thread(target=self._record_loop,
                                                name="product-record-timer", daemon=True)
         self._record_thread.start()
+        self._simulation_thread = None
+        # Only BS7535 currently owns timed host simulations (self-test,
+        # compass calibration, ranging countdown).  Other product models are
+        # event-driven; calling a missing tick method every 300 ms used to fill
+        # their protocol log with AttributeError records.
+        if callable(getattr(self.model, "tick_simulations", None)):
+            self._simulation_thread = threading.Thread(target=self._simulation_loop,
+                                                       name="product-simulation-timer", daemon=True)
+            self._simulation_thread.start()
 
     # ------------------------------------------------------------------ modules
     def _load_product_modules(self):
@@ -130,22 +144,75 @@ class ProductAdapter:
                                                        stdout_log=False)
         self._sync_policies()
 
-    def _on_model_log(self, direction, summary, detail=None):
-        self.emit("log", {"direction": str(direction), "summary": str(summary),
-                          "detail": json_safe(detail), "time": time.time()})
+    def _on_model_log(self, entry, summary=None, detail=None):
+        # All three legacy models call log_cb with one complete record.  Keep
+        # the three-argument form for compatibility with older host models.
+        if isinstance(entry, dict):
+            record = dict(entry)
+            record.setdefault("time", time.time())
+        else:
+            record = {"direction": str(entry), "summary": str(summary or ""),
+                      "detail": json_safe(detail), "time": time.time()}
+        self.emit("log", record)
 
     def _record_loop(self):
         while not self._stop_event.wait(1.0):
             if (self.values.get("record_auto", False) and self.sim is not None
                     and self.sim.sock is not None and not self.auto_running
                     and not self.selftest_running):
-                self._record_timer_sec += 1
-                try:
-                    self.model.send_notify("UiNotificationRecordStatus",
-                                           {"countUpTime": self._record_timer_sec})
-                except Exception as exc:
-                    self.emit("log", {"direction": "ERROR", "summary": "record timer failed",
-                                      "detail": str(exc), "time": time.time()})
+                with self._lock:
+                    if self._stop_event.is_set():
+                        return
+                    self._record_timer_sec += 1
+                    try:
+                        self.model.send_notify("UiNotificationRecordStatus",
+                                               {"countUpTime": self._record_timer_sec})
+                    except Exception as exc:
+                        self.emit("log", {"direction": "ERROR", "summary": "record timer failed",
+                                          "detail": str(exc), "time": time.time()})
+
+    def _simulation_loop(self):
+        # The legacy Tk GUI calls tick_simulations() from a 300 ms timer.  The
+        # worker needs the same clock; otherwise actions such as the six-step
+        # self-test send only their initial packet and never advance.
+        while not self._stop_event.wait(0.3):
+            self._tick_simulations_once()
+
+    def _tick_simulations_once(self):
+        if self.auto_running or self.selftest_running:
+            return
+        if self.sim is None or self.sim.sock is None:
+            return
+        with self._lock:
+            if self._stop_event.is_set() or self.auto_running or self.selftest_running:
+                return
+            if self.sim is None or self.sim.sock is None:
+                return
+            selftest = getattr(self.model, "selftest_sim", {})
+            was_selftest = bool(selftest.get("active"))
+            tick = getattr(self.model, "tick_simulations", None)
+            if not callable(tick):
+                return
+            try:
+                changed = tick()
+                if self.key == "bs7535" and (was_selftest or selftest.get("active")):
+                    self._sync_selftest_controls()
+                if changed and self.values.get("auto_refresh", True):
+                    self.inspect()
+            except Exception as exc:
+                self.emit("log", {"direction": "ERROR", "summary": "simulation tick failed",
+                                  "detail": str(exc), "time": time.time()})
+
+    def _sync_selftest_controls(self):
+        if self.key != "bs7535":
+            return
+        selftest = getattr(self.model, "selftest_sim", {})
+        items = list(selftest.get("items") or [0] * 7)
+        values = {"selftest_state": 0 if selftest.get("active") else 1}
+        for index in range(6):
+            values["selftest_item_%d" % (index + 1)] = items[index]
+        self.values.update(values)
+        self.emit("controls", {"values": json_safe(values)})
 
     # ------------------------------------------------------------------ policy
     def _sync_policies(self):
@@ -158,18 +225,32 @@ class ProductAdapter:
             self.model.live_sensor_sim = bool(self.values.get("dynamic_attitude", False))
 
     def set_control(self, control_id: str, value: Any):
-        if control_id not in self.controls:
-            raise KeyError("unknown control %r" % control_id)
-        control = self.controls[control_id]
-        value = coerce_value(control, value)
-        self.values[control_id] = value
-        policy = control.get("policy")
-        if policy and self.model is not None:
-            setattr(self.model, policy, value)
-        if control_id == "dynamic_attitude" and hasattr(self.model, "live_sensor_sim"):
-            self.model.live_sensor_sim = bool(value)
-        self.emit("controls", {"values": json_safe(self.values)})
-        return value
+        with self._lock:
+            if control_id not in self.controls:
+                raise KeyError("unknown control %r" % control_id)
+            control = self.controls[control_id]
+            value = coerce_value(control, value)
+            self.values[control_id] = value
+            policy = control.get("policy")
+            if policy and self.model is not None:
+                setattr(self.model, policy, value)
+            if control_id == "dynamic_attitude" and hasattr(self.model, "live_sensor_sim"):
+                self.model.live_sensor_sim = bool(value)
+            self.emit("controls", {"values": json_safe(self.values)})
+            self._send_compass_if_live(control_id)
+            return value
+
+    def _send_compass_if_live(self, changed_control: str):
+        if changed_control not in ("compass_yaw", "compass_pitch", "compass_roll"):
+            return
+        if not self.values.get("compass_live_send", False):
+            return
+        if self.sim is None or self.sim.sock is None:
+            return
+        values = {axis: self.values.get("compass_" + axis, 0.0)
+                  for axis in ("yaw", "pitch", "roll")}
+        self.model.send_notify("UiNotificationCompassData", values,
+                               msg_name="MSG_4_NOTIFY_COMPASS_DATA")
 
     # ------------------------------------------------------------------ process
     def _sim_cwd(self) -> str:
@@ -290,44 +371,57 @@ class ProductAdapter:
         if self.sim is None or self.sim.sock is None:
             raise RuntimeError("simulator is not connected")
 
+    def _automation_active(self):
+        return self.auto_running or self.selftest_running or self.suite_running
+
+    def _require_io_idle(self):
+        if self._automation_active():
+            raise RuntimeError("automation is running")
+
     def inspect(self):
-        with self._lock:
-            self._require_connected()
-            try:
-                self.model.poll_and_handle()
-            except Exception:
-                pass
-            dump = self.sim.geo()
-            state = self.sim.state()
-            cw, ch, fb_w, fb_h = self.canvas
-            audit = self.geo.audit_geometry(dump, canvas_w=cw, canvas_h=ch,
-                                            fb_w=fb_w, fb_h=fb_h)
-            result = {"geo": json_safe(dump), "state": json_safe(state),
-                      "audit": serialize_audit(audit, self.geo),
-                      "coverage": json_safe(self.model.coverage_summary()),
-                      "canvas": list(self.canvas), "connected": True,
-                      "port": self.sim.port}
-            self.emit("inspection", result)
-            return result
+        self._require_io_idle()
+        with self._io_lock:
+            self._require_io_idle()
+            with self._lock:
+                self._require_connected()
+                try:
+                    self.model.poll_and_handle()
+                except Exception:
+                    pass
+                dump = self.sim.geo()
+                state = self.sim.state()
+                cw, ch, fb_w, fb_h = self.canvas
+                audit = self.geo.audit_geometry(dump, canvas_w=cw, canvas_h=ch,
+                                                fb_w=fb_w, fb_h=fb_h)
+                result = {"geo": json_safe(dump), "state": json_safe(state),
+                          "audit": serialize_audit(audit, self.geo),
+                          "coverage": json_safe(self.model.coverage_summary()),
+                          "canvas": list(self.canvas), "connected": True,
+                          "port": self.sim.port}
+                self.emit("inspection", result)
+                return result
 
     def fetch_frame(self, params):
-        with self._lock:
-            self._require_connected()
-            width = int(params.get("width", 0))
-            height = int(params.get("height", 0))
-            if width <= 0 or height <= 0:
-                fb_w, fb_h = self.canvas[2], self.canvas[3]
-                scale = min(1.0, 960.0 / max(1, fb_w), 768.0 / max(1, fb_h),
-                            (3_000_000.0 / max(1, fb_w * fb_h * 3)) ** 0.5)
-                width = max(64, int(fb_w * scale))
-                height = max(64, int(fb_h * scale))
-            ppm = self.sim.frame(width, height, timeout=float(params.get("timeout", 3.0)))
-            if not ppm.startswith(b"P6\n"):
-                raise RuntimeError("simulator returned a non-PPM frame")
-            self._frame_seq += 1
-            self.emit("frame", {"sequence": self._frame_seq, "width": width, "height": height,
-                                "ppm": ppm})
-            return {"sequence": self._frame_seq, "width": width, "height": height}
+        self._require_io_idle()
+        with self._io_lock:
+            self._require_io_idle()
+            with self._lock:
+                self._require_connected()
+                width = int(params.get("width", 0))
+                height = int(params.get("height", 0))
+                if width <= 0 or height <= 0:
+                    fb_w, fb_h = self.canvas[2], self.canvas[3]
+                    scale = min(1.0, 960.0 / max(1, fb_w), 768.0 / max(1, fb_h),
+                                (3_000_000.0 / max(1, fb_w * fb_h * 3)) ** 0.5)
+                    width = max(64, int(fb_w * scale))
+                    height = max(64, int(fb_h * scale))
+                ppm = self.sim.frame(width, height, timeout=float(params.get("timeout", 3.0)))
+                if not ppm.startswith(b"P6\n"):
+                    raise RuntimeError("simulator returned a non-PPM frame")
+                self._frame_seq += 1
+                self.emit("frame", {"sequence": self._frame_seq, "width": width, "height": height,
+                                    "ppm": ppm})
+                return {"sequence": self._frame_seq, "width": width, "height": height}
 
     def state(self):
         with self._lock:
@@ -341,6 +435,7 @@ class ProductAdapter:
                 "records": json_safe(list(getattr(self.model, "records", []))[-250:]),
                 "auto_running": self.auto_running,
                 "selftest_running": self.selftest_running,
+                "suite_running": self.suite_running,
                 "canvas": list(self.canvas),
             }
 
@@ -480,6 +575,41 @@ class ProductAdapter:
             self.model.send_notify(struct, values)
         return {"ok": True}
 
+    def _send_response(self, step):
+        """Send fixed or legacy variable-length responses on their shared REQ/RES id."""
+        msg_name = step["msg"]
+        values = dict(step.get("values") or {})
+        result = int(values.pop("result", self.model.result_code)) & 0xFF
+        raw = step.get("raw")
+
+        if raw == "version":
+            version = str(values.pop("version", "")).strip()
+            if values:
+                raise ValueError("unknown version response field(s): %s" % sorted(values))
+            self.model.version_str = version
+            msg_id, mtext = self.link.encode_rsp_version(result, version)
+            return self.model.send_raw_response(msg_name, msg_id, mtext,
+                                                {"result": result, "version": version})
+
+        if raw == "wifi":
+            ssid = str(values.pop("ssid", "")).strip()
+            password = str(values.pop("password", "")).strip()
+            url = str(values.pop("url", self.model.wifi_url))
+            if values:
+                raise ValueError("unknown wifi response field(s): %s" % sorted(values))
+            self.model.wifi_ssid = ssid
+            self.model.wifi_password = password
+            self.model.wifi_url = url
+            msg_id, mtext = self.link.encode_rsp_wifi(result, ssid, password, url)
+            return self.model.send_raw_response(msg_name, msg_id, mtext, {
+                "result": result, "ssid": ssid, "password": password, "url": url,
+            })
+
+        if raw:
+            raise ValueError("unsupported raw response encoder %r" % raw)
+        values["result"] = result
+        return self.model.send_response_struct(msg_name, step["struct"], values)
+
     def _execute_steps(self, steps):
         results = []
         for raw_step in steps:
@@ -505,14 +635,15 @@ class ProductAdapter:
                 if method not in _ALLOWED_MODEL_METHODS:
                     raise ValueError("model method is not allowed: %s" % method)
                 result = getattr(self.model, method)(*step.get("args", []), **step.get("kwargs", {}))
+                if method == "start_selftest_sim":
+                    self._sync_selftest_controls()
                 results.append({"op": op, "result": json_safe(result)})
             elif op == "resource_paths":
                 path_params = {key: value for key, value in step.items() if key != "op"}
                 result = self.model.send_resource_paths(**path_params)
                 results.append({"op": op, "result": json_safe(result)})
             elif op == "response":
-                result = self.model.send_response_struct(step["msg"], step["struct"],
-                                                         step.get("values", {}))
+                result = self._send_response(step)
                 results.append({"op": op, "result": json_safe(result)})
             elif op == "reticle_overall":
                 result = self.model.send_reticle_overall(**step.get("values", {}))
@@ -530,7 +661,7 @@ class ProductAdapter:
 
     def execute_action(self, control_id: str, params=None):
         with self._lock:
-            if self.auto_running or self.selftest_running:
+            if self.auto_running or self.selftest_running or self.suite_running:
                 raise RuntimeError("automation is running")
             if control_id not in self.controls:
                 raise KeyError("unknown control %r" % control_id)
@@ -549,52 +680,99 @@ class ProductAdapter:
 
     # ------------------------------------------------------------------ automation
     def _start_auto(self):
-        if self.auto_running or self.selftest_running:
-            raise RuntimeError("automation is already running")
-        self._require_connected()
-        self.auto_running = True
+        with self._lock:
+            if self._automation_active():
+                raise RuntimeError("automation is already running")
+            self._require_connected()
+            self.auto_running = True
+            # Automated runs are demonstrative: never keep an inherited SDL
+            # dummy driver.  BS7535 restarts before its first module; the other
+            # products restart below only when their current simulator is hidden.
+            was_headless = self.sim.headless
+            self.sim.headless = False
         saved = {name: getattr(self.model, name) for name in ("auto_reply", "closed_loop", "result_code")}
+        emit = lambda event_type, payload: self._workflow_emit(event_type, payload, "auto")
 
         def worker():
             try:
-                if self.key == "rg26c":
-                    result = self.workflows.run_auto(self.model, self.sim, emit=self._workflow_emit,
-                                                     canvas=tuple(self.canvas))
-                else:
-                    result = self.workflows.run_auto(self.model, self.sim, emit=self._workflow_emit)
-                self.emit("workflow_result", {"kind": "auto", **json_safe(result)})
+                with self._io_lock:
+                    if self.key != "bs7535" and was_headless:
+                        self.sim.stop(graceful=True)
+                        self.sim.start_and_connect()
+                        self.model.attach(self.sim)
+                    if self.key == "rg26c":
+                        result = self.workflows.run_auto(self.model, self.sim, emit=emit,
+                                                         canvas=tuple(self.canvas))
+                    else:
+                        result = self.workflows.run_auto(self.model, self.sim, emit=emit)
+                payload = {"kind": "auto", **json_safe(result)}
             except Exception as exc:
-                self.emit("workflow_result", {"kind": "auto", "status": "FAIL",
-                                              "error": str(exc), "checks": [], "failures": []})
+                payload = {"kind": "auto", "status": "FAIL",
+                           "error": str(exc), "checks": [], "failures": []}
             finally:
                 for name, value in saved.items():
                     setattr(self.model, name, value)
-                self.auto_running = False
-                self.emit("status", {"connected": self.sim is not None,
-                                     "auto_running": False, "selftest_running": False})
+            self.auto_running = False
+            self.emit("workflow_result", payload)
+            self.emit("status", {"connected": self.sim is not None,
+                                 "auto_running": False, "selftest_running": False})
 
         threading.Thread(target=worker, name="product-auto", daemon=True).start()
+        return {"started": True}
 
     def _start_selftest(self):
-        if self.auto_running or self.selftest_running:
-            raise RuntimeError("automation is already running")
-        self.selftest_running = True
+        with self._lock:
+            if self._automation_active():
+                raise RuntimeError("automation is already running")
+            self.selftest_running = True
+        def emit(event_type, payload):
+            self._workflow_emit(event_type, payload, "selftest")
+            if event_type == "check_finished":
+                # Keep each offline check visible in the UI instead of
+                # flashing the entire list in one event-loop turn.
+                time.sleep(0.03)
 
         def worker():
             try:
-                result = self.workflows.run_offline_selftest()
-                self.emit("workflow_result", {"kind": "selftest", **json_safe(result)})
+                result = self.workflows.run_offline_selftest(emit=emit)
+                payload = {"kind": "selftest", **json_safe(result)}
             except Exception as exc:
-                self.emit("workflow_result", {"kind": "selftest", "status": "FAIL",
-                                              "error": str(exc), "checks": [], "failures": []})
-            finally:
-                self.selftest_running = False
-                self.emit("status", {"auto_running": False, "selftest_running": False})
+                payload = {"kind": "selftest", "status": "FAIL",
+                           "error": str(exc), "checks": [], "failures": []}
+            self.selftest_running = False
+            self.emit("workflow_result", payload)
+            self.emit("status", {"auto_running": False, "selftest_running": False})
 
         threading.Thread(target=worker, name="product-selftest", daemon=True).start()
+        return {"started": True}
 
-    def _workflow_emit(self, event_type, payload):
-        self.emit("workflow_progress", {"type": event_type, **json_safe(payload)})
+    def _workflow_emit(self, event_type, payload, kind):
+        self.emit("workflow_progress", {"kind": kind, "type": event_type, **json_safe(payload)})
+
+    def _start_suite(self, params):
+        with self._lock:
+            if self.auto_running or self.selftest_running or self.suite_running:
+                raise RuntimeError("automation is already running")
+            self.suite_running = True
+
+        def worker():
+            try:
+                result = self.run_full_suite(params)
+                payload = {"kind": "suite", **json_safe(result)}
+            except Exception as exc:
+                payload = {
+                    "kind": "suite", "status": "FAIL", "error": str(exc),
+                    "checks": [], "failures": [], "results": [],
+                }
+            # Clear the running flag before publishing the result so the GUI
+            # can immediately enable a new run without a transient "already
+            # running" race.
+            self.suite_running = False
+            self.emit("workflow_result", payload)
+            self.emit("status", {"suite_running": False})
+
+        threading.Thread(target=worker, name="product-suite", daemon=True).start()
+        return {"started": True}
 
     def run_full_suite(self, params):
         if self.sim is not None:
@@ -611,7 +789,7 @@ class ProductAdapter:
             suite_kwargs = {"sim_cwd": self._sim_cwd(),
                             "sim_extra_args": self._resource_args()}
         result = self.run.run_suite(exe=exe, port=int(params.get("port", self.product.default_port)),
-                                    filter_name=str(params.get("filter", "")),
+                                    filter_name=str(params.get("filter", "")), headless=False,
                                     progress_cb=lambda item: self.emit("suite_progress", json_safe(item)),
                                     **suite_kwargs)
         summary = {

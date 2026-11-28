@@ -20,7 +20,6 @@ from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 PROJECT_ROOT = PACKAGE_ROOT.parents[1]
-TOOLS_ROOT = PROJECT_ROOT / "tools"
 SPEC_FILE = Path(__file__).resolve().parent / "unified_host.spec"
 PRODUCT_KEYS = ("bs7535", "rg26c", "zk1756")
 SIMULATORS = {
@@ -90,7 +89,7 @@ def validate_inputs() -> None:
             path = PROJECT_ROOT / "ui" / "products" / key / name
             if not path.is_dir():
                 raise FileNotFoundError("asset directory not found: %s" % path)
-        host = TOOLS_ROOT / "tests" / (key + "_host")
+        host = PACKAGE_ROOT / "product_hosts" / (key + "_host")
         if not host.is_dir():
             raise FileNotFoundError("host sources not found: %s" % host)
         matching_runtime(exe.parent)
@@ -127,10 +126,10 @@ def stage_resources(output: Path) -> None:
 
     vendor = internal / "vendor"
     for key in PRODUCT_KEYS:
-        copy_tree(TOOLS_ROOT / "tests" / (key + "_host"), vendor / (key + "_host"))
+        copy_tree(PACKAGE_ROOT / "product_hosts" / (key + "_host"), vendor / (key + "_host"))
     # All products reuse the RG26C link/simproc implementation.  Copying it
     # separately also covers BS7535 and ZK1756 without importing their peers.
-    copy_tree(TOOLS_ROOT / "tests" / "rg26c_host", vendor / "rg26c_host")
+    copy_tree(PACKAGE_ROOT / "product_hosts" / "rg26c_host", vendor / "rg26c_host")
 
     for key in PRODUCT_KEYS:
         sim_bin = PROJECT_ROOT / "cmake-build" / "sim" / key / "Release" / "bin"
@@ -142,7 +141,7 @@ def stage_resources(output: Path) -> None:
         asset_root = PROJECT_ROOT / "ui" / "products" / key
         for name in ASSET_DIRS:
             copy_tree(asset_root / name, output / "assets" / "ui" / "products" / key / name)
-        baseline = TOOLS_ROOT / "tests" / (key + "_host") / "baseline"
+        baseline = PACKAGE_ROOT / "product_hosts" / (key + "_host") / "baseline"
         if baseline.is_dir():
             copy_tree(baseline, output / "baselines" / key)
 

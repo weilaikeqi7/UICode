@@ -2032,7 +2032,8 @@
                 {
                   "op": "response",
                   "msg": "MSG_4_REQ_RES_GET_VERSION_INFO",
-                  "struct": "UiResponseGetVersionInfo",
+                  "struct": "UiResponseGetAppVersion",
+                  "raw": "version",
                   "values": {
                     "result": {
                       "control": "result_code"
@@ -2071,6 +2072,7 @@
                   "op": "response",
                   "msg": "MSG_4_REQ_RES_GET_WIFI_INFO",
                   "struct": "UiResponseGetWifiInfo",
+                  "raw": "wifi",
                   "values": {
                     "result": {
                       "control": "result_code"

@@ -11,6 +11,7 @@
 # 忽略便携版构建产物与评审/安装临时目录
 /dist/
 /tmp-review/
-/tools/pip-unpack-*/
-/ui/products/bs7535/pip-unpack-*/
-/ui/products/bs7535/pip-metadata-*/
+/tools/pip-*/
+/tools/bs-host-responses-*/
+/tools/packaged-responses-*/
+/ui/products/bs7535/pip-*/

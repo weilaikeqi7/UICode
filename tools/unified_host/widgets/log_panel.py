@@ -33,20 +33,33 @@ class LogPanel(QWidget):
         buttons.addWidget(export)
         buttons.addStretch(1)
         layout.addLayout(buttons)
-        splitter = QSplitter(Qt.Vertical)
+        self.splitter = QSplitter(Qt.Horizontal)
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["时间", "方向", "消息与处理摘要"])
+        self.tree.header().setStretchLastSection(True)
         self.tree.itemSelectionChanged.connect(self._show_detail)
-        splitter.addWidget(self.tree)
+        self.splitter.addWidget(self.tree)
         self.detail = QPlainTextEdit()
         self.detail.setReadOnly(True)
-        splitter.addWidget(self.detail)
-        layout.addWidget(splitter, 1)
+        self.splitter.addWidget(self.detail)
+        self.splitter.setStretchFactor(0, 2)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setSizes([900, 500])
+        layout.addWidget(self.splitter, 1)
         self._records = []
+
+    @staticmethod
+    def _format_time(value):
+        if isinstance(value, (int, float)):
+            return time.strftime("%H:%M:%S", time.localtime(float(value)))
+        # Legacy models use "HH:MM:SS.mmm" strings; adapter events use epoch
+        # numbers.  Both must be accepted or the first protocol log raises in
+        # the Qt signal slot and the panel silently stays empty.
+        return str(value) if value else time.strftime("%H:%M:%S")
 
     def add_record(self, record: dict):
         item = QTreeWidgetItem([
-            time.strftime("%H:%M:%S", time.localtime(float(record.get("time", time.time())))),
+            self._format_time(record.get("time")),
             str(record.get("direction", "INFO")), str(record.get("summary", "")),
         ])
         item.setData(0, Qt.UserRole, record)
@@ -57,6 +70,8 @@ class LogPanel(QWidget):
         self._records.append(record)
         if len(self._records) > 3000:
             self._records = self._records[-2000:]
+            while self.tree.topLevelItemCount() > 2000:
+                self.tree.takeTopLevelItem(0)
         self.tree.scrollToBottom()
 
     def _show_detail(self):

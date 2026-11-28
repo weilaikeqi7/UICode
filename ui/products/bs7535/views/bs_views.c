@@ -3,6 +3,7 @@
  */
 #include "ui/products/bs7535/views/bs_views.h"
 #include "ui/base/keypad_indev.h"
+#include "ui/products/bs7535/sim/video_underlay.h"
 #include "ui/products/bs7535/views/theme_tokens.h"
 
 #include <string.h>
@@ -13,6 +14,12 @@ void bs_views_init(bs_views_t * views, const bs_state_t * st)
     memset(views, 0, sizeof(*views));
 
     ui_popup_stack_init(&views->popup_stack, ui_keypad_get_indev());
+
+#if defined(_WIN32) || defined(_WIN64)
+    bs_video_underlay_init();
+#else
+    lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, LV_PART_MAIN);
+#endif
 
     views->main_screen = lv_obj_create(NULL);
     lv_obj_set_scrollable(views->main_screen, false);
@@ -36,17 +43,15 @@ void bs_views_init(bs_views_t * views, const bs_state_t * st)
         lv_screen_load(views->main_screen);
     }
 
-#if defined(_WIN32) || defined(_WIN64)
-    lv_obj_set_style_bg_color(lv_layer_bottom(), lv_color_hex(BS_COLOR_SIM_BG), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_COVER, LV_PART_MAIN);
-#else
-    lv_obj_set_style_bg_opa(lv_layer_bottom(), LV_OPA_TRANSP, LV_PART_MAIN);
-#endif
 }
 
 void bs_views_deinit(bs_views_t * views)
 {
     if(views == NULL) return;
+
+#if defined(_WIN32) || defined(_WIN64)
+    bs_video_underlay_deinit();
+#endif
 
     ui_popup_stack_deinit(&views->popup_stack);
     bs_dialogs_view_deinit(&views->dialogs);

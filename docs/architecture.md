@@ -20,7 +20,7 @@ Layer 1: 基础平台抽象 (ui/base/)
       roe_types / app_args / log / image_path / keypad_indev
 ```
 
-- **严格单向依赖**（由 `tools/tests/arch_guard/run.py` 自动守卫）：
+- **严格单向依赖**：
   - `ui/base/` 不依赖任何上层模块；
   - `ui/ipc/` 仅依赖 `ui/base/` 与标准 C/POSIX 头，**零 `lv_obj_t`、零 LVGL 头文件、零产品条件编译**；
   - `ui/kit/` 仅依赖 LVGL 与 `ui/base/`、`ui/ipc/protocol/`；
@@ -33,6 +33,9 @@ Layer 1: 基础平台抽象 (ui/base/)
 
 ```text
 cmake/                           # 构建辅助脚本：构建时间戳生成器 build_time.cmake
+docs/                           # 项目文档索引、架构、验证、设计与历史资料
+tools/                          # 构建脚本与 UnifiedBSHost 源码
+  unified_host/product_hosts/    # 三产品主机运行时与回归用例
 ui/
 ├── sources/
 │   ├── common.txt               # 跨平台共享源码清单（CMake 与 GNU Make 共读单一真源）
@@ -71,9 +74,7 @@ ui/
 ### 3.1 Windows SDL2 模拟器构建与运行
 ```powershell
 # CMake + Ninja 构建指定产品（zk1756 | bs7535 | rg26c）
-powershell -ExecutionPolicy Bypass -File tools/cmake_win_sim.ps1 -Product zk1756 -NoRun
-powershell -ExecutionPolicy Bypass -File tools/cmake_win_sim.ps1 -Product bs7535 -NoRun
-powershell -ExecutionPolicy Bypass -File tools/cmake_win_sim.ps1 -Product rg26c  -NoRun
+powershell -ExecutionPolicy Bypass -File tools/cmake_win_sim.ps1 -Product all -BuildType Release
 ```
 
 ### 3.2 Linux / Hi3519 AArch64 交叉编译（Docker）
@@ -97,14 +98,22 @@ powershell -ExecutionPolicy Bypass -File tools/make_docker_build.ps1 -Product al
 
 ## 4. 自动化回归测试套件
 
-在工程根目录下可执行以下 2 套自动化验证脚本：
+在工程根目录下可执行以下验证入口；完整清单见 [测试清单](test-list.md)。
 
 ```powershell
-python tools/tests/arch_guard/run.py      # 架构分层依赖、三产品隔离与构建清单完整性守卫
-python tools/tests/rg26c_host/run.py      # rg26c 主控替身：TCP 扮演 9341 主控 + 控件几何/业务态基线
+# 推荐直接使用交付包执行三产品离线自检和完整回归
+dist\UnifiedBSHost\UnifiedBSHost.exe --selftest --all
+dist\UnifiedBSHost\UnifiedBSHost.exe --suite --all
+
+# 三套产品源码运行时均保留无头回归入口
+python tools\unified_host\product_hosts\bs7535_host\run.py
+python tools\unified_host\product_hosts\rg26c_host\run.py
+python tools\unified_host\product_hosts\zk1756_host\run.py
 ```
 
-### 4.1 rg26c 主控替身测试套件（`tools/tests/rg26c_host/`）
+RG26C、ZK1756 的 `run.py` 支持 `--list`；BS7535 当前不支持该参数。
+
+### 4.1 rg26c 主控替身测试套件（`tools/unified_host/product_hosts/rg26c_host/`）
 
 `--host-port <n>` 打开 `ui/app/sim_host_bridge.c` 的 TCP 桥接后，UI 的出站 IPC 全部转给 Python 控制进程，入站 IPC 与按键事件则由控制进程注入（不再在 C 侧保留本地回环、虚拟按键浮层或 `--mock` 测试桩）。
 

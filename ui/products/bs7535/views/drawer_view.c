@@ -160,12 +160,12 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
         lv_obj_set_style_border_width(r->root, BS_BORDER_FOCUS, 0);
     } else if(is_danger && focused) {
         lv_obj_set_style_bg_color(r->root, lv_color_hex(BS_COL_DANGER), 0);
-        lv_obj_set_style_bg_opa(r->root, 55U, 0);
+        lv_obj_set_style_bg_opa(r->root, BS_OPA_ROW_DANGER, 0);
         lv_obj_set_style_border_color(r->root, lv_color_hex(BS_COL_DANGER), 0);
         lv_obj_set_style_border_width(r->root, BS_BORDER_FOCUS, 0);
     } else if(is_danger) {
         lv_obj_set_style_bg_color(r->root, lv_color_hex(BS_COL_DANGER), 0);
-        lv_obj_set_style_bg_opa(r->root, 26U, 0);
+        lv_obj_set_style_bg_opa(r->root, BS_OPA_ROW_DANGER, 0);
         lv_obj_set_style_border_width(r->root, 0, 0);
     } else if(focused) {
         lv_obj_set_style_bg_color(r->root, lv_color_hex(BS_COL_ACCENT), 0);

@@ -8,9 +8,8 @@
 
 #include <stdint.h>
 
-/* ---- 基础层与模拟器底色 ---- */
+/* ---- 基础透明色 ---- */
 #define BS_COLOR_TRANSPARENT    0x000000U
-#define BS_COLOR_SIM_BG         0x18251FU /* 模拟器下模拟双光热像背景，真机为全透明 */
 
 /* ---- 语义强调色 ---- */
 #define BS_COL_ACCENT           0x22E584U /* 战术主绿：焦点边框、激活徽章、ON开关、确认态 */
@@ -37,17 +36,22 @@
 #define BS_COLOR_TEXT_WHITE     BS_COL_TEXT_PRIMARY
 #define BS_COLOR_ATT_BORDER     BS_COL_TEXT_SECONDARY
 
-/* ---- 不透明度（LVGL 0..255） ---- */
-#define BS_OPA_HUD_BG           180U /* ~70% TopBar/BottomBar */
-#define BS_OPA_DRAWER_BG        232U /* ~91% 左侧抽屉 */
-#define BS_OPA_CARD_BG          236U /* ~92% 辅助卡片/模态框 */
-#define BS_OPA_PILL_BG          180U
+/* ---- 不透明度（LVGL 0..255，按 Figma 具体节点优先映射） ---- */
+#define BS_OPA_HUD_BG           140U /* 55% TopBar/BottomBar */
+#define BS_OPA_DRAWER_BG        122U /* 48% 左侧抽屉 */
+#define BS_OPA_CARD_BG          148U /* 58% 辅助卡片 */
+#define BS_OPA_PILL_BG          158U /* 62% 标准胶囊/HeadingPill */
 #define BS_OPA_BORDER_IDLE      90U  /* 静态边框 ~35% */
-#define BS_OPA_ROW_FOCUS        42U  /* 普通焦点行 ~16% 主绿底 */
-#define BS_OPA_ROW_LOCK         48U  /* LOCK 编辑 ~19% 琥珀底 */
-#define BS_OPA_ROW_DANGER       42U  /* 危险操作 ~16% 红色底 */
-#define BS_OPA_ATT_BOX_BG       200U /* 姿态读数胶囊 */
-#define BS_OPA_FULLSCREEN_BAR   190U /* A05 全屏回放顶/底条 */
+#define BS_OPA_ROW_FOCUS        56U  /* 22% 普通焦点行主绿底 */
+#define BS_OPA_ROW_LOCK         61U  /* 24% LOCK 编辑琥珀底 */
+#define BS_OPA_ROW_DANGER       20U  /* 8% 危险操作红色底 */
+#define BS_OPA_ATT_BOX_BG       140U /* 55% 姿态零值板 */
+#define BS_OPA_FULLSCREEN_BAR   158U /* 62% A05 全屏回放顶/底条 */
+#define BS_OPA_SELF_TEST_BG     173U /* 68% A18 自检卡片 */
+#define BS_OPA_MODAL_BG         209U /* 82% 弹窗/Toast/告警条 */
+#define BS_OPA_COUNTDOWN_BG     46U  /* 18% LRF 倒计时 */
+#define BS_OPA_MODE_BADGE_BG    38U  /* 15% ModeBadge */
+#define BS_OPA_FREEZE_BG        140U /* 55% FreezePill */
 
 /* ---- 圆角与线宽 ---- */
 #define BS_RADIUS_PANEL         12

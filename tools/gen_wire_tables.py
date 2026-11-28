@@ -6,7 +6,7 @@
   ui/ipc/protocol/wire_*.h               -> STRUCTS: 结构体 -> 字段 [(name, ctype, count)]
   ui/ipc/client/request_list.h           -> REQUESTS: 93 条出站请求
 
-输出：tools/tests/rg26c_host/wire_tables.py
+输出：tools/unified_host/product_hosts/rg26c_host/wire_tables.py
 用法：python3 tools/gen_wire_tables.py [--check]
       --check 只比对不落盘，供 run.py 做"表已过期"判定。
 """
@@ -16,7 +16,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]          # UICode/
-OUT = ROOT / "tools" / "tests" / "rg26c_host" / "wire_tables.py"
+OUT = ROOT / "tools" / "unified_host" / "product_hosts" / "rg26c_host" / "wire_tables.py"
 
 PROTOCOL = ROOT / "ui" / "ipc" / "protocol" / "protocol.h"
 WIRE_FILES = [

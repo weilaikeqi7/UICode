@@ -34,7 +34,7 @@ def internal_root() -> Path:
 def vendor_root() -> Path:
     if is_frozen():
         return internal_root() / "vendor"
-    return tool_root() / "tests"
+    return app_root() / "product_hosts"
 
 
 def data_root() -> Path:
