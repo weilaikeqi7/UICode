@@ -7,3 +7,10 @@
 /tools/**/__pycache__/
 /tools/*.png
 /tools/*.pyc
+
+# 忽略便携版构建产物与评审/安装临时目录
+/dist/
+/tmp-review/
+/tools/pip-unpack-*/
+/ui/products/bs7535/pip-unpack-*/
+/ui/products/bs7535/pip-metadata-*/
