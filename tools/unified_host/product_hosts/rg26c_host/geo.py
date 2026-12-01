@@ -31,6 +31,7 @@ _CLIPPING_CONTAINER_SIZES = {
     (120, 392),   # RG_ROLL_BOX_W/H, RG_PITCH_BOX_W/H
     (48, 400),    # RG_MENU_ICON_SIZE x RG_MENU_SLOTS_BOX_H (环形槽位框)
     (204, 153),   # RG_PB_THUMB_W x RG_PB_THUMB_IMG_H (缩略图圆角裁剪卡)
+    (960, 48),    # RG_FRAME_BOTTOM_H 底条；49px 按下态图标按父容器 48px 裁剪
 }
 
 

@@ -275,13 +275,27 @@ class ProductAdapter:
         return album, thumb, "reticle", translate
 
     def _launch_geometry(self, params):
-        width = int(params.get("width", self.values.get("canvas_width", self.product.canvas_width)))
-        height = int(params.get("height", self.values.get("canvas_height", self.product.canvas_height)))
-        fb_width = int(params.get("fb_width", width))
-        fb_height = int(params.get("fb_height", height))
-        canvas_mode = str(self.values.get("canvas_mode", params.get("canvas_mode", "")))
-        if "960x720" in canvas_mode:
-            width, height, fb_width, fb_height = 960, 720, 1280, 720
+        """Resolve the launch canvas from the selected schema option.
+
+        RG26C exposes its two launch geometries as the ``canvas`` select.  The
+        selected option carries both the LVGL canvas size and the physical
+        framebuffer size (960x720 inside a 1280x720 frame for the framed
+        variant), so the adapter must not guess from a legacy display string.
+        Explicit per-field params still win for automated callers.
+        """
+        option = None
+        choice = params.get("canvas", self.values.get("canvas"))
+        control = self.controls.get("canvas")
+        if control and control.get("type") == "select":
+            option = next((item for item in control.get("options", [])
+                           if item.get("value") == choice), None)
+
+        canvas = (option or {}).get("canvas") or []
+        framebuffer = (option or {}).get("framebuffer") or canvas
+        width = int(params.get("width", canvas[0] if canvas else self.product.canvas_width))
+        height = int(params.get("height", canvas[1] if canvas else self.product.canvas_height))
+        fb_width = int(params.get("fb_width", framebuffer[0] if framebuffer else width))
+        fb_height = int(params.get("fb_height", framebuffer[1] if framebuffer else height))
         self.canvas = [width, height, fb_width, fb_height]
         return width, height, fb_width, fb_height
 

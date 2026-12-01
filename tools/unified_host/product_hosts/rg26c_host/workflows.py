@@ -26,7 +26,14 @@ def run_auto(model, sim, emit=None, canvas=(1024, 768, 1024, 768)):
     model.send_notify("UiNotificationObserveMode", {"mainScreenMode": 2, "pipMode": 0})
     model.send_notify("UiNotificationMainMenuOperate", {"action": 0, "option": 1})
     model.send_notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 1})
-    model.drain_and_handle(settle=0.1, timeout=0.5)
+    # A launch with -p 1 stays on the self-test screen until it receives a
+    # completed self-test result.  The walkthrough exercises the main OSD HUD,
+    # so finish the startup self-test first and let its 1s auto-exit timer load
+    # the main screen; otherwise a framed -p 1 launch makes every HUD check fail.
+    model.send_notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1] * 7, "reserved": 0,
+    })
+    model.drain_and_handle(settle=1.25, timeout=2.0)
     cw, ch, fb_w, fb_h = canvas
     env = _kit.Env(sim, "rg26c", os.path.join(os.path.dirname(__file__), "baseline"), False,
                    canvas_w=cw, canvas_h=ch, fb_w=fb_w, fb_h=fb_h, model=model)
