@@ -11,7 +11,7 @@ import traceback
 from typing import Any
 
 from .paths import ensure_data_root
-from .product_adapter import ProductAdapter, json_safe
+from .product_adapter import LinkLostError, ProductAdapter, json_safe
 from .products import get_product, product_list
 from .protocol import (
     FrameDecoder,
@@ -91,6 +91,12 @@ class Worker:
                 raise KeyError("unknown command %r" % name)
             if not self._closed:
                 self._send(encode_json(response(request_id, True, json_safe(result))))
+        except LinkLostError as exc:
+            # A disconnected simulator is an expected state, not a worker crash.
+            # The adapter already emitted one concise "connection lost" log when
+            # it dropped the socket; do not add a traceback on every queued frame.
+            if not self._closed:
+                self._send(encode_json(response(request_id, False, error=str(exc))))
         except Exception as exc:
             if not self._closed:
                 self._send(encode_json(response(request_id, False, error=str(exc))))

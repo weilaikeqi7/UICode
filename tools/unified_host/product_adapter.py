@@ -24,6 +24,10 @@ _ALLOWED_MODEL_METHODS = {
 }
 
 
+class LinkLostError(RuntimeError):
+    """The simulator bridge is disconnected or its socket was reset."""
+
+
 def json_safe(value: Any) -> Any:
     try:
         return json.loads(json.dumps(value, ensure_ascii=False, default=str))
@@ -383,7 +387,7 @@ class ProductAdapter:
     # ------------------------------------------------------------------ inspect
     def _require_connected(self):
         if self.sim is None or self.sim.sock is None:
-            raise RuntimeError("simulator is not connected")
+            raise LinkLostError("simulator is not connected")
 
     def _automation_active(self):
         return self.auto_running or self.selftest_running or self.suite_running
@@ -392,50 +396,89 @@ class ProductAdapter:
         if self._automation_active():
             raise RuntimeError("automation is running")
 
+    def _is_link_failure(self, exc):
+        """True when the simulator side of the bridge is gone, not a bad request."""
+        if isinstance(exc, (ConnectionError, self.simproc.SimDied)):
+            return True
+        return isinstance(exc, OSError) and getattr(exc, "winerror", None) in (
+            10053, 10054, 10058)  # WSAECONNABORTED / WSAECONNRESET / WSAECONNRESET
+
+    def _note_link_failure(self, exc) -> bool:
+        """Drop a dead simulator once instead of leaving the UI polling a reset socket."""
+        if not self._is_link_failure(exc):
+            return False
+        sim = self.sim
+        if sim is None:
+            return False
+        with self._lock:
+            if self.sim is not sim:
+                return False
+            self.sim = None
+            if self.model is not None:
+                self.model.attach(None)
+        self.emit("status", {"connected": False, "port": None})
+        self.emit("log", {"direction": "ERROR", "summary": "simulator connection lost",
+                          "detail": str(exc), "time": time.time()})
+        try:
+            sim.kill()
+        except Exception:
+            pass
+        return True
+
     def inspect(self):
         self._require_io_idle()
-        with self._io_lock:
-            self._require_io_idle()
-            with self._lock:
-                self._require_connected()
-                try:
-                    self.model.poll_and_handle()
-                except Exception:
-                    pass
-                dump = self.sim.geo()
-                state = self.sim.state()
-                cw, ch, fb_w, fb_h = self.canvas
-                audit = self.geo.audit_geometry(dump, canvas_w=cw, canvas_h=ch,
-                                                fb_w=fb_w, fb_h=fb_h)
-                result = {"geo": json_safe(dump), "state": json_safe(state),
-                          "audit": serialize_audit(audit, self.geo),
-                          "coverage": json_safe(self.model.coverage_summary()),
-                          "canvas": list(self.canvas), "connected": True,
-                          "port": self.sim.port}
-                self.emit("inspection", result)
-                return result
+        try:
+            with self._io_lock:
+                self._require_io_idle()
+                with self._lock:
+                    self._require_connected()
+                    try:
+                        self.model.poll_and_handle()
+                    except Exception:
+                        pass
+                    dump = self.sim.geo()
+                    state = self.sim.state()
+                    cw, ch, fb_w, fb_h = self.canvas
+                    audit = self.geo.audit_geometry(dump, canvas_w=cw, canvas_h=ch,
+                                                    fb_w=fb_w, fb_h=fb_h)
+                    result = {"geo": json_safe(dump), "state": json_safe(state),
+                              "audit": serialize_audit(audit, self.geo),
+                              "coverage": json_safe(self.model.coverage_summary()),
+                              "canvas": list(self.canvas), "connected": True,
+                              "port": self.sim.port}
+                    self.emit("inspection", result)
+                    return result
+        except Exception as exc:
+            if self._note_link_failure(exc):
+                raise LinkLostError("simulator connection lost") from exc
+            raise
 
     def fetch_frame(self, params):
         self._require_io_idle()
-        with self._io_lock:
-            self._require_io_idle()
-            with self._lock:
-                self._require_connected()
-                width = int(params.get("width", 0))
-                height = int(params.get("height", 0))
-                if width <= 0 or height <= 0:
-                    fb_w, fb_h = self.canvas[2], self.canvas[3]
-                    scale = min(1.0, 960.0 / max(1, fb_w), 768.0 / max(1, fb_h),
-                                (3_000_000.0 / max(1, fb_w * fb_h * 3)) ** 0.5)
-                    width = max(64, int(fb_w * scale))
-                    height = max(64, int(fb_h * scale))
-                ppm = self.sim.frame(width, height, timeout=float(params.get("timeout", 3.0)))
-                if not ppm.startswith(b"P6\n"):
-                    raise RuntimeError("simulator returned a non-PPM frame")
-                self._frame_seq += 1
-                self.emit("frame", {"sequence": self._frame_seq, "width": width, "height": height,
-                                    "ppm": ppm})
-                return {"sequence": self._frame_seq, "width": width, "height": height}
+        try:
+            with self._io_lock:
+                self._require_io_idle()
+                with self._lock:
+                    self._require_connected()
+                    width = int(params.get("width", 0))
+                    height = int(params.get("height", 0))
+                    if width <= 0 or height <= 0:
+                        fb_w, fb_h = self.canvas[2], self.canvas[3]
+                        scale = min(1.0, 960.0 / max(1, fb_w), 768.0 / max(1, fb_h),
+                                    (3_000_000.0 / max(1, fb_w * fb_h * 3)) ** 0.5)
+                        width = max(64, int(fb_w * scale))
+                        height = max(64, int(fb_h * scale))
+                    ppm = self.sim.frame(width, height, timeout=float(params.get("timeout", 3.0)))
+                    if not ppm.startswith(b"P6\n"):
+                        raise RuntimeError("simulator returned a non-PPM frame")
+                    self._frame_seq += 1
+                    self.emit("frame", {"sequence": self._frame_seq, "width": width,
+                                        "height": height, "ppm": ppm})
+                    return {"sequence": self._frame_seq, "width": width, "height": height}
+        except Exception as exc:
+            if self._note_link_failure(exc):
+                raise LinkLostError("simulator connection lost") from exc
+            raise
 
     def state(self):
         with self._lock:
