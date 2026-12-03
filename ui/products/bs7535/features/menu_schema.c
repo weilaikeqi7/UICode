@@ -4,6 +4,7 @@
  * 功能语义以真实 rg26a 主控与 9341 协议为准；本文件只描述行顺序、稳定 cmd_id 与显示值。
  */
 #include "ui/products/bs7535/features/menu_schema.h"
+#include "ui/products/bs7535/features/capture_ctrl.h"
 #include "ui/kit/i18n.h"
 
 #include <stdio.h>
@@ -52,7 +53,9 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             snprintf(out->tag, sizeof(out->tag), "L1");
             out->parent_page = BS_PAGE_LIVE;
 
-            /* cmd_id 固定，运行期能力裁剪不改变后续路由。 */
+            /* cmd_id 固定，运行期能力裁剪不改变后续路由。
+             * 顺序：01 观察 / 02 可见光 / 03 红外 / 04 罗盘 / 05 拍照与录像(cmd 10) /
+             *       06 分划板 / 07 系统 / 08 伪彩 / 09 回放 / 10 测距 / 11 显示。 */
             add_row(out, 0, BS_ICON_EYE, BS_ROW_SUBMENU, ui_i18n_text("l1Observe"),
                     ui_i18n_text(st->main_mode == 0U ? "visible" : (st->main_mode == 1U ? "infrared" : "fusion")), false);
             if(st->ability.camera > 0U) {
@@ -65,6 +68,7 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
                 add_row(out, 3, BS_ICON_COMPASS, BS_ROW_SUBMENU, ui_i18n_text("l1Compass"),
                         on_off_str(st->compass_on), false);
             }
+            add_row(out, 10, BS_ICON_CAMERA, BS_ROW_SUBMENU, ui_i18n_text("l1Capture"), "", false);
             add_row(out, 4, BS_ICON_TARGET, BS_ROW_SUBMENU, ui_i18n_text("l1Reticle"),
                     on_off_str(st->reticle.visible), false);
             add_row(out, 5, BS_ICON_GEAR, BS_ROW_SUBMENU, ui_i18n_text("l1System"), "", false);
@@ -108,16 +112,16 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             snprintf(out->title, sizeof(out->title), "%s", ui_i18n_text("titleVisIsp"));
             snprintf(out->tag, sizeof(out->tag), st->lock_edit ? "L2 · LOCK" : "L2");
 
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->vis_brightness);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->vis_brightness);
             add_row(out, 0, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("brightness"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->vis_contrast);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->vis_contrast);
             add_row(out, 1, BS_ICON_CONTRAST, BS_ROW_VALUE, ui_i18n_text("contrast"), vbuf, false);
             add_row(out, 2, BS_ICON_EYE, BS_ROW_TOGGLE, ui_i18n_text("fogSwitch"), "", st->fog_on);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->fog_intensity);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->fog_intensity);
             add_row(out, 3, BS_ICON_CONTRAST, BS_ROW_VALUE, ui_i18n_text("fogIntensity"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->vis_saturation);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->vis_saturation);
             add_row(out, 4, BS_ICON_PALETTE, BS_ROW_VALUE, ui_i18n_text("saturation"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->vis_hue);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->vis_hue);
             add_row(out, 5, BS_ICON_PALETTE, BS_ROW_VALUE, ui_i18n_text("hue"), vbuf, false);
             add_row(out, 6, BS_ICON_GEAR, BS_ROW_SUBMENU, ui_i18n_text("visExpEntry"), "", false);
             break;
@@ -132,11 +136,11 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             add_row(out, 0, BS_ICON_GEAR, BS_ROW_TOGGLE, ui_i18n_text("aeSwitch"), "", st->ae_auto);
             snprintf(vbuf, sizeof(vbuf), "%.1f ms", (double)st->exposure_us / 1000.0);
             add_row(out, 1, BS_ICON_CLOCK, BS_ROW_VALUE, ui_i18n_text("expTime"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->isp_dgain);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->isp_dgain);
             add_row(out, 2, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("ispDgain"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->sensor_dgain);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->sensor_dgain);
             add_row(out, 3, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("sensorDgain"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->sensor_again);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->sensor_again);
             add_row(out, 4, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("sensorAgain"), vbuf, false);
             add_row(out, 5, BS_ICON_REFRESH, BS_ROW_ACTION, ui_i18n_text("restoreAutoExposure"), ui_i18n_text("apply"), false);
             break;
@@ -147,11 +151,11 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             snprintf(out->title, sizeof(out->title), "%s", ui_i18n_text("titleIrIsp"));
             snprintf(out->tag, sizeof(out->tag), st->lock_edit ? "L2 · LOCK" : "L2");
 
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->ir_brightness);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->ir_brightness);
             add_row(out, 0, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("brightness"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->ir_contrast);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->ir_contrast);
             add_row(out, 1, BS_ICON_CONTRAST, BS_ROW_VALUE, ui_i18n_text("contrast"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->ir_enhance);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->ir_enhance);
             add_row(out, 2, BS_ICON_FLAME, BS_ROW_VALUE, ui_i18n_text("irEnhance"), vbuf, false);
             add_row(out, 3, BS_ICON_TARGET, BS_ROW_TOGGLE, ui_i18n_text("hotTrack"), "", st->hot_track_on);
             if(st->ir_cap.manual_bp) {
@@ -183,7 +187,7 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
 
             add_row(out, 0, BS_ICON_TARGET, BS_ROW_TOGGLE, ui_i18n_text("bpEnable"), "", st->manual_bp_active);
             add_row(out, 1, BS_ICON_TARGET, BS_ROW_ACTION, ui_i18n_text("bpCenter"), ui_i18n_text("apply"), false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->bad_pixel_threshold);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->bad_pixel_threshold);
             add_row(out, 2, BS_ICON_CONTRAST, BS_ROW_VALUE, ui_i18n_text("bpThreshold"), vbuf, false);
             add_row(out, 3, BS_ICON_ARROW_R, BS_ROW_VALUE, ui_i18n_text("bpMoveX"), "← →", false);
             add_row(out, 4, BS_ICON_ARROW_R, BS_ROW_VALUE, ui_i18n_text("bpMoveY"), "↑ ↓", false);
@@ -207,7 +211,7 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             snprintf(vbuf, sizeof(vbuf), "C%u", gun ? (unsigned)gun->color : 1U);
             add_row(out, 4, BS_ICON_PALETTE, BS_ROW_VALUE, ui_i18n_text("retColor"), vbuf, false);
             add_row(out, 5, BS_ICON_SUN, BS_ROW_TOGGLE, ui_i18n_text("retLumaAuto"), "", st->reticle.luma_adaptive);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->reticle.manual_luma);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->reticle.manual_luma);
             add_row(out, 6, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("retLumaManual"), vbuf, false);
             add_row(out, 7, BS_ICON_TARGET, BS_ROW_TOGGLE, ui_i18n_text("retBallistic"), "", st->reticle.ballistic);
             add_row(out, 8, BS_ICON_RULER, BS_ROW_SUBMENU, ui_i18n_text("retDistMgr"), "", false);
@@ -314,12 +318,12 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             if(st->ability.extend_display > 0U) {
                 add_row(out, 1, BS_ICON_DISPLAY, BS_ROW_TOGGLE, ui_i18n_text("extendCvbs"), "", st->extend_on);
             }
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->main_brightness);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->main_brightness);
             add_row(out, 2, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("mainLuma"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u%%", (unsigned)st->main_contrast);
+            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->main_contrast);
             add_row(out, 3, BS_ICON_CONTRAST, BS_ROW_VALUE, ui_i18n_text("mainContrast"), vbuf, false);
             add_row(out, 4, BS_ICON_PIP, BS_ROW_VALUE, ui_i18n_text("pipSource"),
-                    ui_i18n_text(st->pip_mode == 0U ? "visible" : "infrared"), false);
+                    ui_i18n_text(st->pip_mode == 0U ? "visible" : (st->pip_mode == 1U ? "infrared" : "fusion")), false);
             add_row(out, 5, BS_ICON_FREEZE, BS_ROW_TOGGLE, ui_i18n_text("retFreeze"), "", st->freeze_on);
             add_row(out, 6, BS_ICON_CLOCK, BS_ROW_TOGGLE, ui_i18n_text("osdTime"), "", st->osd_datetime_on);
             snprintf(vbuf, sizeof(vbuf), "x%.*f", (int)st->zoom_precision, (double)st->zoom_value);
@@ -399,22 +403,24 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             snprintf(out->title, sizeof(out->title), "%s", ui_i18n_text("titleMediaCfg"));
             snprintf(out->tag, sizeof(out->tag), st->lock_edit ? "L3 · LOCK" : "L3");
 
-            if(st->burst_count == 0U) snprintf(vbuf, sizeof(vbuf), "%s", ui_i18n_text("single"));
-            else snprintf(vbuf, sizeof(vbuf), "%ux", (unsigned)st->burst_count);
-            add_row(out, 0, BS_ICON_CAMERA, BS_ROW_VALUE, ui_i18n_text("burstMode"), vbuf, false);
-
-            fmt_minutes(st->max_record_sec, vbuf, sizeof(vbuf));
-            add_row(out, 1, BS_ICON_RECORD, BS_ROW_VALUE, ui_i18n_text("maxRecord"), vbuf, false);
-
+            /* 客户意见 124：去掉连拍张数/单段最长录像/RAV 预录时长三项。
+             * 拍照与录像已移到一级菜单「05 拍照与录像」（底栏操作项），本页不再保留这两行。
+             * 本页仅剩：后坐力预录、麦克风录音（有音频输入能力时）、保存媒体设置。
+             * cmd_id 保持 2 / 4 / 5 不变，不因行数减少而重排。 */
             add_row(out, 2, BS_ICON_RECORD, BS_ROW_TOGGLE, ui_i18n_text("ravSwitch"), "", st->rav_on);
-            snprintf(vbuf, sizeof(vbuf), "%ds", (int)st->rav_duration_sec);
-            add_row(out, 3, BS_ICON_CLOCK, BS_ROW_VALUE, ui_i18n_text("ravDur"), vbuf, false);
             if(st->ability.audio_in > 0U) {
                 add_row(out, 4, BS_ICON_MIC, BS_ROW_TOGGLE, ui_i18n_text("micSwitch"), "", st->mic_on);
             }
             add_row(out, 5, BS_ICON_SAVE, BS_ROW_ACTION, ui_i18n_text("saveMedia"), ui_i18n_text("save"), false);
             break;
         }
+
+        case BS_PAGE_CAPTURE:
+            /* 无抽屉行：操作项显示在底栏，由 bs_capture_ctrl 处理按键。 */
+            out->icon = BS_ICON_CAMERA;
+            snprintf(out->title, sizeof(out->title), "%s", ui_i18n_text("titleCapture"));
+            snprintf(out->tag, sizeof(out->tag), "L2");
+            break;
 
         case BS_PAGE_SYSTEM_INFO: {
             out->icon = BS_ICON_INFO;
@@ -472,6 +478,10 @@ bool bs_menu_dispatch_enter(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cm
         case BS_PAGE_MEDIA_CFG:
         case BS_PAGE_SYSTEM_INFO:
             bs_settings_exec(ctx, page, cmd_id, false, 0, entering_lock, false);
+            return true;
+
+        case BS_PAGE_CAPTURE:
+            bs_capture_exec(ctx, cmd_id, false, 0);
             return true;
 
         case BS_PAGE_RETICLE_L2:

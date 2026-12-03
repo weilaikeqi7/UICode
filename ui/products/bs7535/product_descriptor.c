@@ -6,6 +6,7 @@
 #include "ui/ipc/client/client.h"
 #include "ui/kit/i18n.h"
 #include "ui/products/bs7535/features/bs_features.h"
+#include "ui/products/bs7535/features/capture_ctrl.h"
 #include "ui/products/bs7535/features/menu_nav.h"
 #include "ui/products/bs7535/features/playback_ctrl.h"
 #include "ui/products/bs7535/features/reticle_ctrl.h"
@@ -114,6 +115,7 @@ static ROE_S32 bs_product_init(const ui_app_args_t * args)
     bs_settings_ctrl_bind(&s_ctx);
     bs_reticle_ctrl_bind(&s_ctx);
     bs_playback_ctrl_bind(&s_ctx);
+    bs_capture_bind(&s_ctx);
 
     (void)ui_i18n_add_listener(on_relocalize_observer, &s_ctx);
     ui_i18n_notify_listeners();

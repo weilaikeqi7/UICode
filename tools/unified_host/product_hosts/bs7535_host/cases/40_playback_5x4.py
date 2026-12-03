@@ -27,8 +27,8 @@ def run(env):
     env.model.send_resource_paths("ui/products/bs7535", "mock_thumbs")
 
     env.open_menu()
-    for _ in range(7):
-        env.press_key(DOWN)  # row 7 = 08 媒体回放
+    for _ in range(8):
+        env.press_key(DOWN)  # row 8 = 09 媒体回放
     env.press_key(ENTER)
     handled = env.drain(0.45)
     reqs = [h["fields"] for h in handled if h["msg_name"] == "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST"]

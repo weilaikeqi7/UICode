@@ -19,6 +19,7 @@ features/settings_ctrl.c
 features/compass_badpixel_ctrl.c
 features/reticle_ctrl.c
 features/playback_ctrl.c
+features/capture_ctrl.c
 ipc/bs_ipc_bridge.c
 sim/bs_sim.c
 sim/video_underlay.c

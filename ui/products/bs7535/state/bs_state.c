@@ -73,34 +73,34 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     /* 默认观察与显示 */
     st->main_mode = 2U; /* 默认双光融合 */
     st->pip_mode = 1U;  /* 画中画默认红外 */
-    st->main_brightness = 75U;
-    st->main_contrast = 50U;
+    st->main_brightness = 8U;
+    st->main_contrast = 5U;
     st->zoom_value = 1.0f;
     st->zoom_precision = 1U;
 
     /* 可见光 ISP */
-    st->vis_brightness = 50U;
-    st->vis_contrast = 50U;
-    st->vis_saturation = 50U;
-    st->vis_hue = 50U;
-    st->fog_intensity = 40U;
+    st->vis_brightness = 5U;
+    st->vis_contrast = 5U;
+    st->vis_saturation = 5U;
+    st->vis_hue = 5U;
+    st->fog_intensity = 4U;
     st->ae_auto = true;
     st->exposure_us = 10000U;
     st->min_exposure_us = 100U;
     st->max_exposure_us = 33000U;
-    st->isp_dgain = 20U;
-    st->sensor_dgain = 20U;
-    st->sensor_again = 20U;
+    st->isp_dgain = 2U;
+    st->sensor_dgain = 2U;
+    st->sensor_again = 2U;
 
     /* 红外 ISP */
     st->pseudo_color = 0U;
     st->pseudo_color_count = BS_PSEUDO_COLOR_MAX;
-    st->ir_brightness = 50U;
-    st->ir_contrast = 50U;
-    st->ir_enhance = 50U;
+    st->ir_brightness = 5U;
+    st->ir_contrast = 5U;
+    st->ir_enhance = 5U;
     st->nuc_mode = 1U; /* 背景校正 */
     st->bad_pixel_min = 0U;
-    st->bad_pixel_threshold = 30U;
+    st->bad_pixel_threshold = 3U;
     st->bad_pixel_max = 100U;
 
     /* 测距与罗盘 */
@@ -136,7 +136,7 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     st->reticle.style_count = 6U;
     st->reticle.color_count = 5U;
     st->reticle.visible = true;
-    st->reticle.manual_luma = 60U;
+    st->reticle.manual_luma = 6U;
     st->reticle.pending_mark_op = 0xFFU;
     st->reticle.pending_dist_op = 0xFFU;
     st->reticle.pending_zero_op = 0xFFU;

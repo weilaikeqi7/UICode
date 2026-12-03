@@ -293,6 +293,10 @@ void bs_playback_exit(bs_app_ctx_t * ctx, bool return_to_l1)
     (void)ui_ipc_send_exit_playback_list();
     if(return_to_l1) {
         bs_menu_nav_open_page(ctx, BS_PAGE_L1);
+        /* 返回焦点恢复：进入回放前 open_page 已记下 L1 所在行（如 08 媒体回放），
+         * 退出时 open_page 会归零，这里恢复该行，使「从哪进、回哪」。 */
+        st->focus_row = st->return_focus[BS_PAGE_L1];
+        bs_menu_nav_refresh(ctx);
     } else {
         bs_sync_ui(ctx);
     }

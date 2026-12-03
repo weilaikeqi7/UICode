@@ -129,9 +129,9 @@ static bool exec_reticle_l2(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, i
         send_common_reticle(r);
         return true;
     } else if(cmd_id == 6U && is_step) {
-        r->manual_luma = (uint8_t)bs_state_step_int((int)r->manual_luma, delta * 5, 0, 100, false);
+        r->manual_luma = (uint8_t)bs_state_step_int((int)r->manual_luma, delta, 1, 10, false);
         r->dirty = true;
-        UiRequestWeaponSetReticleBrightness req = { r->manual_luma };
+        UiRequestWeaponSetReticleBrightness req = { (uint8_t)(r->manual_luma * 10U) };
         (void)ui_ipc_send_weapon_set_reticle_brightness(&req);
         return true;
     } else if(cmd_id == 7U && !is_step) {

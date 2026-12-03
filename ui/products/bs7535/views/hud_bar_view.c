@@ -34,6 +34,195 @@ static const char * main_mode_key(uint8_t mode)
     return "fusion";
 }
 
+/* ---- 05 拍照与录像页底栏操作项 ---- */
+
+/* 每项固定宽度（图标 + 名称 + 可选开关），两项居中排布在底栏中部，避开左侧状态摘要与右侧日期/电量。
+ * 左侧摘要区留足 416px 以容纳三语最长伪彩文案（含 Desert Yellow / Горяч. красн.）不截断省略号。 */
+#define BS_CAP_BAR_ITEM_W      188
+#define BS_CAP_BAR_ITEM_H      44
+#define BS_CAP_BAR_ITEM_GAP    12
+#define BS_CAP_BAR_ITEM_PAD    10
+#define BS_CAP_BAR_W           (BS_CAP_BAR_ITEM_W * 2 + BS_CAP_BAR_ITEM_GAP)
+#define BS_CAP_SUMMARY_W       416
+
+static lv_obj_t * cap_bar_item_create(lv_obj_t * parent, bs_icon_id_t icon_id, const char * text,
+                                      bs_cap_bar_item_t * it, int32_t x, bool with_switch)
+{
+    const bs_fonts_t * f = bs_fonts();
+    lv_obj_t * root = bs_panel_create(parent);
+    lv_obj_set_size(root, BS_CAP_BAR_ITEM_W, BS_CAP_BAR_ITEM_H);
+    lv_obj_set_pos(root, x, 0);
+    lv_obj_set_style_radius(root, BS_RADIUS_ROW, 0);
+    lv_obj_set_style_border_width(root, BS_BORDER_THIN, 0);
+    lv_obj_set_style_border_color(root, lv_color_hex(BS_COL_BORDER_SUBTLE), 0);
+
+    it->root = root;
+    it->icon = bs_icon_create(root, icon_id, 24, 24, lv_color_hex(BS_COL_TEXT_SECONDARY));
+    lv_obj_align(it->icon, LV_ALIGN_LEFT_MID, BS_CAP_BAR_ITEM_PAD, 0);
+
+    it->label = lv_label_create(root);
+    lv_obj_set_style_text_font(it->label, f->med_20, 0);
+    lv_obj_set_style_text_color(it->label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+    lv_label_set_text(it->label, text ? text : "");
+    lv_obj_align(it->label, LV_ALIGN_LEFT_MID, BS_CAP_BAR_ITEM_PAD + 24 + 8, 0);
+
+    if(with_switch) {
+        it->sw = bs_switch_create(root);
+        lv_obj_align(it->sw.root, LV_ALIGN_RIGHT_MID, -BS_CAP_BAR_ITEM_PAD, 0);
+    } else {
+        it->sw.root = NULL;
+        it->sw.knob = NULL;
+    }
+    return root;
+}
+
+/* 聚焦态样式：普通态透明底 + 弱描边，聚焦态主绿底 22% + 2px 主绿描边。 */
+static void cap_bar_item_style(const bs_cap_bar_item_t * it)
+{
+    if(it == NULL || it->root == NULL) return;
+    lv_obj_set_style_bg_opa(it->root, LV_OPA_TRANSP, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(it->root, lv_color_hex(BS_COL_ACCENT), LV_PART_MAIN | LV_STATE_FOCUSED);
+    lv_obj_set_style_bg_opa(it->root, BS_OPA_ROW_FOCUS, LV_PART_MAIN | LV_STATE_FOCUSED);
+    lv_obj_set_style_border_width(it->root, BS_BORDER_FOCUS, LV_PART_MAIN | LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(it->root, lv_color_hex(BS_COL_ACCENT), LV_PART_MAIN | LV_STATE_FOCUSED);
+}
+
+/* ---- 手动去坏点页底栏 8 项紧凑操作条 ---- */
+#define BS_BP_BAR_ITEM_W       150
+#define BS_BP_BAR_ITEM_H       52
+#define BS_BP_BAR_ITEM_GAP     8
+#define BS_BP_BAR_W            (BS_BP_BAR_ITEM_W * 8 + BS_BP_BAR_ITEM_GAP * 7) /* 1256 <= 1280 */
+#define BS_BP_SW_W             36
+#define BS_BP_SW_H             18
+
+static const char * const k_bp_label_keys[BS_BP_BAR_ITEM_COUNT] = {
+    "bpEnable",
+    "bpCenter",
+    "bpThreshold",
+    "bpMoveX",
+    "bpMoveY",
+    "bpRemove",
+    "bpUndo",
+    "bpClear",
+};
+
+static void bp_bar_item_create(lv_obj_t * parent, uint8_t idx, bs_bp_bar_item_t * it)
+{
+    const bs_fonts_t * f = bs_fonts();
+    int32_t x = (int32_t)idx * (BS_BP_BAR_ITEM_W + BS_BP_BAR_ITEM_GAP);
+
+    lv_obj_t * root = bs_panel_create(parent);
+    lv_obj_set_size(root, BS_BP_BAR_ITEM_W, BS_BP_BAR_ITEM_H);
+    lv_obj_set_pos(root, x, 0);
+    lv_obj_set_style_radius(root, BS_RADIUS_ROW, 0);
+    lv_obj_set_style_border_width(root, BS_BORDER_THIN, 0);
+    lv_obj_set_style_border_color(root, lv_color_hex(BS_COL_BORDER_SUBTLE), 0);
+
+    it->root = root;
+    it->title_label = lv_label_create(root);
+    lv_obj_set_style_text_font(it->title_label, f->reg_14, 0);
+    lv_obj_set_style_text_color(it->title_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+    lv_obj_set_style_text_align(it->title_label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_text(it->title_label, ui_i18n_text(k_bp_label_keys[idx]));
+
+    it->value_box = NULL;
+    it->left_arrow = NULL;
+    it->value_label = NULL;
+    it->right_arrow = NULL;
+    it->sw.root = NULL;
+    it->sw.knob = NULL;
+    it->sw.checked = false;
+
+    if(idx == 0U) {
+        lv_obj_align(it->title_label, LV_ALIGN_TOP_MID, 0, 4);
+        it->sw = bs_switch_create_sized(root, BS_BP_SW_W, BS_BP_SW_H);
+        lv_obj_align(it->sw.root, LV_ALIGN_BOTTOM_MID, 0, -5);
+    } else if(idx == 2U || idx == 3U || idx == 4U) {
+        lv_obj_align(it->title_label, LV_ALIGN_TOP_MID, 0, 4);
+        it->value_box = bs_panel_create(root);
+        lv_obj_set_size(it->value_box, LV_SIZE_CONTENT, 20);
+        lv_obj_set_flex_flow(it->value_box, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(it->value_box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(it->value_box, 6, 0);
+        lv_obj_align(it->value_box, LV_ALIGN_BOTTOM_MID, 0, -4);
+
+        it->left_arrow = bs_icon_create(it->value_box, BS_ICON_TRI_L, 8, 10, lv_color_hex(BS_COL_AMBER));
+        it->value_label = lv_label_create(it->value_box);
+        lv_obj_set_style_text_font(it->value_label, f->reg_14, 0);
+        lv_obj_set_style_text_color(it->value_label, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
+        lv_label_set_text(it->value_label, "");
+        it->right_arrow = bs_icon_create(it->value_box, BS_ICON_TRI_R, 8, 10, lv_color_hex(BS_COL_AMBER));
+        lv_obj_set_hidden(it->left_arrow, true);
+        lv_obj_set_hidden(it->right_arrow, true);
+    } else {
+        lv_obj_align(it->title_label, LV_ALIGN_CENTER, 0, 0);
+    }
+}
+
+static void bp_bar_sync_items(bs_hud_bar_view_t * v, const bs_state_t * st)
+{
+    const bs_fonts_t * f = bs_fonts();
+    for(uint8_t i = 0; i < BS_BP_BAR_ITEM_COUNT; i++) {
+        bs_bp_bar_item_t * it = &v->bp_items[i];
+        if(it->root == NULL) continue;
+
+        bool focused = (st->focus_row == i);
+        bool is_value = (i == 2U || i == 3U || i == 4U);
+        bool is_lock = st->lock_edit && focused && is_value;
+        bool is_danger = (i == 7U);
+
+        lv_label_set_text(it->title_label, ui_i18n_text(k_bp_label_keys[i]));
+
+        if(is_lock) {
+            lv_obj_set_style_bg_color(it->root, lv_color_hex(BS_COL_AMBER), 0);
+            lv_obj_set_style_bg_opa(it->root, BS_OPA_ROW_LOCK, 0);
+            lv_obj_set_style_border_color(it->root, lv_color_hex(BS_COL_AMBER), 0);
+            lv_obj_set_style_border_width(it->root, BS_BORDER_FOCUS, 0);
+        } else if(is_danger && focused) {
+            lv_obj_set_style_bg_color(it->root, lv_color_hex(BS_COL_DANGER), 0);
+            lv_obj_set_style_bg_opa(it->root, BS_OPA_ROW_DANGER, 0);
+            lv_obj_set_style_border_color(it->root, lv_color_hex(BS_COL_DANGER), 0);
+            lv_obj_set_style_border_width(it->root, BS_BORDER_FOCUS, 0);
+        } else if(is_danger) {
+            lv_obj_set_style_bg_color(it->root, lv_color_hex(BS_COL_DANGER), 0);
+            lv_obj_set_style_bg_opa(it->root, BS_OPA_ROW_DANGER, 0);
+            lv_obj_set_style_border_color(it->root, lv_color_hex(BS_COL_DANGER), 0);
+            lv_obj_set_style_border_width(it->root, BS_BORDER_THIN, 0);
+        } else if(focused) {
+            lv_obj_set_style_bg_color(it->root, lv_color_hex(BS_COL_ACCENT), 0);
+            lv_obj_set_style_bg_opa(it->root, BS_OPA_ROW_FOCUS, 0);
+            lv_obj_set_style_border_color(it->root, lv_color_hex(BS_COL_ACCENT), 0);
+            lv_obj_set_style_border_width(it->root, BS_BORDER_FOCUS, 0);
+        } else {
+            lv_obj_set_style_bg_opa(it->root, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_color(it->root, lv_color_hex(BS_COL_BORDER_SUBTLE), 0);
+            lv_obj_set_style_border_width(it->root, BS_BORDER_THIN, 0);
+        }
+
+        lv_obj_set_style_text_color(it->title_label,
+                                    lv_color_hex(is_danger ? BS_COL_DANGER : BS_COL_TEXT_PRIMARY), 0);
+
+        if(i == 0U) {
+            bs_switch_set_checked(&it->sw, st->manual_bp_active);
+        } else if(is_value) {
+            if(i == 2U) {
+                lv_label_set_text_fmt(it->value_label, "%u", (unsigned)st->bad_pixel_threshold);
+            } else if(i == 3U) {
+                lv_label_set_text(it->value_label, "← →");
+            } else {
+                lv_label_set_text(it->value_label, "↑ ↓");
+            }
+            lv_obj_set_hidden(it->left_arrow, !is_lock);
+            lv_obj_set_hidden(it->right_arrow, !is_lock);
+            lv_obj_set_style_text_font(it->value_label, is_lock ? f->med_16 : f->reg_14, 0);
+            lv_obj_set_style_text_color(it->value_label,
+                                        lv_color_hex(is_lock ? BS_COL_AMBER :
+                                                     (focused ? BS_COL_ACCENT : BS_COL_TEXT_SECONDARY)),
+                                        0);
+        }
+    }
+}
+
 void bs_hud_bar_view_init(bs_hud_bar_view_t * v, lv_obj_t * main_screen, const bs_state_t * st)
 {
     if(v == NULL || main_screen == NULL) return;
@@ -178,6 +367,31 @@ void bs_hud_bar_view_init(bs_hud_bar_view_t * v, lv_obj_t * main_screen, const b
     lv_obj_set_width(v->menu_summary_label, 860);
     lv_obj_align(v->menu_summary_label, LV_ALIGN_LEFT_MID, BS_HUD_PAD_X, 0);
 
+    /* 05 拍照与录像页底部条：居中排布「[图标] 拍照」「[图标] 录像 [开关]」，左侧保留状态摘要，右侧保留日期/电量。
+     * 两项是可聚焦胶囊，聚焦态与抽屉行一致（主绿底 22% + 2px 主绿描边）。 */
+    v->cap_bot_box = bs_panel_create(v->bot_bar);
+    lv_obj_set_size(v->cap_bot_box, BS_CAP_BAR_W, BS_CAP_BAR_ITEM_H);
+    lv_obj_align(v->cap_bot_box, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_hidden(v->cap_bot_box, true);
+
+    v->cap_item_capture.root = cap_bar_item_create(v->cap_bot_box, BS_ICON_CAMERA, ui_i18n_text("capture"),
+                                                   &v->cap_item_capture, 0, false);
+    v->cap_item_record.root = cap_bar_item_create(v->cap_bot_box, BS_ICON_RECORD, ui_i18n_text("record"),
+                                                  &v->cap_item_record, BS_CAP_BAR_ITEM_W + BS_CAP_BAR_ITEM_GAP, true);
+
+    /* 聚焦态样式：普通态透明底 + 弱描边，聚焦态主绿。 */
+    cap_bar_item_style(&v->cap_item_capture);
+    cap_bar_item_style(&v->cap_item_record);
+
+    /* 手动去坏点页底部条：8 项水平铺满底栏，进入时隐藏既有底栏摘要与日期电量，退出后恢复。 */
+    v->bp_bot_box = bs_panel_create(v->bot_bar);
+    lv_obj_set_size(v->bp_bot_box, BS_BP_BAR_W, BS_BP_BAR_ITEM_H);
+    lv_obj_align(v->bp_bot_box, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_hidden(v->bp_bot_box, true);
+    for(uint8_t i = 0; i < BS_BP_BAR_ITEM_COUNT; i++) {
+        bp_bar_item_create(v->bp_bot_box, i, &v->bp_items[i]);
+    }
+
     /* BottomBar 右侧日期时间 + 电池图标/电量在实况、菜单、回放与校准屏常驻显示 */
     v->bot_right_box = bs_panel_create(v->bot_bar);
     lv_obj_set_size(v->bot_right_box, BS_HUD_BOTRIGHT_W, BS_HUD_BOTRIGHT_H);
@@ -256,9 +470,13 @@ void bs_hud_bar_sync(bs_hud_bar_view_t * v, const bs_state_t * st)
 
     bool full_play = st->in_fullscreen_play;
     bool osd_vis = st->osd_all_on && !st->self_test_active && !full_play;
+    bool is_bp = (st->page == BS_PAGE_IR_BADPIXEL);
 
     if(v->top_bar != NULL) lv_obj_set_hidden(v->top_bar, !osd_vis);
-    if(v->bot_bar != NULL) lv_obj_set_hidden(v->bot_bar, !(osd_vis && st->status_bar_on));
+    if(v->bot_bar != NULL) {
+        bool bot_vis = osd_vis && (st->status_bar_on || is_bp || st->page == BS_PAGE_CAPTURE);
+        lv_obj_set_hidden(v->bot_bar, !bot_vis);
+    }
 
     /* 1. ModePill */
     if(v->mode_pill.label != NULL) {
@@ -317,8 +535,11 @@ void bs_hud_bar_sync(bs_hud_bar_view_t * v, const bs_state_t * st)
         }
     }
 
-    /* 4. 录制指示与拍照快门 */
+    /* 4. 录制指示与拍照快门（图标显隐只由主控通知驱动） */
     bool rec_show = st->recording_visible && (st->record_sec >= 0);
+    if(v->camera_icon != NULL) {
+        lv_obj_set_hidden(v->camera_icon, !st->capture_active);
+    }
     if(v->rec_dot != NULL && v->rec_timer_label != NULL) {
         lv_obj_set_hidden(v->rec_dot, !rec_show);
         lv_obj_set_hidden(v->rec_timer_label, !rec_show);
@@ -329,14 +550,31 @@ void bs_hud_bar_sync(bs_hud_bar_view_t * v, const bs_state_t * st)
             lv_label_set_text_fmt(v->rec_timer_label, "%02d:%02d:%02d", hh, mm, ss);
         }
     }
-    if(v->camera_icon != NULL) {
-        lv_obj_set_hidden(v->camera_icon, !st->capture_active);
-    }
 
-    /* 5. BottomBar 实况模式(A01) vs 菜单模式(A02-A25) */
+    /* 5. BottomBar：实况模式(A01) 与 菜单摘要(A02-A25) 互斥；
+     *    05 拍照与录像页保留左侧菜单摘要并居中显示操作条；
+     *    手动去坏点页独占整个底栏（临时隐藏既有状态摘要与日期/电量），退出后自动恢复。 */
     bool is_live = (st->page == BS_PAGE_LIVE);
+    bool is_capture = (st->page == BS_PAGE_CAPTURE);
     if(v->live_bot_box != NULL) lv_obj_set_hidden(v->live_bot_box, !is_live);
-    if(v->menu_bot_box != NULL) lv_obj_set_hidden(v->menu_bot_box, is_live);
+    if(v->menu_bot_box != NULL) lv_obj_set_hidden(v->menu_bot_box, is_live || is_bp);
+    if(v->bot_right_box != NULL) lv_obj_set_hidden(v->bot_right_box, is_bp);
+    if(v->menu_summary_label != NULL) {
+        lv_obj_set_width(v->menu_summary_label, is_capture ? BS_CAP_SUMMARY_W : 860);
+    }
+    if(v->cap_bot_box != NULL) {
+        lv_obj_set_hidden(v->cap_bot_box, !is_capture);
+        /* 文案跟随语言；录像开关 = 主控通知的录制状态（countUpTime>=0）。 */
+        lv_label_set_text(v->cap_item_capture.label, ui_i18n_text("capture"));
+        lv_label_set_text(v->cap_item_record.label, ui_i18n_text("record"));
+        bs_switch_set_checked(&v->cap_item_record.sw, rec_show);
+    }
+    if(v->bp_bot_box != NULL) {
+        lv_obj_set_hidden(v->bp_bot_box, !is_bp);
+        if(is_bp) {
+            bp_bar_sync_items(v, st);
+        }
+    }
 
     const bs_reticle_gun_t * gun = bs_reticle_cur_gun_const(&st->reticle);
     uint16_t prim_dist = 100U;
@@ -393,7 +631,8 @@ void bs_hud_bar_sync(bs_hud_bar_view_t * v, const bs_state_t * st)
             lv_label_set_text_fmt(v->menu_summary_label, "%.1fG   CAL %u/%u PTS   %s",
                                   (double)st->sd_avail_gb, (unsigned)pts, (unsigned)tot, scbuf);
         } else {
-            lv_label_set_text_fmt(v->menu_summary_label, "%.1fG   %s   G%u/S%u   %s",
+            lv_label_set_text_fmt(v->menu_summary_label,
+                                  is_capture ? "%.1fG  %s  G%u/S%u  %s" : "%.1fG   %s   G%u/S%u   %s",
                                   (double)st->sd_avail_gb,
                                   pcolor_name,
                                   (unsigned)st->reticle.cur_gun + 1U,

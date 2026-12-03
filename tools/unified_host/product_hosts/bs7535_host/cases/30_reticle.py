@@ -49,13 +49,13 @@ def run(env):
     env.model.send_reticle_overall()
 
     env.open_menu()
-    for _ in range(4):
-        env.press_key(DOWN)  # row 4 = 05 分划板
+    for _ in range(5):
+        env.press_key(DOWN)  # row 5 = 06 分划板
     env.press_key(ENTER)
     env.state_is("page", 9, "Entered A03 Reticle L2")
     env.state_is("drawer_rows", 11, "A03 Reticle L2 has 11 rows")
 
-    # 行 6 (manual_luma)：进入 LOCK -> +5 -> 发 WEAPON_SET_RETICLE_LUMA -> M 退出 LOCK。
+    # 行 6 (manual_luma)：进入 LOCK -> UI +1 (6->7) -> 协议下发 70 -> M 退出 LOCK。
     for _ in range(6):
         env.press_key(DOWN)
     env.press_key(ENTER)
@@ -63,8 +63,8 @@ def run(env):
     env.press_key(ENTER)
     handled = env.drain(0.3)
     luma = _requests(handled, "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA")
-    env.check("sent WEAPON_SET_RETICLE_LUMA brightness=65",
-              len(luma) == 1 and luma[0].get("brightness") == 65, luma)
+    env.check("sent WEAPON_SET_RETICLE_LUMA brightness=70 (UI 7 x10)",
+              len(luma) == 1 and luma[0].get("brightness") == 70, luma)
 
     # 行 8 (距离管理 A11)：查询后显示 18 个距离 + 添加行。
     env.press_key(DOWN)
@@ -143,6 +143,10 @@ def run(env):
     env.state_is("drawer_rows", 21, "Returned to 20-distance list")
     env.esc()  # 距离列表 -> A03
     env.state_is("page", 9, "Back on A03 Reticle L2")
+    # 返回焦点恢复：当初从 A03 row 8 (距离管理) 下钻，ESC 返回后焦点停在 row 8
+    # （而非旧行为的 row 0）。先 UP 8 次回到 row 0 (分划板显示) 再切换制造 dirty。
+    for _ in range(8):
+        env.press_key(UP)
     env.press_key(ENTER)  # 切换分划板显示，制造 dirty
     env.esc()
     env.state_is("active_modal", 5, "Dirty exit triggers save prompt modal")

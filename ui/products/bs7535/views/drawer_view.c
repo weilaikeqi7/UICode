@@ -219,7 +219,9 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
             break;
 
         case BS_ROW_ACTION:
-            lv_label_set_text(r->action_pill.label, value_text ? value_text : "");
+            /* 动作值为空时不显示胶囊，只保留图标与名称。 */
+            if(value_text == NULL || value_text[0] == '\0') break;
+            lv_label_set_text(r->action_pill.label, value_text);
             lv_obj_set_style_bg_color(r->action_pill.root, lv_color_hex(BS_COL_ACCENT), 0);
             lv_obj_set_style_border_color(r->action_pill.root, lv_color_hex(BS_COL_ACCENT), 0);
             lv_obj_set_style_text_color(r->action_pill.label, lv_color_hex(BS_COL_ACCENT), 0);

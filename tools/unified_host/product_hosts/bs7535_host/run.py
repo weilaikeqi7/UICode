@@ -18,6 +18,20 @@ import simproc    # noqa: E402
 CASES_DIR = os.path.join(HERE, "cases")
 DEFAULT_EXE = os.path.join("cmake-build", "sim", "bs7535", "Release", "bin",
                            "bs7535UiAarch64V01c01Glibc.exe")
+# 模拟器资源相对路径（ui/products/bs7535/lang、mock_thumbs 等）须相对仓库根解析，
+# 与 GUI/打包版一致；SimProc 默认 cwd 是 tools/，会让语言包/缩略图加载不到。
+PROJECT_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+
+
+def _emit(text):
+    """直接写 UTF-8 字节，避免 Windows GBK 控制台对 ▶ 等字符抛 UnicodeEncodeError。"""
+    data = (text + "\n").encode("utf-8")
+    stream = getattr(sys.stdout, "buffer", None)
+    if stream is not None:
+        stream.write(data)
+        stream.flush()
+    else:
+        os.write(1, data)
 
 
 def load_cases():
@@ -99,23 +113,24 @@ def main(argv):
     args_ns = parser.parse_args(argv)
 
     if not os.path.isfile(args_ns.exe):
-        print("missing simulator executable: %s" % args_ns.exe)
+        _emit("missing simulator executable: %s" % args_ns.exe)
         return 2
 
-    results = run_suite(exe=args_ns.exe, port=args_ns.port, filter_name=args_ns.filter)
+    results = run_suite(exe=args_ns.exe, port=args_ns.port, filter_name=args_ns.filter,
+                        sim_cwd=PROJECT_ROOT)
     passed = sum(1 for item in results if item["status"] == "PASS")
     failed = sum(1 for item in results if item["status"] == "FAIL")
     skipped = sum(1 for item in results if item["status"] == "SKIP")
     for item in results:
-        print("[%s] %s%s" % (item["status"], item["name"],
-                              (" (%s)" % item["error"]) if item["error"] else ""))
+        _emit("[%s] %s%s" % (item["status"], item["name"],
+                             (" (%s)" % item["error"]) if item["error"] else ""))
         if item["status"] == "FAIL":
             for check in item["checks"]:
                 if not check["ok"]:
-                    print("   - %s: %s" % (check["name"], check["detail"]))
+                    _emit("   - %s: %s" % (check["name"], check["detail"]))
         elif item["status"] == "PASS":
-            print("   %d/%d checks" % (len(item["checks"]), len(item["checks"])))
-    print("Summary: %d PASS, %d FAIL, %d SKIP" % (passed, failed, skipped))
+            _emit("   %d/%d checks" % (len(item["checks"]), len(item["checks"])))
+    _emit("Summary: %d PASS, %d FAIL, %d SKIP" % (passed, failed, skipped))
     return 0 if failed == 0 else 1
 
 

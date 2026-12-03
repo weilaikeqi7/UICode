@@ -51,17 +51,7 @@ static void send_common_all(const bs_state_t * st)
     (void)ui_ipc_send_set_user_common_config(&req);
 }
 
-static void send_media_cfg(const bs_state_t * st, bool save_flag)
-{
-    UiRequestSetUserMediaConfig req;
-    req.saveFlag = save_flag ? 1U : 0U;
-    req.burstCount = (ROE_S8)st->burst_count;
-    req.maxRecordDuration = st->max_record_sec;
-    req.recoilPreRecordSwitch = st->rav_on ? 1 : 0;
-    req.recoilPreRecordDuration = st->rav_duration_sec;
-    req.micSwitch = st->mic_on ? 1 : 0;
-    (void)ui_ipc_send_set_user_media_config(&req);
-}
+
 
 void bs_open_modal(bs_app_ctx_t * ctx, bs_modal_kind_t kind, const char * msg_key,
                    const char * confirm_key, const char * cancel_key, bool danger)
@@ -343,55 +333,32 @@ static void exec_wireless(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step)
     }
 }
 
+static void send_media_cfg(const bs_state_t * st, bool save_flag)
+{
+    UiRequestSetUserMediaConfig req;
+    req.saveFlag = save_flag ? 1U : 0U;
+    req.burstCount = (ROE_S8)st->burst_count;
+    req.maxRecordDuration = st->max_record_sec;
+    req.recoilPreRecordSwitch = st->rav_on ? 1 : 0;
+    req.recoilPreRecordDuration = st->rav_duration_sec;
+    req.micSwitch = st->mic_on ? 1 : 0;
+    (void)ui_ipc_send_set_user_media_config(&req);
+}
+
 static void exec_media_cfg(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int delta,
                            bool is_lock_enter, bool is_cancel)
 {
     bs_state_t * st = &ctx->state;
-    static const uint8_t k_burst[3] = { 0U, 3U, 5U };
-    static const int16_t k_maxrec[4] = { 0, 300, 600, 1800 };
-    static const int16_t k_rav[3] = { 10, 15, 30 };
-
-    if(cmd_id <= 4U) {
-        if(is_lock_enter) {
-            ctx->snap_i = cmd_id == 0U ? st->burst_count :
-                          cmd_id == 1U ? st->max_record_sec :
-                          cmd_id == 2U ? st->rav_on :
-                          cmd_id == 3U ? st->rav_duration_sec : st->mic_on;
-            return;
-        }
-        if(is_cancel) {
-            if(cmd_id == 0U) st->burst_count = (uint8_t)ctx->snap_i;
-            else if(cmd_id == 1U) st->max_record_sec = (int16_t)ctx->snap_i;
-            else if(cmd_id == 2U) st->rav_on = (ctx->snap_i != 0U);
-            else if(cmd_id == 3U) st->rav_duration_sec = (int16_t)ctx->snap_i;
-            else st->mic_on = (ctx->snap_i != 0U);
-            send_media_cfg(st, false);
-            return;
-        }
-    }
-
-    if(cmd_id == 0U && is_step) {
-        int cur = 0;
-        for(int i = 0; i < 3; i++) if(k_burst[i] == st->burst_count) { cur = i; break; }
-        st->burst_count = k_burst[bs_state_step_int(cur, delta, 0, 2, true)];
-        send_media_cfg(st, false);
-    } else if(cmd_id == 1U && is_step) {
-        int cur = 0;
-        for(int i = 0; i < 4; i++) if(k_maxrec[i] == st->max_record_sec) { cur = i; break; }
-        st->max_record_sec = k_maxrec[bs_state_step_int(cur, delta, 0, 3, true)];
-        send_media_cfg(st, false);
-    } else if(cmd_id == 2U && !is_step) {
+    (void)delta; (void)is_lock_enter; (void)is_cancel;
+    if(is_step) return;
+    /* 拍照 / 录像不在本页（已移到一级菜单「05 拍照与录像」，见 capture_ctrl.c）。 */
+    if(cmd_id == 2U) {
         st->rav_on = !st->rav_on;
         send_media_cfg(st, false);
-    } else if(cmd_id == 3U && is_step) {
-        int cur = 0;
-        for(int i = 0; i < 3; i++) if(k_rav[i] == st->rav_duration_sec) { cur = i; break; }
-        st->rav_duration_sec = k_rav[bs_state_step_int(cur, delta, 0, 2, true)];
-        send_media_cfg(st, false);
-    } else if(cmd_id == 4U && !is_step) {
+    } else if(cmd_id == 4U) {
         st->mic_on = !st->mic_on;
         send_media_cfg(st, false);
-    } else if(cmd_id == 5U && !is_step) {
+    } else if(cmd_id == 5U) {
         send_media_cfg(st, true);
         bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
     }

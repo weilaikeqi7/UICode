@@ -1,6 +1,7 @@
 """20 menu_and_ability：L1 稳定路由、15色伪彩、红外/NUC/坏点、罗盘、测距与显示。"""
 
 import _kit
+import geo
 
 NAME = "20_menu_and_ability"
 ARGS = []
@@ -10,8 +11,8 @@ DOWN = 1
 ENTER = 4
 
 L1_ZH = [
-    "01 观察模式", "02 可见光图像", "03 红外图像", "04 罗盘姿态", "05 分划板",
-    "06 系统设置", "07 红外伪彩", "08 媒体回放", "09 激光测距", "10 显示设置",
+    "01 观察模式", "02 可见光图像", "03 红外图像", "04 罗盘姿态", "05 拍照与录像",
+    "06 分划板", "07 系统设置", "08 红外伪彩", "09 媒体回放", "10 激光测距", "11 显示设置",
 ]
 
 
@@ -50,28 +51,30 @@ def run(env):
     env.model.auto_reply = True
     env.model.closed_loop = True
 
-    # 1. L1 顺序固定为 观察/可见光/红外/罗盘/分划板/系统/伪彩/回放/测距/显示。
+    # 1. L1 顺序固定为 观察/可见光/红外/罗盘/拍照与录像/分划板/系统/伪彩/回放/测距/显示（11 项）。
     env.open_menu()
-    env.state_is("drawer_rows", 10, "Full BS7535 L1 has 10 rows")
+    env.state_is("drawer_rows", 11, "Full BS7535 L1 has 11 rows")
     env.check("L1 labels follow stable design order", _l1_labels(env) == L1_ZH, _l1_labels(env))
 
-    # 2. 能力裁剪只移除行，不重排稳定 cmd_id：裁剪后第 4/5 行仍分别路由到分划板/系统。
+    # 2. 能力裁剪只移除行，不重排稳定 cmd_id：裁剪后（去罗盘/测距）第 5/6 行仍分别路由到分划板/系统。
     env.notify("UiNotificationDeviceAbility", _ability(compass=0, range_finder=0))
-    pruned = [label for label in L1_ZH if not label.startswith(("04 ", "09 "))]
-    env.state_is("drawer_rows", 8, "Pruned L1 drops Compass and LRF -> 8 rows")
+    pruned = [label for label in L1_ZH if not label.startswith(("04 ", "10 "))]
+    env.state_is("drawer_rows", 9, "Pruned L1 drops Compass and LRF -> 9 rows")
     env.check("Pruned L1 preserves relative order", _l1_labels(env) == pruned, _l1_labels(env))
     _open_l1_row(env, 3)
-    env.state_is("page", 9, "Pruned row 4 still routes by cmd_id=4 to Reticle")
+    env.state_is("page", 23, "Pruned row 4 (Capture & Record) routes by cmd_id=10")
     _open_l1_row(env, 4)
-    env.state_is("page", 16, "Pruned row 5 still routes by cmd_id=5 to System")
+    env.state_is("page", 9, "Pruned row 5 still routes by cmd_id=4 to Reticle")
+    _open_l1_row(env, 5)
+    env.state_is("page", 16, "Pruned row 6 still routes by cmd_id=5 to System")
 
     env.notify("UiNotificationDeviceAbility", _ability())
     env.force_close_menu()
     env.open_menu()
-    env.state_is("drawer_rows", 10, "Restored L1 back to 10 rows")
+    env.state_is("drawer_rows", 11, "Restored L1 back to 11 rows")
 
     # 3. 伪彩只有一行 LOCK；M 确认预览值，ESC 取消并恢复快照。
-    _open_l1_row(env, 6)
+    _open_l1_row(env, 7)
     env.state_is("page", 3, "Opened PseudoColor page A15")
     env.state_is("drawer_rows", 1, "A15 has exactly one pseudo-color row")
     pseudo_texts = _visible_texts(env)
@@ -102,7 +105,7 @@ def run(env):
     env.check("PseudoColor ESC resends restored value",
               len(cancel_msgs) > 0 and cancel_msgs[-1] == 14, cancel_msgs)
 
-    # 4. 红外增强默认 50、步进 10、范围 0..100；旧 scenario/defocus 页面不存在。
+    # 4. 红外增强 UI 默认 5、步进 1、范围 1..10，协议 strength = UI*10；旧 scenario/defocus 页面不存在。
     _open_l1_row(env, 2)
     env.state_is("page", 6, "Opened Infrared ISP page A09")
     env.state_is("drawer_rows", 6, "IR ISP exposes brightness/contrast/enhance/hot-track/bad-pixel/NUC")
@@ -115,51 +118,148 @@ def run(env):
     for _ in range(2):
         env.press_key(DOWN)  # row 2: 图像增强
     env.press_key(ENTER)
-    env.press_key(UP)       # 默认 50 + 10
+    env.press_key(UP)       # UI 5 -> 6，协议 60
     env.press_key(ENTER)
     first_enhance = env.drain(0.3)
     first_vals = [f["strength"] for f in _requests(first_enhance, "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST")]
-    env.check("IR enhance defaults to 50 and steps by 10", first_vals == [60], first_vals)
+    env.check("IR enhance defaults to UI 5 and steps by 1 (wire x10)", first_vals == [60], first_vals)
 
     env.press_key(ENTER)
     for _ in range(7):
-        env.press_key(DOWN)  # 60 -> 0，额外一步验证下边界
+        env.press_key(DOWN)  # UI 6 -> 1，额外一步验证下边界
     env.press_key(ENTER)
     low_enhance = env.drain(0.3)
     low_vals = [f["strength"] for f in _requests(low_enhance, "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST")]
-    env.check("IR enhance clamps at 0", low_vals == [50, 40, 30, 20, 10, 0, 0], low_vals)
+    env.check("IR enhance clamps at UI 1 / wire 10", low_vals == [50, 40, 30, 20, 10, 10, 10], low_vals)
 
     env.press_key(ENTER)
     for _ in range(11):
-        env.press_key(UP)    # 0 -> 100，额外一步验证上边界
+        env.press_key(UP)    # UI 1 -> 10，额外一步验证上边界
     env.press_key(ENTER)
     high_enhance = env.drain(0.3)
     high_vals = [f["strength"] for f in _requests(high_enhance, "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST")]
-    env.check("IR enhance clamps at 100", high_vals == [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100], high_vals)
+    env.check("IR enhance clamps at UI 10 / wire 100", high_vals == [20, 30, 40, 50, 60, 70, 80, 90, 100, 100, 100], high_vals)
 
-    # 5. 新增手动去坏点页，并验证功能开关与页面清理请求。
+    # 5. 手动去坏点页：隐藏抽屉与底栏既有状态，8 项紧凑铺在底栏；
+    #    验证三语无裁切无重叠、开关/阈值/移动/清空确认弹框及 ESC 恢复。
     for _ in range(2):
         env.press_key(DOWN)  # row 4: 手动去坏点
     env.press_key(ENTER)
     env.state_is("page", 8, "Opened dedicated Bad Pixel page")
-    env.state_is("drawer_rows", 8, "Bad Pixel page has eight current controls")
+    env.state_is("drawer_visible", 0, "Bad Pixel page hides the drawer")
+    env.state_is("bp_bar", 1, "Bad Pixel page shows bottom bar controls")
+    env.state_is("focus_row", 0, "Bad Pixel focus starts on item 0")
     bp_texts = _visible_texts(env)
-    env.check("Bad Pixel page title and actions visible",
-              all(text in bp_texts for text in ("手动去坏点", "去坏点功能", "去除坏点", "清空坏点表")), bp_texts)
-    env.press_key(ENTER)  # 打开去坏点功能
+    bp_zh_labels = (
+        "去坏点功能", "光标居中", "去坏点阈值", "水平移动",
+        "垂直移动", "去除坏点", "撤销坏点操作", "清空坏点表",
+    )
+    env.check("Bad Pixel bottom bar shows all 8 controls",
+              all(text in bp_texts for text in bp_zh_labels), bp_texts)
+    env.check("Bad Pixel hides existing bottom bar summary and clock",
+              not any("G1/S1" in t for t in bp_texts)
+              and not any("-" in t and ":" in t for t in bp_texts), bp_texts)
+
+    bp_i18n_cases = (
+        (0, bp_zh_labels, "bp_bar_zh"),
+        (1, ("Bad Pixel Mode", "Center Cursor", "BP Threshold", "Move Horizontal",
+             "Move Vertical", "Remove Pixel", "Undo Bad Pixel", "Clear Bad Pixels"), "bp_bar_en"),
+        (2, ("Корр. пикселей", "Центр курсора", "Порог пикс.", "Гориз. сдвиг",
+             "Верт. сдвиг", "Удалить пиксель", "Отменить", "Очист. битые"), "bp_bar_ru"),
+    )
+    for lang_id, expected_labels, tag in bp_i18n_cases:
+        env.notify("UiNotificationDeviceInitConfig", {"satelliteSystem": 0, "language": lang_id})
+        env.drain(0.15)
+        bp_dump = _kit.audit_geo_clean(env, tag)
+        bp_nodes = [n for n in geo.audit_geometry(bp_dump, 1280, 1024, 1280, 1024)["nodes"]
+                    if n.root_name == "screen" and not n.hidden and n.y >= 960]
+        item_boxes = []
+        layout_bad = []
+        for lbl_text in expected_labels:
+            lbl = next((n for n in bp_nodes if n.cls == "label" and n.text == lbl_text), None)
+            if lbl is None or lbl.parent is None:
+                layout_bad.append(("missing", lbl_text))
+                continue
+            pill = lbl.parent
+            item_boxes.append((pill.x, pill.right, pill.y, pill.bottom, lbl_text))
+            if lbl.x < pill.x or lbl.right > pill.right or lbl.y < pill.y or lbl.bottom > pill.bottom:
+                layout_bad.append(("clipped_lbl", lbl_text, (lbl.x, lbl.right, lbl.y, lbl.bottom),
+                                   (pill.x, pill.right, pill.y, pill.bottom)))
+            for sib in bp_nodes:
+                if sib.parent is pill and sib is not lbl:
+                    if sib.x < pill.x or sib.right > pill.right or sib.y < pill.y or sib.bottom > pill.bottom:
+                        layout_bad.append(("clipped_child", lbl_text, sib.cls, sib.text))
+        item_boxes.sort(key=lambda b: b[0])
+        for idx_b in range(len(item_boxes) - 1):
+            if item_boxes[idx_b][1] > item_boxes[idx_b + 1][0]:
+                layout_bad.append(("overlap", item_boxes[idx_b][4], item_boxes[idx_b + 1][4]))
+        env.check("Bad Pixel 8-item bottom bar layout clean (%s)" % tag,
+                  len(item_boxes) == 8 and not layout_bad
+                  and item_boxes[0][0] >= 0 and item_boxes[-1][1] <= 1280,
+                  {"count": len(item_boxes), "bad": layout_bad, "boxes": item_boxes})
+    env.notify("UiNotificationDeviceInitConfig", {"satelliteSystem": 0, "language": 0})
+    env.drain(0.15)
+
+    # 5a. 开启去坏点功能 (item 0)
+    env.press_key(ENTER)
     bp_on = env.drain(0.25)
     bp_fields = _requests(bp_on, "MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL")
     env.check("Bad Pixel enable sends functionOperation=1",
               any(f.get("operationType") == 1 and f.get("functionOperation") == 1 for f in bp_fields), bp_fields)
-    env.esc()             # 返回红外 ISP，同时关闭去坏点功能
+
+    # 5b. 阈值 LOCK 步进 (item 2: UI 1..10 -> wire * 10)
+    env.press_key(DOWN)   # item 1: 光标居中
+    env.press_key(DOWN)   # item 2: 去坏点阈值
+    env.state_is("focus_row", 2, "Bad Pixel focus moved to threshold")
+    env.press_key(ENTER)  # LOCK
+    env.state_is("lock_edit", 1, "Bad Pixel threshold entered LOCK")
+    env.press_key(UP)
+    env.press_key(ENTER)  # UNLOCK
+    env.state_is("lock_edit", 0, "Bad Pixel threshold exited LOCK")
+    thr_fields = _requests(env.drain(0.25), "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD")
+    env.check("Bad Pixel threshold step sends wire x10 request",
+              len(thr_fields) == 1 and thr_fields[0].get("threshold", 0) % 10 == 0, thr_fields)
+
+    # 5c. 水平移动 LOCK (item 3: UP -> 右=4, DOWN -> 左=3)
+    env.press_key(DOWN)   # item 3: 水平移动
+    env.press_key(ENTER)
+    env.press_key(UP)
+    env.press_key(DOWN)
+    env.press_key(ENTER)
+    mvx_fields = _requests(env.drain(0.25), "MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL")
+    mvx_dirs = [f.get("cursorOperation") for f in mvx_fields if f.get("operationType") == 2]
+    env.check("Bad Pixel Move X sends right(4) then left(3)", mvx_dirs == [4, 3], mvx_fields)
+
+    # 5d. 清空坏点表弹窗 (item 7) -> ESC 取消后焦点仍停在底栏 item 7
+    for _ in range(4):
+        env.press_key(DOWN)  # item 3 -> 7: 清空坏点表
+    env.state_is("focus_row", 7, "Bad Pixel focus moved to Clear BP Table")
+    env.press_key(ENTER)
+    env.state_is("popup_depth", 1, "Clear Bad Pixel modal opened")
+    env.esc()
+    env.state_is("popup_depth", 0, "Clear Bad Pixel modal cancelled")
+    env.state_is("bp_bar", 1, "Bad Pixel bottom bar stays active after modal cancel")
+
+    # 5e. ESC 退出手动去坏点：关闭去坏点功能，恢复红外 ISP 抽屉与既有底栏
+    env.esc()
     bp_off = env.drain(0.25)
     bp_fields = _requests(bp_off, "MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL")
     env.check("Leaving Bad Pixel page disables manual mode",
               any(f.get("operationType") == 1 and f.get("functionOperation") == 0 for f in bp_fields), bp_fields)
+    env.state_is("page", 6, "ESC from Bad Pixel returned to IR ISP")
+    env.state_is("drawer_visible", 1, "ESC from Bad Pixel restored drawer")
+    env.state_is("bp_bar", 0, "ESC from Bad Pixel hid bad-pixel bottom bar")
+    env.state_is("focus_row", 4, "ESC from Bad Pixel restored parent focus row 4")
+    restored_texts = _visible_texts(env)
+    env.check("ESC from Bad Pixel restored existing bottom bar summary and clock",
+              any("G1/S1" in t for t in restored_texts)
+              and any("-" in t and ":" in t for t in restored_texts), restored_texts)
 
     # 6. NUC 仅 0/1/3，执行请求携带当前模式。
-    for _ in range(5):
-        env.press_key(DOWN)  # row 5: NUC 校正
+    # 返回焦点恢复：上一步从「手动去坏点」(row 4) 进入坏点页，ESC 返回红外 ISP
+    # 后焦点停在 row 4（而非旧行为的 row 0），故只需 DOWN 一次到 row 5 NUC 校正。
+    for _ in range(1):
+        env.press_key(DOWN)  # row 4 -> row 5: NUC 校正
     env.press_key(ENTER)
     env.state_is("page", 7, "Opened NUC page")
     env.state_is("aux_card", 1, "NUC status card visible")
@@ -182,7 +282,7 @@ def run(env):
     env.check("NUC mode cycle is exactly 0/1/3", nuc_modes == [3, 0, 1], nuc_modes)
 
     # 7. 系统信息为只读页：产品型号/版本/六项自检，不产生修改请求。
-    _open_l1_row(env, 5)
+    _open_l1_row(env, 6)
     env.state_is("page", 16, "Opened System page")
     for _ in range(6):
         env.press_key(DOWN)
@@ -276,7 +376,7 @@ def run(env):
     env.check("low score defaults to discard saveFlag=0", 0 in stop_msgs2, stop_msgs2)
 
     # 9. 测距仅电源/频率/时长，时长协议值为分钟。
-    _open_l1_row(env, 8)
+    _open_l1_row(env, 9)
     env.state_is("page", 12, "Opened LRF page")
     env.state_is("drawer_rows", 3, "LRF has only power/frequency/duration rows")
     lrf_texts = _visible_texts(env)
@@ -299,26 +399,160 @@ def run(env):
     env.check("LRF frequency request sent", any(f.get("freq") == 1 for f in freq), freq)
     env.check("LRF duration request uses minutes", any(f.get("duration") == 30 for f in duration), duration)
 
-    # 10. 媒体配置 LOCK 取消必须完整恢复 16 位时长（300s 不能被截断为 44s）。
-    _open_l1_row(env, 5)
+    # 10. 媒体配置：拍照/录像已移到一级菜单「05 拍照与录像」（见 10b），本页只剩
+    #     后坐力预录 / 麦克风录音 / 保存媒体设置 三项，不再发拍照、录像请求。
+    _open_l1_row(env, 6)
     env.state_is("page", 16, "Opened System page")
     for _ in range(3):
         env.press_key(DOWN)
     env.press_key(ENTER)
     env.state_is("page", 20, "Opened Media Config page")
-    env.state_is("drawer_rows", 6, "Media Config has six rows")
-    env.press_key(DOWN)  # row 1: 单段最长录像
+    env.state_is("drawer_rows", 3, "Media Config has only RAV/mic/save rows")
+    media_texts = _visible_texts(env)
+    expected_media_rows = ["后坐力预录 (RAV)", "麦克风录音", "保存媒体设置"]
+    env.check("Media Config row set matches current source",
+              all(t in media_texts for t in expected_media_rows), media_texts)
+    env.check("Media Config no longer holds Capture/Record rows",
+              not any(t in ("拍照", "录像") for t in media_texts), media_texts)
+    env.check("Media Config drops burst/max-record/RAV-duration rows",
+              not any(("连拍" in t or "单段最长" in t or "预录时长" in t) for t in media_texts), media_texts)
+
+    tx_before = len(env.model.tx_history)
+    # row 0: 后坐力预录开关 -> SET_USER_MEDIA_CONFIG recoilPreRecordSwitch
     env.press_key(ENTER)
-    env.state_is("lock_edit", 1, "Max record duration entered LOCK mode")
-    env.press_key(UP)     # 300 -> 600 秒
-    env.esc()             # 取消编辑，恢复 300 秒
-    env.state_is("lock_edit", 0, "Max record duration LOCK cancelled")
-    media_cancel = env.drain(0.35)
-    media_vals = [f.get("maxRecordDuration") for f in _requests(media_cancel, "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG")]
-    env.check("Media LOCK cancel restores full 300s value", media_vals[-1:] == [300], media_vals)
+    rav = _requests(env.drain(0.35), "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG")
+    env.check("RAV switch request sent", len(rav) >= 1 and "recoilPreRecordSwitch" in rav[0], rav)
+    # row 1: 麦克风录音开关 -> SET_USER_MEDIA_CONFIG micSwitch
+    env.press_key(DOWN)
+    env.press_key(ENTER)
+    mic = _requests(env.drain(0.35), "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG")
+    env.check("Mic switch request sent", len(mic) >= 1 and "micSwitch" in mic[0], mic)
+    # row 2: 保存 -> SET_USER_MEDIA_CONFIG saveFlag=1
+    env.press_key(DOWN)
+    env.press_key(ENTER)
+    save = _requests(env.drain(0.35), "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG")
+    env.check("Save media request uses saveFlag=1", len(save) >= 1 and save[-1].get("saveFlag") == 1, save)
+    media_reqs = [h["msg_name"] for h in env.model.tx_history[tx_before:]]
+    env.check("Media Config sends no capture/record request",
+              not any(n.endswith(("CAPTURE_MEDIA_FILE", "RECORD_MEDIA_FILE")) for n in media_reqs), media_reqs)
+    env.state_is("rec_visible", 0, "Media Config leaves recording state untouched")
+
+    # 10b. 05 拍照与录像（L1 第 5 行，cmd_id=10）：进入后隐藏抽屉，拍照/录像显示在底栏；
+    # 录像带开关；主机替身回复请求并按协议通知驱动图标显隐；ESC 返回恢复菜单与焦点。
+    def _tick(sec):
+        """驱动主机周期模拟（GUI 中由 300ms 定时器调用 tick_simulations）。"""
+        import time as _time
+        end = _time.monotonic() + sec
+        while _time.monotonic() < end:
+            env.model.poll_and_handle()
+            env.model.tick_simulations()
+            _time.sleep(0.05)
+        return env.model.drain_and_handle(settle=0.05)
+
+    _open_l1_row(env, 4)
+    env.state_is("page", 23, "L1 row 5 opened Capture & Record page")
+    env.state_is("drawer_visible", 0, "Capture page hides the drawer")
+    env.state_is("capture_bar", 1, "Capture page shows the bottom bar items")
+    env.state_is("capture_focus", 0, "Focus starts on Capture item")
+    cap_texts = _visible_texts(env)
+    env.check("Capture page bottom bar shows Capture and Record only",
+              "拍照" in cap_texts and "录像" in cap_texts, cap_texts)
+    env.check("Capture page keeps bottom-left status summary visible",
+              any("G1/S1" in t and "30.1G" in t for t in cap_texts), cap_texts)
+    env.check("Capture page shows no drawer L1 rows", _l1_labels(env) == [], _l1_labels(env))
+    env.notify("UiNotificationVideoZoomInfo", {"zoomValue": 8.0, "precision": 1})
+    for lang_id, mode, cap_txt, rec_txt, pcol_txt, tag in (
+        (0, 0, "拍照", "录像", "白热", "capture_zh"),
+        (1, 3, "Capture", "Record", "Desert Yellow", "capture_en"),
+        (2, 2, "Съёмка", "Запись", "Железо", "capture_ru"),
+    ):
+        env.notify("UiNotificationDeviceInitConfig", {"satelliteSystem": 0, "language": lang_id})
+        env.notify("UiNotificationInfraredPseudoColorMode", {"mode": mode})
+        env.drain(0.15)
+        cap_dump = _kit.audit_geo_clean(env, tag)
+        cap_nodes = [n for n in geo.audit_geometry(cap_dump, 1280, 1024, 1280, 1024)["nodes"]
+                     if n.root_name == "screen" and not n.hidden and n.y >= 960]
+        summary_lbl = next((n for n in cap_nodes if n.cls == "label" and "G1/S1" in (n.text or "")), None)
+        cap_lbl = next((n for n in cap_nodes if n.cls == "label" and n.text == cap_txt), None)
+        rec_lbl = next((n for n in cap_nodes if n.cls == "label" and n.text == rec_txt), None)
+        rec_item = rec_lbl.parent if rec_lbl else None
+        rec_sw = next((n for n in cap_nodes
+                       if rec_item is not None and n.parent is rec_item and n.w == 58 and n.h == 28), None)
+        dt_lbl = next((n for n in cap_nodes if n.cls == "label" and "-" in (n.text or "") and ":" in (n.text or "")), None)
+        cap_box = cap_lbl.parent.parent if (cap_lbl and cap_lbl.parent and cap_lbl.parent.parent) else None
+        env.check("Capture page bottom bar layout (%s)" % tag,
+                  summary_lbl is not None and pcol_txt in (summary_lbl.text or "")
+                  and cap_box is not None and cap_lbl is not None and rec_lbl is not None
+                  and rec_sw is not None and dt_lbl is not None
+                  and summary_lbl.right <= cap_box.x
+                  and abs((cap_box.x + cap_box.w / 2.0) - 640.0) <= 2.0
+                  and rec_lbl.right <= rec_sw.x
+                  and cap_box.right <= dt_lbl.x,
+                  {
+                      "summary": None if summary_lbl is None else (summary_lbl.text, summary_lbl.x, summary_lbl.right),
+                      "cap_box": None if cap_box is None else (cap_box.x, cap_box.right, cap_box.w),
+                      "rec_lbl": None if rec_lbl is None else (rec_lbl.x, rec_lbl.right),
+                      "rec_sw": None if rec_sw is None else (rec_sw.x, rec_sw.right),
+                      "dt": None if dt_lbl is None else (dt_lbl.x, dt_lbl.right),
+                  })
+    env.notify("UiNotificationDeviceInitConfig", {"satelliteSystem": 0, "language": 0})
+    env.notify("UiNotificationInfraredPseudoColorMode", {"mode": 0})
+    env.notify("UiNotificationVideoZoomInfo", {"zoomValue": 1.0, "precision": 1})
+    env.drain(0.15)
+
+    # 拍照：请求 0x03060000 -> 主机回复 -> 通知 action=1 显示相机图标 -> 0.8s 后 action=0 隐藏。
+    env.press_key(ENTER)
+    _tick(0.2)
+    cap_reqs = [h["fields"] for h in env.model.tx_history
+                if h["msg_name"] == "MSG_4_REQ_RES_CAPTURE_MEDIA_FILE"]
+    env.check("Capture request sent from bottom bar", len(cap_reqs) >= 1, cap_reqs)
+    env.check("Host replied to capture request",
+              any("CAPTURE_MEDIA_FILE" in r for r in env.model.covered_responses), sorted(env.model.covered_responses))
+    env.state_is("capture_active", 1, "Capture start notification shows capture state")
+    env.state_is("camera_icon_hidden", 0, "Capture start notification shows camera icon")
+    _tick(1.0)
+    env.state_is("capture_active", 0, "Capture end notification clears capture state")
+    env.state_is("camera_icon_hidden", 1, "Capture end notification hides camera icon")
+
+    # 录像：DOWN 切到录像项，ENTER 开启 -> recordSwitch=1，通知 countUpTime>=0 开关点亮并计时。
+    env.press_key(DOWN)
+    env.state_is("capture_focus", 1, "DOWN moves focus to Record item")
+    env.press_key(UP)
+    env.state_is("capture_focus", 0, "UP moves focus back to Capture item")
+    rec_before = len([h for h in env.model.tx_history
+                      if h["msg_name"] == "MSG_4_REQ_RES_RECORD_MEDIA_FILE"])
+    env.press_key(DOWN)
+    env.press_key(ENTER)
+    _tick(0.2)
+    rec_on = [h["fields"] for h in env.model.tx_history
+              if h["msg_name"] == "MSG_4_REQ_RES_RECORD_MEDIA_FILE"]
+    env.check("Record on request sent from bottom bar with switch=1",
+              len(rec_on) == rec_before + 1 and rec_on[-1].get("recordSwitch") == 1, rec_on)
+    env.state_is("rec_visible", 1, "Record start notification shows recording")
+    _tick(2.3)
+    st_rec = env.state()
+    env.check("Record timer advances from host notifications",
+              st_rec.get("record_sec", -1) >= 2, st_rec.get("record_sec"))
+    # 再按 ENTER 关闭 -> recordSwitch=0，通知 countUpTime<0 隐藏。
+    env.press_key(ENTER)
+    _tick(0.2)
+    rec_all = [h["fields"] for h in env.model.tx_history
+               if h["msg_name"] == "MSG_4_REQ_RES_RECORD_MEDIA_FILE"]
+    env.check("Record off request sent with switch=0",
+              rec_all and rec_all[-1].get("recordSwitch") == 0, rec_all)
+    env.state_is("rec_visible", 0, "Record stop notification hides recording")
+    env.state_is("record_sec", -1, "Record stop uses countUpTime=-1")
+
+    # ESC：返回主菜单，抽屉恢复，焦点仍停在「05 拍照与录像」行。
+    env.esc()
+    env.state_is("page", 1, "ESC returns to L1 menu")
+    env.state_is("drawer_visible", 1, "ESC restores the drawer")
+    env.state_is("capture_bar", 0, "ESC hides the capture bottom bar")
+    env.state_is("focus_row", 4, "ESC restores focus to the Capture & Record row")
+    env.check("L1 labels intact after return", _l1_labels(env) == L1_ZH, _l1_labels(env))
 
     # 11. 显示页包含姿态刻度开关，并实际控制实况姿态标尺显隐。
-    _open_l1_row(env, 9)
+    _open_l1_row(env, 10)
     env.state_is("page", 15, "Opened Display page")
     env.state_is("drawer_rows", 9, "Display page has nine current rows")
     env.check("Display page includes attitude scale switch",

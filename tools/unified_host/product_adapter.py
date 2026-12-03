@@ -101,9 +101,11 @@ class ProductAdapter:
         self._stop_event = threading.Event()
         self._lock = threading.RLock()
         # SimProc owns one TCP stream and one incremental frame decoder.  All
-        # interactive socket reads must be serialized with an automated walk,
-        # otherwise two readers can split the same envelope and corrupt it.
-        self._io_lock = threading.Lock()
+        # interactive socket reads/writes must be serialized with each other
+        # and with automated runs; otherwise two readers can split the same
+        # envelope and corrupt it.  Lock order is ALWAYS `_io_lock` before
+        # `_lock` (never acquire `_io_lock` while already holding `_lock`).
+        self._io_lock = threading.RLock()
         self._load_product_modules()
         self._record_thread = threading.Thread(target=self._record_loop,
                                                name="product-record-timer", daemon=True)
@@ -162,50 +164,64 @@ class ProductAdapter:
     def _record_loop(self):
         while not self._stop_event.wait(1.0):
             if (self.values.get("record_auto", False) and self.sim is not None
-                    and self.sim.sock is not None and not self.auto_running
-                    and not self.selftest_running):
-                with self._lock:
-                    if self._stop_event.is_set():
-                        return
-                    self._record_timer_sec += 1
-                    try:
+                    and self.sim.sock is not None and not self._automation_active()):
+                if not self._io_lock.acquire(timeout=0.1):
+                    continue
+                try:
+                    with self._lock:
+                        if (self._stop_event.is_set() or self._automation_active()
+                                or not self.values.get("record_auto", False)
+                                or self.sim is None or self.sim.sock is None):
+                            continue
+                        self._record_timer_sec += 1
                         self.model.send_notify("UiNotificationRecordStatus",
                                                {"countUpTime": self._record_timer_sec})
-                    except Exception as exc:
+                except Exception as exc:
+                    if not self._note_link_failure(exc):
                         self.emit("log", {"direction": "ERROR", "summary": "record timer failed",
                                           "detail": str(exc), "time": time.time()})
+                finally:
+                    self._io_lock.release()
 
     def _simulation_loop(self):
         # The legacy Tk GUI calls tick_simulations() from a 300 ms timer.  The
         # worker needs the same clock; otherwise actions such as the six-step
-        # self-test send only their initial packet and never advance.
+        # self-test or active recording counter send only their initial packet
+        # and never advance.
         while not self._stop_event.wait(0.3):
             self._tick_simulations_once()
 
     def _tick_simulations_once(self):
-        if self.auto_running or self.selftest_running:
+        if self._automation_active():
             return
         if self.sim is None or self.sim.sock is None:
             return
-        with self._lock:
-            if self._stop_event.is_set() or self.auto_running or self.selftest_running:
-                return
-            if self.sim is None or self.sim.sock is None:
-                return
-            selftest = getattr(self.model, "selftest_sim", {})
-            was_selftest = bool(selftest.get("active"))
-            tick = getattr(self.model, "tick_simulations", None)
-            if not callable(tick):
-                return
-            try:
-                changed = tick()
+        if not self._io_lock.acquire(timeout=0.1):
+            return
+        try:
+            with self._lock:
+                if self._stop_event.is_set() or self._automation_active():
+                    return
+                if self.sim is None or self.sim.sock is None:
+                    return
+                polled = []
+                poll = getattr(self.model, "poll_and_handle", None)
+                if callable(poll):
+                    polled = poll() or []
+                selftest = getattr(self.model, "selftest_sim", {})
+                was_selftest = bool(selftest.get("active"))
+                tick = getattr(self.model, "tick_simulations", None)
+                changed = bool(tick()) if callable(tick) else False
                 if self.key == "bs7535" and (was_selftest or selftest.get("active")):
                     self._sync_selftest_controls()
-                if changed and self.values.get("auto_refresh", True):
+                if (changed or polled) and self.values.get("auto_refresh", True):
                     self.inspect()
-            except Exception as exc:
+        except Exception as exc:
+            if not self._note_link_failure(exc):
                 self.emit("log", {"direction": "ERROR", "summary": "simulation tick failed",
                                   "detail": str(exc), "time": time.time()})
+        finally:
+            self._io_lock.release()
 
     def _sync_selftest_controls(self):
         if self.key != "bs7535":
@@ -229,6 +245,7 @@ class ProductAdapter:
             self.model.live_sensor_sim = bool(self.values.get("dynamic_attitude", False))
 
     def set_control(self, control_id: str, value: Any):
+        send_compass = False
         with self._lock:
             if control_id not in self.controls:
                 raise KeyError("unknown control %r" % control_id)
@@ -241,20 +258,29 @@ class ProductAdapter:
             if control_id == "dynamic_attitude" and hasattr(self.model, "live_sensor_sim"):
                 self.model.live_sensor_sim = bool(value)
             self.emit("controls", {"values": json_safe(self.values)})
+            send_compass = (
+                control_id in ("compass_yaw", "compass_pitch", "compass_roll")
+                and bool(self.values.get("compass_live_send", False))
+                and self.sim is not None and self.sim.sock is not None
+                and not self._automation_active()
+            )
+        if send_compass:
             self._send_compass_if_live(control_id)
-            return value
+        return value
 
     def _send_compass_if_live(self, changed_control: str):
         if changed_control not in ("compass_yaw", "compass_pitch", "compass_roll"):
             return
-        if not self.values.get("compass_live_send", False):
-            return
-        if self.sim is None or self.sim.sock is None:
-            return
-        values = {axis: self.values.get("compass_" + axis, 0.0)
-                  for axis in ("yaw", "pitch", "roll")}
-        self.model.send_notify("UiNotificationCompassData", values,
-                               msg_name="MSG_4_NOTIFY_COMPASS_DATA")
+        with self._io_lock:
+            with self._lock:
+                if not self.values.get("compass_live_send", False) or self._automation_active():
+                    return
+                if self.sim is None or self.sim.sock is None:
+                    return
+                values = {axis: self.values.get("compass_" + axis, 0.0)
+                          for axis in ("yaw", "pitch", "roll")}
+                self.model.send_notify("UiNotificationCompassData", values,
+                                       msg_name="MSG_4_NOTIFY_COMPASS_DATA")
 
     # ------------------------------------------------------------------ process
     def _sim_cwd(self) -> str:
@@ -338,51 +364,54 @@ class ProductAdapter:
         self.model.drain_and_handle(settle=0.2, timeout=2.5)
 
     def start(self, params):
-        with self._lock:
-            self.stop()
-            exe = str(Path(params.get("exe", self.product.simulator_exe)).resolve())
-            if not os.path.isfile(exe):
-                raise FileNotFoundError("simulator executable not found: %s" % exe)
-            args, port = self._launch_args(params)
-            headless = bool(params.get("headless", False))
-            config = self.simproc.SimConfig(
-                dll_dirs=(str(Path(exe).parent),), verify_hello=True,
-                allow_stage_retry=False, create_no_window=True,
-            )
-            self.sim = self.simproc.SimProc(exe, args, cwd=self._sim_cwd(),
-                                            headless=headless, config=config)
-            self.sim.start_and_connect()
-            first_screen = int(params.get("first_screen", self.values.get("first_screen", 0)))
-            self._attach_startup(True, first_screen)
-            result = self.inspect()
-            result.update({"connected": True, "port": self.sim.port, "requested_port": port})
-            self.emit("status", {"connected": True, "port": self.sim.port})
-            return result
+        with self._io_lock:
+            with self._lock:
+                self.stop()
+                exe = str(Path(params.get("exe", self.product.simulator_exe)).resolve())
+                if not os.path.isfile(exe):
+                    raise FileNotFoundError("simulator executable not found: %s" % exe)
+                args, port = self._launch_args(params)
+                headless = bool(params.get("headless", False))
+                config = self.simproc.SimConfig(
+                    dll_dirs=(str(Path(exe).parent),), verify_hello=True,
+                    allow_stage_retry=False, create_no_window=True,
+                )
+                self.sim = self.simproc.SimProc(exe, args, cwd=self._sim_cwd(),
+                                                headless=headless, config=config)
+                self.sim.start_and_connect()
+                first_screen = int(params.get("first_screen", self.values.get("first_screen", 0)))
+                self._attach_startup(True, first_screen)
+                result = self.inspect()
+                result.update({"connected": True, "port": self.sim.port, "requested_port": port})
+                self.emit("status", {"connected": True, "port": self.sim.port})
+                return result
 
     def connect_existing(self, params):
-        with self._lock:
-            self.stop()
-            port = int(params.get("port", self.values.get("port", self.product.default_port)))
-            self.sim = self.simproc.SimProc.connect_existing(port)
-            self._attach_startup(False, 0)
-            result = self.inspect()
-            result.update({"connected": True, "port": port})
-            self.emit("status", {"connected": True, "port": port})
-            return result
+        with self._io_lock:
+            with self._lock:
+                self.stop()
+                port = int(params.get("port", self.values.get("port", self.product.default_port)))
+                self.sim = self.simproc.SimProc.connect_existing(port)
+                self._attach_startup(False, 0)
+                result = self.inspect()
+                result.update({"connected": True, "port": port})
+                self.emit("status", {"connected": True, "port": port})
+                return result
 
     def stop(self):
-        with self._lock:
-            if self.sim is not None:
-                try:
-                    self.sim.stop(graceful=True)
-                except Exception as exc:
-                    self.emit("log", {"direction": "ERROR", "summary": "simulator stop failed",
-                                      "detail": str(exc), "time": time.time()})
-            self.sim = None
-            if self.model is not None:
-                self.model.attach(None)
-            self.emit("status", {"connected": False, "port": None})
-            return {"connected": False}
+        with self._io_lock:
+            with self._lock:
+                if self.sim is not None:
+                    try:
+                        self.sim.stop(graceful=True)
+                    except Exception as exc:
+                        self.emit("log", {"direction": "ERROR", "summary": "simulator stop failed",
+                                          "detail": str(exc), "time": time.time()})
+                self.sim = None
+                if self.model is not None:
+                    self.model.attach(None)
+                self.emit("status", {"connected": False, "port": None})
+                return {"connected": False}
 
     # ------------------------------------------------------------------ inspect
     def _require_connected(self):
@@ -504,19 +533,22 @@ class ProductAdapter:
         else:
             if self.key == "rg26c":
                 msg_name = "MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO"
-                struct_name = "UiNotificationDeviceInitConfigInfo"
+                struct_name = "UiNotificationDeviceInitConfig"
             else:
                 msg_name = "MSG_4_NOTIFY_VIDEO_ZOOM_INFO"
                 struct_name = "UiNotificationVideoZoomInfo"
             msg_id = self.link.find_msg(msg_name, exact=True)
             if kind == "truncated":
-                header = self.link.encode_header(0, self.link.CONCRETE_MSG_TYPES[struct_name])
-                accepted, detail = self.sim.push_raw_frame(msg_id, header)
+                # 只有 18B 帧头、无结构体正文：concreteMsgType 正确但 actual_len
+                # 小于该消息的最小尺寸，validator 以截断帧拒收。
+                mtext = self.link.ipc_frame(msg_id)
+                accepted, detail = self.sim.push_raw_frame(msg_id, mtext)
             elif kind == "concrete":
-                body = self.link.pack_struct(struct_name, {"zoomValue": 2.0, "precision": 0},
-                                             header=True)
-                bad = self.link.encode_header(0, 0x0999)
-                accepted, detail = self.sim.push_raw_frame(msg_id, bad + body[self.link.IPC_HEADER_BYTES:])
+                # 正文合法，但帧头 concreteMsgType 故意错成 0x99，与外层消息号
+                # 低 8 位不符，validator 以错位帧拒收。
+                body = self.link.pack_struct(struct_name, {}, header=True)[self.link.IPC_HEADER_BYTES:]
+                mtext = self.link.ipc_frame(0x0999, body)
+                accepted, detail = self.sim.push_raw_frame(msg_id, mtext)
             else:
                 raise ValueError("unknown bad-frame kind %r" % kind)
         self.model._emit("REJECT" if not accepted else "TX->UI",
@@ -717,23 +749,26 @@ class ProductAdapter:
         return results
 
     def execute_action(self, control_id: str, params=None):
-        with self._lock:
-            if self.auto_running or self.selftest_running or self.suite_running:
-                raise RuntimeError("automation is running")
-            if control_id not in self.controls:
-                raise KeyError("unknown control %r" % control_id)
-            control = self.controls[control_id]
-            if control["type"] != "button":
-                raise ValueError("control %r is not a button" % control_id)
-            params = dict(params or {})
-            results = self._execute_steps(control["action"])
-            if self.values.get("auto_refresh", True) and self.sim is not None and self.sim.sock is not None:
-                try:
-                    self.inspect()
-                except Exception as exc:
-                    self.emit("log", {"direction": "ERROR", "summary": "auto refresh failed",
-                                      "detail": str(exc), "time": time.time()})
-            return {"ok": True, "results": json_safe(results)}
+        self._require_io_idle()
+        with self._io_lock:
+            with self._lock:
+                self._require_io_idle()
+                if control_id not in self.controls:
+                    raise KeyError("unknown control %r" % control_id)
+                control = self.controls[control_id]
+                if control["type"] != "button":
+                    raise ValueError("control %r is not a button" % control_id)
+                params = dict(params or {})
+                results = self._execute_steps(control["action"])
+                if (not self._automation_active()
+                        and self.values.get("auto_refresh", True)
+                        and self.sim is not None and self.sim.sock is not None):
+                    try:
+                        self.inspect()
+                    except Exception as exc:
+                        self.emit("log", {"direction": "ERROR", "summary": "auto refresh failed",
+                                          "detail": str(exc), "time": time.time()})
+                return {"ok": True, "results": json_safe(results)}
 
     # ------------------------------------------------------------------ automation
     def _start_auto(self):

@@ -3,6 +3,7 @@
  * HM-TM36 自己绘制并管理去坏点光标，UI 只发送协议规定的功能/方向/去除操作。
  */
 #include "ui/ipc/client/client.h"
+#include "ui/kit/focus_mgr.h"
 #include "ui/kit/i18n.h"
 #include "ui/products/bs7535/features/menu_nav.h"
 #include "ui/products/bs7535/features/menu_schema.h"
@@ -119,17 +120,17 @@ static void exec_ir_isp(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int d
 {
     bs_state_t * st = &ctx->state;
     if(cmd_id == 0U && is_step) {
-        st->ir_brightness = (uint8_t)bs_state_step_int((int)st->ir_brightness, delta * 5, 0, 100, false);
-        UiRequestAdjustInfraredBrightness req = { st->ir_brightness };
+        st->ir_brightness = (uint8_t)bs_state_step_int((int)st->ir_brightness, delta, 1, 10, false);
+        UiRequestAdjustInfraredBrightness req = { (uint8_t)(st->ir_brightness * 10U) };
         (void)ui_ipc_send_infrared_brightness(&req);
     } else if(cmd_id == 1U && is_step) {
-        st->ir_contrast = (uint8_t)bs_state_step_int((int)st->ir_contrast, delta * 5, 0, 100, false);
-        UiRequestAdjustInfraredContrast req = { st->ir_contrast };
+        st->ir_contrast = (uint8_t)bs_state_step_int((int)st->ir_contrast, delta, 1, 10, false);
+        UiRequestAdjustInfraredContrast req = { (uint8_t)(st->ir_contrast * 10U) };
         (void)ui_ipc_send_infrared_contrast(&req);
     } else if(cmd_id == 2U && is_step) {
-        /* 9341：0..100；UI 每一次步进对应 10，而非 0..10 的假量程。 */
-        st->ir_enhance = (uint8_t)bs_state_step_int((int)st->ir_enhance, delta * 10, 0, 100, false);
-        UiRequestInfraredEnhanceImage req = { st->ir_enhance };
+        /* UI 1..10 步进 1；9341 协议值 = UI 值 * 10。 */
+        st->ir_enhance = (uint8_t)bs_state_step_int((int)st->ir_enhance, delta, 1, 10, false);
+        UiRequestInfraredEnhanceImage req = { (uint8_t)(st->ir_enhance * 10U) };
         (void)ui_ipc_send_infrared_enhance_image(&req);
     } else if(cmd_id == 3U && !is_step) {
         st->hot_track_on = !st->hot_track_on;
@@ -165,11 +166,13 @@ static void exec_ir_badpixel(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, 
     } else if(cmd_id == 1U && !is_step) {
         send_bp_cursor(0U);
     } else if(cmd_id == 2U && is_step) {
-        int max_v = (int)(st->bad_pixel_max > st->bad_pixel_min ? st->bad_pixel_max : 100U);
-        st->bad_pixel_threshold = (uint32_t)bs_state_step_int((int)st->bad_pixel_threshold,
-                                                              delta * 5,
-                                                              (int)st->bad_pixel_min, max_v, false);
-        UiRequestInfraredSetBadPixelThreshold req = { st->bad_pixel_threshold };
+        /* UI 1..10 步进 1；9341 协议阈值 = UI 值 * 10（能力上下限按 10 换算）。 */
+        int min_v = (int)((st->bad_pixel_min + 9U) / 10U);
+        if(min_v < 1) min_v = 1;
+        int max_v = (int)(st->bad_pixel_max / 10U);
+        if(max_v < min_v) max_v = 10;
+        st->bad_pixel_threshold = (uint32_t)bs_state_step_int((int)st->bad_pixel_threshold, delta, min_v, max_v, false);
+        UiRequestInfraredSetBadPixelThreshold req = { st->bad_pixel_threshold * 10U };
         (void)ui_ipc_send_infrared_set_bad_pixel_threshold(&req);
     } else if(cmd_id == 3U && is_step) {
         send_bp_cursor(delta > 0 ? 4U : 3U); /* 右 / 左 */
@@ -232,6 +235,72 @@ void bs_ir_compass_exec(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cmd_id
     else if(page == BS_PAGE_COMPASS) exec_compass(ctx, cmd_id, is_step, delta, is_lock_enter, is_cancel);
 }
 
+static bool bp_item_is_value(uint8_t idx)
+{
+    return (idx == 2U || idx == 3U || idx == 4U);
+}
+
+void bs_badpixel_focus_enter(bs_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    bs_state_t * st = &ctx->state;
+    bs_hud_bar_view_t * hud = &ctx->views.hud;
+    lv_obj_t * objs[BS_BP_BAR_ITEM_COUNT];
+    for(uint8_t i = 0; i < BS_BP_BAR_ITEM_COUNT; i++) {
+        objs[i] = hud->bp_items[i].root;
+    }
+    if(st->focus_row >= BS_BP_BAR_ITEM_COUNT) st->focus_row = 0U;
+    bs_drawer_set_visible(&ctx->views.drawer, false);
+    bs_sync_ui(ctx);
+    (void)ui_focus_set_list(objs, BS_BP_BAR_ITEM_COUNT, objs[st->focus_row]);
+}
+
+static void on_bp_item_key(lv_event_t * e)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_event_get_user_data(e);
+    if(ctx == NULL || lv_event_get_code(e) != LV_EVENT_KEY) return;
+    bs_state_t * st = &ctx->state;
+    if(st->page != BS_PAGE_IR_BADPIXEL) return;
+
+    uint32_t key = lv_event_get_key(e);
+    uint8_t idx = st->focus_row;
+    if(idx >= BS_BP_BAR_ITEM_COUNT) idx = 0U;
+
+    if(st->lock_edit) {
+        if(key == LV_KEY_UP) {
+            exec_ir_badpixel(ctx, idx, true, +1);
+            bs_sync_ui(ctx);
+        } else if(key == LV_KEY_DOWN) {
+            exec_ir_badpixel(ctx, idx, true, -1);
+            bs_sync_ui(ctx);
+        } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
+            st->lock_edit = false;
+            bs_sync_ui(ctx);
+        }
+        return;
+    }
+
+    if(key == LV_KEY_UP) {
+        st->focus_row = (uint8_t)bs_state_step_int((int)idx, -1, 0, (int)BS_BP_BAR_ITEM_COUNT - 1, true);
+        bs_sync_ui(ctx);
+        (void)ui_focus_obj(ctx->views.hud.bp_items[st->focus_row].root);
+    } else if(key == LV_KEY_DOWN) {
+        st->focus_row = (uint8_t)bs_state_step_int((int)idx, +1, 0, (int)BS_BP_BAR_ITEM_COUNT - 1, true);
+        bs_sync_ui(ctx);
+        (void)ui_focus_obj(ctx->views.hud.bp_items[st->focus_row].root);
+    } else if(key == LV_KEY_ENTER) {
+        if(bp_item_is_value(idx)) {
+            st->lock_edit = true;
+            bs_sync_ui(ctx);
+        } else {
+            exec_ir_badpixel(ctx, idx, false, 0);
+            bs_sync_ui(ctx);
+        }
+    } else if(key == LV_KEY_ESC) {
+        bs_menu_nav_go_back(ctx);
+    }
+}
+
 void bs_compass_badpixel_ctrl_bind(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -239,4 +308,9 @@ void bs_compass_badpixel_ctrl_bind(bs_app_ctx_t * ctx)
     lv_obj_add_event_cb(ctx->views.aux_cards.calib_btn_finish.root, on_calib_btn_key, LV_EVENT_KEY, ctx);
     lv_obj_add_event_cb(ctx->views.aux_cards.calib_btn_discard.root, on_calib_save_btn_key, LV_EVENT_KEY, ctx);
     lv_obj_add_event_cb(ctx->views.aux_cards.calib_btn_save.root, on_calib_save_btn_key, LV_EVENT_KEY, ctx);
+    for(uint8_t i = 0; i < BS_BP_BAR_ITEM_COUNT; i++) {
+        if(ctx->views.hud.bp_items[i].root != NULL) {
+            lv_obj_add_event_cb(ctx->views.hud.bp_items[i].root, on_bp_item_key, LV_EVENT_KEY, ctx);
+        }
+    }
 }

@@ -50,6 +50,7 @@ typedef enum {
     BS_PAGE_MEDIA_CFG,     /* A24 */
     BS_PAGE_PLAYBACK,      /* A04/A16 (4x2 5:4 纯缩略图网格) */
     BS_PAGE_PLAYBACK_FULL, /* A05 (全屏播放器) */
+    BS_PAGE_CAPTURE,       /* 拍照与录像（隐藏抽屉，操作项显示在底栏） */
 } bs_menu_page_t;
 
 typedef enum {
@@ -141,7 +142,7 @@ typedef struct {
     bool             visible;
     bool             rotate;
     bool             luma_adaptive;
-    uint8_t          manual_luma; /* 0..100 */
+    uint8_t          manual_luma; /* UI 1..10（协议值 = UI*10） */
     bool             ballistic;
     uint8_t          cur_gun;     /* 0-based */
     uint8_t          default_gun; /* 0-based */
@@ -180,11 +181,11 @@ typedef struct {
 
     /* 观察与显示 */
     uint8_t main_mode;       /* 0白光 1红外 2双光融合 */
-    uint8_t pip_mode;        /* 0白光 1红外 */
+    uint8_t pip_mode;        /* 0可见光 1红外 2双光融合 */
     bool    pip_on;
     bool    extend_on;
-    uint8_t main_brightness; /* 0..100 */
-    uint8_t main_contrast;   /* 0..100 */
+    uint8_t main_brightness; /* UI 1..10（协议值 = UI*10） */
+    uint8_t main_contrast;   /* UI 1..10（协议值 = UI*10） */
     bool    freeze_on;
     float   zoom_value;
     uint8_t zoom_precision;
@@ -192,26 +193,26 @@ typedef struct {
 
     /* 可见光 ISP & 曝光 */
     uint8_t  vis_day_night;  /* 0日 1夜 */
-    uint8_t  vis_brightness; /* 0..100 */
-    uint8_t  vis_contrast;   /* 0..100 */
-    uint8_t  vis_saturation; /* 0..100 */
-    uint8_t  vis_hue;        /* 0..100 */
+    uint8_t  vis_brightness; /* UI 1..10（协议值 = UI*10） */
+    uint8_t  vis_contrast;   /* UI 1..10（协议值 = UI*10） */
+    uint8_t  vis_saturation; /* UI 1..10（协议值 = UI*10） */
+    uint8_t  vis_hue;        /* UI 1..10（协议值 = UI*10） */
     bool     fog_on;
-    uint8_t  fog_intensity;  /* 0..100 */
+    uint8_t  fog_intensity;  /* UI 1..10（协议值 = UI*10） */
     bool     ae_auto;
     uint32_t exposure_us;
     uint32_t min_exposure_us;
     uint32_t max_exposure_us;
-    uint8_t  isp_dgain;      /* 0..100 */
-    uint8_t  sensor_dgain;   /* 0..100 */
-    uint8_t  sensor_again;   /* 0..100 */
+    uint8_t  isp_dgain;      /* UI 1..10（协议值 = UI*10） */
+    uint8_t  sensor_dgain;   /* UI 1..10（协议值 = UI*10） */
+    uint8_t  sensor_again;   /* UI 1..10（协议值 = UI*10） */
 
     /* 红外 ISP & 坏点 NUC */
     uint8_t  pseudo_color;       /* 0..14 */
     uint8_t  pseudo_color_count; /* 默认 15，受红外能力限制 */
-    uint8_t  ir_brightness;      /* 0..100 */
-    uint8_t  ir_contrast;        /* 0..100 */
-    uint8_t  ir_enhance;         /* 0..100，步进 10 */
+    uint8_t  ir_brightness;      /* UI 1..10（协议值 = UI*10） */
+    uint8_t  ir_contrast;        /* UI 1..10（协议值 = UI*10） */
+    uint8_t  ir_enhance;         /* UI 1..10（协议值 = UI*10） */
     bool     hot_track_on;
     uint8_t  nuc_mode;           /* 0快门 1背景 3渐晕；HM-TM36 不支持 2 虚焦 */
     uint8_t  nuc_status;         /* 0空闲 1成功 2失败 */
@@ -283,9 +284,13 @@ typedef struct {
     /* 菜单与焦点导航状态 */
     bs_menu_page_t     page;
     uint8_t            focus_row;
+    /* 各页面「返回时应恢复的焦点行」：下钻进入子页前记录父页当前行，
+     * ESC 返回父页时据此恢复，使「从第 N 行进去、出来仍在第 N 行」。 */
+    uint8_t            return_focus[BS_PAGE_CAPTURE + 1];
     bool               lock_edit;
     bs_aux_card_kind_t aux_card;
     bs_modal_kind_t    active_modal;
+    uint8_t            capture_focus;   /* 拍照与录像页底栏焦点：0=拍照 1=录像 */
 
     /* 子域模型 */
     bs_reticle_state_t       reticle;

@@ -1,6 +1,8 @@
 /*
  * menu_nav.c —— BS7535 方案A 单抽屉导航与 4 键状态机实现。
  */
+#include "ui/products/bs7535/features/bs_features.h"
+#include "ui/products/bs7535/features/capture_ctrl.h"
 #include "ui/products/bs7535/features/menu_nav.h"
 #include "ui/ipc/client/client.h"
 #include "ui/kit/focus_mgr.h"
@@ -23,7 +25,8 @@ void bs_menu_nav_refresh(bs_app_ctx_t * ctx)
     bs_state_t * st = &ctx->state;
 
     if(st->page == BS_PAGE_LIVE || st->page == BS_PAGE_PLAYBACK ||
-       st->page == BS_PAGE_PLAYBACK_FULL || st->page == BS_PAGE_COMPASS_CAL) {
+       st->page == BS_PAGE_PLAYBACK_FULL || st->page == BS_PAGE_COMPASS_CAL ||
+       st->page == BS_PAGE_CAPTURE || st->page == BS_PAGE_IR_BADPIXEL) {
         bs_drawer_set_visible(&ctx->views.drawer, false);
         bs_sync_ui(ctx);
         return;
@@ -86,6 +89,11 @@ void bs_menu_nav_open_page(bs_app_ctx_t * ctx, bs_menu_page_t page)
     if(ctx == NULL) return;
     bs_state_t * st = &ctx->state;
 
+    /* 下钻前记录「当前页」的焦点行，供日后 ESC 返回本页时恢复。
+     * 无论是进入子页还是返回父页都会经过这里：进入子页时当前页即父页，
+     * 正好记下要恢复的行；返回父页时当前页是子页，记录子页行亦无副作用。 */
+    st->return_focus[st->page] = st->focus_row;
+
     if(page == BS_PAGE_PLAYBACK) {
         st->lock_edit = false;
         st->aux_card = BS_AUX_NONE;
@@ -111,6 +119,15 @@ void bs_menu_nav_open_page(bs_app_ctx_t * ctx, bs_menu_page_t page)
     } else if(page == BS_PAGE_COMPASS_CAL) {
         bs_drawer_set_visible(&ctx->views.drawer, false);
         bs_menu_nav_focus_aux(ctx, BS_AUX_COMPASS_CAL);
+        return;
+    } else if(page == BS_PAGE_CAPTURE) {
+        /* 05 拍照与录像：无抽屉，操作项在底栏；焦点交给底栏两项。 */
+        bs_capture_focus_enter(ctx);
+        return;
+    } else if(page == BS_PAGE_IR_BADPIXEL) {
+        /* 手动去坏点：隐藏抽屉与底栏既有状态，8 项紧凑铺满底栏。 */
+        st->aux_card = BS_AUX_NONE;
+        bs_badpixel_focus_enter(ctx);
         return;
     } else {
         st->aux_card = BS_AUX_NONE;
@@ -168,6 +185,9 @@ void bs_menu_nav_go_back(bs_app_ctx_t * ctx)
         (void)ui_ipc_send_exit_menu();
     } else {
         bs_menu_nav_open_page(ctx, next);
+        /* 恢复进入子页前父页所在的焦点行（refresh 会按行数钳制，防越界）。 */
+        st->focus_row = st->return_focus[next];
+        bs_menu_nav_refresh(ctx);
     }
 }
 
@@ -186,6 +206,11 @@ void bs_menu_nav_force_close_all(bs_app_ctx_t * ctx)
         (void)ui_ipc_send_stop_compass_calibration(&req);
         st->compass_calib_step = 0U;
         st->compass_calib_auto_prompted = false;
+    }
+    if(st->page == BS_PAGE_IR_BADPIXEL) {
+        UiRequestInfraredManualRemoveBadPixel req = { 1U, 0U, 0U, 0U };
+        (void)ui_ipc_send_infrared_manual_remove_bad_pixel(&req);
+        st->manual_bp_active = false;
     }
     if(st->in_fullscreen_play) {
         (void)ui_ipc_send_stop_media_file_play();

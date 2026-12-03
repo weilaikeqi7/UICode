@@ -60,40 +60,50 @@ bs_pill_t bs_pill_create(lv_obj_t * parent, int32_t w, int32_t h,
     return pill;
 }
 
-bs_switch_t bs_switch_create(lv_obj_t * parent)
+bs_switch_t bs_switch_create_sized(lv_obj_t * parent, int32_t w, int32_t h)
 {
     bs_switch_t sw;
     sw.checked = false;
     sw.root = bs_panel_create(parent);
-    lv_obj_set_size(sw.root, BS_SW_W, BS_SW_H);
-    lv_obj_set_style_radius(sw.root, BS_SW_H / 2, 0);
+    lv_obj_set_size(sw.root, w, h);
+    lv_obj_set_style_radius(sw.root, h / 2, 0);
     lv_obj_set_style_border_width(sw.root, 1, 0);
 
+    int32_t pad = (h >= 24) ? 4 : 3;
+    int32_t knob_d = h - pad * 2;
+    if(knob_d < 6) knob_d = 6;
     sw.knob = bs_panel_create(sw.root);
-    lv_obj_set_size(sw.knob, BS_SW_H - 8, BS_SW_H - 8);
-    lv_obj_set_style_radius(sw.knob, (BS_SW_H - 8) / 2, 0);
+    lv_obj_set_size(sw.knob, knob_d, knob_d);
+    lv_obj_set_style_radius(sw.knob, knob_d / 2, 0);
     lv_obj_set_style_bg_opa(sw.knob, LV_OPA_COVER, 0);
 
     bs_switch_set_checked(&sw, false);
     return sw;
 }
 
+bs_switch_t bs_switch_create(lv_obj_t * parent)
+{
+    return bs_switch_create_sized(parent, BS_SW_W, BS_SW_H);
+}
+
 void bs_switch_set_checked(bs_switch_t * sw, bool checked)
 {
     if(sw == NULL || sw->root == NULL || sw->knob == NULL) return;
     sw->checked = checked;
+    int32_t h = lv_obj_get_style_height(sw->root, 0);
+    int32_t pad = (h >= 24) ? 4 : 3;
     if(checked) {
         lv_obj_set_style_bg_color(sw->root, lv_color_hex(BS_COL_ACCENT), 0);
         lv_obj_set_style_bg_opa(sw->root, LV_OPA_COVER, 0);
         lv_obj_set_style_border_color(sw->root, lv_color_hex(BS_COL_ACCENT), 0);
         lv_obj_set_style_bg_color(sw->knob, lv_color_hex(BS_COL_TEXT_DARK), 0);
-        lv_obj_align(sw->knob, LV_ALIGN_RIGHT_MID, -4, 0);
+        lv_obj_align(sw->knob, LV_ALIGN_RIGHT_MID, -pad, 0);
     } else {
         lv_obj_set_style_bg_color(sw->root, lv_color_hex(BS_COL_SURFACE_DARK), 0);
         lv_obj_set_style_bg_opa(sw->root, LV_OPA_COVER, 0);
         lv_obj_set_style_border_color(sw->root, lv_color_hex(BS_COL_BORDER_SUBTLE), 0);
         lv_obj_set_style_bg_color(sw->knob, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
-        lv_obj_align(sw->knob, LV_ALIGN_LEFT_MID, 4, 0);
+        lv_obj_align(sw->knob, LV_ALIGN_LEFT_MID, pad, 0);
     }
 }
 

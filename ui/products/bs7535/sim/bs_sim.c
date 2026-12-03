@@ -46,6 +46,7 @@ static const char * state_json(char * buf, size_t cap)
         "\"osd_all\":%d,\"osd_datetime\":%d,\"freeze\":%d,\"pseudo_color\":%u,"
         "\"lrf_power\":%d,\"lrf_targets\":%u,\"lrf_countdown\":%u,"
         "\"rec_visible\":%d,\"capture_active\":%d,"
+        "\"capture_focus\":%u,\"capture_bar\":%d,\"bp_bar\":%d,\"record_sec\":%d,\"camera_icon_hidden\":%d,"
         "\"in_playback\":%d,\"in_fullscreen_play\":%d,\"pb_delete_mode\":%d,"
         "\"pb_page_rows\":%u,\"pb_filter_open\":%d,\"pb_selected\":%u,"
         "\"popup_depth\":%u,\"active_modal\":%u,\"low_bat_visible\":%d,"
@@ -57,6 +58,11 @@ static const char * state_json(char * buf, size_t cap)
         (int)st->osd_all_on, (int)st->osd_datetime_on, (int)st->freeze_on, (unsigned)st->pseudo_color,
         (int)st->lrf_power_on, (unsigned)st->lrf_target_count, (unsigned)st->lrf_countdown_s,
         (int)st->recording_visible, (int)st->capture_active,
+        (unsigned)st->capture_focus,
+        (ctx->views.hud.cap_bot_box != NULL && !lv_obj_is_hidden(ctx->views.hud.cap_bot_box)) ? 1 : 0,
+        (ctx->views.hud.bp_bot_box != NULL && !lv_obj_is_hidden(ctx->views.hud.bp_bot_box)) ? 1 : 0,
+        (int)st->record_sec,
+        (ctx->views.hud.camera_icon != NULL && lv_obj_is_hidden(ctx->views.hud.camera_icon)) ? 1 : 0,
         (int)st->in_playback_page, (int)st->in_fullscreen_play, (st->playback.mode == UI_MEDIA_MODE_DELETE) ? 1 : 0,
         (unsigned)st->playback.paging.page_rows, (int)st->pb_filter_open, (unsigned)st->playback_selected,
         (unsigned)ui_popup_stack_depth(&ctx->views.popup_stack), (unsigned)st->active_modal, low_bat_vis,

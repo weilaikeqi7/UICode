@@ -45,6 +45,7 @@ bs_pill_t bs_pill_create(lv_obj_t * parent, int32_t w, int32_t h,
 
 /* 现代滑块开关（ON: 绿底 + 深色滑块右置；OFF: 深底 + #CFE8DA 滑块左置）。 */
 bs_switch_t bs_switch_create(lv_obj_t * parent);
+bs_switch_t bs_switch_create_sized(lv_obj_t * parent, int32_t w, int32_t h);
 void bs_switch_set_checked(bs_switch_t * sw, bool checked);
 
 /* 焦点按钮（支持普通/成功/危险色调 + LV_STATE_FOCUSED 边框高亮）。 */

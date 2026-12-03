@@ -166,14 +166,16 @@ void bs_playback_view_init(bs_playback_view_t * v, lv_obj_t * main_screen, const
     lv_obj_center(v->empty_label);
     lv_obj_set_hidden(v->empty_label, true);
 
-    /* FootRow: [上一页] 1 / 1 [下一页] */
+    /* FootRow: 左侧「每页 N · 第 x / y 页」，右侧 [上一页][下一页]。
+     * 页码文案含「每页」前缀、跨语言宽度可达 ~260px，放在两按钮之间必然与
+     * 「下一页」重合，故左对齐到面板内边距处，按钮收紧靠右。 */
     v->btn_prev = bs_button_create(v->panel, 130, 44, ui_i18n_text("pbPrev"), false);
-    lv_obj_set_pos(v->btn_prev.root, BS_PB_PANEL_W - BS_PB_PAD_X - 360, BS_PB_FOOT_Y);
+    lv_obj_set_pos(v->btn_prev.root, BS_PB_PANEL_W - BS_PB_PAD_X - 270, BS_PB_FOOT_Y);
 
     v->page_indicator = lv_label_create(v->panel);
     lv_obj_set_style_text_font(v->page_indicator, f->med_20, 0);
     lv_obj_set_style_text_color(v->page_indicator, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
-    lv_obj_set_pos(v->page_indicator, BS_PB_PANEL_W - BS_PB_PAD_X - 205, BS_PB_FOOT_Y + 10);
+    lv_obj_set_pos(v->page_indicator, BS_PB_PAD_X, BS_PB_FOOT_Y + 10);
 
     v->btn_next = bs_button_create(v->panel, 130, 44, ui_i18n_text("pbNext"), false);
     lv_obj_set_pos(v->btn_next.root, BS_PB_PANEL_W - BS_PB_PAD_X - 130, BS_PB_FOOT_Y);

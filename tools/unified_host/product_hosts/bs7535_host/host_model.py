@@ -60,6 +60,8 @@ BS7535_OUTBOUND_REQUESTS = [
     "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG",
     "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG",
     "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG",
+    "MSG_4_REQ_RES_CAPTURE_MEDIA_FILE",
+    "MSG_4_REQ_RES_RECORD_MEDIA_FILE",
     "MSG_4_REQ_RES_EXIT_MENU_MODE",
     "MSG_4_REQ_RES_EXIT_DIALOG_BOX",
     "MSG_4_REQ_RES_SHUTDOWN",
@@ -136,6 +138,8 @@ BS7535_SUBSCRIBED_RESPONSES = [
     "MSG_4_REQ_RES_GET_WIFI_INFO",
     "MSG_4_REQ_RES_GET_USER_COMMON_CONFIG",
     "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG",
+    "MSG_4_REQ_RES_CAPTURE_MEDIA_FILE",
+    "MSG_4_REQ_RES_RECORD_MEDIA_FILE",
     "MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA",
     "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA",
     "MSG_4_REQ_RES_GET_PERIPHERAL_INFRARED_MODULE_PARA",
@@ -371,6 +375,10 @@ class BsHostControllerModel(object):
         self.calib_sim = {"active": False, "points": 0, "total": 24, "score": 0, "last_ts": 0.0}
         self.lrf_sim = {"active": False, "countdown": 0, "continuous": False, "step": 0, "last_ts": 0.0}
         self.selftest_sim = {"active": False, "idx": 0, "items": [0, 0, 0, 0, 0, 0, 0], "last_ts": 0.0}
+        # 拍照模拟：收到拍照请求后 0.8s 内推送「开始」，随后推送「结束」（协议 0x02060000 action 1/0）。
+        self.capture_sim = {"active": False, "end_ts": 0.0, "elapsed": 0.0}
+        # 录像模拟：录制期间每秒推送录制秒数（协议 0x02060001 countUpTime>=0），停止推送 -1。
+        self.record_sim = {"active": False, "start_ts": 0.0, "last_sec": -1, "last_ts": 0.0}
         self._sensor_phase = 0
         self._sensor_last_ts = 0.0
 
@@ -382,6 +390,10 @@ class BsHostControllerModel(object):
 
     def attach(self, sim):
         self.sim = sim
+        if sim is None:
+            self.capture_sim["active"] = False
+            self.record_sim["active"] = False
+            self.record_sim["last_sec"] = -1
 
     def reset_media_library(self):
         self.media_library = make_bs7535_media_library()
@@ -574,7 +586,45 @@ class BsHostControllerModel(object):
             })
             changed = True
 
+        # 拍照模拟：开始后 0.8s 推送结束（action=0），图标随通知显示/隐藏。
+        if self.capture_sim["active"] and (now - self.capture_sim["end_ts"]) >= 0.8:
+            self.capture_sim["active"] = False
+            self.send_notify("UiNotificationCaptureStatus", {"action": 0})
+            changed = True
+
+        # 录像模拟：录制期间每秒推送已录制秒数，countUpTime>=0 表示录制中。
+        # 按 start_ts + (last_sec + 1) 计算下一秒阈值，避免 300ms 轮询抖动导致漏秒或漂移。
+        if self.record_sim["active"]:
+            elapsed = max(0, int(now - self.record_sim["start_ts"]))
+            if elapsed > self.record_sim["last_sec"]:
+                self.record_sim["last_sec"] = elapsed
+                self.record_sim["last_ts"] = now
+                self.send_notify("UiNotificationRecordStatus", {"countUpTime": elapsed})
+                changed = True
+
         return changed
+
+    def _stop_record_sim(self):
+        """结束录像模拟并按协议推送停止通知（0x02060001 countUpTime<0）。"""
+        self.record_sim["active"] = False
+        self.record_sim["last_sec"] = -1
+        self.send_notify("UiNotificationRecordStatus", {"countUpTime": -1})
+
+    def _start_capture_sim(self):
+        """拍照模拟：立即推送开始，0.8s 后由 tick_simulations 推送结束。"""
+        now = time.monotonic()
+        self.capture_sim["active"] = True
+        self.capture_sim["end_ts"] = now
+        self.send_notify("UiNotificationCaptureStatus", {"action": 1})
+
+    def _start_record_sim(self):
+        """录像模拟：立即推送 0 秒，之后每秒推送已录制秒数。"""
+        now = time.monotonic()
+        self.record_sim["active"] = True
+        self.record_sim["start_ts"] = now
+        self.record_sim["last_sec"] = 0
+        self.record_sim["last_ts"] = now
+        self.send_notify("UiNotificationRecordStatus", {"countUpTime": 0})
 
     def _cur_weapon(self, w_idx1=None):
         weapons = self.reticle["weapons"]
@@ -872,6 +922,19 @@ class BsHostControllerModel(object):
                 self.state["mic_sw"] = int(f["micSwitch"])
             return "更新媒体配置 %s" % f
 
+        if msg_name == "MSG_4_REQ_RES_CAPTURE_MEDIA_FILE":
+            # 9.1 拍照（0x03060000，无载荷）：主控开始拍照并按协议推送状态通知。
+            self._start_capture_sim()
+            return "拍照开始（0.8s 后结束）"
+
+        if msg_name == "MSG_4_REQ_RES_RECORD_MEDIA_FILE":
+            # 9.2 录像（0x03060001，recordSwitch 0关 1开）：按协议推送录制状态计时。
+            if int(f.get("recordSwitch", 1)) == 1:
+                self._start_record_sim()
+                return "录像开始"
+            self._stop_record_sim()
+            return "录像停止"
+
         if msg_name == "MSG_4_REQ_RES_SET_SYSTEM_TIME":
             self.state["system_time"] = "%04d-%02d-%02d %02d:%02d:%02d" % (
                 int(f.get("year", 2026)), int(f.get("month", 11)), int(f.get("day", 27)),
@@ -895,13 +958,13 @@ class BsHostControllerModel(object):
             return "模拟恢复出厂默认配置"
 
         if msg_name == "MSG_4_REQ_RES_MAIN_OBSERVE_MODE_SWITCHING":
-            self.state["main_mode"] = int(f.get("mode", 2))
+            self.state["main_mode"] = int(f.get("mainObserveMode", 2))
             return "主画面模式=%s" % self.state["main_mode"]
         if msg_name == "MSG_4_REQ_RES_PIP_SWITCH":
             self.state["pip_sw"] = int(f.get("sw", 0))
             return "PIP=%s" % self.state["pip_sw"]
         if msg_name == "MSG_4_REQ_RES_PIP_OBSERVE_MODE_SWITCHING":
-            self.state["pip_mode"] = int(f.get("mode", 0))
+            self.state["pip_mode"] = int(f.get("pipObserveMode", 0))
             return "PIP源=%s" % self.state["pip_mode"]
         if msg_name == "MSG_4_REQ_RES_EXTEND_DISPLAY_SWITCH":
             self.state["extend_sw"] = int(f.get("sw", 0))
@@ -1248,6 +1311,18 @@ class BsHostControllerModel(object):
                 "recoilPreRecordSwitch": self.state["rav_sw"],
                 "recoilPreRecordDuration": self.state["rav_dur"],
                 "micSwitch": self.state["mic_sw"],
+            })
+            return
+
+        if msg_name == "MSG_4_REQ_RES_CAPTURE_MEDIA_FILE":
+            self.send_response_struct(msg_name, "UiResponseCaptureMediaFile", {"result": res_u8})
+            return
+
+        if msg_name == "MSG_4_REQ_RES_RECORD_MEDIA_FILE":
+            # 协议 UiResponseRecordMediaFile：recordSwitch 在 result 之前（线上布局）。
+            self.send_response_struct(msg_name, "UiResponseRecordMediaFile", {
+                "recordSwitch": int(f.get("recordSwitch", 0)),
+                "result": res_u8,
             })
             return
 

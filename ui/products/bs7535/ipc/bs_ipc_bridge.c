@@ -194,7 +194,7 @@ static void on_observe_mode(void * user_ctx, const UiNotificationObserveMode * m
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
     if(msg->mainScreenMode <= 2U) ctx->state.main_mode = msg->mainScreenMode;
-    ctx->state.pip_mode = msg->pipMode;
+    if(msg->pipMode <= 2U) ctx->state.pip_mode = msg->pipMode;
     bs_menu_nav_refresh(ctx);
 }
 

@@ -43,6 +43,7 @@ void bs_open_modal(bs_app_ctx_t * ctx, bs_modal_kind_t kind, const char * msg_ke
 void bs_close_modal(bs_app_ctx_t * ctx);
 void bs_compass_open_save_modal(bs_app_ctx_t * ctx);
 void bs_compass_close_save_modal(bs_app_ctx_t * ctx);
+void bs_badpixel_focus_enter(bs_app_ctx_t * ctx);
 
 /* 各业务模块控制器绑定与外部事件入口 */
 void bs_image_isp_ctrl_bind(bs_app_ctx_t * ctx);

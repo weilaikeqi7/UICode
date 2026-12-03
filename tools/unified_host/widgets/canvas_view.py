@@ -199,15 +199,19 @@ class CanvasView(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(24, 28, 34))
+        painter.fillRect(self.rect(), QColor(14, 18, 22))
         self._update_transform()
         show_image = self.show_screen and not self._image.isNull()
         if show_image:
             painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
             painter.drawImage(self._view_rect, self._image)
         else:
-            painter.fillRect(self._view_rect, QColor(27, 33, 42))
-        painter.setPen(QPen(QColor(102, 102, 102), 2.0 if not show_image else 1.0))
+            painter.fillRect(self._view_rect, QColor(18, 24, 32))
+            painter.setPen(QColor(94, 107, 121))
+            painter.setFont(QFont("MiSans", 9))
+            painter.drawText(self._view_rect, Qt.AlignCenter,
+                             "无实景帧　·　左侧点击“启动并连接 UI”或“连接已有端口”")
+        painter.setPen(QPen(QColor(51, 64, 77), 1.0 if show_image else 1.0))
         painter.drawRect(self._view_rect)
         show_wireframe = self.show_wireframe or not show_image
         self._draw_content_reference(painter, show_wireframe)

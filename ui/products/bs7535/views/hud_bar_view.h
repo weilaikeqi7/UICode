@@ -15,6 +15,27 @@
 extern "C" {
 #endif
 
+/* 05 拍照与录像页底栏操作项（图标 + 名称 + 可选开关） */
+typedef struct {
+    lv_obj_t *  root;
+    lv_obj_t *  icon;
+    lv_obj_t *  label;
+    bs_switch_t sw;   /* 仅录像项使用 */
+} bs_cap_bar_item_t;
+
+#define BS_BP_BAR_ITEM_COUNT 8U
+
+/* 手动去坏点页底栏紧凑操作项（8 项全铺底栏，进入时隐藏既有底栏状态，退出恢复） */
+typedef struct {
+    lv_obj_t *  root;
+    lv_obj_t *  title_label;
+    lv_obj_t *  value_box;
+    lv_obj_t *  left_arrow;
+    lv_obj_t *  value_label;
+    lv_obj_t *  right_arrow;
+    bs_switch_t sw;   /* 仅第 0 项（去坏点功能）使用 */
+} bs_bp_bar_item_t;
+
 typedef struct {
     /* TopBar (1280x64 @ y=0) */
     lv_obj_t * top_bar;
@@ -52,6 +73,15 @@ typedef struct {
     /* 菜单底部条 (A02-A25) */
     lv_obj_t * menu_bot_box;
     lv_obj_t * menu_summary_label;
+
+    /* 05 拍照与录像页底部条：仅 page==BS_PAGE_CAPTURE 时显示，两项可聚焦 */
+    lv_obj_t *        cap_bot_box;
+    bs_cap_bar_item_t cap_item_capture;
+    bs_cap_bar_item_t cap_item_record;
+
+    /* 手动去坏点页底部条：仅 page==BS_PAGE_IR_BADPIXEL 时显示，隐藏既有底栏摘要与日期电量 */
+    lv_obj_t *        bp_bot_box;
+    bs_bp_bar_item_t  bp_items[BS_BP_BAR_ITEM_COUNT];
 
     /* OSD-Off 极简透明屏（仅保留测距与倒计时，不含主 HUD/菜单） */
     lv_obj_t * osd_off_screen;

@@ -145,7 +145,7 @@ def run(env):
     _switch_language(env, 0)
     env.force_close_menu()
     env.open_menu()
-    for _ in range(5):
+    for _ in range(6):
         env.press_key(DOWN)
     env.press_key(ENTER)  # L1 -> 系统设置
     env.state_is("page", 16, "Opened System settings")
@@ -199,7 +199,7 @@ def run(env):
     env.state_is("self_test_active", 0, "Mixed self-test states dismissed")
     env.force_close_menu()
     env.open_menu()
-    for _ in range(5):
+    for _ in range(6):
         env.press_key(DOWN)
     env.press_key(ENTER)  # 系统设置
     env.press_key(DOWN)
