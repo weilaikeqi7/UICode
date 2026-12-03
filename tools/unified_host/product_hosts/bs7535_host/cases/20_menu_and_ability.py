@@ -77,6 +77,9 @@ def run(env):
     env.force_close_menu()
     env.state_is("page", 0, "MainMenuOperate(0,1) exits entire menu to LIVE")
     env.state_is("drawer_visible", 0, "MainMenuOperate(0,1) hides drawer")
+    exit_menu_reqs = _requests(env.drain(0.25), "MSG_4_REQ_RES_EXIT_MENU_MODE")
+    env.check("force_close(0,1) proactively sends EXIT_MENU_MODE to release host-side menu lock",
+              len(exit_menu_reqs) >= 1)
 
     # 1. L1 顺序固定为 观察/可见光/红外/罗盘/拍照与录像/分划板/系统/伪彩/回放/测距/显示（11 项）。
     env.open_menu()
