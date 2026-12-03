@@ -89,7 +89,11 @@ ROE_S32 ui_ipc_request(ui_ipc_req_id_t id, const void * payload)
     if(desc == NULL) return ROE_FAILURE;
 
     if(desc->kind == UI_IPC_REQ_EMPTY) {
-        return ui_ipc_send_raw(desc->msg_type, NULL, 0U, NULL, 0U);
+        ROE_S32 ret = ui_ipc_send_raw(desc->msg_type, NULL, 0U, NULL, 0U);
+        if(ret == ROE_SUCCESS) {
+            UI_LOG_INFO("[IPC][SEND] %s(0x%lx) sent", desc->name, (unsigned long)desc->msg_type);
+        }
+        return ret;
     }
     if(desc->kind == UI_IPC_REQ_FIXED) {
         if(payload == NULL) return ROE_FAILURE;
@@ -97,7 +101,11 @@ ROE_S32 ui_ipc_request(ui_ipc_req_id_t id, const void * payload)
             UI_LOG_WARN("[IPC][SEND] validation rejected %s", desc->name);
             return ROE_FAILURE;
         }
-        return ui_ipc_send_raw(desc->msg_type, payload, desc->payload_size, NULL, 0U);
+        ROE_S32 ret = ui_ipc_send_raw(desc->msg_type, payload, desc->payload_size, NULL, 0U);
+        if(ret == ROE_SUCCESS) {
+            UI_LOG_INFO("[IPC][SEND] %s(0x%lx) sent", desc->name, (unsigned long)desc->msg_type);
+        }
+        return ret;
     }
     /* 变长请求必须走具名函数 */
     return ROE_FAILURE;
@@ -127,7 +135,11 @@ static ROE_S32 send_media_filename(ROE_SL msg_type, const char * filename)
 {
     if(filename == NULL) return ROE_FAILURE;
     const char * strings[1] = {filename};
-    return ui_ipc_send_raw(msg_type, NULL, 0U, strings, 1U);
+    ROE_S32 ret = ui_ipc_send_raw(msg_type, NULL, 0U, strings, 1U);
+    if(ret == ROE_SUCCESS) {
+        UI_LOG_INFO("[IPC][SEND] 0x%lx sent file:%s", (unsigned long)msg_type, filename);
+    }
+    return ret;
 }
 
 ROE_S32 ui_ipc_send_delete_media_file(const char * filename)

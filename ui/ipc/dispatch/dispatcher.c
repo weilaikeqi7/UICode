@@ -120,13 +120,9 @@ static void log_dispatched_notification(ROE_SL msg_type, const char * name,
     case MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO:
         /* 高频周期状态上报，默认静默以免刷屏淹没关键事件日志 */
         return;
-    case MSG_4_NOTIFY_COMPASS_DATA: {
-        const UiNotificationCompassData * m = (const UiNotificationCompassData *)data;
-        UI_LOG_INFO("[IPC][NTF] %s(0x%lx) yaw:%.2f pitch:%.2f roll:%.2f",
-                    name, (unsigned long)msg_type,
-                    (double)m->yaw, (double)m->pitch, (double)m->roll);
+    case MSG_4_NOTIFY_COMPASS_DATA:
+        /* 高频周期状态上报（接入真实电子罗盘后持续刷新），默认静默以免刷屏淹没关键事件日志 */
         return;
-    }
     case MSG_4_NOTIFY_RANGE_DATA: {
         const UiNotificationRangeData * m = (const UiNotificationRangeData *)data;
         UI_LOG_INFO("[IPC][NTF] %s(0x%lx) targets:%u hasLoc:%u firstDist:%.2f lastDist:%.2f",

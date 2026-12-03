@@ -180,7 +180,8 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
         event.received_bytes = (ROE_SIZE)received;
         memcpy(&event.raw_data, message.msgData, (ROE_SIZE)received);
 
-        if(event.msg_type != MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO) {
+        if(event.msg_type != MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO &&
+           event.msg_type != MSG_4_NOTIFY_COMPASS_DATA) {
             char hex_buf[220];
             ROE_SIZE data_bytes = event.received_bytes - sizeof(ROE_S32);
             format_hex_preview(event.raw_data.data, data_bytes, 64U, hex_buf, sizeof(hex_buf));
