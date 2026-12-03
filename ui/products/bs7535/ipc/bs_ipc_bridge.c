@@ -22,6 +22,9 @@ static void self_test_auto_pass_cb(lv_timer_t * t)
     ctx->self_test_timer = NULL;
     ctx->state.self_test_active = false;
     lv_screen_load(ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen);
+    if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
+        (void)ui_ipc_send_exit_dialog_box();
+    }
     bs_sync_ui(ctx);
     lv_timer_delete(t);
 }
@@ -69,6 +72,7 @@ static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOp
             ui_keypad_simulate_slot(3U); /* 注入逻辑 ESC */
         } else {
             bs_menu_nav_force_close_all(ctx);
+            (void)ui_ipc_send_exit_menu();
         }
     }
 }
@@ -126,6 +130,9 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         lv_obj_t * img = ctx->views.hud.reticle_overlay_images[e->item_index];
         if(box == NULL || img == NULL) continue;
 
+        /* 协议约定 state < 0（如 -1）表示该槽位保持不变，禁止当成“显示”。 */
+        if(e->state < 0) continue;
+
         ctx->state.reticle_overlay_state[e->item_index] = (e->state != 0) ? 1U : 0U;
         if(e->state == 0) {
             lv_obj_set_hidden(box, true);
@@ -141,6 +148,13 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         if(e->name[0] != '\0') {
             (void)rename(e->name, bmp_path);
         }
+        FILE * fp = fopen(bmp_path, "rb");
+        if(fp == NULL) {
+            ctx->state.reticle_overlay_state[e->item_index] = 0U;
+            lv_obj_set_hidden(box, true);
+            continue;
+        }
+        fclose(fp);
         char lv_src[80];
         snprintf(lv_src, sizeof(lv_src), "A:%s", bmp_path);
         lv_image_set_src(img, lv_src);
@@ -225,13 +239,9 @@ static void on_record_status(void * user_ctx, const UiNotificationRecordStatus *
 
 static void on_media_play_operate(void * user_ctx, const UiNotificationMediaFilePlayOperate * msg)
 {
-    bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
-    if(ctx == NULL || msg == NULL) return;
-    if(msg->action == 0U && ctx->state.in_fullscreen_play) {
-        ctx->state.in_fullscreen_play = false;
-        ctx->state.page = BS_PAGE_PLAYBACK;
-        bs_sync_ui(ctx);
-    }
+    (void)user_ctx;
+    if(msg == NULL) return;
+    bs_playback_on_notify_play_operate(msg->action);
 }
 
 static void on_device_ability(void * user_ctx, const UiNotificationDeviceAbility * msg)
@@ -399,11 +409,8 @@ static void on_compass_calibration_score(void * user_ctx, const UiNotificationCo
     ctx->state.compass_calib_score = msg->score;
     ctx->state.compass_calib_total = msg->totalPoints;
     ctx->state.compass_calib_pts = msg->calibratedPoints;
-    if(ctx->state.page == BS_PAGE_COMPASS_CAL &&
-       ctx->state.compass_calib_step == 1U &&
-       !ctx->state.compass_calib_auto_prompted &&
-       msg->totalPoints > 0U &&
-       msg->calibratedPoints >= msg->totalPoints) {
+    if(ctx->state.page == BS_PAGE_COMPASS_CAL && ctx->state.compass_calib_step == 1U &&
+       !ctx->state.compass_calib_auto_prompted && msg->totalPoints > 0U && msg->calibratedPoints >= msg->totalPoints) {
         ctx->state.compass_calib_auto_prompted = true;
         bs_compass_open_save_modal(ctx);
         return;
@@ -508,68 +515,81 @@ static void on_rsp_ir_sd_nuc(void * u, const UiResponseInfraredSdNuc * r)
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
     if(ctx == NULL || r == NULL) return;
     ctx->state.nuc_status = (r->result == 0U) ? 1U : 2U;
-    bs_dialogs_show_toast(&ctx->views.dialogs,
-                          ui_i18n_text(r->result == 0U ? "toastNucOk" : "toastFailed"),
-                          r->result != 0U);
+    bs_dialogs_show_toast(
+        &ctx->views.dialogs, ui_i18n_text(r->result == 0U ? "toastNucOk" : "toastFailed"), r->result != 0U);
     bs_sync_ui(ctx);
 }
 
 static void on_rsp_ret_common(void * u, const UiResponseSetReticleCommonConfig * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_common_config(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_common_config(r);
 }
 static void on_rsp_ret_style(void * u, const UiResponseWeaponSetReticleStyle * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_set_style(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_set_style(r);
 }
 static void on_rsp_ret_color(void * u, const UiResponseWeaponSetReticleColor * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_set_color(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_set_color(r);
 }
 static void on_rsp_ret_luma(void * u, const UiResponseWeaponSetReticleBrightness * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_set_brightness(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_set_brightness(r);
 }
 static void on_rsp_ret_save(void * u, const UiResponseWeaponSaveConfig * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_save_config(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_save_config(r);
 }
 static void on_rsp_ret_mark(void * u, const UiResponseWeaponMarkConfigOperate * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_mark_config_operate(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_mark_config_operate(r);
 }
 static void on_rsp_ret_def_dist(void * u, const UiResponseWeaponSetDefaultShootDistance * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_set_default_distance(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_set_default_distance(r);
 }
 static void on_rsp_ret_op_dist(void * u, const UiResponseWeaponOperateShootDistance * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_operate_distance(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_operate_distance(r);
 }
 static void on_rsp_ret_pos(void * u, const UiResponseWeaponSetShootPosition * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_set_shoot_position(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_set_shoot_position(r);
 }
 static void on_rsp_ret_zero(void * u, const UiResponseWeaponSetShootZero * r)
 {
-    (void)u; (void)bs_reticle_on_rsp_set_shoot_zero(r);
+    (void)u;
+    (void)bs_reticle_on_rsp_set_shoot_zero(r);
 }
 
 static void on_rsp_pb_list(void * u, const ui_ipc_media_list_t * list)
 {
-    (void)u; (void)bs_playback_on_rsp_file_list(list);
+    (void)u;
+    (void)bs_playback_on_rsp_file_list(list);
 }
 static void on_rsp_pb_del(void * u, const UiResponseDeleteMediaFile * r)
 {
-    (void)u; (void)bs_playback_on_rsp_delete(r);
+    (void)u;
+    (void)bs_playback_on_rsp_delete(r);
 }
 static void on_rsp_pb_play(void * u, const UiResponsePlayMediaFile * r)
 {
-    (void)u; (void)bs_playback_on_rsp_play(r);
+    (void)u;
+    (void)bs_playback_on_rsp_play(r);
 }
 static void on_rsp_pb_stop(void * u, const UiResponseStopMediaFilePlay * r)
 {
-    (void)u; (void)bs_playback_on_rsp_stop(r);
+    (void)u;
+    (void)bs_playback_on_rsp_stop(r);
 }
 
 void bs_ipc_bridge_init(bs_app_ctx_t * ctx)

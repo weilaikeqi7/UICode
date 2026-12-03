@@ -51,6 +51,33 @@ def run(env):
     env.model.auto_reply = True
     env.model.closed_loop = True
 
+    # 0. 验证 3.1.4 / 3.1.3 菜单操作与按键协议语义:
+    #    1 0 显示菜单 -> keyEvent=0 的 0/1/4 映射 UP/DOWN/ENTER -> 0 0 作为 KEY_ESC -> 0 1 退出整个菜单。
+    env.open_menu()
+    env.state_is("drawer_visible", 1, "MainMenuOperate(1,0) opens L1 menu")
+    env.state_is("focus_row", 0, "L1 opens at focus_row 0")
+    env.notify("UiNotificationKeyEventInfo", {"inMenu": 1, "keyCode": DOWN, "keyEvent": 0})
+    env.drain(0.07)
+    env.sim.ping()
+    env.state_is("focus_row", 1, "KeyEventInfo(inMenu=1, keyCode=1, keyEvent=0) maps DOWN")
+    env.notify("UiNotificationKeyEventInfo", {"inMenu": 1, "keyCode": UP, "keyEvent": 0})
+    env.drain(0.07)
+    env.sim.ping()
+    env.state_is("focus_row", 0, "KeyEventInfo(inMenu=1, keyCode=0, keyEvent=0) maps UP")
+    env.notify("UiNotificationKeyEventInfo", {"inMenu": 1, "keyCode": ENTER, "keyEvent": 0})
+    env.drain(0.07)
+    env.sim.ping()
+    env.state_is("page", 2, "KeyEventInfo(inMenu=1, keyCode=4, keyEvent=0) maps ENTER to L2")
+    env.esc()
+    env.state_is("page", 1, "MainMenuOperate(0,0) acts as KEY_ESC returning to L1")
+    env.notify("UiNotificationKeyEventInfo", {"inMenu": 1, "keyCode": ENTER, "keyEvent": 0})
+    env.drain(0.07)
+    env.sim.ping()
+    env.state_is("page", 2, "Re-entered L2 before force close")
+    env.force_close_menu()
+    env.state_is("page", 0, "MainMenuOperate(0,1) exits entire menu to LIVE")
+    env.state_is("drawer_visible", 0, "MainMenuOperate(0,1) hides drawer")
+
     # 1. L1 顺序固定为 观察/可见光/红外/罗盘/拍照与录像/分划板/系统/伪彩/回放/测距/显示（11 项）。
     env.open_menu()
     env.state_is("drawer_rows", 11, "Full BS7535 L1 has 11 rows")

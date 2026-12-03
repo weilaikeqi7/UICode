@@ -8,8 +8,35 @@
  * 必须丢弃而不是带病解析。
  */
 #include "ui/ipc/codec/validator.h"
+#include "ui/base/log.h"
 /* 顺带引入全部 wire 尺寸的编译期断言：任何构建本文件的路径都受护栏保护。 */
 #include "ui/ipc/protocol/protocol_static_asserts.h"
+
+#include <stdio.h>
+
+static void format_hex_preview(const ROE_U8 * bytes, ROE_SIZE len,
+                               ROE_SIZE max_bytes, char * out, size_t out_size)
+{
+    if(out == NULL || out_size == 0U) return;
+    out[0] = '\0';
+    if(bytes == NULL || len == 0U) return;
+
+    ROE_SIZE limit = len < max_bytes ? len : max_bytes;
+    size_t pos = 0U;
+    for(ROE_SIZE i = 0; i < limit; i++) {
+        int written = snprintf(out + pos, out_size - pos,
+                               i == 0U ? "%02x" : " %02x",
+                               (unsigned)bytes[i]);
+        if(written < 0 || (size_t)written >= out_size - pos) {
+            pos = out_size - 1U;
+            break;
+        }
+        pos += (size_t)written;
+    }
+    if(len > limit && pos + 4U < out_size) {
+        (void)snprintf(out + pos, out_size - pos, " ...");
+    }
+}
 
 typedef struct {
     ROE_SL first_type;
@@ -315,53 +342,158 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
 {
     if(raw_data == NULL || received_bytes < sizeof(raw_data->dataLength) ||
        received_bytes > sizeof(*raw_data)) {
+        UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:bounds raw:%s bytes:%u range:[%u,%u]",
+                    (unsigned long)msgType,
+                    raw_data == NULL ? "NULL" : "ok",
+                    (unsigned)received_bytes,
+                    (unsigned)sizeof(raw_data->dataLength),
+                    (unsigned)sizeof(*raw_data));
         return ROE_FAILURE;
     }
 
     ROE_SIZE actual_len = received_bytes - sizeof(raw_data->dataLength);
     if(raw_data->dataLength < 0 || (ROE_SIZE)raw_data->dataLength != actual_len ||
        actual_len > sizeof(raw_data->data) || actual_len < sizeof(UiIpcMessageHeader)) {
+        char hex_buf[220];
+        format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+        UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:dataLength bytes:%u dataLen:%d actual:%u minHdr:%u data:[%s]",
+                    (unsigned long)msgType,
+                    (unsigned)received_bytes,
+                    raw_data->dataLength,
+                    (unsigned)actual_len,
+                    (unsigned)sizeof(UiIpcMessageHeader),
+                    hex_buf);
         return ROE_FAILURE;
     }
 
     const UiIpcMessageHeader * header = (const UiIpcMessageHeader *)raw_data->data;
-    if(header->version != UI_IPC_MESSAGE_VERSION) return ROE_FAILURE;
-    if(header->concreteMsgType != ui_ipc_concrete_type(msgType)) return ROE_FAILURE;
+    if(header->version != UI_IPC_MESSAGE_VERSION) {
+        UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:version got:%u expect:%u bytes:%u",
+                    (unsigned long)msgType,
+                    (unsigned)header->version,
+                    (unsigned)UI_IPC_MESSAGE_VERSION,
+                    (unsigned)received_bytes);
+        return ROE_FAILURE;
+    }
+    if(header->concreteMsgType != ui_ipc_concrete_type(msgType)) {
+        UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:concreteMsgType got:0x%02x expect:0x%02x bytes:%u",
+                    (unsigned long)msgType,
+                    (unsigned)header->concreteMsgType,
+                    (unsigned)ui_ipc_concrete_type(msgType),
+                    (unsigned)received_bytes);
+        return ROE_FAILURE;
+    }
 
     int known = 0;
     /* 0x03xxxxxx 为响应，其余（0x02xxxxxx）为通知 */
     ROE_SIZE min_size = (msgType >= MSG_4_REQ_RES_INIT)
                             ? response_min_size(msgType, &known)
                             : notify_min_size(msgType, &known);
-    if(!known || actual_len < min_size) return ROE_FAILURE;
+    if(!known) {
+        char hex_buf[220];
+        format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+        UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:unknown_msg_type actual:%u data:[%s]",
+                    (unsigned long)msgType,
+                    (unsigned)actual_len,
+                    hex_buf);
+        return ROE_FAILURE;
+    }
+    if(actual_len < min_size) {
+        char hex_buf[220];
+        format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+        UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:too_short actual:%u min:%u data:[%s]",
+                    (unsigned long)msgType,
+                    (unsigned)actual_len,
+                    (unsigned)min_size,
+                    hex_buf);
+        return ROE_FAILURE;
+    }
 
     switch(msgType) {
     case MSG_4_REQ_RES_GET_VERSION_INFO: {
         const UiResponseGetAppVersion * res = (const UiResponseGetAppVersion *)raw_data->data;
         ROE_SIZE needed = sizeof(UiResponseGetAppVersion) + (ROE_SIZE)res->versionLength;
-        return needed == actual_len ? ROE_SUCCESS : ROE_FAILURE;
+        if(needed != actual_len) {
+            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:version_len actual:%u need:%u versionLen:%u",
+                        (unsigned long)msgType,
+                        (unsigned)actual_len,
+                        (unsigned)needed,
+                        (unsigned)res->versionLength);
+            return ROE_FAILURE;
+        }
+        return ROE_SUCCESS;
     }
-    case MSG_4_REQ_RES_GET_WIFI_INFO:
-        return validate_length_prefixed_strings(raw_data->data, actual_len,
-                                                sizeof(UiResponseGetWifiInfo), 3U);
+    case MSG_4_REQ_RES_GET_WIFI_INFO: {
+        ROE_S32 rc = validate_length_prefixed_strings(raw_data->data, actual_len,
+                                                      sizeof(UiResponseGetWifiInfo), 3U);
+        if(rc != ROE_SUCCESS) {
+            char hex_buf[220];
+            format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:wifi_strings actual:%u data:[%s]",
+                        (unsigned long)msgType, (unsigned)actual_len, hex_buf);
+        }
+        return rc;
+    }
     case MSG_4_REQ_RES_GET_MEDIA_FILE_LIST: {
         const UiResponseGetMediaFileList * res = (const UiResponseGetMediaFileList *)raw_data->data;
-        return validate_media_items(raw_data->data, actual_len,
-                                    sizeof(UiResponseGetMediaFileList), res->fileCount);
+        ROE_S32 rc = validate_media_items(raw_data->data, actual_len,
+                                          sizeof(UiResponseGetMediaFileList), res->fileCount);
+        if(rc != ROE_SUCCESS) {
+            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:media_items actual:%u fileCount:%u",
+                        (unsigned long)msgType, (unsigned)actual_len, (unsigned)res->fileCount);
+        }
+        return rc;
     }
     case MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO: {
-        if(actual_len != min_size) return ROE_FAILURE;
+        if(actual_len != min_size) {
+            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:size_mismatch actual:%u expect:%u",
+                        (unsigned long)msgType, (unsigned)actual_len, (unsigned)min_size);
+            return ROE_FAILURE;
+        }
         const UiNotificationDeviceInitConfig * cfg =
             (const UiNotificationDeviceInitConfig *)raw_data->data;
         /* 唯一的帧内业务值域校验：语言/卫星制式枚举上界为 3 */
-        return (cfg->language <= 3U && cfg->satelliteSystem <= 3U) ? ROE_SUCCESS : ROE_FAILURE;
+        if(cfg->language > 3U || cfg->satelliteSystem > 3U) {
+            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:init_cfg_enum lang:%u sat:%u",
+                        (unsigned long)msgType,
+                        (unsigned)cfg->language,
+                        (unsigned)cfg->satelliteSystem);
+            return ROE_FAILURE;
+        }
+        return ROE_SUCCESS;
     }
-    case MSG_4_NOTIFY_RESOURCE_PATH_INFO:
-        return validate_length_prefixed_strings(raw_data->data, actual_len,
-                                                sizeof(UiNotificationResourcePathInfo), 4U);
-    case MSG_4_NOTIFY_RETICLE_INFO_UPDATING:
-        return validate_reticle_items(raw_data->data, actual_len);
+    case MSG_4_NOTIFY_RESOURCE_PATH_INFO: {
+        ROE_S32 rc = validate_length_prefixed_strings(raw_data->data, actual_len,
+                                                      sizeof(UiNotificationResourcePathInfo), 4U);
+        if(rc != ROE_SUCCESS) {
+            char hex_buf[220];
+            format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:resource_paths actual:%u data:[%s]",
+                        (unsigned long)msgType, (unsigned)actual_len, hex_buf);
+        }
+        return rc;
+    }
+    case MSG_4_NOTIFY_RETICLE_INFO_UPDATING: {
+        ROE_S32 rc = validate_reticle_items(raw_data->data, actual_len);
+        if(rc != ROE_SUCCESS) {
+            const UiNotificationReticleInfoUpdate * upd =
+                (const UiNotificationReticleInfoUpdate *)raw_data->data;
+            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:reticle_items actual:%u count:%d",
+                        (unsigned long)msgType, (unsigned)actual_len, (int)upd->reticleCount);
+        }
+        return rc;
+    }
     default:
-        return actual_len == min_size ? ROE_SUCCESS : ROE_FAILURE;
+        if(actual_len != min_size) {
+            char hex_buf[220];
+            format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:size_mismatch actual:%u expect:%u data:[%s]",
+                        (unsigned long)msgType,
+                        (unsigned)actual_len,
+                        (unsigned)min_size,
+                        hex_buf);
+            return ROE_FAILURE;
+        }
+        return ROE_SUCCESS;
     }
 }

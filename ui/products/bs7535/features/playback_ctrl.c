@@ -238,7 +238,7 @@ static void on_fullscreen_key(lv_event_t * e)
     } else if(key == LV_KEY_DOWN) {
         UiRequestPlayAdjacentMediaFile req = { 1U };
         (void)ui_ipc_send_play_adjacent_media_file(&req);
-    } else if(key == LV_KEY_ESC) {
+    } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
         (void)ui_ipc_send_stop_media_file_play();
     }
 }
@@ -381,10 +381,9 @@ ROE_S32 bs_playback_on_rsp_play(const UiResponsePlayMediaFile * res)
     return ROE_SUCCESS;
 }
 
-ROE_S32 bs_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res)
+static void exit_fullscreen_to_grid(bs_app_ctx_t * ctx)
 {
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL || res == NULL || res->result != 0U) return ROE_FAILURE;
+    if(ctx == NULL || !ctx->state.in_fullscreen_play) return;
     ctx->state.in_fullscreen_play = false;
     ctx->state.page = BS_PAGE_PLAYBACK;
     if(ctx->state.playback.restore_row < ctx->state.playback.paging.item_count) {
@@ -392,5 +391,21 @@ ROE_S32 bs_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res)
     }
     bs_sync_ui(ctx);
     rebuild_pb_focus(ctx, NULL);
+}
+
+ROE_S32 bs_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res)
+{
+    bs_app_ctx_t * ctx = bs_app_ctx();
+    if(ctx == NULL || res == NULL || res->result != 0U) return ROE_FAILURE;
+    exit_fullscreen_to_grid(ctx);
     return ROE_SUCCESS;
+}
+
+void bs_playback_on_notify_play_operate(uint8_t action)
+{
+    bs_app_ctx_t * ctx = bs_app_ctx();
+    if(ctx == NULL) return;
+    if(action == 0U && ctx->state.in_fullscreen_play) {
+        exit_fullscreen_to_grid(ctx);
+    }
 }

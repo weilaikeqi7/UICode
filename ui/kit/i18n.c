@@ -521,7 +521,12 @@ int ui_i18n_load_index(int index)
             char * k = trim_inplace(trimmed);
             char * v = trim_inplace(eq + 1);
             if(k[0] == '\0') continue;
-            if(strcmp(k, "langId") == 0 || strcmp(k, "language") == 0 || strcmp(k, "langType") == 0) {
+            /* 只跳过纯元数据键。注意不能跳过 "language"：它既是 [meta] 里的
+             * 包显示名，也是语言包里合法的界面词条（如俄语 language = Язык）。
+             * 历史实现把它一并跳过，导致「无内置底包的语言」（俄语/阿拉伯语等，
+             * 内置包只有 zh/en）该键在词表中缺失，取词回退到源语言中文，
+             * 表现为「切俄语后语言行仍显示中文、切英语却正常」。 */
+            if(strcmp(k, "langId") == 0 || strcmp(k, "langType") == 0) {
                 continue;
             }
 

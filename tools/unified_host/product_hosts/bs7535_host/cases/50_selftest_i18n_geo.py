@@ -67,6 +67,10 @@ def run(env):
     env.state_is("self_test_active", 0, "SelfTest auto-enters main screen after 1s")
     kind_after_pass = _screen_kind(env.geo())
     env.check("selftest_auto_enter_osd", kind_after_pass == "osd", kind_after_pass)
+    pass_handled = env.drain(0.25)
+    pass_msgs = [h["msg_name"] for h in pass_handled]
+    env.check("SelfTest auto-pass sends EXIT_DIALOG_BOX to release firmware window",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in pass_msgs, pass_msgs)
 
     # 0b. 边界保护: 3 项异常求和虽为 6，但并非全正常，必须弹出确认而非误判通过。
     env.notify("UiNotificationPeripheralSelfTestInfo", {
@@ -76,6 +80,10 @@ def run(env):
     env.state_is("popup_depth", 1, "SelfTest [2,2,2,0,0,0] pushes confirm popup")
     env.press_key(ENTER)
     env.state_is("self_test_active", 0, "SelfTest abnormal dismissed cleanly")
+    abnormal_handled = env.drain(0.25)
+    abnormal_msgs = [h["msg_name"] for h in abnormal_handled]
+    env.check("SelfTest abnormal confirm sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in abnormal_msgs, abnormal_msgs)
 
     # 1. 6项自检失败确认 + 恢复主屏。
     env.notify("UiNotificationPeripheralSelfTestInfo", {
@@ -108,6 +116,15 @@ def run(env):
     msgs = [h["msg_name"] for h in handled]
     env.check("dismiss sent EXIT_DIALOG_BOX", "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
     env.state_is("popup_depth", 0, "Dialog stack empty")
+
+    # 2b. 主控下发关机弹窗后，由用户按取消关闭，同样必须回发 EXIT_DIALOG_BOX。
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 2, "option": 0})
+    env.state_is("active_modal", 1, "PowerOff modal active")
+    env.press_key(ENTER)  # 默认焦点在取消
+    user_cancel_msgs = [h["msg_name"] for h in env.drain(0.3)]
+    env.check("PowerOff user cancel sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in user_cancel_msgs, user_cancel_msgs)
+    env.state_is("popup_depth", 0, "PowerOff modal closed on user cancel")
 
     # 3. 三语切换并抽样 L1 几何零溢出体检。
     env.open_menu()
@@ -272,4 +289,28 @@ def run(env):
     env.drain(0.2)
     env.check("System Info page is read-only",
               len(env.model.tx_history) == tx_before, env.model.tx_history[tx_before:])
+    env.force_close_menu()
+
+    # 6b. 07 系统设置首行「语言」标签必须随语言包切换。
+    # 根因：i18n.c 解析外部 txt 时把 "language" 当保留元数据键跳过，只有内置
+    # 底包里存在该语言（仅 zh/en 有内置包）时该键才碰巧可用。俄语无内置包，
+    # 键缺失 -> 三级回退落到源语言中文底包 -> 切俄文后仍显示「系统语言」；
+    # 英文因有内置包而正常，形成「切英语没问题、切俄语出错」的不对称现象。
+    env.open_menu()
+    for _ in range(6):
+        env.press_key(DOWN)
+    env.press_key(ENTER)  # L1 -> 系统设置
+    env.state_is("page", 16, "Opened System settings for language row check")
+    language_expected = {0: "系统语言", 1: "Language", 2: "Язык"}
+    for lang_id, expected_label in language_expected.items():
+        _switch_language(env, lang_id)
+        env.drain(0.15)
+        texts = _visible_texts(env)
+        env.check("System settings language row label i18n lang=%d" % lang_id,
+                  expected_label in texts, {"expected": expected_label, "texts": texts[-16:]})
+    _switch_language(env, 0)
+    env.drain(0.15)
+    texts = _visible_texts(env)
+    env.check("System settings language row falls back to Chinese",
+              "系统语言" in texts, texts[-16:])
     env.force_close_menu()

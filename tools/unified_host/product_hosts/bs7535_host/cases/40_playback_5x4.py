@@ -102,11 +102,22 @@ def run(env):
     _switch_language(env, 0)
     env.press_key(UP)
     env.press_key(DOWN)
+    # 确认键（真机短按 M）退出全屏播放器回到 5:4 网格。
+    env.press_key(ENTER)
+    handled = env.drain(0.35)
+    msgs = [h["msg_name"] for h in handled]
+    env.check("sent STOP_MEDIA_FILE_PLAY on ENTER", "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY" in msgs, msgs)
+    env.state_is("in_fullscreen_play", 0, "Returned to 5:4 grid on ENTER")
+
+    # 再次进入全屏并验证 ESC 与异步通知停止均能恢复焦点到 5:4 网格。
+    env.press_key(ENTER)
+    env.drain(0.35)
+    env.state_is("in_fullscreen_play", 1, "Re-entered A05 fullscreen player")
     env.esc()
     handled = env.drain(0.35)
     msgs = [h["msg_name"] for h in handled]
     env.check("sent STOP_MEDIA_FILE_PLAY on ESC", "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY" in msgs, msgs)
-    env.state_is("in_fullscreen_play", 0, "Returned to 5:4 grid")
+    env.state_is("in_fullscreen_play", 0, "Returned to 5:4 grid on ESC")
 
     # 切删除模式 A16：从 card 0 按 UP 到达 btn_del_mode 并 ENTER，再 DOWN 回 card 0 触发 A06。
     env.press_key(UP)

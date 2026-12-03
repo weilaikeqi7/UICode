@@ -337,6 +337,10 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             snprintf(out->title, sizeof(out->title), "%s", ui_i18n_text("titleSystem"));
             snprintf(out->tag, sizeof(out->tag), st->lock_edit ? "L2 · LOCK" : "L2");
 
+            /* "language" 取自语言包自身的 language = ... 词条。
+             * 注意：早期 i18n.c 把该键当纯元数据跳过，只有内置包存在该语言
+             * （zh/en）时才碰巧可用；俄语无内置包 -> 键缺失 -> 回退中文。
+             * 引擎已改为只跳过 langId/langType，此处可直接用 "language"。 */
             add_row(out, 0, BS_ICON_INFO, BS_ROW_VALUE, ui_i18n_text("language"),
                     ui_i18n_text("langName"), false);
             add_row(out, 1, BS_ICON_CLOCK, BS_ROW_SUBMENU, ui_i18n_text("dateTimeEntry"), "", false);

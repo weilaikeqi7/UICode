@@ -68,9 +68,13 @@ void bs_open_modal(bs_app_ctx_t * ctx, bs_modal_kind_t kind, const char * msg_ke
 void bs_close_modal(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
+    bs_modal_kind_t kind = ctx->state.active_modal;
     ctx->state.active_modal = BS_MODAL_NONE;
     bs_dialogs_close_modal(&ctx->views.dialogs, &ctx->views.popup_stack);
-    if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
+    /* 仅主控通过 MSG_4_NOTIFY_DIALOG_BOX_DISP(dialogType=2) 打开的外部弹窗需要回发
+     * EXIT_DIALOG_BOX 释放固件 s_stWndExternMessageBox 窗口锁；
+     * 菜单内部本地确认框主控未切换窗口，误发会导致固件将当前窗口清为 ROE_NULL 而丢失 inMenu 路由。 */
+    if(kind == BS_MODAL_POWER_OFF && ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
         (void)ui_ipc_send_exit_dialog_box();
     }
 }
@@ -190,6 +194,9 @@ static void on_self_test_confirm_key(lv_event_t * e)
         ctx->state.self_test_active = false;
         lv_screen_load(ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen);
         (void)ui_popup_stack_pop(&ctx->views.popup_stack);
+        if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
+            (void)ui_ipc_send_exit_dialog_box();
+        }
         bs_sync_ui(ctx);
     }
 }

@@ -13,10 +13,36 @@
 #include "ui/ipc/transport/event_queue.h"
 
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/ipc.h>
 #include <sys/msg.h>
 #include <unistd.h>
+
+/* 把原始字节流格式化为十六进制预览，超出 max_bytes 时附带 "..." 提示。 */
+static void format_hex_preview(const ROE_U8 * bytes, ROE_SIZE len,
+                               ROE_SIZE max_bytes, char * out, size_t out_size)
+{
+    if(out == NULL || out_size == 0U) return;
+    out[0] = '\0';
+    if(bytes == NULL || len == 0U) return;
+
+    ROE_SIZE limit = len < max_bytes ? len : max_bytes;
+    size_t pos = 0U;
+    for(ROE_SIZE i = 0; i < limit; i++) {
+        int written = snprintf(out + pos, out_size - pos,
+                               i == 0U ? "%02x" : " %02x",
+                               (unsigned)bytes[i]);
+        if(written < 0 || (size_t)written >= out_size - pos) {
+            pos = out_size - 1U;
+            break;
+        }
+        pos += (size_t)written;
+    }
+    if(len > limit && pos + 4U < out_size) {
+        (void)snprintf(out + pos, out_size - pos, " ...");
+    }
+}
 
 /* tx 实现（UI 线程同步调用）：UiIpcMessageBuffer 布局即 SysV msgbuf
  * （首成员 msgType 为 mtype），message_bytes 只算 mtext。
@@ -72,8 +98,9 @@ ROE_S32 ui_ipc_sysv_open(ui_runtime_ctx_t * runtime, int send_key, int recv_key)
     }
 
     atomic_store(&runtime->ipc_ready, 1);
-    UI_LOG_USER("[IPC][INIT] SysV ready sendQueue:%d recvQueue:%d",
-                runtime->send_msg_queue_id, runtime->recv_msg_queue_id);
+    UI_LOG_USER("[IPC][INIT] SysV ready sendKey:%d(q:%d) recvKey:%d(q:%d)",
+                send_key, runtime->send_msg_queue_id,
+                recv_key, runtime->recv_msg_queue_id);
     return ROE_SUCCESS;
 }
 
@@ -140,8 +167,11 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
         /* 粗过滤：mtext 至少含 4B dataLength、至多 sizeof(UiIpcRawData)；
          * 细粒度校验（版本/类型/逐消息长度）留给 UI 线程的 validator。 */
         if((ROE_SIZE)received < sizeof(ROE_S32) || (ROE_SIZE)received > sizeof(UiIpcRawData)) {
-            UI_LOG_WARN("[IPC][DROP] raw frame out of bounds type:%ld bytes:%zd",
-                        message.msgType, received);
+            char hex_buf[128];
+            format_hex_preview(message.msgData, (ROE_SIZE)received, 32U, hex_buf, sizeof(hex_buf));
+            UI_LOG_WARN("[IPC][DROP] raw frame out of bounds type:0x%lx(%ld) bytes:%ld raw:[%s]",
+                        (unsigned long)message.msgType, (long)message.msgType, (long)received,
+                        hex_buf);
             continue;
         }
 
@@ -150,8 +180,32 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
         event.received_bytes = (ROE_SIZE)received;
         memcpy(&event.raw_data, message.msgData, (ROE_SIZE)received);
 
+        if(event.msg_type != MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO) {
+            char hex_buf[220];
+            ROE_SIZE data_bytes = event.received_bytes - sizeof(ROE_S32);
+            format_hex_preview(event.raw_data.data, data_bytes, 64U, hex_buf, sizeof(hex_buf));
+            if(data_bytes >= sizeof(UiIpcMessageHeader)) {
+                const UiIpcMessageHeader * hdr = (const UiIpcMessageHeader *)event.raw_data.data;
+                UI_LOG_INFO("[IPC][RX_RAW] type:0x%lx bytes:%u dataLen:%d ver:%u concrete:0x%02x data:[%s]",
+                            (unsigned long)event.msg_type,
+                            (unsigned)event.received_bytes,
+                            event.raw_data.dataLength,
+                            (unsigned)hdr->version,
+                            (unsigned)hdr->concreteMsgType,
+                            hex_buf);
+            } else {
+                UI_LOG_INFO("[IPC][RX_RAW] type:0x%lx bytes:%u dataLen:%d short_data:[%s]",
+                            (unsigned long)event.msg_type,
+                            (unsigned)event.received_bytes,
+                            event.raw_data.dataLength,
+                            hex_buf);
+            }
+        }
+
         /* push 失败只可能是队列已 stop（满会阻塞而非失败）：随全局退出 */
         if(ui_ipc_event_queue_push(&event) != ROE_SUCCESS) {
+            UI_LOG_WARN("[IPC][RECV] event queue stopped while pushing type:0x%lx",
+                        (unsigned long)event.msg_type);
             break;
         }
     }

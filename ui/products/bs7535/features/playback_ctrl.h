@@ -24,6 +24,7 @@ ROE_S32 bs_playback_on_rsp_file_list(const ui_ipc_media_list_t * list);
 ROE_S32 bs_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res);
 ROE_S32 bs_playback_on_rsp_play(const UiResponsePlayMediaFile * res);
 ROE_S32 bs_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res);
+void bs_playback_on_notify_play_operate(uint8_t action);
 
 #ifdef __cplusplus
 }

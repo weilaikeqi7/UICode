@@ -1,6 +1,7 @@
 """30 reticle：A03 11行、A11 20距离+添加、0/9999边界、A12校准确认与脏退出提示。"""
 
 import _kit
+import link
 
 NAME = "30_reticle"
 ARGS = []
@@ -148,11 +149,46 @@ def run(env):
     for _ in range(8):
         env.press_key(UP)
     env.press_key(ENTER)  # 切换分划板显示，制造 dirty
+    env.drain(0.2)
     env.esc()
     env.state_is("active_modal", 5, "Dirty exit triggers save prompt modal")
+    # 默认焦点在「取消」，直接 ENTER 取消：关闭弹窗并退回 L1，焦点应恢复在 06 分划板 (row 5)，
+    # 且菜单本地弹窗关闭不得发送 EXIT_DIALOG_BOX（避免固件清除菜单按键窗口）。
+    env.press_key(ENTER)
+    cancel_msgs = [h["msg_name"] for h in env.drain(0.25)]
+    env.check("dirty exit cancel must NOT send EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" not in cancel_msgs, cancel_msgs)
+    env.state_is("active_modal", 0, "Dirty exit cancel closes modal")
+    env.state_is("page", 1, "Dirty exit cancel returns to L1")
+    env.state_is("focus_row", 5, "Dirty exit cancel restores focus to 06 Reticle (row 5)")
+    # 验证回到 L1 后上下导航仍正常（DOWN -> row 6，UP -> row 5），再重新进入 06 分划板。
+    env.press_key(DOWN)
+    env.state_is("focus_row", 6, "L1 navigation DOWN moves from row 5 to row 6 after cancel")
+    env.press_key(UP)
+    env.state_is("focus_row", 5, "L1 navigation UP returns to row 5")
+    env.press_key(ENTER)
+    env.state_is("page", 9, "Re-entered A03 Reticle L2 from row 5")
+    env.press_key(ENTER)  # 切换分划板显示，制造 dirty
+    env.drain(0.2)
+    env.esc()
+    env.state_is("active_modal", 5, "Dirty exit triggers save prompt modal again")
     env.press_key(DOWN)  # focus Save
     env.press_key(ENTER)
     dirty_save = env.drain(0.35)
     save_reqs = _requests(dirty_save, "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG")
+    save_msgs = [h["msg_name"] for h in dirty_save]
     env.check("dirty exit sent WEAPON_SAVE_CONFIG", len(save_reqs) == 1, save_reqs)
+    env.check("dirty exit save must NOT send EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" not in save_msgs, save_msgs)
     env.force_close_menu()
+
+    # 3.1.3/3.2.1.2 分划板更新通知: -1 哨兵与缺失 BMP 文件均不得误置为显示或触发未就绪叠加。
+    msg_id, payload = link.encode_notify_reticle_update([
+        {"state": -1, "width": 100, "height": 100, "cuttingWidth": 100, "cuttingHeight": 100, "name": ""},
+        {"state": -1, "width": 100, "height": 100, "cuttingWidth": 100, "cuttingHeight": 100, "name": ""},
+        {"state": 1, "width": 100, "height": 100, "cuttingWidth": 100, "cuttingHeight": 100,
+         "name": "/run/nonexistent_reticleUi2.bmp"},
+    ])
+    ok, detail = env.sim.push_raw_frame(msg_id, payload)
+    env.check("reticle -1 sentinel and missing BMP push ok", ok, detail)
+    env.state_is("reticle_overlay_hidden", 1, "Reticle -1 sentinel and missing BMP stay hidden")
