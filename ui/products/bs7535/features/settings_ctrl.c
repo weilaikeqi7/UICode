@@ -59,9 +59,9 @@ void bs_open_modal(bs_app_ctx_t * ctx, bs_modal_kind_t kind, const char * msg_ke
     if(ctx == NULL) return;
     ctx->state.active_modal = kind;
     bs_dialogs_show_modal(&ctx->views.dialogs, &ctx->views.popup_stack,
-                          ui_i18n_text(msg_key),
-                          ui_i18n_text(confirm_key),
-                          ui_i18n_text(cancel_key),
+                          msg_key != NULL ? ui_i18n_text(msg_key) : "",
+                          confirm_key != NULL ? ui_i18n_text(confirm_key) : NULL,
+                          cancel_key != NULL ? ui_i18n_text(cancel_key) : NULL,
                           danger);
 }
 
@@ -71,10 +71,10 @@ void bs_close_modal(bs_app_ctx_t * ctx)
     bs_modal_kind_t kind = ctx->state.active_modal;
     ctx->state.active_modal = BS_MODAL_NONE;
     bs_dialogs_close_modal(&ctx->views.dialogs, &ctx->views.popup_stack);
-    /* 仅主控通过 MSG_4_NOTIFY_DIALOG_BOX_DISP(dialogType=2) 打开的外部弹窗需要回发
+    /* 仅主控通过 MSG_4_NOTIFY_DIALOG_BOX_DISP 打开的外部弹窗需要回发
      * EXIT_DIALOG_BOX 释放固件 s_stWndExternMessageBox 窗口锁；
      * 菜单内部本地确认框主控未切换窗口，误发会导致固件将当前窗口清为 ROE_NULL 而丢失 inMenu 路由。 */
-    if(kind == BS_MODAL_POWER_OFF && ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
+    if(bs_modal_is_external(kind) && ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
         (void)ui_ipc_send_exit_dialog_box();
     }
 }

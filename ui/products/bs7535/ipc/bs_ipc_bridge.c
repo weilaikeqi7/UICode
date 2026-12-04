@@ -15,13 +15,27 @@
 #include <stdio.h>
 #include <string.h>
 
+static void dismiss_self_test_screen(bs_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    if(ctx->self_test_timer != NULL) {
+        lv_timer_delete(ctx->self_test_timer);
+        ctx->self_test_timer = NULL;
+    }
+    ctx->state.self_test_active = false;
+    lv_obj_set_hidden(ctx->views.self_test.confirm_btn.root, true);
+    lv_obj_t * target = ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen;
+    if(lv_screen_active() != target) {
+        lv_screen_load(target);
+    }
+}
+
 static void self_test_auto_pass_cb(lv_timer_t * t)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_timer_get_user_data(t);
     if(ctx == NULL) return;
     ctx->self_test_timer = NULL;
-    ctx->state.self_test_active = false;
-    lv_screen_load(ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen);
+    dismiss_self_test_screen(ctx);
     if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
         (void)ui_ipc_send_exit_dialog_box();
     }
@@ -85,11 +99,14 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
 
     if(msg->dialogType == 0U) {
         if(msg->option == 0U) {
-            if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
-                ctx->state.self_test_active = false;
-                lv_screen_load(ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen);
+            if(ui_popup_stack_depth(stack) > 0U) {
+                if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
+                    dismiss_self_test_screen(ctx);
+                }
+                (void)ui_popup_stack_pop(stack);
+            } else if(ctx->state.self_test_active || lv_screen_active() == ctx->views.self_test.screen) {
+                dismiss_self_test_screen(ctx);
             }
-            (void)ui_popup_stack_pop(stack);
             if(ui_popup_stack_depth(stack) == 0U) {
                 ctx->state.active_modal = BS_MODAL_NONE;
                 (void)ui_ipc_send_exit_dialog_box();
@@ -98,17 +115,23 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
             uint16_t d = ui_popup_stack_depth(stack);
             for(uint16_t i = 0; i < d; i++) {
                 if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
-                    ctx->state.self_test_active = false;
-                    lv_screen_load(ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen);
+                    dismiss_self_test_screen(ctx);
                 }
                 (void)ui_popup_stack_pop(stack);
+            }
+            if(ctx->state.self_test_active || lv_screen_active() == ctx->views.self_test.screen) {
+                dismiss_self_test_screen(ctx);
             }
             ctx->state.active_modal = BS_MODAL_NONE;
             (void)ui_ipc_send_exit_dialog_box();
         }
         bs_sync_ui(ctx);
+    } else if(msg->dialogType == 1U) {
+        bs_open_modal(ctx, BS_MODAL_SHUTTING_DOWN, "dlgShuttingDown", NULL, NULL, true);
     } else if(msg->dialogType == 2U) {
         bs_open_modal(ctx, BS_MODAL_POWER_OFF, "dlgPowerOff", "confirm", "cancel", true);
+    } else if(msg->dialogType == 4U) {
+        bs_open_modal(ctx, BS_MODAL_LRF_NOT_OPEN, "dlgLrfNotOpen", "confirm", NULL, false);
     }
 }
 

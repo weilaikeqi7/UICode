@@ -231,8 +231,14 @@ void bs_menu_nav_force_close_all(bs_app_ctx_t * ctx)
         bs_playback_exit(ctx, false);
     }
 
-    ui_popup_stack_pop_all(&ctx->views.popup_stack);
-    st->active_modal = BS_MODAL_NONE;
+    /* 仅收起菜单内部弹窗；外置弹窗（开机自检、关机确认）归 DIALOG_BOX_DISP 状态机管理，
+     * 防止 60s 超时先发 MAIN_MENU_OPERATE(0,1) 抢先清空弹窗栈导致自检屏残留且按钮消失。 */
+    if(ui_popup_stack_contains(&ctx->views.popup_stack, &ctx->views.aux_cards.calib_save_popup)) {
+        (void)ui_popup_stack_remove(&ctx->views.popup_stack, &ctx->views.aux_cards.calib_save_popup);
+    }
+    if(st->active_modal != BS_MODAL_NONE && !bs_modal_is_external(st->active_modal)) {
+        bs_close_modal(ctx);
+    }
     bs_reticle_clear_session(&st->reticle);
     st->reticle.dist_stage2_actions = false;
     st->reticle.dist_list_focus = 0U;

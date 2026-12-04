@@ -95,6 +95,67 @@ def run(env):
     env.press_key(ENTER)
     env.state_is("self_test_active", 0, "SelfTest dismissed cleanly")
 
+    # 1b. 复现真机 60s 无操作超时双通知序列：先 MAIN_MENU_OPERATE(0,1)，再 DIALOG_BOX_DISP(0,1)。
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 2, 1, 2, 2, 2], "reserved": 0,
+    })
+    env.state_is("self_test_active", 1, "SelfTest abnormal opens for 60s timeout check")
+    env.state_is("popup_depth", 1, "SelfTest abnormal keeps popup depth 1")
+    env.check("SelfTest abnormal renders self_test screen",
+              _screen_kind(env.geo()) == "self_test", _screen_kind(env.geo()))
+
+    env.force_close_menu()
+    env.state_is("self_test_active", 1, "MAIN_MENU_OPERATE(0,1) does not leave orphaned self_test screen")
+    env.state_is("popup_depth", 1, "MAIN_MENU_OPERATE(0,1) preserves external self_test popup")
+    env.check("SelfTest screen remains intact after MAIN_MENU_OPERATE(0,1)",
+              _screen_kind(env.geo()) == "self_test", _screen_kind(env.geo()))
+
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 1})
+    env.state_is("self_test_active", 0, "DIALOG_BOX_DISP(0,1) dismisses self_test screen")
+    env.state_is("popup_depth", 0, "DIALOG_BOX_DISP(0,1) clears popup stack")
+    env.check("DIALOG_BOX_DISP(0,1) restores main osd screen",
+              _screen_kind(env.geo()) == "osd", _screen_kind(env.geo()))
+    timeout_msgs = [h["msg_name"] for h in env.drain(0.25)]
+    env.check("DIALOG_BOX_DISP(0,1) sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in timeout_msgs, timeout_msgs)
+
+    env.open_menu()
+    env.state_is("page", 1, "Menu opens normally after 60s self_test timeout")
+    env.check("Menu renders drawer after 60s self_test timeout",
+              _screen_kind(env.geo()) == "drawer", _screen_kind(env.geo()))
+    env.press_key(DOWN)
+    env.state_is("focus_row", 1, "Keys navigate drawer after 60s self_test timeout")
+    env.force_close_menu()
+    env.state_is("page", 0, "Menu closes back to live osd")
+    env.check("Screen returns to osd after force close",
+              _screen_kind(env.geo()) == "osd", _screen_kind(env.geo()))
+
+    # 1c. 仅收到 MAIN_MENU_OPERATE(0,1) 时，自检确认按钮仍保活，按 ENTER 可正常退出自检。
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 2, 1, 2, 2, 2], "reserved": 0,
+    })
+    env.force_close_menu()
+    env.press_key(ENTER)
+    env.state_is("self_test_active", 0, "Confirm key still dismisses self_test after force_close_menu")
+    env.state_is("popup_depth", 0, "Popup stack empty after ENTER on self_test")
+    env.check("Screen restores osd after ENTER on self_test",
+              _screen_kind(env.geo()) == "osd", _screen_kind(env.geo()))
+    env.drain(0.2)
+
+    # 1d. 自检进行中 (selfCheckState=0, popup_depth=0) 收到 DIALOG_BOX_DISP(0,1) 同样退回主屏。
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 0, "selfItem": [1, 1, 0, 0, 0, 0, 0], "reserved": 0,
+    })
+    env.state_is("self_test_active", 1, "In-progress self_test opens")
+    env.state_is("popup_depth", 0, "In-progress self_test has popup_depth=0")
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 1})
+    env.state_is("self_test_active", 0, "DIALOG_BOX_DISP(0,1) dismisses in-progress self_test")
+    env.check("In-progress self_test returns to osd",
+              _screen_kind(env.geo()) == "osd", _screen_kind(env.geo()))
+    prog_exit_msgs = [h["msg_name"] for h in env.drain(0.25)]
+    env.check("In-progress self_test dismissal sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in prog_exit_msgs, prog_exit_msgs)
+
     # 2. 关机对话框与主控撤销；透明 backdrop 不得压暗视频，卡片按 82% alpha 合成。
     before_modal = env.sim.frame(960, 768)
     env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 2, "option": 0})
@@ -125,6 +186,81 @@ def run(env):
     env.check("PowerOff user cancel sends EXIT_DIALOG_BOX",
               "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in user_cancel_msgs, user_cancel_msgs)
     env.state_is("popup_depth", 0, "PowerOff modal closed on user cancel")
+
+    # 2c. dialogType=4 (测距机未打开) 与 dialogType=1 (正在关机) 外置弹窗及三语零溢出体检。
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 4, "option": 0})
+    env.state_is("popup_depth", 1, "LRF-not-open modal pushed")
+    env.state_is("active_modal", 14, "LRF-not-open sets BS_MODAL_LRF_NOT_OPEN")
+    lrf_zh = _visible_texts(env)
+    env.check("LRF-not-open zh copy and single Confirm button",
+              "测距机未打开，请先开启测距机电源！" in lrf_zh and "确认" in lrf_zh and "取消" not in lrf_zh,
+              lrf_zh)
+    _kit.audit_geo_clean(env, "dlg_lrf_not_open_zh")
+
+    env.force_close_menu()
+    env.state_is("popup_depth", 1, "MAIN_MENU_OPERATE(0,1) preserves LRF-not-open modal")
+    env.state_is("active_modal", 14, "LRF-not-open active_modal intact after force_close")
+
+    env.press_key(ENTER)
+    env.state_is("popup_depth", 0, "LRF-not-open closes on ENTER")
+    env.state_is("active_modal", 0, "LRF-not-open clears active_modal on ENTER")
+    lrf_enter_msgs = [h["msg_name"] for h in env.drain(0.25)]
+    env.check("LRF-not-open ENTER sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in lrf_enter_msgs, lrf_enter_msgs)
+
+    _switch_language(env, 1)
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 4, "option": 0})
+    lrf_en = _visible_texts(env)
+    env.check("LRF-not-open en copy visible",
+              "Rangefinder is off. Please turn it on first!" in lrf_en and "Confirm" in lrf_en,
+              lrf_en)
+    _kit.audit_geo_clean(env, "dlg_lrf_not_open_en")
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 1})
+    env.state_is("popup_depth", 0, "LRF-not-open dismissed by host dialogType=0")
+    lrf_host_msgs = [h["msg_name"] for h in env.drain(0.25)]
+    env.check("LRF-not-open host dismiss sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in lrf_host_msgs, lrf_host_msgs)
+
+    _switch_language(env, 2)
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 4, "option": 0})
+    lrf_ru = _visible_texts(env)
+    env.check("LRF-not-open ru copy visible",
+              "Дальномер выключен. Сначала включите его!" in lrf_ru and "Подтв." in lrf_ru,
+              lrf_ru)
+    _kit.audit_geo_clean(env, "dlg_lrf_not_open_ru")
+    env.esc()
+    env.state_is("popup_depth", 0, "LRF-not-open closes on ESC")
+    lrf_esc_msgs = [h["msg_name"] for h in env.drain(0.25)]
+    env.check("LRF-not-open ESC sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in lrf_esc_msgs, lrf_esc_msgs)
+    _switch_language(env, 0)
+
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 1, "option": 0})
+    env.state_is("popup_depth", 1, "Shutting-down modal pushed")
+    env.state_is("active_modal", 13, "Shutting-down sets BS_MODAL_SHUTTING_DOWN")
+    shut_zh = _visible_texts(env)
+    env.check("Shutting-down zh copy without buttons",
+              "正在关机，请稍候..." in shut_zh and "确认" not in shut_zh and "取消" not in shut_zh,
+              shut_zh)
+    _kit.audit_geo_clean(env, "dlg_shutting_down_zh")
+    env.press_key(ENTER)
+    env.esc()
+    env.state_is("popup_depth", 1, "Shutting-down modal ignores ENTER/ESC")
+    env.state_is("active_modal", 13, "Shutting-down stays active after ENTER/ESC")
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 1})
+    env.state_is("popup_depth", 0, "Shutting-down dismissed by dialogType=0")
+    env.state_is("active_modal", 0, "Shutting-down clears active_modal")
+    shut_msgs = [h["msg_name"] for h in env.drain(0.25)]
+    env.check("Shutting-down dismiss sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in shut_msgs, shut_msgs)
+
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 2, "option": 0})
+    pow_texts = _visible_texts(env)
+    env.check("PowerOff modal restores both Confirm and Cancel buttons",
+              "确认" in pow_texts and "取消" in pow_texts, pow_texts)
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 0})
+    env.drain(0.25)
+    env.state_is("popup_depth", 0, "Restored PowerOff modal closed cleanly")
 
     # 3. 三语切换并抽样 L1 几何零溢出体检。
     env.open_menu()

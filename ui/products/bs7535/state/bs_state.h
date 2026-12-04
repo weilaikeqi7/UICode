@@ -75,7 +75,16 @@ typedef enum {
     BS_MODAL_COMPASS_CAL_SAVE,
     BS_MODAL_PB_DELETE,
     BS_MODAL_SELF_TEST_FAIL,
+    BS_MODAL_SHUTTING_DOWN,   /* 13: 主控 dialogType=1 正在关机（无按钮） */
+    BS_MODAL_LRF_NOT_OPEN,    /* 14: 主控 dialogType=4 测距机未打开（单确认按钮） */
 } bs_modal_kind_t;
+
+static inline bool bs_modal_is_external(bs_modal_kind_t kind)
+{
+    return (kind == BS_MODAL_POWER_OFF ||
+            kind == BS_MODAL_SHUTTING_DOWN ||
+            kind == BS_MODAL_LRF_NOT_OPEN);
+}
 
 typedef struct {
     bool    received;

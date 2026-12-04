@@ -135,14 +135,37 @@ void bs_dialogs_show_modal(bs_dialogs_view_t * v, ui_popup_stack_t * stack,
     lv_obj_set_style_border_width(v->modal_box, BS_BORDER_FOCUS, 0);
     bs_icon_set_color(v->modal_icon, lv_color_hex(border_hex));
     lv_label_set_text(v->modal_msg, message ? message : "");
-    lv_label_set_text(v->btn_confirm.label, confirm_txt ? confirm_txt : ui_i18n_text("confirm"));
-    lv_label_set_text(v->btn_cancel.label, cancel_txt ? cancel_txt : ui_i18n_text("cancel"));
+
+    lv_group_remove_all_objs(v->modal_popup.group);
+    if(confirm_txt != NULL && cancel_txt != NULL) {
+        lv_label_set_text(v->btn_confirm.label, confirm_txt);
+        lv_label_set_text(v->btn_cancel.label, cancel_txt);
+        lv_obj_set_pos(v->btn_cancel.root, 36, BS_MODAL_H - 72);
+        lv_obj_set_pos(v->btn_confirm.root, BS_MODAL_W - 216, BS_MODAL_H - 72);
+        lv_obj_set_hidden(v->btn_cancel.root, false);
+        lv_obj_set_hidden(v->btn_confirm.root, false);
+        lv_group_add_obj(v->modal_popup.group, v->btn_cancel.root);
+        lv_group_add_obj(v->modal_popup.group, v->btn_confirm.root);
+        v->modal_popup.default_focus = v->btn_cancel.root;
+    } else if(confirm_txt != NULL) {
+        lv_label_set_text(v->btn_confirm.label, confirm_txt);
+        lv_obj_set_pos(v->btn_confirm.root, (BS_MODAL_W - 180) / 2, BS_MODAL_H - 72);
+        lv_obj_set_hidden(v->btn_cancel.root, true);
+        lv_obj_set_hidden(v->btn_confirm.root, false);
+        lv_group_add_obj(v->modal_popup.group, v->btn_confirm.root);
+        v->modal_popup.default_focus = v->btn_confirm.root;
+    } else {
+        lv_obj_set_hidden(v->btn_cancel.root, true);
+        lv_obj_set_hidden(v->btn_confirm.root, true);
+        v->modal_popup.default_focus = NULL;
+    }
     bs_button_set_danger(&v->btn_confirm, danger_theme);
 
     if(!ui_popup_stack_contains(stack, &v->modal_popup)) {
         (void)ui_popup_stack_push(stack, &v->modal_popup);
+    } else if(v->modal_popup.default_focus != NULL) {
+        lv_group_focus_obj(v->modal_popup.default_focus);
     }
-    lv_group_focus_obj(v->btn_cancel.root);
 }
 
 void bs_dialogs_close_modal(bs_dialogs_view_t * v, ui_popup_stack_t * stack)
