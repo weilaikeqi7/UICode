@@ -1,7 +1,7 @@
 /*
  * drawer_view.h —— BS7535 方案A 左侧单抽屉视图引擎 (400x860 @ x=24, y=82)。
  *
- * 16 个预分配可复用行槽支持 SUBMENU / TOGGLE / VALUE(含LOCK) / ACTION / DANGER 五种视觉形态。
+ * 16 个预分配可复用行槽支持 SUBMENU / TOGGLE / VALUE(含LOCK) / INFO / ACTION / DANGER 六种视觉形态。
  */
 #ifndef BS7535_DRAWER_VIEW_H
 #define BS7535_DRAWER_VIEW_H
@@ -23,6 +23,7 @@ typedef enum {
     BS_ROW_SUBMENU = 0, /* 图标 + 名称 + 可选摘要 + 绿色 ">" */
     BS_ROW_TOGGLE,      /* 图标 + 名称 + 胶囊开关 */
     BS_ROW_VALUE,       /* 图标 + 名称 + 当前值（LOCK态琥珀描边 + ◀ 值 ▶） */
+    BS_ROW_INFO,        /* 图标 + 名称 + 只读展示值（不可进入 LOCK，按确认键无操作） */
     BS_ROW_ACTION,      /* 图标 + 名称 + 绿色动作胶囊（写入/保存/校准） */
     BS_ROW_DANGER,      /* 图标 + 名称 + 红底警示文案（复位/清空/格式化） */
 } bs_row_kind_t;

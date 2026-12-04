@@ -397,7 +397,6 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             if(st->ability.sle > 0U) {
                 add_row(out, 2, BS_ICON_SLE, BS_ROW_TOGGLE, ui_i18n_text("sleSwitch"), "", st->sle_on);
             }
-            add_row(out, 3, BS_ICON_INFO, BS_ROW_SUBMENU, ui_i18n_text("selfTestEntry"), "", false);
             break;
         }
 
@@ -432,9 +431,9 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             snprintf(out->title, sizeof(out->title), "%s", ui_i18n_text("titleSystemInfo"));
             snprintf(out->tag, sizeof(out->tag), "L3");
 
-            add_row(out, 0, BS_ICON_INFO, BS_ROW_VALUE, ui_i18n_text("sysModel"), "BS7535", false);
+            add_row(out, 0, BS_ICON_INFO, BS_ROW_INFO, ui_i18n_text("sysModel"), "BS7535", false);
             snprintf(vbuf, sizeof(vbuf), "%.63s", st->app_version[0] ? st->app_version : "--");
-            add_row(out, 1, BS_ICON_INFO, BS_ROW_VALUE, ui_i18n_text("sysVersion"), vbuf, false);
+            add_row(out, 1, BS_ICON_INFO, BS_ROW_INFO, ui_i18n_text("sysVersion"), vbuf, false);
             for(uint8_t i = 0; i < BS_SELF_TEST_ITEMS; i++) {
                 const char * result_key = st->self_test_items[i] == 1U ? "pass" :
                                           (st->self_test_items[i] == 2U ? "fail" : "testing");
@@ -442,7 +441,7 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
                 static const char * const k_self_test_keys[BS_SELF_TEST_ITEMS] = {
                     "stCam", "stIr", "stSd", "stWifi", "stLrf", "stCompass"
                 };
-                add_row(out, (uint16_t)(10U + i), BS_ICON_INFO, BS_ROW_VALUE,
+                add_row(out, (uint16_t)(10U + i), BS_ICON_INFO, BS_ROW_INFO,
                         ui_i18n_text(k_self_test_keys[i]), vbuf, false);
             }
             break;

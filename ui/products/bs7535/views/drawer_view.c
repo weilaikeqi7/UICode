@@ -191,6 +191,7 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
                 lv_label_set_text(r->value_label, value_text);
                 lv_obj_set_style_text_font(r->value_label, f->med_18, 0);
                 lv_obj_set_style_text_color(r->value_label, lv_color_hex(BS_COL_TEXT_SECONDARY), 0);
+                lv_obj_set_style_max_width(r->value_label, 108, 0);
                 lv_obj_align(r->value_box, LV_ALIGN_RIGHT_MID, -34, 0);
                 lv_obj_set_hidden(r->value_label, false);
                 lv_obj_set_hidden(r->value_box, false);
@@ -205,6 +206,7 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
         case BS_ROW_VALUE:
             lv_label_set_text(r->value_label, value_text ? value_text : "");
             lv_obj_align(r->value_box, LV_ALIGN_RIGHT_MID, -14, 0);
+            lv_obj_set_style_max_width(r->value_label, 108, 0);
             lv_obj_set_hidden(r->value_label, false);
             lv_obj_set_hidden(r->value_box, false);
             if(is_lock) {
@@ -216,6 +218,16 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
                 lv_obj_set_style_text_font(r->value_label, f->med_18, 0);
                 lv_obj_set_style_text_color(r->value_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
             }
+            break;
+
+        case BS_ROW_INFO:
+            lv_label_set_text(r->value_label, value_text ? value_text : "");
+            lv_obj_align(r->value_box, LV_ALIGN_RIGHT_MID, -14, 0);
+            lv_obj_set_style_text_font(r->value_label, f->med_18, 0);
+            lv_obj_set_style_text_color(r->value_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+            lv_obj_set_style_max_width(r->value_label, 132, 0);
+            lv_obj_set_hidden(r->value_label, false);
+            lv_obj_set_hidden(r->value_box, false);
             break;
 
         case BS_ROW_ACTION:

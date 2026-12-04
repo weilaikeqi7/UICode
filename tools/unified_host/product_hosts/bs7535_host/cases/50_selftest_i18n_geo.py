@@ -205,7 +205,8 @@ def run(env):
               and saved_common[0].get("batteryLevel") == 0, saved_common)
     env.check("system save also writes date/time", len(saved_time) == 1, saved_time)
 
-    # 6. 无线 cmd3 打开版本与自检只读页；设备信息卡三语本地化。
+    # 6. 无线页仅保留无线开关（移除重复自检入口）与设备信息卡三语本地化；
+    #    版本与自检页仅保留系统设置单入口且只读无 LOCK。
     env.esc()  # 日期时间 -> 系统设置
     env.notify("UiNotificationPeripheralSelfTestInfo", {
         "selfCheckState": 1, "selfItem": [0, 1, 2, 1, 2, 0, 0], "reserved": 0,
@@ -224,6 +225,7 @@ def run(env):
     env.press_key(ENTER)  # 无线与设备信息
     env.state_is("page", 19, "Opened Wireless & Info page")
     env.state_is("aux_card", 3, "Device info card visible")
+    env.state_is("drawer_rows", 3, "Wireless page has only Wi-Fi/BT/SLE rows (no duplicate self-test entry)")
     env.drain(0.4)
     info_expected = {
         0: ("软件版本：BS7535_V01.01_HOST", "热点名称：BS7535_AP_HOST",
@@ -239,16 +241,22 @@ def run(env):
         env.check("Device info i18n lang=%d" % lang_id,
                   all(text in texts for text in expected),
                   {"expected": expected, "texts": texts[-12:]})
+        env.check("Wireless page omits duplicate self-test entry lang=%d" % lang_id,
+                  not any(dup in texts for dup in ("开机自检结果", "Self-Test Results", "Результаты теста")),
+                  texts[-12:])
 
-    for _ in range(3):
-        env.press_key(DOWN)  # cmd3: 开机自检结果
+    _switch_language(env, 0)
+    env.esc()  # 无线与设备信息 -> 系统设置（焦点恢复在 row 2）
+    env.state_is("page", 16, "Returned from Wireless to System settings")
+    for _ in range(4):
+        env.press_key(DOWN)  # row 2 -> row 6: 版本与自检
     env.press_key(ENTER)
-    env.state_is("page", 17, "Wireless cmd3 opened read-only Version & Self-Test page")
+    env.state_is("page", 17, "System settings cmd6 opened read-only Version & Self-Test page")
     env.state_is("aux_card", 0, "System Info page has no auxiliary editor card")
     env.state_is("drawer_rows", 8, "Version & Self-Test has model/version/six result rows")
     info_open = env.drain(0.4)
     request_names = [h["msg_name"] for h in info_open]
-    env.check("Wireless cmd3 requests version and Wi-Fi info",
+    env.check("System Info requests version and Wi-Fi info",
               "MSG_4_REQ_RES_GET_VERSION_INFO" in request_names
               and "MSG_4_REQ_RES_GET_WIFI_INFO" in request_names, request_names)
 
@@ -282,8 +290,16 @@ def run(env):
         env.check("System Info maps self-test 0/1/2 to testing/pass/fail lang=%d" % lang_id,
                   actual_results == expected["results"],
                   {"expected": expected["results"], "actual": actual_results, "texts": texts[-16:]})
+        _kit.audit_geo_clean(env, "sysinfo_lang_%d" % lang_id)
 
     tx_before = len(env.model.tx_history)
+    env.press_key(ENTER)  # row 0: 产品型号（只读）
+    env.state_is("lock_edit", 0, "System Info row 0 ENTER does not enter LOCK")
+    env.state_is("page", 17, "System Info row 0 ENTER stays on page 17")
+    env.press_key(DOWN)
+    env.press_key(ENTER)  # row 1: 软件版本（只读）
+    env.state_is("lock_edit", 0, "System Info row 1 ENTER does not enter LOCK")
+    env.state_is("page", 17, "System Info row 1 ENTER stays on page 17")
     env.press_key(0)  # UP
     env.press_key(DOWN)
     env.drain(0.2)

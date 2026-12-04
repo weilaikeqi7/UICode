@@ -106,11 +106,11 @@ static void exec_vis_isp(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int 
 {
     bs_state_t * st = &ctx->state;
     if(cmd_id == 0U && is_step) {
-        st->vis_brightness = (uint8_t)bs_state_step_int((int)st->vis_brightness, delta, 1, 10, false);
+        st->vis_brightness = (uint8_t)bs_state_step_int((int)st->vis_brightness, delta, 0, 10, false);
         UiRequestAdjustCameraBrightness req = { (uint8_t)(st->vis_brightness * 10U) };
         (void)ui_ipc_send_camera_brightness(&req);
     } else if(cmd_id == 1U && is_step) {
-        st->vis_contrast = (uint8_t)bs_state_step_int((int)st->vis_contrast, delta, 1, 10, false);
+        st->vis_contrast = (uint8_t)bs_state_step_int((int)st->vis_contrast, delta, 0, 10, false);
         UiRequestAdjustCameraContrast req = { (uint8_t)(st->vis_contrast * 10U) };
         (void)ui_ipc_send_camera_contrast(&req);
     } else if(cmd_id == 2U && !is_step) {
@@ -118,15 +118,15 @@ static void exec_vis_isp(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int 
         UiRequestAdjustFogSwitch req = { st->fog_on ? 1U : 0U };
         (void)ui_ipc_send_fog_switch(&req);
     } else if(cmd_id == 3U && is_step) {
-        st->fog_intensity = (uint8_t)bs_state_step_int((int)st->fog_intensity, delta, 1, 10, false);
+        st->fog_intensity = (uint8_t)bs_state_step_int((int)st->fog_intensity, delta, 0, 10, false);
         UiRequestAdjustFogIntensity req = { (uint8_t)(st->fog_intensity * 10U) };
         (void)ui_ipc_send_fog_intensity(&req);
     } else if(cmd_id == 4U && is_step) {
-        st->vis_saturation = (uint8_t)bs_state_step_int((int)st->vis_saturation, delta, 1, 10, false);
+        st->vis_saturation = (uint8_t)bs_state_step_int((int)st->vis_saturation, delta, 0, 10, false);
         UiRequestAdjustCameraSaturation req = { (uint8_t)(st->vis_saturation * 10U) };
         (void)ui_ipc_send_camera_saturation(&req);
     } else if(cmd_id == 5U && is_step) {
-        st->vis_hue = (uint8_t)bs_state_step_int((int)st->vis_hue, delta, 1, 10, false);
+        st->vis_hue = (uint8_t)bs_state_step_int((int)st->vis_hue, delta, 0, 10, false);
         UiRequestAdjustCameraHue req = { (uint8_t)(st->vis_hue * 10U) };
         (void)ui_ipc_send_camera_hue(&req);
     } else if(cmd_id == 6U && !is_step) {
@@ -150,15 +150,15 @@ static void exec_vis_exp(bs_state_t * st, uint16_t cmd_id, bool is_step, int del
         send_exposure(st);
     } else if(cmd_id == 2U && is_step) {
         st->ae_auto = false;
-        st->isp_dgain = (uint8_t)bs_state_step_int((int)st->isp_dgain, delta, 1, 10, false);
+        st->isp_dgain = (uint8_t)bs_state_step_int((int)st->isp_dgain, delta, 0, 10, false);
         send_exposure(st);
     } else if(cmd_id == 3U && is_step) {
         st->ae_auto = false;
-        st->sensor_dgain = (uint8_t)bs_state_step_int((int)st->sensor_dgain, delta, 1, 10, false);
+        st->sensor_dgain = (uint8_t)bs_state_step_int((int)st->sensor_dgain, delta, 0, 10, false);
         send_exposure(st);
     } else if(cmd_id == 4U && is_step) {
         st->ae_auto = false;
-        st->sensor_again = (uint8_t)bs_state_step_int((int)st->sensor_again, delta, 1, 10, false);
+        st->sensor_again = (uint8_t)bs_state_step_int((int)st->sensor_again, delta, 0, 10, false);
         send_exposure(st);
     } else if(cmd_id == 5U && !is_step) {
         st->ae_auto = true;
@@ -200,11 +200,11 @@ static void exec_display(bs_state_t * st, uint16_t cmd_id, bool is_step, int del
         UiRequestAdjustExtendDisplaySwitch req = { st->extend_on ? 1U : 0U };
         (void)ui_ipc_send_extend_display_switch(&req);
     } else if(cmd_id == 2U && is_step) {
-        st->main_brightness = (uint8_t)bs_state_step_int((int)st->main_brightness, delta, 1, 10, false);
+        st->main_brightness = (uint8_t)bs_state_step_int((int)st->main_brightness, delta, 0, 10, false);
         UiRequestAdjustMainDisplayBrightness req = { (uint8_t)(st->main_brightness * 10U) };
         (void)ui_ipc_send_main_display_brightness(&req);
     } else if(cmd_id == 3U && is_step) {
-        st->main_contrast = (uint8_t)bs_state_step_int((int)st->main_contrast, delta, 1, 10, false);
+        st->main_contrast = (uint8_t)bs_state_step_int((int)st->main_contrast, delta, 0, 10, false);
         UiRequestAdjustMainDisplayContrast req = { (uint8_t)(st->main_contrast * 10U) };
         (void)ui_ipc_send_main_display_contrast(&req);
     } else if(cmd_id == 4U && is_step) {

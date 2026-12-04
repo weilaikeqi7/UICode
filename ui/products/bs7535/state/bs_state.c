@@ -100,7 +100,7 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     st->ir_enhance = 5U;
     st->nuc_mode = 1U; /* 背景校正 */
     st->bad_pixel_min = 0U;
-    st->bad_pixel_threshold = 3U;
+    st->bad_pixel_threshold = 0U;
     st->bad_pixel_max = 100U;
 
     /* 测距与罗盘 */

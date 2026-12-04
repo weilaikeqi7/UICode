@@ -103,8 +103,16 @@ void bs_menu_nav_open_page(bs_app_ctx_t * ctx, bs_menu_page_t page)
     }
 
     st->lock_edit = false;
+    bs_menu_page_t prev_page = st->page;
     st->page = page;
     st->focus_row = 0U;
+
+    if(page == BS_PAGE_RETICLE_L2 &&
+       prev_page != BS_PAGE_RETICLE_L2 &&
+       prev_page != BS_PAGE_RETICLE_DIST &&
+       prev_page != BS_PAGE_RETICLE_CALIB) {
+        bs_reticle_enter_session(&st->reticle);
+    }
 
     /* 页面配套右侧/居中辅助卡状态联动 */
     if(page == BS_PAGE_IR_NUC) {
@@ -173,6 +181,10 @@ void bs_menu_nav_go_back(bs_app_ctx_t * ctx)
         st->manual_bp_active = false;
     }
 
+    if(st->page == BS_PAGE_RETICLE_L2) {
+        bs_reticle_clear_session(&st->reticle);
+    }
+
     bs_menu_build_page_model(st, st->page, &s_cur_model);
     bs_menu_page_t next = s_cur_model.parent_page;
     st->lock_edit = false;
@@ -221,7 +233,7 @@ void bs_menu_nav_force_close_all(bs_app_ctx_t * ctx)
 
     ui_popup_stack_pop_all(&ctx->views.popup_stack);
     st->active_modal = BS_MODAL_NONE;
-    st->reticle.dirty = false;
+    bs_reticle_clear_session(&st->reticle);
     st->reticle.dist_stage2_actions = false;
     st->lock_edit = false;
     st->aux_card = BS_AUX_NONE;
@@ -269,6 +281,9 @@ static void on_drawer_row_key(lv_event_t * e)
         st->focus_row = (uint8_t)bs_state_step_int((int)idx, +1, 0, (int)s_cur_model.item_count - 1, true);
         bs_menu_nav_refresh(ctx);
     } else if(key == LV_KEY_ENTER) {
+        if(item->kind == BS_ROW_INFO) {
+            return;
+        }
         if(item->kind == BS_ROW_VALUE) {
             st->lock_edit = true;
             (void)bs_menu_dispatch_enter(ctx, st->page, item->cmd_id, item->kind, true);

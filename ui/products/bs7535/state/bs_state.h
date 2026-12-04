@@ -136,20 +136,36 @@ typedef struct {
 } bs_reticle_gun_t;
 
 typedef struct {
-    uint8_t          gun_count;
-    uint8_t          style_count;
-    uint8_t          color_count;
+    bool             valid;
     bool             visible;
     bool             rotate;
     bool             luma_adaptive;
-    uint8_t          manual_luma; /* UI 1..10（协议值 = UI*10） */
+    uint8_t          manual_luma;
     bool             ballistic;
-    uint8_t          cur_gun;     /* 0-based */
-    uint8_t          default_gun; /* 0-based */
+    uint8_t          cur_gun;
+    uint32_t         gun_known_mask;      /* bit g: guns[g].style/color 已建基线 */
+    uint32_t         gun_dist_known_mask; /* bit g: guns[g].default_idx/count/items 已建基线 */
+    uint32_t         gun_edited_mask;     /* bit g: 本次会话内用户改过 gun g */
+    bool             calib_dirty;         /* 本次会话内执行过校枪移位/归零且未保存 */
     bs_reticle_gun_t guns[BS_RETICLE_GUN_COUNT];
+} bs_reticle_baseline_t;
 
-    bool    dirty;
-    uint8_t active_dist_tag;
+typedef struct {
+    uint8_t               gun_count;
+    uint8_t               style_count;
+    uint8_t               color_count;
+    bool                  visible;
+    bool                  rotate;
+    bool                  luma_adaptive;
+    uint8_t               manual_luma; /* UI 0..10（协议值 = UI*10） */
+    bool                  ballistic;
+    uint8_t               cur_gun;     /* 0-based */
+    uint8_t               default_gun; /* 0-based */
+    bs_reticle_gun_t      guns[BS_RETICLE_GUN_COUNT];
+
+    bool                  dirty;
+    bs_reticle_baseline_t baseline;
+    uint8_t               active_dist_tag;
     bool    dist_stage2_actions; /* true=单距离动作子页，false=距离列表 */
     uint8_t pending_mark_op;     /* 0xFF=无 0=查询 1=切枪 2=重置 */
     uint8_t pending_dist_op;     /* 0xFF=无 0=查询 1=新增 2=删除 3=修改 */
@@ -184,8 +200,8 @@ typedef struct {
     uint8_t pip_mode;        /* 0可见光 1红外 2双光融合 */
     bool    pip_on;
     bool    extend_on;
-    uint8_t main_brightness; /* UI 1..10（协议值 = UI*10） */
-    uint8_t main_contrast;   /* UI 1..10（协议值 = UI*10） */
+    uint8_t main_brightness; /* UI 0..10（协议值 = UI*10） */
+    uint8_t main_contrast;   /* UI 0..10（协议值 = UI*10） */
     bool    freeze_on;
     float   zoom_value;
     uint8_t zoom_precision;
@@ -193,33 +209,33 @@ typedef struct {
 
     /* 可见光 ISP & 曝光 */
     uint8_t  vis_day_night;  /* 0日 1夜 */
-    uint8_t  vis_brightness; /* UI 1..10（协议值 = UI*10） */
-    uint8_t  vis_contrast;   /* UI 1..10（协议值 = UI*10） */
-    uint8_t  vis_saturation; /* UI 1..10（协议值 = UI*10） */
-    uint8_t  vis_hue;        /* UI 1..10（协议值 = UI*10） */
+    uint8_t  vis_brightness; /* UI 0..10（协议值 = UI*10） */
+    uint8_t  vis_contrast;   /* UI 0..10（协议值 = UI*10） */
+    uint8_t  vis_saturation; /* UI 0..10（协议值 = UI*10） */
+    uint8_t  vis_hue;        /* UI 0..10（协议值 = UI*10） */
     bool     fog_on;
-    uint8_t  fog_intensity;  /* UI 1..10（协议值 = UI*10） */
+    uint8_t  fog_intensity;  /* UI 0..10（协议值 = UI*10） */
     bool     ae_auto;
     uint32_t exposure_us;
     uint32_t min_exposure_us;
     uint32_t max_exposure_us;
-    uint8_t  isp_dgain;      /* UI 1..10（协议值 = UI*10） */
-    uint8_t  sensor_dgain;   /* UI 1..10（协议值 = UI*10） */
-    uint8_t  sensor_again;   /* UI 1..10（协议值 = UI*10） */
+    uint8_t  isp_dgain;      /* UI 0..10（协议值 = UI*10） */
+    uint8_t  sensor_dgain;   /* UI 0..10（协议值 = UI*10） */
+    uint8_t  sensor_again;   /* UI 0..10（协议值 = UI*10） */
 
     /* 红外 ISP & 坏点 NUC */
     uint8_t  pseudo_color;       /* 0..14 */
     uint8_t  pseudo_color_count; /* 默认 15，受红外能力限制 */
-    uint8_t  ir_brightness;      /* UI 1..10（协议值 = UI*10） */
-    uint8_t  ir_contrast;        /* UI 1..10（协议值 = UI*10） */
-    uint8_t  ir_enhance;         /* UI 1..10（协议值 = UI*10） */
+    uint8_t  ir_brightness;      /* UI 0..10（协议值 = UI*10） */
+    uint8_t  ir_contrast;        /* UI 0..10（协议值 = UI*10） */
+    uint8_t  ir_enhance;         /* UI 0..10（协议值 = UI*10） */
     bool     hot_track_on;
     uint8_t  nuc_mode;           /* 0快门 1背景 3渐晕；HM-TM36 不支持 2 虚焦 */
     uint8_t  nuc_status;         /* 0空闲 1成功 2失败 */
     uint32_t bad_pixel_count;
-    uint32_t bad_pixel_min;
-    uint32_t bad_pixel_threshold;
-    uint32_t bad_pixel_max;
+    uint32_t bad_pixel_min;       /* 协议原值 */
+    uint32_t bad_pixel_threshold; /* 协议原值（按 [min, max] 步进 1，同 zk1756） */
+    uint32_t bad_pixel_max;       /* 协议原值 */
     uint32_t hot_pixel_correction;
     bool     manual_bp_active;
 

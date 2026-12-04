@@ -120,16 +120,16 @@ static void exec_ir_isp(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int d
 {
     bs_state_t * st = &ctx->state;
     if(cmd_id == 0U && is_step) {
-        st->ir_brightness = (uint8_t)bs_state_step_int((int)st->ir_brightness, delta, 1, 10, false);
+        st->ir_brightness = (uint8_t)bs_state_step_int((int)st->ir_brightness, delta, 0, 10, false);
         UiRequestAdjustInfraredBrightness req = { (uint8_t)(st->ir_brightness * 10U) };
         (void)ui_ipc_send_infrared_brightness(&req);
     } else if(cmd_id == 1U && is_step) {
-        st->ir_contrast = (uint8_t)bs_state_step_int((int)st->ir_contrast, delta, 1, 10, false);
+        st->ir_contrast = (uint8_t)bs_state_step_int((int)st->ir_contrast, delta, 0, 10, false);
         UiRequestAdjustInfraredContrast req = { (uint8_t)(st->ir_contrast * 10U) };
         (void)ui_ipc_send_infrared_contrast(&req);
     } else if(cmd_id == 2U && is_step) {
-        /* UI 1..10 步进 1；9341 协议值 = UI 值 * 10。 */
-        st->ir_enhance = (uint8_t)bs_state_step_int((int)st->ir_enhance, delta, 1, 10, false);
+        /* UI 0..10 步进 1；9341 协议值 = UI 值 * 10。 */
+        st->ir_enhance = (uint8_t)bs_state_step_int((int)st->ir_enhance, delta, 0, 10, false);
         UiRequestInfraredEnhanceImage req = { (uint8_t)(st->ir_enhance * 10U) };
         (void)ui_ipc_send_infrared_enhance_image(&req);
     } else if(cmd_id == 3U && !is_step) {
@@ -166,13 +166,27 @@ static void exec_ir_badpixel(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, 
     } else if(cmd_id == 1U && !is_step) {
         send_bp_cursor(0U);
     } else if(cmd_id == 2U && is_step) {
-        /* UI 1..10 步进 1；9341 协议阈值 = UI 值 * 10（能力上下限按 10 换算）。 */
-        int min_v = (int)((st->bad_pixel_min + 9U) / 10U);
-        if(min_v < 1) min_v = 1;
-        int max_v = (int)(st->bad_pixel_max / 10U);
-        if(max_v < min_v) max_v = 10;
-        st->bad_pixel_threshold = (uint32_t)bs_state_step_int((int)st->bad_pixel_threshold, delta, min_v, max_v, false);
-        UiRequestInfraredSetBadPixelThreshold req = { st->bad_pixel_threshold * 10U };
+        /* 按主控通知的 [bad_pixel_min, bad_pixel_max] 原值步进 1，直接下发协议阈值（与 zk1756 一致）。 */
+        if(st->bad_pixel_min <= st->bad_pixel_max) {
+            if(delta > 0) {
+                if(st->bad_pixel_threshold < st->bad_pixel_min) {
+                    st->bad_pixel_threshold = st->bad_pixel_min;
+                } else if(st->bad_pixel_threshold < st->bad_pixel_max) {
+                    st->bad_pixel_threshold++;
+                } else {
+                    st->bad_pixel_threshold = st->bad_pixel_max;
+                }
+            } else if(delta < 0) {
+                if(st->bad_pixel_threshold > st->bad_pixel_max) {
+                    st->bad_pixel_threshold = st->bad_pixel_max;
+                } else if(st->bad_pixel_threshold > st->bad_pixel_min) {
+                    st->bad_pixel_threshold--;
+                } else {
+                    st->bad_pixel_threshold = st->bad_pixel_min;
+                }
+            }
+        }
+        UiRequestInfraredSetBadPixelThreshold req = { st->bad_pixel_threshold };
         (void)ui_ipc_send_infrared_set_bad_pixel_threshold(&req);
     } else if(cmd_id == 3U && is_step) {
         send_bp_cursor(delta > 0 ? 4U : 3U); /* 右 / 左 */

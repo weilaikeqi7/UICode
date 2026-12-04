@@ -7,6 +7,112 @@
 #include "ui/products/bs7535/features/menu_nav.h"
 #include "ui/products/bs7535/features/menu_schema.h"
 
+#include <string.h>
+
+static void reticle_ensure_gun_known(bs_reticle_state_t * r, uint8_t gidx)
+{
+    if(r == NULL || !r->baseline.valid || gidx >= BS_RETICLE_GUN_COUNT) return;
+    uint32_t bit = (uint32_t)(1UL << gidx);
+    if((r->baseline.gun_known_mask & bit) == 0U) {
+        r->baseline.guns[gidx].style = r->guns[gidx].style;
+        r->baseline.guns[gidx].color = r->guns[gidx].color;
+        r->baseline.gun_known_mask |= bit;
+    }
+}
+
+static void reticle_ensure_gun_dist_known(bs_reticle_state_t * r, uint8_t gidx)
+{
+    if(r == NULL || !r->baseline.valid || gidx >= BS_RETICLE_GUN_COUNT) return;
+    uint32_t bit = (uint32_t)(1UL << gidx);
+    if((r->baseline.gun_dist_known_mask & bit) == 0U) {
+        r->baseline.guns[gidx].default_idx = r->guns[gidx].default_idx;
+        r->baseline.guns[gidx].count = r->guns[gidx].count;
+        memcpy(r->baseline.guns[gidx].items, r->guns[gidx].items, sizeof(r->guns[gidx].items));
+        r->baseline.gun_dist_known_mask |= bit;
+    }
+}
+
+void bs_reticle_enter_session(bs_reticle_state_t * r)
+{
+    if(r == NULL) return;
+    bs_reticle_baseline_t * b = &r->baseline;
+    memset(b, 0, sizeof(*b));
+    b->valid = true;
+    b->visible = r->visible;
+    b->rotate = r->rotate;
+    b->luma_adaptive = r->luma_adaptive;
+    b->manual_luma = r->manual_luma;
+    b->ballistic = r->ballistic;
+    b->cur_gun = r->cur_gun;
+    if(r->cur_gun < BS_RETICLE_GUN_COUNT) {
+        b->guns[r->cur_gun] = r->guns[r->cur_gun];
+        b->gun_known_mask = (uint32_t)(1UL << r->cur_gun);
+    }
+    r->dirty = false;
+}
+
+void bs_reticle_clear_session(bs_reticle_state_t * r)
+{
+    if(r == NULL) return;
+    r->dirty = false;
+    r->baseline.valid = false;
+    r->baseline.calib_dirty = false;
+}
+
+static void reticle_sync_baseline_after_save(bs_reticle_state_t * r)
+{
+    if(r == NULL) return;
+    uint32_t prev_dist_known = r->baseline.valid ? r->baseline.gun_dist_known_mask : 0U;
+    bs_reticle_enter_session(r);
+    if(r->cur_gun < BS_RETICLE_GUN_COUNT && (prev_dist_known & (uint32_t)(1UL << r->cur_gun)) != 0U) {
+        r->baseline.gun_dist_known_mask = (uint32_t)(1UL << r->cur_gun);
+    }
+}
+
+void bs_reticle_recompute_dirty(bs_reticle_state_t * r)
+{
+    if(r == NULL) return;
+    const bs_reticle_baseline_t * b = &r->baseline;
+    if(!b->valid) {
+        r->dirty = false;
+        return;
+    }
+    if(b->calib_dirty ||
+       r->visible != b->visible ||
+       r->rotate != b->rotate ||
+       r->luma_adaptive != b->luma_adaptive ||
+       r->manual_luma != b->manual_luma ||
+       r->ballistic != b->ballistic ||
+       r->cur_gun != b->cur_gun) {
+        r->dirty = true;
+        return;
+    }
+    for(uint8_t g = 0U; g < BS_RETICLE_GUN_COUNT; g++) {
+        uint32_t bit = (uint32_t)(1UL << g);
+        if((b->gun_known_mask & bit) != 0U) {
+            if(r->guns[g].style != b->guns[g].style ||
+               r->guns[g].color != b->guns[g].color) {
+                r->dirty = true;
+                return;
+            }
+        }
+        if((b->gun_dist_known_mask & bit) != 0U) {
+            if(r->guns[g].default_idx != b->guns[g].default_idx ||
+               r->guns[g].count != b->guns[g].count) {
+                r->dirty = true;
+                return;
+            }
+            for(uint8_t i = 0U; i < r->guns[g].count && i < BS_RETICLE_MAX_DIST_ITEMS; i++) {
+                if(r->guns[g].items[i].dist != b->guns[g].items[i].dist) {
+                    r->dirty = true;
+                    return;
+                }
+            }
+        }
+    }
+    r->dirty = false;
+}
+
 static void send_common_reticle(const bs_reticle_state_t * r)
 {
     UiRequestSetReticleCommonConfig req;
@@ -93,50 +199,58 @@ static bool exec_reticle_l2(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, i
 
     if(cmd_id == 0U && !is_step) {
         r->visible = !r->visible;
-        r->dirty = true;
+        bs_reticle_recompute_dirty(r);
         send_common_reticle(r);
         return true;
     } else if(cmd_id == 1U && !is_step) {
         r->rotate = !r->rotate;
-        r->dirty = true;
+        bs_reticle_recompute_dirty(r);
         send_common_reticle(r);
         return true;
     } else if(cmd_id == 2U && is_step) {
         uint8_t max_g = (r->gun_count > 0U && r->gun_count <= BS_RETICLE_GUN_COUNT) ? r->gun_count : 1U;
         r->cur_gun = (uint8_t)bs_state_step_int((int)r->cur_gun, delta, 0, (int)max_g - 1, true);
-        r->dirty = true;
+        bs_reticle_recompute_dirty(r);
         r->pending_mark_op = 1U;
         UiRequestWeaponMarkConfigOperate req = { 0U, (ROE_U8)(r->cur_gun + 1U), 1U };
         (void)ui_ipc_send_weapon_mark_config_operate(&req);
         return true;
     } else if(cmd_id == 3U && is_step) {
         uint8_t max_s = (r->style_count > 0U) ? r->style_count : 1U;
+        reticle_ensure_gun_known(r, r->cur_gun);
+        if(r->baseline.valid && r->cur_gun < BS_RETICLE_GUN_COUNT) {
+            r->baseline.gun_edited_mask |= (uint32_t)(1UL << r->cur_gun);
+        }
         gun->style = (uint8_t)bs_state_step_int((int)gun->style, delta, 1, (int)max_s, true);
-        r->dirty = true;
+        bs_reticle_recompute_dirty(r);
         UiRequestWeaponSetReticleStyle req = { 0U, (ROE_U8)(r->cur_gun + 1U), gun->style };
         (void)ui_ipc_send_weapon_set_reticle_style(&req);
         return true;
     } else if(cmd_id == 4U && is_step) {
         uint8_t max_c = (r->color_count > 0U) ? r->color_count : 1U;
+        reticle_ensure_gun_known(r, r->cur_gun);
+        if(r->baseline.valid && r->cur_gun < BS_RETICLE_GUN_COUNT) {
+            r->baseline.gun_edited_mask |= (uint32_t)(1UL << r->cur_gun);
+        }
         gun->color = (uint8_t)bs_state_step_int((int)gun->color, delta, 1, (int)max_c, true);
-        r->dirty = true;
+        bs_reticle_recompute_dirty(r);
         UiRequestWeaponSetReticleColor req = { 0U, (ROE_U8)(r->cur_gun + 1U), gun->color };
         (void)ui_ipc_send_weapon_set_reticle_color(&req);
         return true;
     } else if(cmd_id == 5U && !is_step) {
         r->luma_adaptive = !r->luma_adaptive;
-        r->dirty = true;
+        bs_reticle_recompute_dirty(r);
         send_common_reticle(r);
         return true;
     } else if(cmd_id == 6U && is_step) {
-        r->manual_luma = (uint8_t)bs_state_step_int((int)r->manual_luma, delta, 1, 10, false);
-        r->dirty = true;
+        r->manual_luma = (uint8_t)bs_state_step_int((int)r->manual_luma, delta, 0, 10, false);
+        bs_reticle_recompute_dirty(r);
         UiRequestWeaponSetReticleBrightness req = { (uint8_t)(r->manual_luma * 10U) };
         (void)ui_ipc_send_weapon_set_reticle_brightness(&req);
         return true;
     } else if(cmd_id == 7U && !is_step) {
         r->ballistic = !r->ballistic;
-        r->dirty = true;
+        bs_reticle_recompute_dirty(r);
         send_common_reticle(r);
         return true;
     } else if(cmd_id == 8U && !is_step) {
@@ -180,8 +294,12 @@ static bool exec_reticle_dist(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step)
         UiRequestWeaponSetDefaultShootDistance req = {
             0U, (ROE_U8)(r->cur_gun + 1U), (ROE_U8)(r->active_dist_tag + 1U)
         };
+        reticle_ensure_gun_dist_known(r, r->cur_gun);
+        if(r->baseline.valid && r->cur_gun < BS_RETICLE_GUN_COUNT) {
+            r->baseline.gun_edited_mask |= (uint32_t)(1UL << r->cur_gun);
+        }
         gun->default_idx = r->active_dist_tag;
-        r->dirty = true;
+        bs_reticle_recompute_dirty(r);
         (void)ui_ipc_send_weapon_set_default_shoot_distance(&req);
         return true;
     }
@@ -213,13 +331,15 @@ static bool exec_reticle_calib(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step
 
     if(cmd_id == 0U && is_step) {
         UiRequestWeaponSetShootPosition req = { 0U, w, d, (delta > 0) ? 4 : 3 };
-        r->dirty = true;
+        r->baseline.calib_dirty = true;
+        bs_reticle_recompute_dirty(r);
         (void)ui_ipc_send_weapon_set_shoot_position(&req);
         return true;
     }
     if(cmd_id == 1U && is_step) {
         UiRequestWeaponSetShootPosition req = { 0U, w, d, (delta > 0) ? 1 : 2 };
-        r->dirty = true;
+        r->baseline.calib_dirty = true;
+        bs_reticle_recompute_dirty(r);
         (void)ui_ipc_send_weapon_set_shoot_position(&req);
         return true;
     }
@@ -241,13 +361,15 @@ static bool exec_reticle_calib(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step
     }
     if(cmd_id == 5U && !is_step) {
         UiRequestWeaponSetShootZero req = { 0U, w, d, 0U };
-        r->dirty = true;
+        r->baseline.calib_dirty = true;
+        bs_reticle_recompute_dirty(r);
         (void)ui_ipc_send_weapon_set_shoot_zero(&req);
         return true;
     }
     if(cmd_id == 6U && !is_step) {
         UiRequestWeaponSetShootZero req = { 0U, w, d, 1U };
-        r->dirty = true;
+        r->baseline.calib_dirty = true;
+        bs_reticle_recompute_dirty(r);
         (void)ui_ipc_send_weapon_set_shoot_zero(&req);
         return true;
     }
@@ -284,6 +406,12 @@ void bs_reticle_on_notify_overall(bs_app_ctx_t * ctx, const UiNotificationReticl
     if(info->currentWeaponIndex > 0U && info->currentWeaponIndex <= BS_RETICLE_GUN_COUNT) {
         r->cur_gun = (uint8_t)(info->currentWeaponIndex - 1U);
     }
+    if(r->baseline.valid && !r->dirty &&
+       ctx->state.page != BS_PAGE_RETICLE_L2 &&
+       ctx->state.page != BS_PAGE_RETICLE_DIST &&
+       ctx->state.page != BS_PAGE_RETICLE_CALIB) {
+        bs_reticle_clear_session(r);
+    }
     bs_sync_ui(ctx);
 }
 
@@ -300,6 +428,7 @@ ROE_S32 bs_reticle_on_rsp_common_config(const UiResponseSetReticleCommonConfig *
     r->rotate = (res->currentRotateReticle != 0U);
     r->luma_adaptive = (res->currentBrightnessBall != 0U);
     r->ballistic = (res->currentBallisticSolve != 0U);
+    bs_reticle_recompute_dirty(r);
     bs_menu_nav_refresh(ctx);
     return ROE_SUCCESS;
 }
@@ -312,6 +441,7 @@ ROE_S32 bs_reticle_on_rsp_set_style(const UiResponseWeaponSetReticleStyle * res)
     if(res->weaponIndex > 0U && res->weaponIndex <= BS_RETICLE_GUN_COUNT) {
         ctx->state.reticle.guns[res->weaponIndex - 1U].style = res->reticleTypeIndex;
     }
+    bs_reticle_recompute_dirty(&ctx->state.reticle);
     bs_menu_nav_refresh(ctx);
     return ROE_SUCCESS;
 }
@@ -324,6 +454,7 @@ ROE_S32 bs_reticle_on_rsp_set_color(const UiResponseWeaponSetReticleColor * res)
     if(res->weaponIndex > 0U && res->weaponIndex <= BS_RETICLE_GUN_COUNT) {
         ctx->state.reticle.guns[res->weaponIndex - 1U].color = res->reticleColorIndex;
     }
+    bs_reticle_recompute_dirty(&ctx->state.reticle);
     bs_menu_nav_refresh(ctx);
     return ROE_SUCCESS;
 }
@@ -343,7 +474,7 @@ ROE_S32 bs_reticle_on_rsp_save_config(const UiResponseWeaponSaveConfig * res)
         bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastFailed"), true);
         return ROE_FAILURE;
     }
-    ctx->state.reticle.dirty = false;
+    reticle_sync_baseline_after_save(&ctx->state.reticle);
     bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
     if(ctx->state.reticle.save_pending == 1U || ctx->state.reticle.save_pending == 3U) {
         ctx->state.reticle.save_pending = 0U;
@@ -377,8 +508,16 @@ ROE_S32 bs_reticle_on_rsp_mark_config_operate(const UiResponseWeaponMarkConfigOp
         gun->items[i].dist = res->shootDistances[i];
     }
     if(op == 2U) {
-        r->dirty = false;
+        reticle_sync_baseline_after_save(r);
         bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
+    } else {
+        if(r->baseline.valid && gidx < BS_RETICLE_GUN_COUNT &&
+           (r->baseline.gun_edited_mask & (uint32_t)(1UL << gidx)) == 0U) {
+            r->baseline.guns[gidx] = r->guns[gidx];
+            r->baseline.gun_known_mask |= (uint32_t)(1UL << gidx);
+            r->baseline.gun_dist_known_mask |= (uint32_t)(1UL << gidx);
+        }
+        bs_reticle_recompute_dirty(r);
     }
     bs_menu_nav_refresh(ctx);
     return ROE_SUCCESS;
@@ -392,6 +531,7 @@ ROE_S32 bs_reticle_on_rsp_set_default_distance(const UiResponseWeaponSetDefaultS
         bs_reticle_gun_t * gun = &ctx->state.reticle.guns[res->weaponIndex - 1U];
         gun->default_idx = (uint8_t)(res->defaultDistanceIndex - 1U);
     }
+    bs_reticle_recompute_dirty(&ctx->state.reticle);
     bs_menu_nav_refresh(ctx);
     return ROE_SUCCESS;
 }
@@ -415,7 +555,18 @@ ROE_S32 bs_reticle_on_rsp_operate_distance(const UiResponseWeaponOperateShootDis
             gun->items[i].dist = res->shootDistances[i];
         }
         if(op == 2U) r->dist_stage2_actions = false;
+        uint8_t gidx = (r->cur_gun < BS_RETICLE_GUN_COUNT) ? r->cur_gun : 0U;
+        if(op == 0U) {
+            if(r->baseline.valid && (r->baseline.gun_dist_known_mask & (uint32_t)(1UL << gidx)) == 0U) {
+                reticle_ensure_gun_dist_known(r, gidx);
+            }
+        } else if(op == 1U || op == 2U || op == 3U) {
+            if(r->baseline.valid) {
+                r->baseline.gun_edited_mask |= (uint32_t)(1UL << gidx);
+            }
+        }
     }
+    bs_reticle_recompute_dirty(r);
     bs_menu_nav_refresh(ctx);
     return ROE_SUCCESS;
 }

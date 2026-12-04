@@ -135,7 +135,7 @@ def run(env):
     env.check("PseudoColor ESC resends restored value",
               len(cancel_msgs) > 0 and cancel_msgs[-1] == 14, cancel_msgs)
 
-    # 4. 红外增强 UI 默认 5、步进 1、范围 1..10，协议 strength = UI*10；旧 scenario/defocus 页面不存在。
+    # 4. 红外增强 UI 默认 5、步进 1、范围 0..10，协议 strength = UI*10；旧 scenario/defocus 页面不存在。
     _open_l1_row(env, 2)
     env.state_is("page", 6, "Opened Infrared ISP page A09")
     env.state_is("drawer_rows", 6, "IR ISP exposes brightness/contrast/enhance/hot-track/bad-pixel/NUC")
@@ -155,20 +155,22 @@ def run(env):
     env.check("IR enhance defaults to UI 5 and steps by 1 (wire x10)", first_vals == [60], first_vals)
 
     env.press_key(ENTER)
-    for _ in range(7):
-        env.press_key(DOWN)  # UI 6 -> 1，额外一步验证下边界
+    for _ in range(8):
+        env.press_key(DOWN)  # UI 6 -> 0，额外两步验证下边界
     env.press_key(ENTER)
-    low_enhance = env.drain(0.3)
+    low_enhance = env.drain(0.35)
     low_vals = [f["strength"] for f in _requests(low_enhance, "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST")]
-    env.check("IR enhance clamps at UI 1 / wire 10", low_vals == [50, 40, 30, 20, 10, 10, 10], low_vals)
+    env.check("IR enhance clamps at UI 0 / wire 0", low_vals == [50, 40, 30, 20, 10, 0, 0, 0], low_vals)
+    env.check("IR enhance shows UI 0 at lower bound", "0" in _visible_texts(env), _visible_texts(env))
 
     env.press_key(ENTER)
-    for _ in range(11):
-        env.press_key(UP)    # UI 1 -> 10，额外一步验证上边界
+    for _ in range(12):
+        env.press_key(UP)    # UI 0 -> 10，额外两步验证上边界
     env.press_key(ENTER)
-    high_enhance = env.drain(0.3)
+    high_enhance = env.drain(0.35)
     high_vals = [f["strength"] for f in _requests(high_enhance, "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST")]
-    env.check("IR enhance clamps at UI 10 / wire 100", high_vals == [20, 30, 40, 50, 60, 70, 80, 90, 100, 100, 100], high_vals)
+    env.check("IR enhance clamps at UI 10 / wire 100",
+              high_vals == [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100, 100], high_vals)
 
     # 5. 手动去坏点页：隐藏抽屉与底栏既有状态，8 项紧凑铺在底栏；
     #    验证三语无裁切无重叠、开关/阈值/移动/清空确认弹框及 ESC 恢复。
@@ -237,18 +239,42 @@ def run(env):
     env.check("Bad Pixel enable sends functionOperation=1",
               any(f.get("operationType") == 1 and f.get("functionOperation") == 1 for f in bp_fields), bp_fields)
 
-    # 5b. 阈值 LOCK 步进 (item 2: UI 1..10 -> wire * 10)
+    # 5b. 阈值 LOCK 步进 (item 2: 按主控通知 [min, max] 原值步进 1，同 zk1756)
     env.press_key(DOWN)   # item 1: 光标居中
     env.press_key(DOWN)   # item 2: 去坏点阈值
     env.state_is("focus_row", 2, "Bad Pixel focus moved to threshold")
     env.press_key(ENTER)  # LOCK
     env.state_is("lock_edit", 1, "Bad Pixel threshold entered LOCK")
-    env.press_key(UP)
+    env.press_key(UP)     # 120 -> 121
+    env.press_key(DOWN)   # 121 -> 120
     env.press_key(ENTER)  # UNLOCK
     env.state_is("lock_edit", 0, "Bad Pixel threshold exited LOCK")
-    thr_fields = _requests(env.drain(0.25), "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD")
-    env.check("Bad Pixel threshold step sends wire x10 request",
-              len(thr_fields) == 1 and thr_fields[0].get("threshold", 0) % 10 == 0, thr_fields)
+    thr_fields = _requests(env.drain(0.3), "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD")
+    thr_vals = [f.get("threshold") for f in thr_fields]
+    env.check("Bad Pixel threshold steps raw value by 1 (120->121->120)",
+              thr_vals == [121, 120], thr_fields)
+
+    env.notify("UiNotificationInfraredBadPixelThreshold", {"minValue": 0, "maxValue": 10, "defaultValue": 1})
+    env.drain(0.15)
+    env.press_key(ENTER)  # LOCK
+    env.press_key(DOWN)   # 1 -> 0
+    env.press_key(DOWN)   # 0 -> 0 (clamp)
+    env.press_key(ENTER)  # UNLOCK
+    bp_low = [f.get("threshold") for f in _requests(env.drain(0.3), "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD")]
+    env.check("Bad Pixel threshold clamps at min=0 without underflow", bp_low == [0, 0], bp_low)
+    env.check("Bad Pixel threshold displays 0 at min=0", "0" in _visible_texts(env), _visible_texts(env))
+
+    env.notify("UiNotificationInfraredBadPixelThreshold", {"minValue": 20, "maxValue": 32, "defaultValue": 31})
+    env.drain(0.15)
+    env.press_key(ENTER)  # LOCK
+    env.press_key(UP)     # 31 -> 32
+    env.press_key(UP)     # 32 -> 32 (clamp)
+    env.press_key(ENTER)  # UNLOCK
+    bp_high = [f.get("threshold") for f in _requests(env.drain(0.3), "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD")]
+    env.check("Bad Pixel threshold clamps at max=32", bp_high == [32, 32], bp_high)
+
+    env.notify("UiNotificationInfraredBadPixelThreshold", {"minValue": 0, "maxValue": 1000, "defaultValue": 120})
+    env.drain(0.15)
 
     # 5c. 水平移动 LOCK (item 3: UP -> 右=4, DOWN -> 左=3)
     env.press_key(DOWN)   # item 3: 水平移动
@@ -329,6 +355,14 @@ def run(env):
               any(h["msg_name"] == "MSG_4_REQ_RES_GET_VERSION_INFO" for h in info_open),
               [h["msg_name"] for h in info_open])
     tx_before = len(env.model.tx_history)
+    env.press_key(ENTER)  # row 0: 产品型号（只读）
+    env.state_is("lock_edit", 0, "System Info row 0 ENTER does not enter LOCK")
+    env.state_is("page", 17, "System Info row 0 ENTER stays on System Info page")
+    env.press_key(DOWN)
+    env.press_key(DOWN)   # row 2: 自检项（只读）
+    env.press_key(ENTER)
+    env.state_is("lock_edit", 0, "System Info self-test row ENTER does not enter LOCK")
+    env.state_is("page", 17, "System Info self-test row ENTER stays on System Info page")
     env.press_key(UP)
     env.press_key(DOWN)
     env.drain(0.2)
@@ -593,3 +627,64 @@ def run(env):
     env.force_close_menu()
     env.state_is("roll_hidden", 1, "Attitude scale off hides RollScale in LIVE")
     env.state_is("pitch_hidden", 1, "Attitude scale off hides PitchScale in LIVE")
+
+    # 12. 验证剩余全部 0..10 -> 0..100 参数的上下边界与 UI "0" 显示。
+    def _check_0_10_row(default_ui, msg_name, field_name, label):
+        env.press_key(ENTER)
+        for _ in range(default_ui + 1):
+            env.press_key(DOWN)
+        env.press_key(ENTER)
+        low_vals = [f.get(field_name) for f in _requests(env.drain(0.35), msg_name)]
+        expected_low = [v * 10 for v in range(default_ui - 1, -1, -1)] + [0]
+        env.check("%s clamps at UI 0 / wire 0" % label, low_vals == expected_low, low_vals)
+        env.check("%s displays UI 0" % label, "0" in _visible_texts(env), _visible_texts(env))
+
+        env.press_key(ENTER)
+        for _ in range(11):
+            env.press_key(UP)
+        env.press_key(ENTER)
+        high_vals = [f.get(field_name) for f in _requests(env.drain(0.35), msg_name)]
+        expected_high = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100]
+        env.check("%s clamps at UI 10 / wire 100" % label, high_vals == expected_high, high_vals)
+
+    # 12a. 02 可见光图像 (5 项) + 曝光设置 (3 项增益)
+    _open_l1_row(env, 1)
+    env.state_is("page", 4, "Opened Visible ISP page A08")
+    _check_0_10_row(5, "MSG_4_REQ_RES_CAMERA_BRIGHTNESS_ADJUST", "brightness", "vis_brightness")
+    env.press_key(DOWN)   # row 1: 对比度
+    _check_0_10_row(5, "MSG_4_REQ_RES_CAMERA_CONTRAST_ADJUST", "contrast", "vis_contrast")
+    env.press_key(DOWN)   # row 2: 透雾开关 (toggle)
+    env.press_key(DOWN)   # row 3: 透雾强度
+    _check_0_10_row(4, "MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST", "intensity", "fog_intensity")
+    env.press_key(DOWN)   # row 4: 饱和度
+    _check_0_10_row(5, "MSG_4_REQ_RES_CAMERA_SATURATION_ADJUST", "saturation", "vis_saturation")
+    env.press_key(DOWN)   # row 5: 色调
+    _check_0_10_row(5, "MSG_4_REQ_RES_CAMERA_HUE_ADJUST", "hue", "vis_hue")
+    env.press_key(DOWN)   # row 6: 曝光设置
+    env.press_key(ENTER)
+    env.state_is("page", 5, "Opened Visible Exposure page A25")
+    env.drain(0.2)
+    env.press_key(DOWN)   # row 1: 曝光时间
+    env.press_key(DOWN)   # row 2: ISP 数字增益
+    _check_0_10_row(2, "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST", "manualIspDigitalGain", "isp_dgain")
+    env.press_key(DOWN)   # row 3: Sensor 数字增益
+    _check_0_10_row(2, "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST", "manualSensorDigitalGain", "sensor_dgain")
+    env.press_key(DOWN)   # row 4: Sensor 模拟增益
+    _check_0_10_row(2, "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST", "manualSensorAnalogGain", "sensor_again")
+
+    # 12b. 03 红外图像 (亮度、对比度)
+    _open_l1_row(env, 2)
+    env.state_is("page", 6, "Re-opened Infrared ISP page A09")
+    _check_0_10_row(5, "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST", "brightness", "ir_brightness")
+    env.press_key(DOWN)   # row 1: 对比度
+    _check_0_10_row(5, "MSG_4_REQ_RES_INFRARED_CONTRAST_ADJUST", "contrast", "ir_contrast")
+
+    # 12c. 11 显示设置 (主显示亮度、对比度)
+    _open_l1_row(env, 10)
+    env.state_is("page", 15, "Re-opened Display page A14")
+    env.press_key(DOWN)   # row 1: 扩展显示开关
+    env.press_key(DOWN)   # row 2: 主显示亮度
+    _check_0_10_row(8, "MSG_4_REQ_RES_MAIN_DISPLAY_BRIGHTNESS_ADJUST", "brightness", "main_brightness")
+    env.press_key(DOWN)   # row 3: 主显示对比度
+    _check_0_10_row(5, "MSG_4_REQ_RES_MAIN_DISPLAY_CONTRAST_ADJUST", "contrast", "main_contrast")
+    env.force_close_menu()

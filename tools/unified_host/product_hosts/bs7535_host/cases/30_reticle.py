@@ -56,7 +56,7 @@ def run(env):
     env.state_is("page", 9, "Entered A03 Reticle L2")
     env.state_is("drawer_rows", 11, "A03 Reticle L2 has 11 rows")
 
-    # 行 6 (manual_luma)：进入 LOCK -> UI +1 (6->7) -> 协议下发 70 -> M 退出 LOCK。
+    # 行 6 (manual_luma)：进入 LOCK -> UI +1 (6->7) -> 协议下发 70，再验证 0..10 -> 0..100 上下边界。
     for _ in range(6):
         env.press_key(DOWN)
     env.press_key(ENTER)
@@ -66,6 +66,22 @@ def run(env):
     luma = _requests(handled, "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA")
     env.check("sent WEAPON_SET_RETICLE_LUMA brightness=70 (UI 7 x10)",
               len(luma) == 1 and luma[0].get("brightness") == 70, luma)
+
+    env.press_key(ENTER)
+    for _ in range(8):
+        env.press_key(DOWN)  # UI 7 -> 0，额外一步验证下边界
+    env.press_key(ENTER)
+    luma_low = [f.get("brightness") for f in _requests(env.drain(0.35), "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA")]
+    env.check("reticle manual_luma clamps at UI 0 / wire 0",
+              luma_low == [60, 50, 40, 30, 20, 10, 0, 0], luma_low)
+
+    env.press_key(ENTER)
+    for _ in range(11):
+        env.press_key(UP)    # UI 0 -> 10，额外一步验证上边界
+    env.press_key(ENTER)
+    luma_high = [f.get("brightness") for f in _requests(env.drain(0.35), "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA")]
+    env.check("reticle manual_luma clamps at UI 10 / wire 100",
+              luma_high == [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100], luma_high)
 
     # 行 8 (距离管理 A11)：查询后显示 18 个距离 + 添加行。
     env.press_key(DOWN)
@@ -180,6 +196,64 @@ def run(env):
     env.check("dirty exit sent WEAPON_SAVE_CONFIG", len(save_reqs) == 1, save_reqs)
     env.check("dirty exit save must NOT send EXIT_DIALOG_BOX",
               "MSG_4_REQ_RES_EXIT_DIALOG_BOX" not in save_msgs, save_msgs)
+    env.force_close_menu()
+
+    # 改后恢复原值 / 仅切枪切回 / 只读浏览距离列表：无净改动退出 06 分划板不得弹保存提示。
+    env.open_menu()
+    for _ in range(5):
+        env.press_key(DOWN)  # row 5 = 06 分划板
+    env.press_key(ENTER)
+    env.state_is("page", 9, "Entered A03 Reticle L2 for revert-without-save check")
+    env.press_key(ENTER)  # 分划板显示: 开 -> 关
+    env.drain(0.2)
+    env.press_key(ENTER)  # 分划板显示: 关 -> 开（恢复原值）
+    env.drain(0.2)
+    env.esc()
+    env.state_is("active_modal", 0, "Revert visible toggle (ON->OFF->ON) exits without save modal")
+    env.state_is("page", 1, "Revert visible toggle returns directly to L1")
+
+    # manual_luma -1/+1 (10 -> 9 -> 10) 恢复原值后退出，不弹保存提示。
+    env.press_key(ENTER)
+    env.state_is("page", 9, "Re-entered A03 Reticle L2 for manual_luma revert check")
+    for _ in range(6):
+        env.press_key(DOWN)
+    env.press_key(ENTER)
+    env.press_key(DOWN)
+    env.press_key(UP)
+    env.press_key(ENTER)
+    env.drain(0.25)
+    env.esc()
+    env.state_is("active_modal", 0, "Revert manual_luma (-1/+1) exits without save modal")
+    env.state_is("page", 1, "Revert manual_luma returns directly to L1")
+
+    # 切枪 G1 -> G2 -> G1 未作修改后退出，不弹保存提示。
+    env.press_key(ENTER)
+    env.state_is("page", 9, "Re-entered A03 Reticle L2 for gun switch revert check")
+    for _ in range(2):
+        env.press_key(DOWN)
+    env.press_key(ENTER)
+    env.press_key(UP)
+    env.drain(0.25)
+    env.press_key(DOWN)
+    env.drain(0.25)
+    env.press_key(ENTER)
+    env.esc()
+    env.state_is("active_modal", 0, "Switch gun G1->G2->G1 without edits exits without save modal")
+    env.state_is("page", 1, "Switch gun revert returns directly to L1")
+
+    # 只读进入距离管理 A11 并退出，不弹保存提示。
+    env.press_key(ENTER)
+    env.state_is("page", 9, "Re-entered A03 Reticle L2 for read-only A11 browse check")
+    for _ in range(8):
+        env.press_key(DOWN)
+    env.press_key(ENTER)
+    env.state_is("page", 10, "Entered A11 Distance Manager (read-only)")
+    env.drain(0.3)
+    env.esc()
+    env.state_is("page", 9, "Returned from A11 to A03")
+    env.esc()
+    env.state_is("active_modal", 0, "Read-only A11 browse exits without save modal")
+    env.state_is("page", 1, "Read-only A11 browse returns directly to L1")
     env.force_close_menu()
 
     # 3.1.3/3.2.1.2 分划板更新通知: -1 哨兵与缺失 BMP 文件均不得误置为显示或触发未就绪叠加。

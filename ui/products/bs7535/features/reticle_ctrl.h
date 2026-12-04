@@ -13,6 +13,9 @@ extern "C" {
 #endif
 
 void bs_reticle_ctrl_bind(bs_app_ctx_t * ctx);
+void bs_reticle_enter_session(bs_reticle_state_t * r);
+void bs_reticle_clear_session(bs_reticle_state_t * r);
+void bs_reticle_recompute_dirty(bs_reticle_state_t * r);
 void bs_reticle_on_notify_overall(bs_app_ctx_t * ctx, const UiNotificationReticleOverallInfo * info);
 ROE_S32 bs_reticle_on_rsp_common_config(const UiResponseSetReticleCommonConfig * res);
 ROE_S32 bs_reticle_on_rsp_set_style(const UiResponseWeaponSetReticleStyle * res);

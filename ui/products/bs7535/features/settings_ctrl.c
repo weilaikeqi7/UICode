@@ -162,7 +162,7 @@ static void on_modal_btn_key(lv_event_t * e)
             execute_modal_confirm(ctx);
         } else {
             if(ctx->state.active_modal == BS_MODAL_RETICLE_EXIT_DIRTY) {
-                ctx->state.reticle.dirty = false;
+                bs_reticle_clear_session(&ctx->state.reticle);
                 bs_close_modal(ctx);
                 bs_menu_nav_go_back(ctx);
                 return;
@@ -333,10 +333,6 @@ static void exec_wireless(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step)
         st->sle_on = !st->sle_on;
         UiRequestAdjustStarFlashSwitch req = { st->sle_on ? 1U : 0U };
         (void)ui_ipc_send_star_flash_switch(&req);
-    } else if(cmd_id == 3U) {
-        (void)ui_ipc_send_get_app_version();
-        (void)ui_ipc_send_get_wifi_info();
-        bs_menu_nav_open_page(ctx, BS_PAGE_SYSTEM_INFO);
     }
 }
 
