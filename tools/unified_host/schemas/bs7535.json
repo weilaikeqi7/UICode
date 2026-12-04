@@ -909,6 +909,66 @@
               ]
             },
             {
+              "id": "dialog_shutting_down",
+              "parity_id": "dialog_shutting_down",
+              "type": "button",
+              "label": "正在关机弹窗(type=1)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDialogBoxDisplay",
+                  "values": {
+                    "dialogType": 1,
+                    "option": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"
+                }
+              ]
+            },
+            {
+              "id": "dialog_range_not_open",
+              "parity_id": "dialog_range_not_open",
+              "type": "button",
+              "label": "测距未打开弹窗(type=4)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDialogBoxDisplay",
+                  "values": {
+                    "dialogType": 4,
+                    "option": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"
+                }
+              ]
+            },
+            {
+              "id": "dialog_timeout_60s",
+              "parity_id": "dialog_timeout_60s",
+              "type": "button",
+              "label": "模拟60s退出超时(Menu+Dialog)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationMainMenuOperate",
+                  "values": {
+                    "action": 0,
+                    "option": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_MAIN_MENU_OPERATE"
+                },
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDialogBoxDisplay",
+                  "values": {
+                    "dialogType": 0,
+                    "option": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"
+                }
+              ]
+            },
+            {
               "id": "dialog_dismiss_top",
               "parity_id": "dialog_dismiss_top",
               "type": "button",
@@ -1544,15 +1604,15 @@
               "id": "compass_calibration_failure",
               "parity_id": "compass_calibration_failure",
               "type": "button",
-              "label": "失败(15分)",
+              "label": "失败(5分,24/24)",
               "action": [
                 {
                   "op": "notify",
                   "struct": "UiNotificationCompassCalibrationScore",
                   "values": {
-                    "score": 15,
+                    "score": 5,
                     "totalPoints": 24,
-                    "calibratedPoints": 8
+                    "calibratedPoints": 24
                   },
                   "msg": "MSG_4_NOTIFY_COMPASS_CALIBRATION_SCORE"
                 }
@@ -1663,6 +1723,40 @@
                     "countDown": 0
                   },
                   "msg": "MSG_4_NOTIFY_RANGE_COUNT_DOWN"
+                }
+              ]
+            },
+            {
+              "id": "range_not_open_tip",
+              "parity_id": "range_not_open_tip",
+              "type": "button",
+              "label": "测距未打开弹窗(type=4)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDialogBoxDisplay",
+                  "values": {
+                    "dialogType": 4,
+                    "option": 0
+                  },
+                  "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"
+                }
+              ]
+            },
+            {
+              "id": "range_tip_dismiss",
+              "parity_id": "range_tip_dismiss",
+              "type": "button",
+              "label": "撤销测距弹窗(opt=1)",
+              "action": [
+                {
+                  "op": "notify",
+                  "struct": "UiNotificationDialogBoxDisplay",
+                  "values": {
+                    "dialogType": 0,
+                    "option": 1
+                  },
+                  "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"
                 }
               ]
             }
