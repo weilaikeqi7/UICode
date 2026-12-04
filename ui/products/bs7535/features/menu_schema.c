@@ -309,6 +309,14 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             break;
         }
 
+        case BS_PAGE_COMPASS_CAL: {
+            out->icon = BS_ICON_COMPASS;
+            out->parent_page = BS_PAGE_COMPASS;
+            snprintf(out->title, sizeof(out->title), "%s", ui_i18n_text("calibTitle"));
+            snprintf(out->tag, sizeof(out->tag), "L3");
+            break;
+        }
+
         case BS_PAGE_DISPLAY: {
             out->icon = BS_ICON_DISPLAY;
             snprintf(out->title, sizeof(out->title), "%s", ui_i18n_text("titleDisplay"));

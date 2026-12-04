@@ -166,6 +166,7 @@ typedef struct {
     bool                  dirty;
     bs_reticle_baseline_t baseline;
     uint8_t               active_dist_tag;
+    uint8_t               dist_list_focus; /* 进入单距离动作子页前在距离列表中的焦点行 */
     bool    dist_stage2_actions; /* true=单距离动作子页，false=距离列表 */
     uint8_t pending_mark_op;     /* 0xFF=无 0=查询 1=切枪 2=重置 */
     uint8_t pending_dist_op;     /* 0xFF=无 0=查询 1=新增 2=删除 3=修改 */

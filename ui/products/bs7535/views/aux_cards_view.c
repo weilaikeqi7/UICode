@@ -64,7 +64,7 @@ void bs_aux_cards_view_init(bs_aux_cards_view_t * v, lv_obj_t * main_screen)
         v->calib_step_lbl[i] = lv_label_create(sb);
         lv_obj_set_style_text_font(v->calib_step_lbl[i], f->med_20, 0);
         lv_obj_set_style_text_color(v->calib_step_lbl[i], lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
-        lv_label_set_long_mode(v->calib_step_lbl[i], LV_LABEL_LONG_DOT);
+        lv_label_set_long_mode(v->calib_step_lbl[i], LV_LABEL_LONG_WRAP);
         lv_obj_set_width(v->calib_step_lbl[i], 396);
         lv_obj_align(v->calib_step_lbl[i], LV_ALIGN_LEFT_MID, 48, 0);
 
@@ -103,16 +103,16 @@ void bs_aux_cards_view_init(bs_aux_cards_view_t * v, lv_obj_t * main_screen)
     lv_label_set_long_mode(v->calib_guide, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(v->calib_guide, 630);
     lv_obj_set_style_text_align(v->calib_guide, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_pos(v->calib_guide, 24, 463);
+    lv_obj_set_pos(v->calib_guide, 24, 459);
 
     v->calib_btn_cancel = bs_button_create(v->calib_card, 140, 50, ui_i18n_text("cancel"), false);
     lv_obj_set_style_radius(v->calib_btn_cancel.root, BS_RADIUS_CARD, 0);
-    lv_obj_set_pos(v->calib_btn_cancel.root, 306, 524);
+    lv_obj_set_pos(v->calib_btn_cancel.root, 306, 584);
     bs_button_set_primary(&v->calib_btn_cancel, false);
 
     v->calib_btn_finish = bs_button_create(v->calib_card, 190, 50, ui_i18n_text("calFinishSave"), false);
     lv_obj_set_style_radius(v->calib_btn_finish.root, BS_RADIUS_CARD, 0);
-    lv_obj_set_pos(v->calib_btn_finish.root, 464, 524);
+    lv_obj_set_pos(v->calib_btn_finish.root, 464, 584);
     bs_button_set_primary(&v->calib_btn_finish, true);
     lv_obj_set_hidden(v->calib_card, true);
 

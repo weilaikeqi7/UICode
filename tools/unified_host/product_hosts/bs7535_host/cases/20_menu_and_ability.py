@@ -114,6 +114,7 @@ def run(env):
     env.check("A15 LOCK tag visible", "L2 · LOCK" in _visible_texts(env), _visible_texts(env))
     env.press_key(DOWN)   # 0 - 1 wrap -> 14
     env.state_is("pseudo_color", 14, "Wrapped to pseudo_color=14 (no <8 cap)")
+    env.check("PseudoColor 14 shows Fusion 2", "融合2" in _visible_texts(env), _visible_texts(env))
     handled = env.drain(0.3)
     pc_msgs = [f["mode"] for f in _requests(handled, "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING")]
     env.check("sent pseudo_color 14 over IPC", 14 in pc_msgs, pc_msgs)
@@ -415,29 +416,62 @@ def run(env):
 
     env.notify("UiNotificationCompassCalibrationScore", {"score": 255, "totalPoints": 24, "calibratedPoints": 19})
     env.state_is("popup_depth", 0, "Collecting 19/24 stays on CalibCard")
+    cal_texts_zh = _visible_texts(env)
+    env.check("CalibCard shows Chinese planar calibration copy",
+              "电子罗盘 · 平面校准 (采集中)" in cal_texts_zh
+              and "2. 水平面内匀速旋转一周（俯仰±10°内）" in cal_texts_zh,
+              cal_texts_zh)
+    cal_note_zh = [t for t in cal_texts_zh if "360°" in t]
+    env.check("calNote renders multi-line without literal backslash-n",
+              len(cal_note_zh) == 1 and "\n" in cal_note_zh[0] and "\\n" not in cal_note_zh[0],
+              cal_note_zh)
     _kit.audit_geo_clean(env, "calib_collecting")
+
+    for lang_id, expected_step2 in (
+        (1, "2. Rotate 360° level smoothly (pitch ±10°)"),
+        (2, "2. Поворот 360° в горизонте (±10°)"),
+        (0, "2. 水平面内匀速旋转一周（俯仰±10°内）"),
+    ):
+        env.notify("UiNotificationDeviceInitConfig", {"satelliteSystem": 0, "language": lang_id})
+        env.drain(0.1)
+        lang_texts = _visible_texts(env)
+        env.check("CalibCard step2 i18n lang=%d" % lang_id,
+                  expected_step2 in lang_texts, lang_texts)
+        _kit.audit_geo_clean(env, "calib_collecting_lang_%d" % lang_id)
 
     env.notify("UiNotificationCompassCalibrationScore", {"score": 92, "totalPoints": 24, "calibratedPoints": 24})
     env.state_is("popup_depth", 1, "SaveCalModal auto-opens side-by-side at 24/24")
     _kit.audit_geo_clean(env, "calib_save_modal")
     env.press_key(ENTER)
     env.state_is("popup_depth", 0, "SaveCalModal closed after confirm")
+    env.state_is("page", 13, "Save exit from compass cal returns to 04 Compass")
+    env.state_is("focus_row", 2, "Save exit from compass cal restores focus to row 2")
     handled = env.drain(0.35)
     stop_msgs = [f["saveFlag"] for f in _requests(handled, "MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION")]
     env.check("sent STOP_CALIBRATION saveFlag=1", 1 in stop_msgs, stop_msgs)
 
-    # 低分 (<10) 自动默认聚焦 [放弃] (saveFlag=0)。
-    env.press_key(DOWN)
-    env.press_key(DOWN)
+    # 低分 (<10) 自动默认聚焦 [放弃] (saveFlag=0)；焦点已恢复在 row 2，直接 ENTER 重进。
     env.press_key(ENTER)
     env.state_is("page", 14, "Re-entered CalibCard for low-score check")
     env.notify("UiNotificationCompassCalibrationScore", {"score": 5, "totalPoints": 24, "calibratedPoints": 24})
     env.state_is("popup_depth", 1, "Low score opens SaveCalModal")
     _kit.audit_geo_clean(env, "calib_low_score_modal")
     env.press_key(ENTER)
+    env.state_is("page", 13, "Discard exit from compass cal returns to 04 Compass")
+    env.state_is("focus_row", 2, "Discard exit from compass cal restores focus to row 2")
     handled2 = env.drain(0.35)
     stop_msgs2 = [f["saveFlag"] for f in _requests(handled2, "MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION")]
     env.check("low score defaults to discard saveFlag=0", 0 in stop_msgs2, stop_msgs2)
+
+    # 采集中按 ESC 中途取消，同样回到 04 罗盘并恢复焦点至 row 2。
+    env.press_key(ENTER)
+    env.state_is("page", 14, "Entered CalibCard for mid-collection ESC check")
+    env.esc()
+    env.state_is("page", 13, "ESC cancel from compass cal returns to 04 Compass")
+    env.state_is("focus_row", 2, "ESC cancel from compass cal restores focus to row 2")
+    handled3 = env.drain(0.35)
+    stop_msgs3 = [f["saveFlag"] for f in _requests(handled3, "MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION")]
+    env.check("ESC cancel sends STOP_CALIBRATION saveFlag=0", 0 in stop_msgs3, stop_msgs3)
 
     # 9. 测距仅电源/频率/时长，时长协议值为分钟。
     _open_l1_row(env, 9)
@@ -527,8 +561,8 @@ def run(env):
     env.notify("UiNotificationVideoZoomInfo", {"zoomValue": 8.0, "precision": 1})
     for lang_id, mode, cap_txt, rec_txt, pcol_txt, tag in (
         (0, 0, "拍照", "录像", "白热", "capture_zh"),
-        (1, 3, "Capture", "Record", "Desert Yellow", "capture_en"),
-        (2, 2, "Съёмка", "Запись", "Железо", "capture_ru"),
+        (1, 3, "Capture", "Record", "Red Hot", "capture_en"),
+        (2, 2, "Съёмка", "Запись", "Горяч. зел.", "capture_ru"),
     ):
         env.notify("UiNotificationDeviceInitConfig", {"satelliteSystem": 0, "language": lang_id})
         env.notify("UiNotificationInfraredPseudoColorMode", {"mode": mode})

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     在持久容器里交叉编译 LVGL UI 工程（Hi3519DV500 / aarch64 glibc V01C01）。
 

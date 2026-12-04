@@ -56,7 +56,7 @@ static void finish_compass_calib(bs_app_ctx_t * ctx, bool save_flag)
     bs_compass_close_save_modal(ctx);
     ctx->state.compass_calib_step = 0U;
     ctx->state.compass_calib_auto_prompted = false;
-    bs_menu_nav_open_page(ctx, BS_PAGE_COMPASS);
+    bs_menu_nav_go_back(ctx);
     if(save_flag) {
         bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
     }

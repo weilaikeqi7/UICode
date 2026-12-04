@@ -135,7 +135,7 @@ static void execute_modal_confirm(bs_app_ctx_t * ctx)
             UiRequestStopCompassCalibration req = { 1U };
             (void)ui_ipc_send_stop_compass_calibration(&req);
             ctx->state.compass_calib_step = 0U;
-            bs_menu_nav_open_page(ctx, BS_PAGE_COMPASS);
+            bs_menu_nav_go_back(ctx);
             break;
         }
         case BS_MODAL_PB_DELETE:
@@ -172,7 +172,7 @@ static void on_modal_btn_key(lv_event_t * e)
                 (void)ui_ipc_send_stop_compass_calibration(&req);
                 ctx->state.compass_calib_step = 0U;
                 bs_close_modal(ctx);
-                bs_menu_nav_open_page(ctx, BS_PAGE_COMPASS);
+                bs_menu_nav_go_back(ctx);
                 return;
             }
             if(ctx->state.active_modal == BS_MODAL_RETICLE_ZERO_ACTION) {

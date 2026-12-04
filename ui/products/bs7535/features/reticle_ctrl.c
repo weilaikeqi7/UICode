@@ -255,6 +255,7 @@ static bool exec_reticle_l2(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, i
         return true;
     } else if(cmd_id == 8U && !is_step) {
         r->dist_stage2_actions = false;
+        r->dist_list_focus = 0U;
         r->pending_dist_op = 0U;
         r->wait_l3_after_query = true;
         UiRequestWeaponOperateShootDistance req = { 0U, (ROE_U8)(r->cur_gun + 1U), 0U, 0U, 0U, 0U };
@@ -282,6 +283,7 @@ static bool exec_reticle_dist(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step)
 
     if(cmd_id >= 100U) {
         r->active_dist_tag = (uint8_t)(cmd_id - 100U);
+        r->dist_list_focus = ctx->state.focus_row;
         r->dist_stage2_actions = true;
         ctx->state.focus_row = 0U;
         return true;
@@ -554,7 +556,10 @@ ROE_S32 bs_reticle_on_rsp_operate_distance(const UiResponseWeaponOperateShootDis
             gun->items[i].tag_idx = i;
             gun->items[i].dist = res->shootDistances[i];
         }
-        if(op == 2U) r->dist_stage2_actions = false;
+        if(op == 2U) {
+            r->dist_stage2_actions = false;
+            ctx->state.focus_row = r->dist_list_focus;
+        }
         uint8_t gidx = (r->cur_gun < BS_RETICLE_GUN_COUNT) ? r->cur_gun : 0U;
         if(op == 0U) {
             if(r->baseline.valid && (r->baseline.gun_dist_known_mask & (uint32_t)(1UL << gidx)) == 0U) {

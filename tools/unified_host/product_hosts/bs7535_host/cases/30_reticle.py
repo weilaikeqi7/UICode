@@ -154,10 +154,26 @@ def run(env):
     env.check("A12 zero response triggers WEAPON_SAVE_CONFIG", len(save_reqs) == 1, save_reqs)
     env.state_is("active_modal", 0, "A12 confirmation closes modal")
 
-    # 保存响应已自动返回单距离动作页；再返回距离列表与 A03，制造脏状态验证 ESC 保存提示。
+    # 保存响应已自动返回单距离动作页并恢复焦点到 row 1（校准射击位置）；
+    # 再返回距离列表，从非首行验证 L4->阶段二->距离列表全链路焦点恢复。
     env.state_is("drawer_rows", 4, "Save response returned to distance stage-two actions")
+    env.state_is("focus_row", 1, "Returning from A12 restores focus to row 1 (Calibrate Zero)")
     env.esc()  # 单距离动作页 -> 距离列表
     env.state_is("drawer_rows", 21, "Returned to 20-distance list")
+    env.state_is("focus_row", 0, "Returned to distance row 0")
+    env.press_key(DOWN)
+    env.press_key(DOWN)  # row 2: 第3个距离
+    env.press_key(ENTER)
+    env.state_is("drawer_rows", 4, "Entered stage-two actions from distance row 2")
+    env.press_key(DOWN)  # row 1: 校准射击位置
+    env.press_key(ENTER)
+    env.state_is("page", 11, "Entered A12 from stage-two row 1")
+    env.esc()
+    env.state_is("drawer_rows", 4, "ESC from A12 returns to stage-two actions")
+    env.state_is("focus_row", 1, "ESC from A12 restores focus to row 1")
+    env.esc()
+    env.state_is("drawer_rows", 21, "ESC from stage-two returns to 20-distance list")
+    env.state_is("focus_row", 2, "ESC from stage-two restores distance row 2")
     env.esc()  # 距离列表 -> A03
     env.state_is("page", 9, "Back on A03 Reticle L2")
     # 返回焦点恢复：当初从 A03 row 8 (距离管理) 下钻，ESC 返回后焦点停在 row 8

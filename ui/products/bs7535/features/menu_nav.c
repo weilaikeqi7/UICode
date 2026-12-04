@@ -158,14 +158,14 @@ void bs_menu_nav_go_back(bs_app_ctx_t * ctx)
         st->lock_edit = false;
         st->page = BS_PAGE_RETICLE_DIST;
         st->reticle.dist_stage2_actions = true;
-        st->focus_row = 0U;
+        st->focus_row = st->return_focus[BS_PAGE_RETICLE_DIST];
         bs_menu_nav_refresh(ctx);
         return;
     }
 
     if(st->page == BS_PAGE_RETICLE_DIST && st->reticle.dist_stage2_actions) {
         st->reticle.dist_stage2_actions = false;
-        st->focus_row = 0U;
+        st->focus_row = st->reticle.dist_list_focus;
         bs_menu_nav_refresh(ctx);
         return;
     }
@@ -235,6 +235,7 @@ void bs_menu_nav_force_close_all(bs_app_ctx_t * ctx)
     st->active_modal = BS_MODAL_NONE;
     bs_reticle_clear_session(&st->reticle);
     st->reticle.dist_stage2_actions = false;
+    st->reticle.dist_list_focus = 0U;
     st->lock_edit = false;
     st->aux_card = BS_AUX_NONE;
     st->page = BS_PAGE_LIVE;
