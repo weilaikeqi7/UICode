@@ -57,10 +57,11 @@ class ControlBinding:
             self.value_label.setMinimumWidth(44)
             self.value_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.widget = self._create(kind, parent)
-        if kind == "button":
-            # Button text belongs to QPushButton.  Leaving this extra QLabel
-            # visible puts every button caption at the parent's (0, 0), where
-            # native Windows painting draws them over the section title.
+        if kind in ("button", "check", "text"):
+            # Button/check text belongs to the widget itself, and SectionCard
+            # creates its own header label for text blocks. Leaving this extra
+            # QLabel visible puts it un-laid-out at parent (0, 0), drawing over
+            # the section title.
             self.label.hide()
         note = control.get("note")
         if note:
@@ -149,12 +150,36 @@ class ControlBinding:
         if self.control.get("readonly"):
             widget.setReadOnly(True)
         widget.editingFinished.connect(lambda: self._changed(widget.text()))
-        widget.returnPressed.connect(lambda: self._changed(widget.text()))
         return widget
 
     # ------------------------------------------------------------------- values
+    def is_editing(self) -> bool:
+        kind = self.control["type"]
+        widget = self.widget
+        if kind == "entry":
+            return widget.hasFocus()
+        if kind == "spin":
+            line_edit = widget.lineEdit()
+            return widget.hasFocus() or (line_edit is not None and line_edit.hasFocus())
+        if kind == "select":
+            view = widget.view()
+            return widget.hasFocus() and view is not None and view.isVisible()
+        if kind == "slider":
+            return widget.isSliderDown()
+        return False
+
+    def flush(self) -> None:
+        kind = self.control["type"]
+        if kind == "entry":
+            if self.widget.isModified():
+                self._changed(self.widget.text())
+        elif kind == "spin":
+            self.widget.interpretText()
+
     def _changed(self, value):
         if not self._syncing:
+            if self.control["type"] == "entry":
+                self.widget.setModified(False)
             self.on_value(self.control_id, value)
 
     def _sync(self, value):
@@ -172,13 +197,22 @@ class ControlBinding:
                     index = 0
                 widget.setCurrentIndex(index)
             elif kind == "spin":
-                widget.setValue(float(value))
+                target = float(value) if isinstance(widget, QDoubleSpinBox) else round(float(value))
+                if widget.value() != target:
+                    widget.setValue(target)
             elif kind == "slider":
-                widget.setSliderPosition(round(float(value) * self._slider_scale))
+                pos = round(float(value) * self._slider_scale)
+                if widget.sliderPosition() != pos:
+                    widget.setSliderPosition(pos)
             elif kind == "text":
-                widget.setPlainText("" if value is None else str(value))
+                text = "" if value is None else str(value)
+                if widget.toPlainText() != text:
+                    widget.setPlainText(text)
             elif kind == "entry":
-                widget.setText("" if value is None else str(value))
+                text = "" if value is None else str(value)
+                if widget.text() != text:
+                    widget.setText(text)
+                widget.setModified(False)
         finally:
             self._syncing = False
 
@@ -188,7 +222,9 @@ class ControlBinding:
         self.value_label.setText("%.*f" % (self._slider_decimals,
                                           float(self.widget.value()) / self._slider_scale))
 
-    def set_value(self, value):
+    def set_value(self, value, force: bool = False):
+        if not force and self.is_editing():
+            return
         self._sync(value)
         self._update_slider_label()
 

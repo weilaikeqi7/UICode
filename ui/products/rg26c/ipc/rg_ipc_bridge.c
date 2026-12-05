@@ -39,13 +39,20 @@ static void on_device_init_config(void * user_ctx, const UiNotificationDeviceIni
     int idx = ui_i18n_find_by_lang_id((int)msg->language);
     if(idx < 0) idx = (int)msg->language;
     int count = ui_i18n_pack_count();
+    bool lang_changed = false;
     if(idx >= 0 && idx < count && idx != ui_i18n_current_index()) {
         if(ui_i18n_load_index(idx) == 0) {
             int active = ui_i18n_current_index();
             int pack_id = ui_i18n_pack_lang_id(active);
             ctx->state.lang_idx = (pack_id >= 0) ? (uint8_t)pack_id : (uint8_t)active;
             ui_i18n_notify_listeners();
+            lang_changed = true;
         }
+    }
+    if(!lang_changed &&
+       (ctx->state.current_menu_state == RG_MENU_GNSS ||
+        ctx->state.current_menu_state == RG_MENU_IMAGE_MODE)) {
+        rg_menu_view_populate_submenu(&ctx->views.menu, &ctx->state, ctx->state.current_menu_state);
     }
 }
 
@@ -135,6 +142,9 @@ static void on_observe_mode(void * user_ctx, const UiNotificationObserveMode * m
     if(ctx == NULL || msg == NULL) return;
     ctx->state.fusion_mode_idx = msg->mainScreenMode % 3U;
     rg_osd_set_observe_mode(&ctx->views.osd, ctx->state.fusion_mode_idx);
+    if(ctx->state.current_menu_state == RG_MENU_IMAGE_MODE) {
+        rg_menu_view_populate_submenu(&ctx->views.menu, &ctx->state, RG_MENU_IMAGE_MODE);
+    }
 }
 
 static void on_capture_status(void * user_ctx, const UiNotificationCaptureStatus * msg)
@@ -164,8 +174,7 @@ static void on_device_ability(void * user_ctx, const UiNotificationDeviceAbility
     ctx->state.has_compass = (msg->compassCount == 1U);
     ctx->state.has_pantilt = (msg->panTiltCount == 1U);
 
-    rg_state_rebuild_top_domains(&ctx->state);
-    rg_menu_view_rebuild_top_icons(&ctx->views.menu, &ctx->state);
+    rg_menu_on_device_ability(ctx);
 }
 
 /* 自检进度通知：selfCheckState==0 表示仍在自检，只刷 7 项标签就返回；

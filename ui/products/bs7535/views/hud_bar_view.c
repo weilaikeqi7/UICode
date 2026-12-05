@@ -649,17 +649,18 @@ void bs_hud_bar_sync(bs_hud_bar_view_t * v, const bs_state_t * st)
                               (int)st->now.hour, (int)st->now.minute);
     }
 
-    bool low_bat = (st->battery_percent < BS_LOW_BAT_ICON_PCT) && !st->ext_power;
-    bs_icon_set_level(v->bat_icon, st->battery_percent);
+    uint8_t bat_pct = (st->battery_percent > 100U) ? 100U : st->battery_percent;
+    bool low_bat = (bat_pct < BS_LOW_BAT_ICON_PCT) && !st->ext_power;
+    bs_icon_set_level(v->bat_icon, bat_pct);
     bs_icon_set_color(v->bat_icon,
                       lv_color_hex(low_bat ? BS_COL_DANGER : BS_COL_ACCENT));
     lv_obj_set_hidden(v->bat_pct_label, st->battery_display_mode == 0U);
     lv_obj_set_style_text_color(v->bat_pct_label,
                                 lv_color_hex(low_bat ? BS_COL_DANGER : BS_COL_TEXT_PRIMARY), 0);
     if(low_bat) {
-        lv_label_set_text_fmt(v->bat_pct_label, "%u%% !", (unsigned)st->battery_percent);
+        lv_label_set_text_fmt(v->bat_pct_label, "%u%% !", (unsigned)bat_pct);
     } else {
-        lv_label_set_text_fmt(v->bat_pct_label, "%u%%", (unsigned)st->battery_percent);
+        lv_label_set_text_fmt(v->bat_pct_label, "%u%%", (unsigned)bat_pct);
     }
 
     /* 6. 分划板 BMP 物理叠加层互斥避让 */

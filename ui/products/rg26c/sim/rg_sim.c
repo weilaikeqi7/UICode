@@ -9,8 +9,38 @@
 #include "ui/base/keypad_indev.h"
 #include "ui/kit/i18n.h"
 #include "ui/products/rg26c/features/rg_features.h"
+#include "ui/products/rg26c/views/theme_tokens.h"
 
 #include <stdio.h>
+
+static bool row_is_visually_selected(const rg_mc_row_t * row)
+{
+    if(row == NULL || row->root == NULL || lv_obj_is_hidden(row->root)) return false;
+    uint32_t expected = lv_color_to_u32(lv_color_hex(RG_COLOR_TEXT2));
+    if(row->name_label == NULL ||
+       lv_color_to_u32(lv_obj_get_style_text_color(row->name_label, LV_PART_MAIN)) != expected) {
+        return false;
+    }
+    if(row->value_label == NULL ||
+       lv_color_to_u32(lv_obj_get_style_text_color(row->value_label, LV_PART_MAIN)) != expected) {
+        return false;
+    }
+    if(row->has_icon && row->icon != NULL &&
+       lv_obj_get_style_image_recolor_opa(row->icon, LV_PART_MAIN) != LV_OPA_COVER) {
+        return false;
+    }
+    if(row->has_arrows) {
+        if(row->left_arrow == NULL ||
+           lv_obj_get_style_image_recolor_opa(row->left_arrow, LV_PART_MAIN) != LV_OPA_COVER) {
+            return false;
+        }
+        if(row->right_arrow == NULL ||
+           lv_obj_get_style_image_recolor_opa(row->right_arrow, LV_PART_MAIN) != LV_OPA_COVER) {
+            return false;
+        }
+    }
+    return true;
+}
 
 /* 主控替身 STATE_DUMP：把产品私有业务状态导成 JSON（供控制器断言菜单/回放/弹窗态）。
  * 只报确定性字段，不报时间/随机量，便于基线零容差比对。 */
@@ -33,13 +63,26 @@ static const char * state_json(char * buf, size_t cap)
     lv_obj_t * menu = ctx->views.menu.menu_box;
     int menu_hidden = (menu != NULL) ? (int)lv_obj_is_hidden(menu) : 1;
 
+    int submenu_sel_visual = 0;
+    if(ctx->state.current_menu_state != RG_MENU_NONE &&
+       ctx->state.submenu_index < RG_MAX_SUBMENU_ROWS) {
+        submenu_sel_visual = row_is_visually_selected(&ctx->views.menu.submenu_rows[ctx->state.submenu_index]) ? 1 : 0;
+    }
+    int badpixel_sel_visual = 0;
+    if(ctx->state.badpixel_open &&
+       ctx->state.badpixel_index < RG_BADPIXEL_ROWS) {
+        badpixel_sel_visual = row_is_visually_selected(&ctx->views.menu.badpixel_rows[ctx->state.badpixel_index]) ? 1 : 0;
+    }
+
     int n = snprintf(buf, cap,
         "{\"ok\":true,\"menu_state\":%u,\"top_menu_open\":%d,\"menu_hidden\":%d,"
         "\"in_playback_list\":%d,\"in_video_play\":%d,\"pb_delete_confirm_open\":%d,"
         "\"dialog_mask\":%u,"
         "\"top_icon_count\":%u,\"hot_icons\":%d,\"hot_index\":%d,"
         "\"focused\":%d,\"page_rows\":%u,"
-        "\"lang_id\":%d,\"lang_pack_count\":%d}",
+        "\"lang_id\":%d,\"lang_pack_count\":%d,"
+        "\"submenu_item_state\":%u,\"submenu_selected_visual\":%d,"
+        "\"badpixel_selected_visual\":%d}",
         (unsigned)ctx->state.current_menu_state,
         (int)ctx->state.top_menu_open,
         menu_hidden,
@@ -53,7 +96,10 @@ static const char * state_json(char * buf, size_t cap)
         (focused != NULL) ? 1 : 0,
         (unsigned)ctx->state.playback.paging.page_rows,
         ui_i18n_current_lang_id(),
-        ui_i18n_pack_count());
+        ui_i18n_pack_count(),
+        (unsigned)ctx->state.submenu_item_state,
+        submenu_sel_visual,
+        badpixel_sel_visual);
     if(n < 0) return NULL;
     return buf;
 }

@@ -243,6 +243,17 @@ def _structs():
     return wire_tables.STRUCTS
 
 
+def _coerce_prim(fmt, value):
+    if fmt == "<c":
+        return value if isinstance(value, bytes) else str(value).encode("utf-8")[:1]
+    if isinstance(value, str):
+        text = value.strip()
+        if fmt in ("<f", "<d"):
+            return float(text)
+        return int(text, 0) if text.lower().startswith(("0x", "-0x", "+0x")) else int(text)
+    return value
+
+
 def pack_struct(name, values=None, header=True, tail=b"", strict=True):
     """把 values 按 STRUCTS[name] 打成线上字节。
 
@@ -282,10 +293,7 @@ def pack_struct(name, values=None, header=True, tail=b"", strict=True):
             continue
         if count == 1:
             value = values.get(field, b"\x00" if fmt == "<c" else 0)
-            if fmt == "<c":
-                out += struct.pack(fmt, value if isinstance(value, bytes) else str(value).encode("utf-8")[:1])
-            else:
-                out += struct.pack(fmt, value)
+            out += struct.pack(fmt, _coerce_prim(fmt, value))
             continue
         # 定长数组：值为序列（字符串按 UTF-8 截断补零）
         seq = values.get(field, None)
@@ -300,7 +308,7 @@ def pack_struct(name, values=None, header=True, tail=b"", strict=True):
             if len(vals) < count:
                 vals.extend([0] * (count - len(vals)))
             for item in vals:
-                out += struct.pack(fmt, item)
+                out += struct.pack(fmt, _coerce_prim(fmt, item))
     return out + (tail or b"")
 
 

@@ -40,6 +40,8 @@ void rg_menu_on_restore_factory_rsp(rg_app_ctx_t * ctx, uint8_t result);
 void rg_menu_on_format_disk_rsp(rg_app_ctx_t * ctx, uint8_t result);
 void rg_menu_on_pseudocolor_rsp(rg_app_ctx_t * ctx, uint8_t result);
 void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBoxDisplay * dlg);
+/* 外设能力变化后重建顶层域与图标；若菜单已打开则恢复当前 L1/L2 图标高亮与焦点 */
+void rg_menu_on_device_ability(rg_app_ctx_t * ctx);
 /* 退出自检屏回到主屏（确认键或定时器超时触发），并清理自检弹窗层位 */
 void rg_menu_exit_self_test(rg_app_ctx_t * ctx);
 

@@ -59,6 +59,57 @@ def run(env):
               st["rec_visible"] == 1 and st["capture_active"] == 1 and st["freeze"] == 1 and st["low_bat_visible"] == 1,
               st)
 
+    # 2b. 电量超限值(>100，含底层上报 255/0xFF)统一钳位至 100%
+    env.notify("UiNotificationPeripheralRealTimeInfo", {
+        "sdPercent": 62, "externalPower": 1, "batteryPercent": 255, "sdAvailableGB": 30.1,
+    })
+    env.check("255 with ext_power clears low_bat", env.state()["low_bat_visible"] == 0, env.state())
+    bot_255_ac = [n.text for n in geo.audit_geometry(env.geo(), 1280, 1024, 1280, 1024)["nodes"]
+                  if n.root_name == "screen" and not n.hidden and n.cls == "label" and n.y >= 960 and n.x >= 1100]
+    env.check("255 with ext_power clamps to 100%",
+              "100%" in bot_255_ac and not any("255" in t for t in bot_255_ac), bot_255_ac)
+
+    env.notify("UiNotificationPeripheralRealTimeInfo", {
+        "sdPercent": 62, "externalPower": 0, "batteryPercent": 255, "sdAvailableGB": 30.1,
+    })
+    env.check("255 without ext_power does not trigger low_bat", env.state()["low_bat_visible"] == 0, env.state())
+    bot_255_bat = [n.text for n in geo.audit_geometry(env.geo(), 1280, 1024, 1280, 1024)["nodes"]
+                   if n.root_name == "screen" and not n.hidden and n.cls == "label" and n.y >= 960 and n.x >= 1100]
+    env.check("255 without ext_power clamps to 100%",
+              "100%" in bot_255_bat and not any("255" in t for t in bot_255_bat), bot_255_bat)
+
+    env.notify("UiNotificationPeripheralRealTimeInfo", {
+        "sdPercent": 62, "externalPower": 0, "batteryPercent": 105, "sdAvailableGB": 30.1,
+    })
+    audit_100 = geo.audit_geometry(env.geo(), 1280, 1024, 1280, 1024)
+    nodes_100 = audit_100["nodes"]
+    bot_clamp = [n.text for n in nodes_100
+                 if n.root_name == "screen" and not n.hidden and n.cls == "label" and n.y >= 960 and n.x >= 1100]
+    env.check("battery > 100 clamps to 100%", "100%" in bot_clamp, bot_clamp)
+    dt_100 = [n for n in nodes_100
+              if n.root_name == "screen" and not n.hidden and n.cls == "label" and n.y >= 960 and "-" in n.text and ":" in n.text]
+    bat_100 = [n for n in nodes_100
+               if n.root_name == "screen" and not n.hidden and n.cls == "label" and n.y >= 960 and n.x >= 1100 and "100%" in n.text]
+    env.check("100% keeps datetime unclipped on left",
+              len(dt_100) == 1 and len(bat_100) == 1 and dt_100[0].parent is not None
+              and dt_100[0].x >= dt_100[0].parent.x and dt_100[0].right < bat_100[0].x
+              and dt_100[0].parent.x >= 870,
+              [(n.x, n.right, n.parent.x if n.parent else None, n.text) for n in dt_100])
+
+    env.notify("UiNotificationPeripheralRealTimeInfo", {
+        "sdPercent": 62, "externalPower": 0, "batteryPercent": 19, "sdAvailableGB": 30.1,
+    })
+    nodes_19 = geo.audit_geometry(env.geo(), 1280, 1024, 1280, 1024)["nodes"]
+    dt_19 = [n for n in nodes_19
+             if n.root_name == "screen" and not n.hidden and n.cls == "label" and n.y >= 960 and "-" in n.text and ":" in n.text]
+    bat_19 = [n for n in nodes_19
+              if n.root_name == "screen" and not n.hidden and n.cls == "label" and n.y >= 960 and n.x >= 1100 and "19% !" in n.text]
+    env.check("19% ! keeps datetime unclipped on left",
+              len(dt_19) == 1 and len(bat_19) == 1 and dt_19[0].parent is not None
+              and dt_19[0].x >= dt_19[0].parent.x and dt_19[0].right < bat_19[0].x
+              and dt_19[0].parent.x >= 870,
+              [(n.x, n.right, n.parent.x if n.parent else None, n.text) for n in dt_19])
+
     # 关闭录制/拍照/外电恢复
     env.notify("UiNotificationRecordStatus", {"countUpTime": -1})
     env.notify("UiNotificationCaptureStatus", {"action": 0})

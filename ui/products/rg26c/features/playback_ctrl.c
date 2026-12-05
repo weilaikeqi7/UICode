@@ -332,7 +332,7 @@ void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t 
 
     rg_playback_view_set_items(pv, items, cnt);
     rg_playback_view_update_pager(pv, &st->playback);
-    if(st->in_playback_list) {
+    if(st->in_playback_list && st->dialog_layer_mask == 0U) {
         rg_playback_restore_focus(ctx);
     }
 }
@@ -363,7 +363,9 @@ void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile *
     if(ctx == NULL || !ctx->state.in_playback_list) return;
     ctx->state.in_video_play = true;
     lv_screen_load(ctx->views.playback.video_screen);
-    rg_playback_restore_focus(ctx);
+    if(ctx->state.dialog_layer_mask == 0U) {
+        rg_playback_restore_focus(ctx);
+    }
 }
 
 /* StopMediaFilePlay 响应：回到列表页并恢复 NAV/SELECT 焦点 */
@@ -374,7 +376,9 @@ void rg_playback_on_rsp_stop(rg_app_ctx_t * ctx, const UiResponseStopMediaFilePl
     ctx->state.in_video_play = false;
     ctx->state.in_playback_list = true;
     lv_screen_load(ctx->views.playback.screen);
-    rg_playback_restore_focus(ctx);
+    if(ctx->state.dialog_layer_mask == 0U) {
+        rg_playback_restore_focus(ctx);
+    }
 }
 
 /* 删除二次确认弹窗按键：UP/DOWN 切换确定(0)/取消(1)，ENTER 确认或取消 */

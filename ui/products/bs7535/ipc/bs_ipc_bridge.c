@@ -373,9 +373,9 @@ static void on_peripheral_realtime(void * user_ctx, const UiNotificationPeripher
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-    ctx->state.sd_percent = msg->sdPercent;
+    ctx->state.sd_percent = (msg->sdPercent > 100U) ? 100U : msg->sdPercent;
     ctx->state.ext_power = (msg->externalPower != 0U);
-    ctx->state.battery_percent = msg->batteryPercent;
+    ctx->state.battery_percent = (msg->batteryPercent > 100U) ? 100U : msg->batteryPercent;
     ctx->state.sd_avail_gb = msg->sdAvailableGB;
     bs_sync_ui(ctx);
 }

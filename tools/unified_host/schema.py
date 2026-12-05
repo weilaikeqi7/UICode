@@ -156,4 +156,22 @@ def coerce_value(control: dict[str, Any], value: Any) -> Any:
         if value not in allowed:
             raise ValueError("value %r is not an option for %s" % (value, control["id"]))
         return value
+    if kind == "entry":
+        default = control.get("default")
+        if isinstance(default, int) and not isinstance(default, bool):
+            if isinstance(value, bool):
+                return int(value)
+            if isinstance(value, int):
+                return value
+            text = str(value).strip()
+            if text == "":
+                raise ValueError("%s requires an integer" % control["id"])
+            return int(text, 0) if text.lower().startswith(("0x", "-0x", "+0x")) else int(text)
+        if isinstance(default, float):
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                return float(value)
+            text = str(value).strip()
+            if text == "":
+                raise ValueError("%s requires a number" % control["id"])
+            return float(text)
     return value

@@ -13,6 +13,7 @@ import os
 import shutil
 import tempfile
 
+import geo
 import link
 
 NAME = "30 menu_rows"
@@ -21,6 +22,12 @@ ARGS = []
 UP = 0
 DOWN = 1
 ENTER = 4
+
+
+def _visible_texts(env):
+    dump = env.sim.geo()
+    _, flat, _ = geo.load(dump)
+    return [n.text for n in flat if not n.hidden and n.cls == "label" and n.text]
 
 
 def _take_reqs(env, settle=0.25):
@@ -137,8 +144,15 @@ def run(env):
     env.notify("UiNotificationCompassCalibrationScore", {"score": 88, "totalPoints": 100, "calibratedPoints": 100})
     env.audit("menu_compass_calib_end")
     env.press_key(ENTER)  # 确定保存 -> STOP(saveFlag=1)
-    # Row 2 & Row 3: 磁偏角整数/小数
-    env.press_key(DOWN); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
+    # Row 2 & Row 3: 磁偏角整数/小数（验证收到异步 InitialMagneticDeclination 后仍保留青色选中高亮）
+    env.press_key(DOWN); env.press_key(ENTER)
+    env.state_is("submenu_item_state", 1, label="COMPASS row2 SELECT")
+    env.state_is("submenu_selected_visual", 1, label="COMPASS row2 visual selected")
+    env.notify("UiNotificationInitialMagneticDeclination", {"magneticDeclination": 2.5})
+    env.state_is("submenu_item_state", 1, label="COMPASS row2 stays SELECT after notify")
+    env.state_is("submenu_selected_visual", 1, label="COMPASS row2 keeps visual highlight after notify")
+    env.press_key(UP); env.press_key(ENTER)
+    env.state_is("submenu_selected_visual", 0, label="COMPASS row2 clears visual highlight")
     env.press_key(DOWN); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
     # Row 4: 保存配置弹窗 -> 确定
     env.press_key(DOWN); env.press_key(ENTER); env.press_key(ENTER)
@@ -274,17 +288,20 @@ def run(env):
     # 从 row 0 向上 1 次到 row 7 (返回)
     env.press_key(UP); env.press_key(ENTER)
 
-    # ---- 域 6: PSEUDOCOLOR (menu_state=9, 2 行: 类型/返回，含失败回滚验证) ----
+    # ---- 域 6: PSEUDOCOLOR (menu_state=9, 2 行: 类型/返回，含成功/失败回滚选中高亮验证) ----
     env.press_key(DOWN); env.press_key(ENTER)
     env.state_is("menu_state", 9, label="enter PSEUDOCOLOR")
     env.press_key(ENTER); env.press_key(DOWN)  # 0 -> 1 成功
     _take_reqs(env)
+    env.state_is("submenu_selected_visual", 1, label="PSEUDOCOLOR keeps visual highlight on success")
     env.model.result_code = 1
     env.press_key(DOWN)  # 1 -> 2 失败应回滚到 1
     msgs, _ = _take_reqs(env)
     env.model.result_code = 0
     env.check("PSEUDOCOLOR sent", "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING" in msgs, msgs)
+    env.state_is("submenu_selected_visual", 1, label="PSEUDOCOLOR keeps visual highlight on fail rollback")
     env.press_key(ENTER)  # 退出 SELECT
+    env.state_is("submenu_selected_visual", 0, label="PSEUDOCOLOR clears visual highlight")
     env.press_key(DOWN); env.press_key(ENTER)  # 返回 L1
 
     # ---- 跳过域 7: PLAYBACK (在 50_playback 专项验证) -> 域 8: RANGEFINDER (menu_state=11, 4 行) ----
@@ -292,10 +309,20 @@ def run(env):
     env.press_key(DOWN)  # 停在 RANGEFINDER
     env.press_key(ENTER)
     env.state_is("menu_state", 11, label="enter RANGEFINDER")
-    for _ in range(3):
+    rf_msgs = []
+    # Row 0: 开关 -> SELECT 下收到 RangeFinderStatus 闭环通知仍保留青色选中高亮
+    env.press_key(ENTER); env.press_key(DOWN)
+    m_part, _ = _take_reqs(env); rf_msgs.extend(m_part)
+    env.state_is("submenu_item_state", 1, label="RANGEFINDER row0 stays SELECT")
+    env.state_is("submenu_selected_visual", 1, label="RANGEFINDER row0 keeps visual highlight after notify")
+    env.press_key(ENTER)
+    env.state_is("submenu_selected_visual", 0, label="RANGEFINDER row0 clears visual highlight")
+    env.press_key(DOWN)
+    for _ in range(2):
         env.press_key(ENTER); env.press_key(DOWN); env.press_key(ENTER)
         env.press_key(DOWN)
-    msgs, _ = _take_reqs(env)
+    m_part, _ = _take_reqs(env); rf_msgs.extend(m_part)
+    msgs = rf_msgs
     for exp in ("MSG_4_REQ_RES_RANGE_FINDER_OPERATE",
                 "MSG_4_REQ_RES_RANGE_FREQUENCY_ADJUST",
                 "MSG_4_REQ_RES_RANGE_TIME_DURATION_ADJUST"):
@@ -305,10 +332,19 @@ def run(env):
     # ---- 域 9: DISPLAY (menu_state=12, 6 行: 画中画/扩展/变倍/亮度/对比度/返回) ----
     env.press_key(DOWN); env.press_key(ENTER)
     env.state_is("menu_state", 12, label="enter DISPLAY")
-    for _ in range(5):
-        env.press_key(ENTER); env.press_key(DOWN); env.press_key(ENTER)
+    disp_msgs = []
+    for row_i in range(5):
+        env.press_key(ENTER); env.press_key(DOWN)
+        if row_i == 2:
+            m_part, _ = _take_reqs(env); disp_msgs.extend(m_part)
+            env.state_is("submenu_item_state", 1, label="DISPLAY zoom stays SELECT")
+            env.state_is("submenu_selected_visual", 1, label="DISPLAY zoom keeps visual highlight after notify")
+        env.press_key(ENTER)
+        if row_i == 2:
+            env.state_is("submenu_selected_visual", 0, label="DISPLAY zoom clears visual highlight")
         env.press_key(DOWN)
-    msgs, _ = _take_reqs(env)
+    m_part, _ = _take_reqs(env); disp_msgs.extend(m_part)
+    msgs = disp_msgs
     for exp in ("MSG_4_REQ_RES_PIP_SWITCH",
                 "MSG_4_REQ_RES_EXTEND_DISPLAY_SWITCH",
                 "MSG_4_REQ_RES_VIDEO_ZOOM",
@@ -320,15 +356,49 @@ def run(env):
     # ---- 域 10: PANTILT (menu_state=13, 7 行: 上/下/左/右/水平速/垂直速/返回) ----
     env.press_key(DOWN); env.press_key(ENTER)
     env.state_is("menu_state", 13, label="enter PANTILT")
-    for _ in range(6):
-        env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
+    ptz_msgs = []
+    ptz_handled = []
+    # Row 0 (上): ENTER 选中 -> UP 启动("停止") -> 保留青色高亮 -> UP 停止 -> ENTER 退选中
+    env.press_key(ENTER)
+    env.state_is("submenu_selected_visual", 1, label="PANTILT row0 selected visual")
+    env.press_key(UP)
+    m_part, h_part = _take_reqs(env); ptz_msgs.extend(m_part); ptz_handled.extend(h_part)
+    env.check("PANTILT row0 switched to 停止", "停止" in _visible_texts(env), _visible_texts(env))
+    env.state_is("submenu_item_state", 1, label="PANTILT row0 stays SELECT after V_RUNNING")
+    env.state_is("submenu_selected_visual", 1, label="PANTILT row0 keeps visual highlight when 停止")
+    env.press_key(UP)
+    m_part, h_part = _take_reqs(env); ptz_msgs.extend(m_part); ptz_handled.extend(h_part)
+    env.state_is("submenu_selected_visual", 1, label="PANTILT row0 keeps visual highlight after stop")
+    env.press_key(ENTER)
+    env.state_is("submenu_selected_visual", 0, label="PANTILT row0 clears visual highlight")
+    env.press_key(DOWN)
+    # Rows 1..5 (下/左/右/水平速/垂直速): 并在 row 2(左) 断言 H_RUNNING 通知后仍保持高亮
+    for ptz_row in range(1, 6):
+        env.press_key(ENTER); env.press_key(UP)
+        if ptz_row == 2:
+            m_part, h_part = _take_reqs(env); ptz_msgs.extend(m_part); ptz_handled.extend(h_part)
+            env.state_is("submenu_selected_visual", 1, label="PANTILT row2 keeps visual highlight after H_RUNNING")
+        env.press_key(ENTER)
+        if ptz_row == 2:
+            env.state_is("submenu_selected_visual", 0, label="PANTILT row2 clears visual highlight")
         env.press_key(DOWN)
-    msgs, handled = _take_reqs(env)
+    m_part, h_part = _take_reqs(env); ptz_msgs.extend(m_part); ptz_handled.extend(h_part)
+    msgs, handled = ptz_msgs, ptz_handled
     env.check("PANTILT sent move", "MSG_4_REQ_RES_PANTILT_MOVING_CONTROL" in msgs, msgs)
     env.check("PANTILT sent speed", "MSG_4_REQ_RES_PANTILT_MOVING_SPEED_ADJUST" in msgs, msgs)
     speed_vals = [h["fields"]["ctrlType"] for h in handled if h["msg_name"] == "MSG_4_REQ_RES_PANTILT_MOVING_SPEED_ADJUST"]
     env.check("PANTILT speed encoding 7->90", 90 in speed_vals, speed_vals)
+    # 菜单打开期间下发 DeviceAbility 不得丢失 L2 / L1 图标高亮
+    ability_payload = {
+        "cameraVideoInputCount": 1, "lowLightVideoInputCount": 1, "infraredVideoInputCount": 1,
+        "mcfVideoInputCount": 1, "mainDisplayCount": 1, "wifiCount": 1,
+        "compassCount": 1, "gnssCount": 1, "rangeFinderCount": 1, "panTiltCount": 1,
+    }
+    env.notify("UiNotificationDeviceAbility", ability_payload)
+    env.state_is("hot_icons", 1, label="DeviceAbility preserves L2 icon highlight")
     env.press_key(ENTER)  # row 6 返回 L1
+    env.notify("UiNotificationDeviceAbility", ability_payload)
+    env.state_is("hot_icons", 1, label="DeviceAbility preserves L1 icon highlight")
 
     # ---- 域 11: RETURN 槽位关闭全菜单 (发出 EXIT_MENU_MODE) ----
     env.press_key(DOWN); env.press_key(ENTER)

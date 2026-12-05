@@ -72,6 +72,8 @@ class MainWindow(QMainWindow):
         self._connected = False
         self._building = True
         self._workflow_running = False
+        self._control_sync_gen = 0
+        self._pending_controls: dict[str, int] = {}
         # 应用级事件过滤：无论焦点落在哪个子控件（按钮/画布等），
         # 键盘 ↑↓/Enter/Esc 都优先路由到遥控，避免被子控件吞掉。
         QApplication.instance().installEventFilter(self)
@@ -245,6 +247,8 @@ class MainWindow(QMainWindow):
             self.geometry.set_inspection({})
         finally:
             self._building = False
+        self._pending_controls.clear()
+        self._control_sync_gen += 1
         self.set_connection(False, "Worker 启动中")
         self.coverage_chip.set_state(IDLE_COLOR, "覆盖 —")
         self.audit_chip.set_state(IDLE_COLOR, "几何 —")
@@ -348,10 +352,11 @@ class MainWindow(QMainWindow):
         elif event_type == "shutdown":
             pass
 
-    def _apply_state(self, ok, result, error):
+    def _apply_state(self, ok, result, error, expected_gen=None):
         if not ok or not isinstance(result, dict):
             return
-        self._apply_values(result.get("values") or {})
+        if expected_gen is None or expected_gen == self._control_sync_gen:
+            self._apply_values(result.get("values") or {})
         for page in self.control_pages.values():
             for control_id, binding in page.bindings.items():
                 if binding.control["type"] == "text":
@@ -384,6 +389,8 @@ class MainWindow(QMainWindow):
         if self._building:
             return
         for control_id, value in values.items():
+            if self._pending_controls.get(control_id, 0) > 0:
+                continue
             binding = self.bindings.get(control_id)
             if binding:
                 binding.set_value(value)
@@ -409,21 +416,44 @@ class MainWindow(QMainWindow):
                                       "几何 %s" % ("PASS" if ok else "FAIL"))
 
     # ------------------------------------------------------------------ input
+    def _send_control_value(self, control_id, value):
+        self._control_sync_gen += 1
+        self._pending_controls[control_id] = self._pending_controls.get(control_id, 0) + 1
+
+        def _done(_ok, _result, _error, cid=control_id):
+            remaining = self._pending_controls.get(cid, 0) - 1
+            if remaining > 0:
+                self._pending_controls[cid] = remaining
+            else:
+                self._pending_controls.pop(cid, None)
+
+        self.worker.request("set_control", {"id": control_id, "value": value}, callback=_done)
+
+    def _flush_focused_control(self):
+        focus = self.focusWidget()
+        if focus is None:
+            return
+        for binding in self.bindings.values():
+            if binding.is_editing():
+                binding.flush()
+                break
+
     def _on_value(self, control_id, value):
         if self._workflow_running and control_id not in (
                 "show_screen", "show_wireframe", "show_hidden", "show_unclipped", "tree_filter"):
             return
-        self.worker.request("set_control", {"id": control_id, "value": value})
+        self._send_control_value(control_id, value)
         if control_id in ("show_screen", "show_wireframe", "show_hidden", "show_unclipped"):
             self.geometry.set_view_values({control_id: value})
             if control_id == "show_screen" and value:
                 self._poll_frame()
         elif control_id == "tree_filter":
-            self.geometry.tree_filter.setText(str(value))
+            if not self.geometry.tree_filter.hasFocus() and self.geometry.tree_filter.text() != str(value):
+                self.geometry.tree_filter.setText(str(value))
 
     def _on_view_value(self, control_id, value):
         if not self._building:
-            self.worker.request("set_control", {"id": control_id, "value": value})
+            self._send_control_value(control_id, value)
 
     def _on_node_selected(self, node):
         text = "path=%s | cls=%s | x=%s y=%s w=%s h=%s | vis=%s | text=%s" % (
@@ -438,6 +468,7 @@ class MainWindow(QMainWindow):
     def _on_action(self, control_id: str):
         if self._workflow_running and control_id not in ("clear_logs", "export_report"):
             return
+        self._flush_focused_control()
         if control_id == "export_report":
             path, _ = QFileDialog.getSaveFileName(self, "导出测试报告", "bs-host-report.md",
                                                   "Markdown (*.md)")
@@ -507,7 +538,11 @@ class MainWindow(QMainWindow):
 
     def _poll_state(self):
         if self.worker.running:
-            self.worker.request("state", callback=self._apply_state, timeout_ms=3000)
+            gen = self._control_sync_gen
+            self.worker.request("state",
+                                callback=lambda ok, result, error, expected_gen=gen:
+                                self._apply_state(ok, result, error, expected_gen),
+                                timeout_ms=3000)
 
     def _poll_frame(self):
         if self._workflow_running:

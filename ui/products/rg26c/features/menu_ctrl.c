@@ -1017,8 +1017,6 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
     }
 
     rg_menu_view_populate_submenu(mv, st, st->current_menu_state);
-    /* populate 会清除选中样式，这里恢复当前行的青色编辑态高亮 */
-    rg_mc_row_set_selected(&mv->submenu_rows[idx], true);
 }
 
 /* L2 行按键：NAV 态 UP/DOWN 环形移行，ENTER 末行返回 L1、其余行进入 SELECT；
@@ -1333,8 +1331,71 @@ void rg_menu_on_pseudocolor_rsp(rg_app_ctx_t * ctx, uint8_t result)
     }
     if(ctx->state.current_menu_state == RG_MENU_PSEUDOCOLOR) {
         rg_menu_view_populate_submenu(&ctx->views.menu, &ctx->state, RG_MENU_PSEUDOCOLOR);
-        if(ctx->state.submenu_item_state == RG_ITEM_SELECT_STATE) {
-            rg_mc_row_set_selected(&ctx->views.menu.submenu_rows[0], true);
+    }
+}
+
+/* 外设能力更新：重建顶层功能域后若菜单正打开，恢复当前 L1/L2 对应图标的 *-2.png 高亮与焦点；
+ * 若当前所在 L2 功能域被新能力裁剪掉，则退回 L1 槽 0 */
+void rg_menu_on_device_ability(rg_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    rg_state_t * st = &ctx->state;
+    rg_menu_view_t * mv = &ctx->views.menu;
+
+    rg_menu_domain_t prev_dom = RG_MENU_IMAGE_MODE;
+    if(st->top_menu_open) {
+        if(st->current_menu_state != RG_MENU_NONE) {
+            prev_dom = st->current_menu_state;
+        } else if(st->top_current_slot < st->top_icon_count) {
+            prev_dom = st->top_domains[st->top_current_slot];
+        }
+    }
+
+    rg_state_rebuild_top_domains(st);
+    rg_menu_view_rebuild_top_icons(mv, st);
+
+    if(!st->top_menu_open) return;
+
+    int slot = rg_menu_view_find_domain_slot(st, prev_dom);
+    if(st->current_menu_state != RG_MENU_NONE) {
+        if(slot >= 0) {
+            st->top_current_slot = (uint8_t)slot;
+            rg_menu_view_update_ring_positions(mv, st);
+            rg_menu_view_set_top_icon_hot(mv, st, (uint8_t)slot, true);
+        } else {
+            st->badpixel_open = false;
+            st->badpixel_item_state = RG_ITEM_NAV_STATE;
+            st->date_editor_open = false;
+            st->date_editor_editing = false;
+            st->hint_mode = RG_HINT_NONE;
+            lv_obj_set_hidden(mv->badpixel_box, true);
+            lv_obj_set_hidden(mv->date_box, true);
+            rg_menu_view_hide_window(mv);
+            lv_obj_set_hidden(mv->submenu_box, true);
+            st->current_menu_state = RG_MENU_NONE;
+            st->submenu_item_state = RG_ITEM_NAV_STATE;
+
+            if(st->dialog_layer_mask == 0U && !st->in_playback_list && !st->in_video_play) {
+                bind_top_focus_group(ctx, 0U, false);
+            } else {
+                st->top_current_slot = 0U;
+                rg_menu_view_update_ring_positions(mv, st);
+                rg_menu_view_set_top_icon_hot(mv, st, 0U, true);
+            }
+        }
+        return;
+    }
+
+    uint8_t target = (slot >= 0) ? (uint8_t)slot : 0U;
+    if(st->dialog_layer_mask == 0U && !st->in_playback_list && !st->in_video_play) {
+        bind_top_focus_group(ctx, target, false);
+    } else {
+        st->top_current_slot = target;
+        rg_menu_view_update_ring_positions(mv, st);
+        rg_menu_view_set_top_icon_hot(mv, st, target, true);
+        if(target < st->top_icon_count) {
+            lv_label_set_text(mv->tooltip_label,
+                              ui_i18n_tr(rg_menu_domain_title_zh(st->top_domains[target])));
         }
     }
 }

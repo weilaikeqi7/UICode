@@ -305,7 +305,8 @@ class BsHostControllerModel(object):
             "shutdown_timeout": 0,
             "distance_unit": 0,
             "show_datetime": 1,
-            "battery_level": 86,
+            "battery_percent": 86,
+            "battery_display_mode": 1,
             "burst_count": 1,
             "max_record_sec": 300,
             "rav_sw": 0,
@@ -455,7 +456,7 @@ class BsHostControllerModel(object):
         self.send_notify("UiNotificationPeripheralRealTimeInfo", {
             "sdPercent": int(self.state["sd_percent"]),
             "externalPower": int(self.state["ext_power"]),
-            "batteryPercent": int(self.state["battery_level"]),
+            "batteryPercent": int(self.state["battery_percent"]),
             "sdAvailableGB": float(self.state["sd_avail_gb"]),
         })
         self.send_notify("UiNotificationObserveMode", {
@@ -906,7 +907,7 @@ class BsHostControllerModel(object):
             if int(f.get("showDateTime", -1)) >= 0:
                 self.state["show_datetime"] = int(f["showDateTime"])
             if int(f.get("batteryLevel", -1)) >= 0:
-                self.state["battery_level"] = int(f["batteryLevel"])
+                self.state["battery_display_mode"] = int(f["batteryLevel"])
             return "更新通用配置 %s" % f
 
         if msg_name == "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG":
@@ -1273,7 +1274,7 @@ class BsHostControllerModel(object):
                 "standbyTimeout": self.state["standby_timeout"],
                 "shutdownTimeout": self.state["shutdown_timeout"],
                 "distanceUnit": self.state["distance_unit"],
-                "batteryLevel": self.state["battery_level"],
+                "batteryLevel": self.state["battery_display_mode"],
             })
             return
 
@@ -1284,7 +1285,7 @@ class BsHostControllerModel(object):
                 "standbyTimeout": self.state["standby_timeout"],
                 "shutdownTimeout": self.state["shutdown_timeout"],
                 "distanceUnit": self.state["distance_unit"],
-                "batteryLevel": self.state["battery_level"],
+                "batteryLevel": self.state["battery_display_mode"],
             })
             if self.closed_loop and res == 0 and int(f.get("showDateTime", -1)) >= 0:
                 self.send_notify("UiNotificationOsdShowSwitch", {
@@ -1564,7 +1565,7 @@ class BsHostControllerModel(object):
             self.send_notify("UiNotificationPeripheralRealTimeInfo", {
                 "sdPercent": int(self.state["sd_percent"]),
                 "externalPower": int(self.state["ext_power"]),
-                "batteryPercent": int(self.state["battery_level"]),
+                "batteryPercent": int(self.state["battery_percent"]),
                 "sdAvailableGB": float(self.state["sd_avail_gb"]),
             })
         elif msg_name == "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING":

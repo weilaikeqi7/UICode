@@ -27,7 +27,7 @@
 
 #define BS_HUD_FREEZE_W           104
 #define BS_HUD_FREEZE_H           36
-#define BS_HUD_BOTRIGHT_W         322
+#define BS_HUD_BOTRIGHT_W         356 /* 容纳 100% / 19% ! 与日期时间，不裁切左端 */
 #define BS_HUD_BOTRIGHT_H         36
 
 /* ---- 左侧单抽屉系统 (A02-A25) ---- */

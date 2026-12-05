@@ -190,11 +190,12 @@ void bs_dialogs_show_toast(bs_dialogs_view_t * v, const char * text, bool is_err
 void bs_dialogs_sync_low_bat(bs_dialogs_view_t * v, const bs_state_t * st)
 {
     if(v == NULL || st == NULL || v->low_bat_box == NULL) return;
-    bool show = (st->battery_percent < BS_LOW_BAT_STRONG_PCT) && !st->ext_power &&
+    uint8_t bat_pct = (st->battery_percent > 100U) ? 100U : st->battery_percent;
+    bool show = (bat_pct < BS_LOW_BAT_STRONG_PCT) && !st->ext_power &&
                 !st->in_fullscreen_play && !st->self_test_active;
     lv_obj_set_hidden(v->low_bat_box, !show);
     if(show) {
         lv_label_set_text_fmt(v->low_bat_label, ui_i18n_text("lowBatWarn"),
-                              (unsigned)st->battery_percent);
+                              (unsigned)bat_pct);
     }
 }

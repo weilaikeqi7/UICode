@@ -574,6 +574,13 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
     default:
         break;
     }
+
+    if(st->current_menu_state == domain &&
+       st->submenu_item_state == RG_ITEM_SELECT_STATE &&
+       st->submenu_index < RG_MAX_SUBMENU_ROWS &&
+       !lv_obj_is_hidden(v->submenu_rows[st->submenu_index].root)) {
+        rg_mc_row_set_selected(&v->submenu_rows[st->submenu_index], true);
+    }
 }
 
 /* L3 坏点面板固定 6 行：row0 数量只读（无箭头），row1 阈值可调，
@@ -592,6 +599,12 @@ void rg_menu_view_populate_badpixel(rg_menu_view_t * v, const rg_state_t * st)
     rg_mc_row_configure(&v->badpixel_rows[3], NULL, false, ui_i18n_tr("恢复"), "", false);
     rg_mc_row_configure(&v->badpixel_rows[4], NULL, false, ui_i18n_tr("保存"), "", false);
     rg_mc_row_configure(&v->badpixel_rows[5], NULL, false, ui_i18n_tr("返回"), "", false);
+
+    if(st->badpixel_open &&
+       st->badpixel_item_state == RG_ITEM_SELECT_STATE &&
+       st->badpixel_index < RG_BADPIXEL_ROWS) {
+        rg_mc_row_set_selected(&v->badpixel_rows[st->badpixel_index], true);
+    }
 }
 
 void rg_menu_view_sync_date_spins(rg_menu_view_t * v, const ui_datetime_t * dt)
@@ -628,8 +641,8 @@ void rg_menu_view_hide_window(rg_menu_view_t * v)
     lv_obj_set_hidden(v->window_box, true);
 }
 
-/* 语言切换后重翻译所有可见固定文案与 L2/L3 菜单（populate 会清掉编辑态高亮，
- * 故按状态恢复当前选中行的青色样式），并同步阿拉伯语 RTL 文本方向与对齐。 */
+/* 语言切换后重翻译所有可见固定文案与 L2/L3 菜单（populate 内部自动保留当前选中行的高亮样式），
+ * 并同步阿拉伯语 RTL 文本方向与对齐。 */
 void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
@@ -682,17 +695,9 @@ void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
     }
     if(st->current_menu_state != RG_MENU_NONE) {
         rg_menu_view_populate_submenu(v, st, st->current_menu_state);
-        if(st->submenu_item_state == RG_ITEM_SELECT_STATE &&
-           st->submenu_index < RG_MAX_SUBMENU_ROWS) {
-            rg_mc_row_set_selected(&v->submenu_rows[st->submenu_index], true);
-        }
     }
     if(st->badpixel_open) {
         rg_menu_view_populate_badpixel(v, st);
-        if(st->badpixel_item_state == RG_ITEM_SELECT_STATE &&
-           st->badpixel_index < RG_BADPIXEL_ROWS) {
-            rg_mc_row_set_selected(&v->badpixel_rows[st->badpixel_index], true);
-        }
     }
     lv_label_set_text(v->window_ok, ui_i18n_tr("确定"));
     lv_label_set_text(v->window_cancel, ui_i18n_tr("取消"));

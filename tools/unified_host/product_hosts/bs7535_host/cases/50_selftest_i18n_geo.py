@@ -340,6 +340,9 @@ def run(env):
               and saved_common[0].get("distanceUnit") == 1
               and saved_common[0].get("batteryLevel") == 0, saved_common)
     env.check("system save also writes date/time", len(saved_time) == 1, saved_time)
+    env.check("host tracks battery_display_mode separately from battery_percent",
+              env.model.state["battery_display_mode"] == 0 and env.model.state["battery_percent"] == 86,
+              env.model.state)
 
     # 6. 无线页仅保留无线开关（移除重复自检入口）与设备信息卡三语本地化；
     #    版本与自检页仅保留系统设置单入口且只读无 LOCK。
