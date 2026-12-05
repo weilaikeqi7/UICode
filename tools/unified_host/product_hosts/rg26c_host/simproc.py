@@ -30,7 +30,7 @@ LISTEN_RE = r"\[SIM\]\[HOST\] listening on (127\.0\.0\.1):(\d+)"
 READY_TIMEOUT = 25.0
 REPLY_TIMEOUT = 8.0
 
-_UICODE_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+_UICODE_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 
 
 class HostUnavailable(RuntimeError):

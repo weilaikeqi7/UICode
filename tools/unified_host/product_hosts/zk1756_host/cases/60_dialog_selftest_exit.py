@@ -1,0 +1,202 @@
+"""60 dialog_selftest_exit：ZK1756 自检退出/60s 超时、type=1/4 外置弹窗与回放/菜单退出全路径。"""
+
+import time
+
+import geo
+
+NAME = "60_dialog_selftest_exit"
+VARIANTS = [{"suffix": "", "args": ["-p", "1"]}]
+
+UP = 0     # ZK1756: UP(0) 向下 (+1)
+DOWN = 1   # DOWN(1) 向上 (-1)
+ENTER = 4
+
+
+def _screen_kind(env):
+    dump = env.sim.geo()
+    res = geo.audit_geometry(dump, canvas_w=env.canvas_w, canvas_h=env.canvas_h,
+                             fb_w=env.fb_w, fb_h=env.fb_h)
+    return res["screen_kind"], dump
+
+
+def _visible_texts(dump):
+    _, flat, _ = geo.load(dump)
+    return [n.text for n in flat if not n.hidden and n.cls == "label" and n.text]
+
+
+def _take_reqs(env, settle=0.25):
+    handled = env.model.drain_and_handle(settle=settle)
+    if handled:
+        env.sim.ping()
+    return [h["msg_name"] for h in handled], handled
+
+
+def _switch_lang(env, lang_id):
+    env.notify("UiNotificationDeviceInitConfig", {"language": lang_id})
+
+
+def run(env):
+    env.model.auto_reply = True
+    env.model.closed_loop = True
+    env.model.result_code = 0
+    env.model.reset_media_library()
+    env.model.drain_and_handle(settle=0.2)
+    env.model.send_resource_paths()
+
+    # 1. 开机自检未入栈(popup_depth=0)时收 DIALOG_BOX_DISP(0,1) 退回 OSD 且回发 EXIT_DIALOG_BOX
+    sk, _ = _screen_kind(env)
+    env.check("boot selftest screen active", sk == "self_test", sk)
+    env.state_is("popup_depth", 0, label="boot selftest popup_depth=0")
+
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 1})
+    sk, _ = _screen_kind(env)
+    env.check("unpushed selftest returns to osd", sk == "osd", sk)
+    msgs, _ = _take_reqs(env)
+    env.check("unpushed selftest dismiss sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
+
+    # 2. 全通过 1s 自动退出切回主屏并回发 EXIT_DIALOG_BOX
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 1, 1, 1, 1, 1], "reserved": 0,
+    })
+    time.sleep(1.25)
+    env.sim.ping()
+    sk, _ = _screen_kind(env)
+    env.check("all-pass selftest returns to osd", sk == "osd", sk)
+    msgs, _ = _take_reqs(env)
+    env.check("all-pass auto exit sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
+
+    # 3. 边界 [2,2,2,1,0,0,0] sum==7 但非全正常：判异常入栈并停留自检屏
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [2, 2, 2, 1, 0, 0, 0], "reserved": 0,
+    })
+    env.state_is("popup_depth", 1, label="boundary [2,2,2,1,0,0,0] pushes popup")
+    sk, _ = _screen_kind(env)
+    env.check("boundary abnormal shows self_test screen", sk == "self_test", sk)
+    env.press_key(ENTER)
+    env.state_is("popup_depth", 0, label="boundary selftest dismissed by ENTER")
+    sk, _ = _screen_kind(env)
+    env.check("boundary selftest restores osd", sk == "osd", sk)
+    msgs, _ = _take_reqs(env)
+    env.check("boundary selftest sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
+
+    # 4. 60s 双通知超时：先 MAIN_MENU_OPERATE(0,1)，再 DIALOG_BOX_DISP(0,1)
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 2, 1, 2, 2, 2], "reserved": 0,
+    })
+    env.notify("UiNotificationMainMenuOperate", {"action": 0, "option": 1})
+    env.state_is("popup_depth", 1, label="menu close preserves selftest popup")
+    sk, _ = _screen_kind(env)
+    env.check("menu close keeps self_test screen", sk == "self_test", sk)
+
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 1})
+    env.state_is("popup_depth", 0, label="DIALOG_BOX_DISP(0,1) pops selftest")
+    sk, _ = _screen_kind(env)
+    env.check("60s timeout restores osd", sk == "osd", sk)
+    msgs, _ = _take_reqs(env)
+    env.check("60s timeout sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
+
+    # 菜单可正常打开并按键移动；随后再次进自检确认 confirm 弹栈不会把整张 screen 隐藏
+    env.notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0})
+    env.state_is("top_menu_open", 1, label="menu opens after 60s timeout")
+    env.press_key(UP)
+    env.notify("UiNotificationMainMenuOperate", {"action": 0, "option": 1})
+    _take_reqs(env)
+
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 2, 1, 2, 2, 2], "reserved": 0,
+    })
+    sk, dump = _screen_kind(env)
+    env.check("selftest re-entry screen visible", sk == "self_test" and len(_visible_texts(dump)) >= 7, sk)
+    env.notify("UiNotificationMainMenuOperate", {"action": 0, "option": 1})
+    env.press_key(ENTER)
+    env.state_is("popup_depth", 0, label="selftest confirm works after menu close")
+    sk, _ = _screen_kind(env)
+    env.check("selftest confirm restores osd", sk == "osd", sk)
+    _take_reqs(env)
+
+    # 5. dialogType=1 (正在关机)：无按钮红框、按键不关、三语无溢出、option=0 撤销
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 1, "option": 0})
+    env.state_is("popup_depth", 1, label="shutting down pushed")
+    env.press_key(ENTER)
+    env.press_esc()
+    env.state_is("popup_depth", 1, label="shutting down ignores ENTER and ESC")
+    for lang_id, tag in ((0, "zh"), (1, "en"), (2, "ru")):
+        _switch_lang(env, lang_id)
+        env.audit("dlg1_" + tag, fail_on_warn=True)
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 0, "option": 0})
+    env.state_is("popup_depth", 0, label="dlg1 dismissed by option=0")
+    msgs, _ = _take_reqs(env)
+    env.check("dlg1 dismiss sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
+
+    # 6. dialogType=4 (测距机未打开)：三语零溢出、仅单确认按钮、ENTER/ESC 均可退出并回发 EXIT_DIALOG_BOX
+    for lang_id, tag in ((0, "zh"), (1, "en"), (2, "ru")):
+        _switch_lang(env, lang_id)
+        env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 4, "option": 0})
+        env.state_is("popup_depth", 1, label="lrf tip pushed (%s)" % tag)
+        env.audit("dlg4_" + tag, fail_on_warn=True)
+        _, dump = _screen_kind(env)
+        texts = _visible_texts(dump)
+        cancel_words = {"Cancel", "取消", "Отмена"}
+        env.check("dlg4_%s hides cancel button" % tag, not (cancel_words & set(texts)), texts)
+        if lang_id != 2:
+            env.press_key(ENTER)
+        else:
+            env.press_esc()
+        env.state_is("popup_depth", 0, label="dlg4 dismissed (%s)" % tag)
+        msgs, _ = _take_reqs(env)
+        env.check("dlg4_%s sends EXIT_DIALOG_BOX" % tag,
+                  "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs and "MSG_4_REQ_RES_SHUTDOWN" not in msgs,
+                  msgs)
+    _switch_lang(env, 1)
+
+    # 7. 回放列表与视频播放态响应 MAIN_MENU_OPERATE(0,0)/(0,1) 与主动退出协议一致性
+    env.notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0})
+    env.press_key(DOWN)
+    env.press_key(DOWN)
+    env.press_key(ENTER)  # 进入回放列表
+    _take_reqs(env, settle=0.45)
+    env.state_is("in_playback_page", 1, label="entered playback list")
+
+    env.notify("UiNotificationMainMenuOperate", {"action": 0, "option": 0})  # ESC -> L1
+    env.state_is("in_playback_page", 0, label="MAIN_MENU_OPERATE(0,0) leaves playback list")
+    env.state_is("top_menu_open", 1, label="returned to L1 menu")
+    msgs, _ = _take_reqs(env)
+    env.check("playback ESC sent EXIT_PLAYBACK_MEDIA_LIST",
+              "MSG_4_REQ_RES_EXIT_PLAYBACK_MEDIA_LIST" in msgs, msgs)
+
+    env.notify("UiNotificationMainMenuOperate", {"action": 0, "option": 0})  # ESC -> 关菜单
+    env.state_is("top_menu_open", 0, label="L1 ESC closes top menu")
+    msgs, _ = _take_reqs(env)
+    env.check("L1 ESC sent EXIT_MENU_MODE", "MSG_4_REQ_RES_EXIT_MENU_MODE" in msgs, msgs)
+
+    # 再进回放 -> 进全屏视频播放 -> MAIN_MENU_OPERATE(0,1) 强退全部
+    env.notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0})
+    env.press_key(DOWN)
+    env.press_key(DOWN)
+    env.press_key(ENTER)
+    _take_reqs(env, settle=0.45)
+    env.press_key(ENTER)  # play mock_01.mp4
+    _take_reqs(env, settle=0.35)
+    env.state_is("in_video_play", 1, label="entered fullscreen video play")
+
+    env.notify("UiNotificationMainMenuOperate", {"action": 0, "option": 1})
+    msgs, _ = _take_reqs(env, settle=0.35)
+    env.state_is("in_video_play", 0, label="force close exits video play")
+    env.state_is("in_playback_page", 0, label="force close exits playback list")
+    env.state_is("top_menu_open", 0, label="force close closes top menu")
+    sk, _ = _screen_kind(env)
+    env.check("force close from video play restores osd", sk == "osd", sk)
+    for req_name in (
+        "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY",
+        "MSG_4_REQ_RES_EXIT_PLAYBACK_MEDIA_LIST",
+        "MSG_4_REQ_RES_EXIT_MENU_MODE",
+    ):
+        env.check("force close sent " + req_name, req_name in msgs, msgs)
+
+    errors = env.sim.errors()
+    env.check("no [Error] logs", not errors, errors[:2])

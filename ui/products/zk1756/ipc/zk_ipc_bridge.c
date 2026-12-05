@@ -23,18 +23,34 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 退出自检屏：清理自检定时器、隐藏确认标签并按 osd_all_on 切回主屏/纯净屏 */
+static void dismiss_self_test_screen(zk_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    if(ctx->self_test_timer != NULL) {
+        lv_timer_delete(ctx->self_test_timer);
+        ctx->self_test_timer = NULL;
+    }
+    if(ctx->views.self_test.confirm_label != NULL) {
+        lv_obj_set_hidden(ctx->views.self_test.confirm_label, true);
+    }
+    lv_obj_t * target = ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.status_bar.osd_off_screen;
+    if(target != NULL && lv_screen_active() != target) {
+        lv_screen_load(target);
+    }
+}
+
 /* 自检全项通过后延时 1 秒自动回主屏（给用户留出看到“全部通过”的时间） */
 static void self_test_auto_pass_cb(lv_timer_t * timer)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)lv_timer_get_user_data(timer);
     if(ctx == NULL) return;
-    if(ctx->views.main_screen != NULL) {
-        lv_screen_load(ctx->views.main_screen);
+    ctx->self_test_timer = NULL;
+    dismiss_self_test_screen(ctx);
+    if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
+        (void)ui_ipc_send_exit_dialog_box();
     }
-    if(ctx->self_test_timer != NULL) {
-        lv_timer_delete(ctx->self_test_timer);
-        ctx->self_test_timer = NULL;
-    }
+    lv_timer_delete(timer);
 }
 
 /* ---- 1. 系统与导航通知 ---- */
@@ -101,9 +117,10 @@ static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOp
 }
 
 /*
- * 主控控制弹窗显隐：dialogType 0=关闭（option 0 弹栈顶一层，1 清空整个弹窗栈），
- * 2=显示关机确认弹窗。弹窗栈清空后须回发 exit_dialog_box 请求，
- * 通知主控 UI 已退出对话框态（主控据此恢复按键路由）。
+ * 主控控制弹窗显隐：dialogType 0=关闭（option 0 弹栈顶一层，1 清空整个弹窗栈，
+ * 均兜底退出未入栈的自检屏并删除自检定时器），1=正在关机（无按钮红框），
+ * 2=关机确认（OK/Cancel），4=测距机未打开（单按钮 Confirm）。
+ * 弹窗栈清空后须回发 exit_dialog_box 请求，通知主控 UI 已退出对话框态。
  */
 static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBoxDisplay * msg)
 {
@@ -113,25 +130,46 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
 
     if(msg->dialogType == 0U) {
         if(msg->option == 0U) {
-            if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
-                lv_screen_load(ctx->views.main_screen);
+            if(ui_popup_stack_depth(stack) > 0U) {
+                ui_popup_desc_t * top = ui_popup_stack_top(stack);
+                if(top == &ctx->views.self_test.popup) {
+                    dismiss_self_test_screen(ctx);
+                } else if(top == &ctx->views.dialogs.power_off_popup) {
+                    ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
+                }
+                (void)ui_popup_stack_pop(stack);
+            } else if(lv_screen_active() == ctx->views.self_test.screen ||
+                      ctx->self_test_timer != NULL) {
+                dismiss_self_test_screen(ctx);
             }
-            (void)ui_popup_stack_pop(stack);
             if(ui_popup_stack_depth(stack) == 0U) {
+                ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
                 (void)ui_ipc_send_exit_dialog_box();
             }
         } else if(msg->option == 1U) {
             uint16_t depth = ui_popup_stack_depth(stack);
             for(uint16_t i = 0; i < depth; i++) {
                 if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
-                    lv_screen_load(ctx->views.main_screen);
+                    dismiss_self_test_screen(ctx);
                 }
                 (void)ui_popup_stack_pop(stack);
             }
+            if(lv_screen_active() == ctx->views.self_test.screen ||
+               ctx->self_test_timer != NULL) {
+                dismiss_self_test_screen(ctx);
+            }
+            ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
             (void)ui_ipc_send_exit_dialog_box();
         }
-    } else if(msg->dialogType == 2U) {
-        (void)ui_popup_stack_push(stack, &ctx->views.dialogs.power_off_popup);
+    } else if(msg->dialogType == 1U || msg->dialogType == 2U || msg->dialogType == 4U) {
+        zk_ext_dialog_t kind = (zk_ext_dialog_t)msg->dialogType;
+        ctx->state.active_ext_dialog = (uint8_t)kind;
+        zk_dialogs_configure_ext_dialog(&ctx->views.dialogs, kind);
+        if(!ui_popup_stack_contains(stack, &ctx->views.dialogs.power_off_popup)) {
+            (void)ui_popup_stack_push(stack, &ctx->views.dialogs.power_off_popup);
+        } else if(ctx->views.dialogs.power_off_popup.default_focus != NULL) {
+            lv_group_focus_obj(ctx->views.dialogs.power_off_popup.default_focus);
+        }
     }
 }
 
@@ -311,16 +349,20 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
 
     if(msg->selfCheckState != 1U) return;
 
-    int sum = 0;
-    for(uint32_t i = 0; i < ZK_SELF_TEST_ITEMS; i++) {
-        sum += (int)ctx->state.self_test_items[i];
+    if(ctx->self_test_timer != NULL) {
+        lv_timer_delete(ctx->self_test_timer);
+        ctx->self_test_timer = NULL;
     }
 
-    if(sum == 7) {
-        if(ctx->self_test_timer != NULL) {
-            lv_timer_delete(ctx->self_test_timer);
-            ctx->self_test_timer = NULL;
+    bool all_pass = true;
+    for(uint32_t i = 0; i < ZK_SELF_TEST_ITEMS; i++) {
+        if(ctx->state.self_test_items[i] != 1U) {
+            all_pass = false;
+            break;
         }
+    }
+
+    if(all_pass) {
         ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000, ctx);
     } else {
         lv_obj_set_hidden(ctx->views.self_test.confirm_label, false);

@@ -238,15 +238,86 @@ void zk_dialogs_sync_declination_digits(zk_dialogs_view_t * v, const zk_declinat
     lv_label_set_text(v->declination.digits[5].label, buf);
 }
 
+/* 按外置弹窗类型动态配置 top 层弹窗（复用 power_off 容器，零新增长期挂树节点） */
+void zk_dialogs_configure_ext_dialog(zk_dialogs_view_t * v, zk_ext_dialog_t kind)
+{
+    if(v == NULL || v->power_off.root == NULL) return;
+    lv_obj_t * actions = lv_obj_get_parent(v->power_off.ok_btn.root);
+    bool is_shutting = (kind == ZK_EXT_DLG_SHUTTING_DOWN);
+
+    lv_obj_set_style_border_color(
+        v->power_off.root,
+        lv_color_hex(is_shutting ? ZK_COLOR_ERROR_RED : ZK_COLOR_BORDER_TEAL),
+        LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    if(v->power_off.text_panel != NULL) {
+        lv_obj_set_size(v->power_off.text_panel, lv_pct(100), lv_pct(is_shutting ? 100 : 65));
+    }
+
+    if(kind == ZK_EXT_DLG_SHUTTING_DOWN) {
+        if(actions != NULL) lv_obj_set_hidden(actions, true);
+        lv_obj_set_style_text_font(v->power_off.text_label, zk_fonts()->medium_15, 0);
+        lv_obj_set_width(v->power_off.text_label, lv_pct(100));
+        lv_label_set_long_mode(v->power_off.text_label, LV_LABEL_LONG_MODE_WRAP);
+        lv_label_set_text(v->power_off.text_label,
+                          ui_i18n_tr_literal("Shutting down, do not perform any operations!!!"));
+        if(v->power_off_popup.group != NULL) lv_group_remove_all_objs(v->power_off_popup.group);
+        v->power_off_popup.default_focus = NULL;
+    } else if(kind == ZK_EXT_DLG_LRF_NOT_OPEN) {
+        if(actions != NULL) lv_obj_set_hidden(actions, false);
+        lv_obj_set_style_text_font(v->power_off.text_label, zk_fonts()->medium_15, 0);
+        lv_obj_set_width(v->power_off.text_label, lv_pct(100));
+        lv_label_set_long_mode(v->power_off.text_label, LV_LABEL_LONG_MODE_WRAP);
+        lv_label_set_text(v->power_off.text_label,
+                          ui_i18n_tr_literal("Please turn on the range finder first!!!"));
+        lv_obj_set_size(v->power_off.ok_btn.root, lv_pct(100), lv_pct(100));
+        lv_obj_set_hidden(v->power_off.cancel_btn.root, true);
+        lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_tr_literal("Confirm"));
+        if(v->power_off_popup.group != NULL) {
+            lv_group_remove_all_objs(v->power_off_popup.group);
+            lv_group_add_obj(v->power_off_popup.group, v->power_off.ok_btn.root);
+        }
+        v->power_off_popup.default_focus = v->power_off.ok_btn.root;
+    } else {
+        if(actions != NULL) lv_obj_set_hidden(actions, false);
+        lv_obj_set_style_text_font(v->power_off.text_label, zk_fonts()->regular_20, 0);
+        zk_apply_dialog_text(v->power_off.text_label, "Is the device powered off?");
+        lv_obj_set_size(v->power_off.ok_btn.root, lv_pct(50), lv_pct(100));
+        lv_obj_set_size(v->power_off.cancel_btn.root, lv_pct(50), lv_pct(100));
+        lv_obj_set_hidden(v->power_off.cancel_btn.root, false);
+        lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_tr_literal("OK"));
+        lv_label_set_text(v->power_off.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+        if(v->power_off_popup.group != NULL) {
+            lv_group_remove_all_objs(v->power_off_popup.group);
+            lv_group_add_obj(v->power_off_popup.group, v->power_off.ok_btn.root);
+            lv_group_add_obj(v->power_off_popup.group, v->power_off.cancel_btn.root);
+        }
+        v->power_off_popup.default_focus = v->power_off.cancel_btn.root;
+    }
+}
+
 /* 语言切换后重刷全部弹框文案。罗盘校准弹框按校准步骤三态切换：
  * step 0 未开始(Start)、step 1 校准中(Stop)、step 2 待确认保存(Ok)。 */
 void zk_dialogs_view_relocalize(zk_dialogs_view_t * v, const zk_state_t * st)
 {
     if(v == NULL) return;
 
-    zk_apply_dialog_text(v->power_off.text_label, "Is the device powered off?");
-    lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->power_off.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    if(st != NULL && st->active_ext_dialog != (uint8_t)ZK_EXT_DLG_NONE) {
+        lv_obj_t * prev = (v->power_off_popup.group != NULL)
+                              ? lv_group_get_focused(v->power_off_popup.group)
+                              : NULL;
+        zk_dialogs_configure_ext_dialog(v, (zk_ext_dialog_t)st->active_ext_dialog);
+        if(v->power_off_popup.group != NULL) {
+            lv_obj_t * target = (prev != NULL && !lv_obj_is_hidden(prev))
+                                    ? prev
+                                    : v->power_off_popup.default_focus;
+            if(target != NULL) lv_group_focus_obj(target);
+        }
+    } else {
+        zk_apply_dialog_text(v->power_off.text_label, "Is the device powered off?");
+        lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_tr_literal("OK"));
+        lv_label_set_text(v->power_off.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    }
 
     if(st != NULL && st->compass_calib_step == 1U) {
         zk_apply_dialog_text(v->compass_calib.text_label,

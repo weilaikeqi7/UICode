@@ -701,4 +701,9 @@ void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
     lv_label_set_text(v->dialog_text, ui_i18n_tr("确定关机？"));
     lv_label_set_text(v->dialog_ok, ui_i18n_tr("确定"));
     lv_label_set_text(v->dialog_cancel, ui_i18n_tr("取消"));
+    if((st->dialog_layer_mask & RG_DLG_LAYER_SHUTTING_DOWN) != 0U) {
+        lv_label_set_text(v->hint_label, ui_i18n_tr("正在关机，请勿进行任何操作"));
+    } else if((st->dialog_layer_mask & RG_DLG_LAYER_RANGE_TIP) != 0U) {
+        lv_label_set_text(v->hint_label, ui_i18n_tr("请先打开测距机"));
+    }
 }

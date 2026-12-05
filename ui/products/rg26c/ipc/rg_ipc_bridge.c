@@ -88,8 +88,12 @@ static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOp
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
 
-    if(msg->action == 0U && msg->option == 1U) {
-        rg_menu_close_all(ctx, true);
+    if(msg->action == 0U) {
+        if(msg->option == 0U) {
+            rg_menu_go_back_one_level(ctx);
+        } else if(msg->option == 1U) {
+            rg_menu_close_all(ctx, true);
+        }
     } else if(msg->action == 1U) {
         rg_menu_open_top(ctx);
     }
@@ -182,9 +186,12 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
 
     rg_osd_set_sd_state(&ctx->views.osd, ctx->state.self_test_items[2] == 1U); /* 下标 2=存储卡 */
 
-    int sum = 0;
+    bool all_pass = true;
     for(uint32_t i = 0; i < RG_SELF_TEST_ITEMS; i++) {
-        sum += (int)ctx->state.self_test_items[i];
+        if(ctx->state.self_test_items[i] != 1U) {
+            all_pass = false;
+            break;
+        }
     }
 
     if(ctx->self_test_timer != NULL) {
@@ -192,9 +199,16 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
         ctx->self_test_timer = NULL;
     }
 
-    if(sum == 7) {
+    if(all_pass) {
+        if(lv_screen_active() == ctx->views.self_test.screen) {
+            ctx->state.dialog_layer_mask |= RG_DLG_LAYER_SELFTEST;
+        }
         ctx->self_test_timer = lv_timer_create(self_test_timer_cb, 1000U, ctx);
     } else {
+        ctx->state.dialog_layer_mask |= RG_DLG_LAYER_SELFTEST;
+        if(lv_screen_active() != ctx->views.self_test.screen) {
+            lv_screen_load(ctx->views.self_test.screen);
+        }
         lv_obj_set_hidden(ctx->views.self_test.confirm_box, false);
         lv_group_t * grp = ui_keypad_get_group();
         if(grp != NULL) {

@@ -204,7 +204,7 @@ def run(env):
     # 动态第 5 语言包 IPC 热加载验证（此时焦点仍在 row 0 且 lang_id == 0）
     case_root = os.path.dirname(os.path.abspath(__file__))
     lang_root = os.path.abspath(os.path.join(
-        case_root, "..", "..", "..", "..", "ui", "products", "rg26c", "lang",
+        case_root, "..", "..", "..", "..", "..", "ui", "products", "rg26c", "lang",
     ))
     if not os.path.isdir(lang_root):
         # Frozen vendor layout: <bundle>/_internal/vendor/rg26c_host/cases

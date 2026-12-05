@@ -73,9 +73,10 @@ typedef enum {
 } rg_hint_mode_t;
 
 /* 全局弹窗叠加层位掩码（与原 dialogboxlayle 位定义严格一致） */
-#define RG_DLG_LAYER_SELFTEST  (1U << 0)
-#define RG_DLG_LAYER_SHUTDOWN  (1U << 1)
-#define RG_DLG_LAYER_RANGE_TIP (1U << 2)
+#define RG_DLG_LAYER_SELFTEST      (1U << 0)
+#define RG_DLG_LAYER_SHUTDOWN      (1U << 1)
+#define RG_DLG_LAYER_RANGE_TIP     (1U << 2)
+#define RG_DLG_LAYER_SHUTTING_DOWN (1U << 3)
 
 typedef struct {
     ui_app_args_t args;

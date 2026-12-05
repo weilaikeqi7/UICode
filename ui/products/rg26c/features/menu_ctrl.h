@@ -22,6 +22,8 @@ void rg_menu_ctrl_bind(rg_app_ctx_t * ctx);
 void rg_menu_open_top(rg_app_ctx_t * ctx);
 /* 关闭全部菜单层级；send_exit_req=true 时向主控发退出菜单请求（恢复硬件按键图标模式） */
 void rg_menu_close_all(rg_app_ctx_t * ctx, bool send_exit_req);
+/* 响应主控 MAIN_MENU_OPERATE(action=0, option=0) 逐级退出一层菜单/回放；最顶层则关闭并回发 EXIT_MENU_MODE */
+void rg_menu_go_back_one_level(rg_app_ctx_t * ctx);
 /* 从 L2 返回 L1 并聚焦 domain 对应槽位；domain 决定可见光/红外域是否重新过滤 */
 void rg_menu_return_to_top(rg_app_ctx_t * ctx, rg_menu_domain_t domain);
 

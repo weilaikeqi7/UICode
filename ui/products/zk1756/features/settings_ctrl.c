@@ -680,15 +680,17 @@ static void info_ok_btn_cb(lv_event_t * e)
 }
 
 /*
- * 关机确认（由主控 dialog_box_display 通知弹出，走 popup_stack 而非
- * 菜单焦点链）：OK 发 shutdown；无论确认/取消都弹栈，栈空时回发
- * exit_dialog_box 通知主控恢复按键路由。
+ * 外置弹窗按键回调（由主控 dialog_box_display 通知弹出，走 popup_stack）：
+ * SHUTTING_DOWN 拒绝按键关闭；POWER_OFF 按 OK 发 shutdown；
+ * LRF_NOT_OPEN 与 POWER_OFF 关闭时均清状态、弹栈并在栈空时回发 exit_dialog_box。
  */
 static void power_off_btn_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
     zk_app_ctx_t * ctx = zk_app_ctx();
     if(ctx == NULL) return;
+    if(ctx->state.active_ext_dialog == (uint8_t)ZK_EXT_DLG_SHUTTING_DOWN) return;
+
     bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     lv_group_t * grp = ctx->views.dialogs.power_off_popup.group;
     uint32_t key = lv_indev_get_key(lv_indev_active());
@@ -698,9 +700,11 @@ static void power_off_btn_cb(lv_event_t * e)
     } else if(key == LV_KEY_DOWN) {
         if(grp != NULL) lv_group_focus_prev(grp);
     } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
-        if(key == LV_KEY_ENTER && is_ok) {
+        if(ctx->state.active_ext_dialog == (uint8_t)ZK_EXT_DLG_POWER_OFF &&
+           key == LV_KEY_ENTER && is_ok) {
             (void)ui_ipc_send_shutdown();
         }
+        ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
         (void)ui_popup_stack_pop(&ctx->views.popup_stack);
         if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
             (void)ui_ipc_send_exit_dialog_box();
@@ -708,7 +712,7 @@ static void power_off_btn_cb(lv_event_t * e)
     }
 }
 
-/* 自检异常结果确认：任意确认键弹栈回主屏，栈空同样回发 exit_dialog_box */
+/* 自检异常结果确认：任意确认键删定时器并弹栈回主屏，栈空同样回发 exit_dialog_box */
 static void self_test_confirm_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -716,11 +720,18 @@ static void self_test_confirm_cb(lv_event_t * e)
     if(ctx == NULL) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
     if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
+        if(ctx->self_test_timer != NULL) {
+            lv_timer_delete(ctx->self_test_timer);
+            ctx->self_test_timer = NULL;
+        }
         (void)ui_popup_stack_pop(&ctx->views.popup_stack);
         if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
             (void)ui_ipc_send_exit_dialog_box();
         }
-        lv_screen_load(ctx->views.main_screen);
+        lv_obj_t * target = ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.status_bar.osd_off_screen;
+        if(target != NULL && lv_screen_active() != target) {
+            lv_screen_load(target);
+        }
     }
 }
 

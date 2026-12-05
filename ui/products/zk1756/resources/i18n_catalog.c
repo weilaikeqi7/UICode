@@ -58,6 +58,8 @@ static const ui_i18n_source_map_t s_source_map[] = {
     {"Save all changes related to \ndividing lines?", "saveReticleQuestion"},
     {"Detected changes, do you \nwant to save them?", "saveChangesQuestion"},
     {"Is the device powered off?", "powerOffQuestion"},
+    {"Shutting down, do not perform any operations!!!", "warningShuttingDown"},
+    {"Please turn on the range finder first!!!", "tipTurnOnRangefinder"},
     {"When performing hot pixel \nrepair, please close the \nobjective lens cover", "pixelRepairInstruction"},
     {"Confirm formatting the SD card?", "formatQuestion"},
     {"Device name", "deviceName"}, {"Password", "password"},

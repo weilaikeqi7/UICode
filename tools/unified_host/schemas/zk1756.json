@@ -281,16 +281,53 @@
               "id": "dialog_shutdown",
               "parity_id": "dialog_shutdown",
               "type": "button",
-              "label": "关机确认弹窗",
+              "label": "关机确认弹窗(type=2)",
               "action": [
                 {"op": "notify", "struct": "UiNotificationDialogBoxDisplay", "values": {"dialogType": 2, "option": 0}, "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"}
+              ]
+            },
+            {
+              "id": "dialog_shutting_down",
+              "parity_id": "dialog_shutting_down",
+              "type": "button",
+              "label": "正在关机弹窗(type=1)",
+              "action": [
+                {"op": "notify", "struct": "UiNotificationDialogBoxDisplay", "values": {"dialogType": 1, "option": 0}, "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"}
+              ]
+            },
+            {
+              "id": "dialog_range_not_open",
+              "parity_id": "dialog_range_not_open",
+              "type": "button",
+              "label": "测距未打开弹窗(type=4)",
+              "action": [
+                {"op": "notify", "struct": "UiNotificationDialogBoxDisplay", "values": {"dialogType": 4, "option": 0}, "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"}
+              ]
+            },
+            {
+              "id": "dialog_timeout_60s",
+              "parity_id": "dialog_timeout_60s",
+              "type": "button",
+              "label": "模拟60s退出超时(Menu+Dialog)",
+              "action": [
+                {"op": "notify", "struct": "UiNotificationMainMenuOperate", "values": {"action": 0, "option": 1}, "msg": "MSG_4_NOTIFY_MAIN_MENU_OPERATE"},
+                {"op": "notify", "struct": "UiNotificationDialogBoxDisplay", "values": {"dialogType": 0, "option": 1}, "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"}
+              ]
+            },
+            {
+              "id": "dialog_dismiss_top",
+              "parity_id": "dialog_dismiss_top",
+              "type": "button",
+              "label": "撤销顶层弹窗(opt=0)",
+              "action": [
+                {"op": "notify", "struct": "UiNotificationDialogBoxDisplay", "values": {"dialogType": 0, "option": 0}, "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"}
               ]
             },
             {
               "id": "dialog_dismiss_all",
               "parity_id": "dialog_dismiss_all",
               "type": "button",
-              "label": "撤销全部弹窗",
+              "label": "撤销全部弹窗(opt=1)",
               "action": [
                 {"op": "notify", "struct": "UiNotificationDialogBoxDisplay", "values": {"dialogType": 0, "option": 1}, "msg": "MSG_4_NOTIFY_DIALOG_BOX_DISP"}
               ]

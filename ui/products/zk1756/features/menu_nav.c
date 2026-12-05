@@ -236,6 +236,34 @@ void zk_menu_hide_all(zk_app_ctx_t * ctx)
     zk_menu_view_t * m = &ctx->views.menu;
     zk_dialogs_view_t * d = &ctx->views.dialogs;
 
+    /* 强退菜单时若处于全屏播放或回放列表，同步停播/退列表并恢复 OSD 叠加与主屏 */
+    if(ctx->views.playback.playbar_screen != NULL &&
+       lv_screen_active() == ctx->views.playback.playbar_screen) {
+        (void)ui_ipc_send_stop_media_file_play();
+    }
+    if(ctx->state.in_playback_page ||
+       (ctx->views.playback.screen != NULL && lv_screen_active() == ctx->views.playback.screen) ||
+       (ctx->views.playback.playbar_screen != NULL && lv_screen_active() == ctx->views.playback.playbar_screen)) {
+        ctx->state.in_playback_page = false;
+        ctx->state.playback_page_active = false;
+        ctx->state.playback_delete_confirm_open = false;
+        ctx->state.playback_delete_target[0] = '\0';
+        zk_playback_view_hide_delete_dialog(&ctx->views.playback);
+        for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
+            if(ctx->state.reticle_overlay_state[i] == 1U &&
+               ctx->views.status_bar.reticle_overlay_boxes[i] != NULL) {
+                lv_obj_set_hidden(ctx->views.status_bar.reticle_overlay_boxes[i], false);
+            }
+        }
+        (void)ui_ipc_send_exit_playback_list();
+        if(lv_screen_active() != ctx->views.self_test.screen) {
+            lv_obj_t * target = ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.status_bar.osd_off_screen;
+            if(target != NULL && lv_screen_active() != target) {
+                lv_screen_load(target);
+            }
+        }
+    }
+
     /* 若罗盘校准处于进行中/待确认态，强制收起菜单时同步发 StopCompassCalibration 并复位 step */
     if(ctx->state.compass_calib_step == 1U || ctx->state.compass_calib_step == 2U) {
         UiRequestStopCompassCalibration req = { .saveFlag = 0U };

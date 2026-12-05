@@ -343,7 +343,7 @@ void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t 
 void rg_playback_on_rsp_delete(rg_app_ctx_t * ctx, const UiResponseDeleteMediaFile * res)
 {
     (void)res;
-    if(ctx == NULL) return;
+    if(ctx == NULL || !ctx->state.in_playback_list) return;
     rg_state_t * st = &ctx->state;
     int32_t new_page = (int32_t)st->playback.paging.page;
     uint32_t start_idx = ui_media_delete_start_index((int32_t)st->playback.paging.page,
@@ -360,7 +360,7 @@ void rg_playback_on_rsp_delete(rg_app_ctx_t * ctx, const UiResponseDeleteMediaFi
 void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile * res)
 {
     (void)res;
-    if(ctx == NULL) return;
+    if(ctx == NULL || !ctx->state.in_playback_list) return;
     ctx->state.in_video_play = true;
     lv_screen_load(ctx->views.playback.video_screen);
     rg_playback_restore_focus(ctx);
@@ -370,7 +370,7 @@ void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile *
 void rg_playback_on_rsp_stop(rg_app_ctx_t * ctx, const UiResponseStopMediaFilePlay * res)
 {
     (void)res;
-    if(ctx == NULL) return;
+    if(ctx == NULL || !ctx->state.in_video_play) return;
     ctx->state.in_video_play = false;
     ctx->state.in_playback_list = true;
     lv_screen_load(ctx->views.playback.screen);

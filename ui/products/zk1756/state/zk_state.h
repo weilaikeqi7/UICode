@@ -151,6 +151,7 @@ typedef struct {
 
     /* 自检状态缓存（支持语言切换重译） */
     uint8_t self_test_items[ZK_SELF_TEST_ITEMS];
+    uint8_t active_ext_dialog; /* 0=无, 1=正在关机, 2=关机确认, 4=测距未打开 */
 
     /* 分划板叠加层显隐缓存与回放占用标记（与 playback_page_active 同步维护） */
     uint8_t reticle_overlay_state[UI_MAX_DIVIDING_PLATES_NUM];
@@ -165,6 +166,13 @@ typedef struct {
     bool                     playback_delete_confirm_open;
     char                     playback_delete_target[UI_IPC_FILENAME_MAX];
 } zk_state_t;
+
+typedef enum {
+    ZK_EXT_DLG_NONE          = 0,
+    ZK_EXT_DLG_SHUTTING_DOWN = 1,
+    ZK_EXT_DLG_POWER_OFF     = 2,
+    ZK_EXT_DLG_LRF_NOT_OPEN  = 4,
+} zk_ext_dialog_t;
 
 /* 初始化 state 为出厂默认值（IPC 配置到达前的兜底显示），并拷贝启动参数 */
 void zk_state_init(zk_state_t * st, const ui_app_args_t * args);

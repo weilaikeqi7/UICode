@@ -217,6 +217,10 @@ static void pb_all_search_cb(lv_event_t * e)
 
     if(key == LV_KEY_UP) (void)ui_focus_next();
     else if(key == LV_KEY_DOWN) (void)ui_focus_prev();
+    else if(key == LV_KEY_ESC) {
+        zk_playback_leave(ctx);
+        (void)ui_ipc_send_exit_playback_list();
+    }
     else if(key == LV_KEY_ENTER) {
         send_list_query(ctx,
                         is_search,
@@ -243,6 +247,10 @@ static void pb_spin_key_cb(lv_event_t * e)
     if(!editing) {
         if(key == LV_KEY_UP) (void)ui_focus_next();
         else if(key == LV_KEY_DOWN) (void)ui_focus_prev();
+        else if(key == LV_KEY_ESC) {
+            zk_playback_leave(ctx);
+            (void)ui_ipc_send_exit_playback_list();
+        }
         else if(key == LV_KEY_ENTER) zk_playback_view_set_spin_editing(spin, true);
         return;
     }
@@ -250,7 +258,7 @@ static void pb_spin_key_cb(lv_event_t * e)
     if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
         ui_media_adjust_filter_field(&ctx->state.playback, spin->field, (key == LV_KEY_UP) ? 1 : -1);
         zk_playback_view_sync_filters(&ctx->views.playback, &ctx->state.playback);
-    } else if(key == LV_KEY_ENTER) {
+    } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
         zk_playback_view_set_spin_editing(spin, false);
     }
 }
@@ -267,6 +275,10 @@ static void pb_mode_btn_cb(lv_event_t * e)
 
     if(key == LV_KEY_UP) (void)ui_focus_next();
     else if(key == LV_KEY_DOWN) (void)ui_focus_prev();
+    else if(key == LV_KEY_ESC) {
+        zk_playback_leave(ctx);
+        (void)ui_ipc_send_exit_playback_list();
+    }
     else if(key == LV_KEY_ENTER) {
         ctx->state.playback.mode = mode;
         zk_playback_view_refresh_modes(&ctx->views.playback, &ctx->state.playback);
@@ -285,6 +297,11 @@ static void pb_item_row_cb(lv_event_t * e)
 
     if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_ESC) {
+        zk_playback_leave(ctx);
+        (void)ui_ipc_send_exit_playback_list();
+        return;
+    }
     if(key != LV_KEY_ENTER) return;
 
     if(idx >= ctx->views.playback.active_count || idx >= UI_MAX_MEDIA_FILE_NUM_ONE_PAGE) return;
@@ -353,6 +370,11 @@ static void pb_pager_btn_cb(lv_event_t * e)
 
     if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_ESC) {
+        zk_playback_leave(ctx);
+        (void)ui_ipc_send_exit_playback_list();
+        return;
+    }
     if(key != LV_KEY_ENTER) return;
 
     ui_media_browser_state_t * pb = &ctx->state.playback;
@@ -380,7 +402,7 @@ static void pb_pager_btn_cb(lv_event_t * e)
 
 /* 全屏播放条按键：UP=下一个、DOWN=上一个（协议 direction 0 上一个/1 下一个，
  * 9.7 相邻播放请求发后由主控驱动播放切换，本桥未订阅 on_play_adjacent_media）；
- * ENTER 发停止播放（9.8）；不处理 LV_KEY_ESC */
+ * ENTER 与 ESC（主控 MAIN_MENU_OPERATE(0,0)）均发停止播放（9.8）。 */
 static void playbar_key_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -391,7 +413,7 @@ static void playbar_key_cb(lv_event_t * e)
     } else if(key == LV_KEY_DOWN) {
         UiRequestPlayAdjacentMediaFile req = { .direction = 0U };
         (void)ui_ipc_send_play_adjacent_media_file(&req);
-    } else if(key == LV_KEY_ENTER) {
+    } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
         (void)ui_ipc_send_stop_media_file_play();
     }
 }
@@ -550,6 +572,9 @@ ROE_S32 zk_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();
     if(ctx == NULL || res == NULL) return ROE_FAILURE;
+    if(!ctx->state.in_playback_page || !ctx->state.playback_page_active) {
+        return ROE_SUCCESS;
+    }
     if(res->result != 0U) {
         UI_LOG_WARN("[PLAYBACK] delete failed result:%u", (unsigned)res->result);
         zk_playback_view_t * pv = &ctx->views.playback;
@@ -581,6 +606,9 @@ ROE_S32 zk_playback_on_rsp_play(const UiResponsePlayMediaFile * res)
         UI_LOG_WARN("[PLAYBACK] play failed result:%u", (unsigned)res->result);
         return ROE_FAILURE;
     }
+    if(!ctx->state.in_playback_page || !ctx->state.playback_page_active) {
+        return ROE_SUCCESS;
+    }
 
     lv_obj_t * pb_scr = ctx->views.playback.playbar_screen;
     lv_screen_load(pb_scr);
@@ -597,6 +625,12 @@ ROE_S32 zk_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res)
     if(res->result != 0U) {
         UI_LOG_WARN("[PLAYBACK] stop failed result:%u", (unsigned)res->result);
         return ROE_FAILURE;
+    }
+    if(!ctx->state.in_playback_page ||
+       !ctx->state.playback_page_active ||
+       ctx->views.playback.playbar_screen == NULL ||
+       lv_screen_active() != ctx->views.playback.playbar_screen) {
+        return ROE_SUCCESS;
     }
 
     zk_playback_view_t * pv = &ctx->views.playback;

@@ -104,6 +104,8 @@ void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen);
 void zk_dialogs_view_deinit(zk_dialogs_view_t * v);
 /* 语言切换后重刷全部弹框/按钮文案（罗盘校准按 st->compass_calib_step 三态重译；st 允许 NULL） */
 void zk_dialogs_view_relocalize(zk_dialogs_view_t * v, const zk_state_t * st);
+/* 按外置弹窗类型动态配置 lv_layer_top() 弹窗形态与焦点组（1=正在关机, 2=是否关机, 4=测距未打开） */
+void zk_dialogs_configure_ext_dialog(zk_dialogs_view_t * v, zk_ext_dialog_t kind);
 /* 按 st->info_has_wifi 刷新系统信息框正文（true 展示 WiFi 4 行，false 仅展示版本号） */
 void zk_dialogs_refresh_info_text(zk_dialogs_view_t * v, const zk_state_t * st);
 /* 将磁偏角草稿状态 dec 同步到 declination.digits[0..5] 的显示标签 */
