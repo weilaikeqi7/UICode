@@ -1,0 +1,252 @@
+[product]
+id = "zk1756"
+title = "ZK1756"
+simulator_exe = "zk1756lcUiAarch64V01c01Glibc.exe"
+default_port = 29351
+asset_relpath = "ui/products/zk1756"
+description = "1024x768 · 4 键反向焦点 · 三页 L1 菜单 · 4 枪弹道分划 · 表/缩略图双模式回放"
+
+[[resolutions]]
+id = 0
+label = "1024x768"
+width = 1024
+height = 768
+fb_width = 1024
+fb_height = 768
+framed = false
+
+[launch]
+default_language = 0
+default_first_screen = 0
+supports_playback_view = true
+default_playback_view = 1
+startup_snapshot = false
+startup_reticle_overall = true
+in_menu_widget = "check"
+
+[input]
+scheme = "four_key_inverted"
+has_esc = true
+has_close_all = true
+invert_up_down = true
+up_label = "▲ UP(下移/+1)"
+down_label = "▼ DOWN(上移/-1)"
+enter_label = "⏎ ENTER"
+esc_id = "remote_escape"
+esc_label = "ESC 退回"
+close_all_id = "remote_close_all"
+close_all_label = "关全部菜单"
+up_code = 0
+down_code = 1
+enter_code = 4
+key_event = 1
+
+[[languages]]
+id = 0
+code = "zh"
+label = "中文"
+rtl = false
+
+[[languages]]
+id = 1
+code = "en"
+label = "English"
+rtl = false
+
+[[languages]]
+id = 2
+code = "ru"
+label = "Русский"
+rtl = false
+
+[capabilities]
+enabled = [
+  "power_sd",
+  "system_ui",
+  "osd_video",
+  "wireless",
+  "compass",
+  "lrf",
+  "ir_badpixel",
+  "reticle",
+  "playback",
+  "selftest_dialogs",
+]
+
+[defaults]
+version_str = "ZK1756_V01.01_HOST"
+wifi_ssid = "ZK1756_AP_HOST"
+wifi_password = "12345678"
+wifi_url = "rtsp://192.168.1.1/live"
+zoom_step = 1.0
+zoom_max = 8.0
+pseudo_color_count = 6
+selftest_count = 7
+reticle_guns = 4
+wire_counts = [23, 48, 19]
+
+[defaults.device_ability]
+cameraVideoInputCount = 0
+lowLightVideoInputCount = 0
+infraredVideoInputCount = 1
+remoteVideoInputCount = 0
+mcfVideoInputCount = 0
+mainDisplayCount = 1
+extendedDisplayCount = 1
+remoteDisplayCount = 0
+audioInputCount = 0
+audioOutputCount = 0
+usbCount = 1
+wifiCount = 1
+bleCount = 1
+sleCount = 0
+compassCount = 1
+gnssCount = 0
+rangeFinderCount = 1
+panTiltCount = 0
+
+[defaults.state]
+lang = 1
+zoom_value = 1.0
+zoom_precision = 1
+standby_timeout = 0
+distance_unit = 0
+show_datetime = 1
+battery_percent = 88
+battery_display_mode = 0
+rav_sw = 0
+mic_sw = 0
+pip_sw = 0
+extend_sw = 0
+freeze_sw = 0
+pseudo_color = 0
+pseudo_color_count = 6
+brightness = 5
+contrast = 5
+sharpness = 5
+wifi_sw = 0
+bt_sw = 0
+sd_percent = 62
+sd_avail_gb = 32.5
+ext_power = 0
+range_sw = 0
+range_freq = 0
+bad_pixel_count = 3
+bad_pixel_thresh = 100
+hot_pixel_val = 12
+compass_sw = 1
+yaw = 45.0
+pitch = 3.5
+roll = -6.2
+declination = 0.0
+
+[geo]
+profile = "zk1756"
+
+[coverage]
+notifications = [
+  "MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO",
+  "MSG_4_NOTIFY_RESOURCE_PATH_INFO",
+  "MSG_4_NOTIFY_KEY_EVENT_INFO",
+  "MSG_4_NOTIFY_MAIN_MENU_OPERATE",
+  "MSG_4_NOTIFY_DIALOG_BOX_DISP",
+  "MSG_4_NOTIFY_RETICLE_OVERALL_INFO",
+  "MSG_4_NOTIFY_RETICLE_INFO_UPDATING",
+  "MSG_4_NOTIFY_OSD_INFO_SHOW_SWITCH",
+  "MSG_4_NOTIFY_VIDEO_ZOOM_INFO",
+  "MSG_4_NOTIFY_VIDEO_OUTPUT_FREEZING",
+  "MSG_4_NOTIFY_INFRARED_PSEUDO_COLOR_MODE",
+  "MSG_4_NOTIFY_CAPTURE_STATUS",
+  "MSG_4_NOTIFY_RECORD_STATUS",
+  "MSG_4_NOTIFY_DEVICE_STATUS",
+  "MSG_4_NOTIFY_PERIPHERAL_SELF_TEST_INFO",
+  "MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO",
+  "MSG_4_NOTIFY_INFRARED_BAD_PIXEL_THRESHOLD",
+  "MSG_4_NOTIFY_INFRARED_BAD_PIXEL_NUM",
+  "MSG_4_NOTIFY_INFRARED_HOT_PIXEL_REPAIRED_CORRECTED_VALUE",
+  "MSG_4_NOTIFY_COMPASS_DATA",
+  "MSG_4_NOTIFY_MAGNETIC_DECLINATION",
+  "MSG_4_NOTIFY_RANGE_FINDER_STATUS",
+  "MSG_4_NOTIFY_RANGE_DATA",
+]
+requests = [
+  "MSG_4_REQ_RES_GET_USER_COMMON_CONFIG",
+  "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG",
+  "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG",
+  "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG",
+  "MSG_4_REQ_RES_EXIT_MENU_MODE",
+  "MSG_4_REQ_RES_EXIT_DIALOG_BOX",
+  "MSG_4_REQ_RES_SHUTDOWN",
+  "MSG_4_REQ_RES_GET_VERSION_INFO",
+  "MSG_4_REQ_RES_GET_WIFI_INFO",
+  "MSG_4_REQ_RES_SET_SYSTEM_TIME",
+  "MSG_4_REQ_RES_FORMAT_DISK_PARTITION",
+  "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING",
+  "MSG_4_REQ_RES_SAVE_LANGUAGE_CONFIG",
+  "MSG_4_REQ_RES_EXTEND_DISPLAY_SWITCH",
+  "MSG_4_REQ_RES_PIP_SWITCH",
+  "MSG_4_REQ_RES_VIDEO_ZOOM",
+  "MSG_4_REQ_RES_VIDEO_OUTPUT_FREEZE",
+  "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING",
+  "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST",
+  "MSG_4_REQ_RES_INFRARED_CONTRAST_ADJUST",
+  "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST",
+  "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD",
+  "MSG_4_REQ_RES_INFRARED_BAD_PIXEL_OPERATE",
+  "MSG_4_REQ_RES_INFRARED_HOT_PIXEL_REPAIR_OPERATE",
+  "MSG_4_REQ_RES_COMPASS_SET_MAGNETIC_DECLINATION",
+  "MSG_4_REQ_RES_COMPASS_SAVE_CONFIG",
+  "MSG_4_REQ_RES_COMPASS_START_CALIBRATION",
+  "MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION",
+  "MSG_4_REQ_RES_WIFI_SWITCH",
+  "MSG_4_REQ_RES_BLUETOOTH_SWITCH",
+  "MSG_4_REQ_RES_RANGE_FINDER_OPERATE",
+  "MSG_4_REQ_RES_RANGE_FREQUENCY_ADJUST",
+  "MSG_4_REQ_RES_RANGE_TIME_DURATION_ADJUST",
+  "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST",
+  "MSG_4_REQ_RES_EXIT_PLAYBACK_MEDIA_LIST",
+  "MSG_4_REQ_RES_DEL_MEDIA_FILE",
+  "MSG_4_REQ_RES_PLAY_MEDIA_FILE",
+  "MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE",
+  "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY",
+  "MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR",
+  "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE",
+  "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE",
+  "MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION",
+  "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO",
+]
+responses = [
+  "MSG_4_REQ_RES_GET_VERSION_INFO",
+  "MSG_4_REQ_RES_GET_WIFI_INFO",
+  "MSG_4_REQ_RES_GET_USER_COMMON_CONFIG",
+  "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG",
+  "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG",
+  "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST",
+  "MSG_4_REQ_RES_DEL_MEDIA_FILE",
+  "MSG_4_REQ_RES_PLAY_MEDIA_FILE",
+  "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY",
+  "MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA",
+  "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE",
+  "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE",
+  "MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION",
+  "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO",
+]
+
+[[presets]]
+id = "zk1756_full_status"
+label = "推送状态栏全亮 (88%/SD 62%/4.5x)"
+description = "推送外设电量/SD、变倍 4.5x 与 OSD 显隐"
+
+[[presets]]
+id = "zk1756_attitude_range"
+label = "推送姿态 + 激光测距 (256.4m)"
+description = "推送罗盘俯仰/横滚/航向与 256.4m 单目标测距结果"

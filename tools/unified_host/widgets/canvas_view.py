@@ -1,3 +1,5 @@
+"""Center canvas with real frame display, LVGL geometry wireframe, and visual baseline diff."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -10,7 +12,6 @@ from ..protocol import BinaryFrame
 
 
 def flatten_geo(dump: dict[str, Any], include_hidden: bool = False):
-    """Flatten a raw geo dump using the same root-prefixed paths as the audits."""
     result = []
 
     def walk(node, root_name, depth):
@@ -19,7 +20,6 @@ def flatten_geo(dump: dict[str, Any], include_hidden: bool = False):
         hidden = bool(node.get("hidden"))
         if hidden and not include_hidden:
             return
-        # x/y are absolute framebuffer coordinates; rx/ry are parent-relative.
         x = float(node.get("x", node.get("rx", 0)))
         y = float(node.get("y", node.get("ry", 0)))
         w = float(node.get("w", 0))
@@ -46,7 +46,6 @@ def flatten_geo(dump: dict[str, Any], include_hidden: bool = False):
 
 
 def flatten_audit(audit: dict[str, Any]):
-    """Normalize serialized audit nodes for the shared canvas renderer."""
     result = []
     for raw in audit.get("nodes", []) or []:
         if not isinstance(raw, dict):
@@ -70,7 +69,6 @@ def flatten_audit(audit: dict[str, Any]):
 
 
 def node_rect(item: dict[str, Any], show_unclipped: bool = False):
-    """Choose the raw or product-clipped rectangle in framebuffer coordinates."""
     if not show_unclipped:
         rect = item.get("rect")
         if isinstance(rect, (list, tuple)) and len(rect) == 4:
@@ -80,13 +78,50 @@ def node_rect(item: dict[str, Any], show_unclipped: bool = False):
     return x, y, x + float(item.get("w", 0)), y + float(item.get("h", 0))
 
 
+def compute_visual_diff(cur: QImage, base: QImage) -> tuple[QImage | None, float]:
+    """Return a translucent magenta overlay highlighting changed pixels + mismatch %."""
+    if cur.isNull() or base.isNull():
+        return None, 0.0
+    if cur.size() != base.size():
+        base = base.scaled(cur.size())
+    a = cur.convertToFormat(QImage.Format_RGB32)
+    b = base.convertToFormat(QImage.Format_RGB32)
+    w, h = a.width(), a.height()
+    overlay = QImage(w, h, QImage.Format_ARGB32)
+    overlay.fill(0)
+    step = 2 if w * h > 300000 else 1
+    changed = 0
+    sampled = 0
+    for y in range(0, h, step):
+        for x in range(0, w, step):
+            pa = a.pixel(x, y)
+            pb = b.pixel(x, y)
+            sampled += 1
+            dr = abs(((pa >> 16) & 0xFF) - ((pb >> 16) & 0xFF))
+            dg = abs(((pa >> 8) & 0xFF) - ((pb >> 8) & 0xFF))
+            db = abs((pa & 0xFF) - (pb & 0xFF))
+            if dr + dg + db > 24:
+                changed += 1
+                overlay.setPixel(x, y, 0xA8FF2D75)
+                if step == 2 and x + 1 < w and y + 1 < h:
+                    overlay.setPixel(x + 1, y, 0xA8FF2D75)
+                    overlay.setPixel(x, y + 1, 0xA8FF2D75)
+                    overlay.setPixel(x + 1, y + 1, 0xA8FF2D75)
+    pct = (changed * 100.0 / max(1, sampled))
+    return overlay, pct
+
+
 class CanvasView(QWidget):
     node_selected = Signal(dict)
+    diff_updated = Signal(float)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumSize(420, 320)
         self._image = QImage()
+        self._baseline_image = QImage()
+        self._diff_overlay: QImage | None = None
+        self._diff_pct: float = 0.0
         self._frame_width = 0
         self._frame_height = 0
         self._geo = {}
@@ -98,10 +133,27 @@ class CanvasView(QWidget):
         self.show_wireframe = False
         self.show_hidden = False
         self.show_unclipped = False
+        self.show_diff = False
         self._view_rect = QRectF()
         self._scale = 1.0
         self._offset_x = 0.0
         self._offset_y = 0.0
+
+    def capture_baseline(self) -> bool:
+        if self._image.isNull():
+            return False
+        self._baseline_image = self._image.copy()
+        self._recompute_diff()
+        self.update()
+        return True
+
+    def _recompute_diff(self):
+        if self.show_diff and not self._image.isNull() and not self._baseline_image.isNull():
+            self._diff_overlay, self._diff_pct = compute_visual_diff(self._image, self._baseline_image)
+        else:
+            self._diff_overlay = None
+            self._diff_pct = 0.0
+        self.diff_updated.emit(self._diff_pct)
 
     def set_frame(self, frame: BinaryFrame):
         image = QImage()
@@ -110,10 +162,13 @@ class CanvasView(QWidget):
         self._image = image
         self._frame_width = frame.width
         self._frame_height = frame.height
+        self._recompute_diff()
         self.update()
 
     def clear_frame(self):
         self._image = QImage()
+        self._diff_overlay = None
+        self._diff_pct = 0.0
         self._frame_width = self._frame_height = 0
         self.update()
 
@@ -125,7 +180,7 @@ class CanvasView(QWidget):
         self.update()
 
     def set_options(self, show_screen=None, show_wireframe=None, show_hidden=None,
-                    show_unclipped=None):
+                    show_unclipped=None, show_diff=None):
         if show_screen is not None:
             self.show_screen = bool(show_screen)
         if show_wireframe is not None:
@@ -134,6 +189,9 @@ class CanvasView(QWidget):
             self.show_hidden = bool(show_hidden)
         if show_unclipped is not None:
             self.show_unclipped = bool(show_unclipped)
+        if show_diff is not None:
+            self.show_diff = bool(show_diff)
+            self._recompute_diff()
         if not flatten_audit(self._audit):
             self._canvas_nodes = flatten_geo(self._geo, include_hidden=self.show_hidden)
         self.update()
@@ -175,7 +233,7 @@ class CanvasView(QWidget):
                       w * self._scale, h * self._scale)
 
     def _draw_content_reference(self, painter, show_wireframe):
-        if not self._cinfo:
+        if not self._cinfo or not show_wireframe:
             return
         page_x = float(self._cinfo.get("page_x", 0) or 0)
         content_w = float(self._cinfo.get("w", self._frame_width) or self._frame_width)
@@ -183,19 +241,14 @@ class CanvasView(QWidget):
         framed = bool(self._cinfo.get("framed", False))
         if not framed and page_x == 0 and content_w == self._frame_width and content_h == self._frame_height:
             return
-        if not show_wireframe:
-            return
         rect = self._screen_rect(page_x, 0, content_w, content_h)
         painter.setPen(QPen(QColor(45, 140, 255), 1.0, Qt.DashLine))
         painter.drawRect(rect)
-        if not framed:
-            return
-        painter.setPen(QColor(136, 153, 170))
-        painter.setFont(QFont("Arial", 8))
-        painter.drawText(rect.adjusted(4, 4, -4, -4), Qt.AlignLeft | Qt.AlignTop,
-                         "左边条 160 / 右边条 160")
-        painter.drawText(rect.adjusted(4, 4, -4, -4), Qt.AlignRight | Qt.AlignBottom,
-                         "底条 %dx48" % int(content_w))
+        if framed:
+            painter.setPen(QColor(136, 153, 170))
+            painter.setFont(QFont("Arial", 8))
+            painter.drawText(rect.adjusted(4, 4, -4, -4), Qt.AlignLeft | Qt.AlignTop, "左边条 160 / 右边条 160")
+            painter.drawText(rect.adjusted(4, 4, -4, -4), Qt.AlignRight | Qt.AlignBottom, "底条 %dx48" % int(content_w))
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -205,13 +258,15 @@ class CanvasView(QWidget):
         if show_image:
             painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
             painter.drawImage(self._view_rect, self._image)
+            if self.show_diff and self._diff_overlay is not None:
+                painter.drawImage(self._view_rect, self._diff_overlay)
         else:
             painter.fillRect(self._view_rect, QColor(18, 24, 32))
             painter.setPen(QColor(94, 107, 121))
             painter.setFont(QFont("MiSans", 9))
             painter.drawText(self._view_rect, Qt.AlignCenter,
-                             "无实景帧　·　左侧点击“启动并连接 UI”或“连接已有端口”")
-        painter.setPen(QPen(QColor(51, 64, 77), 1.0 if show_image else 1.0))
+                             "无实景帧　·　左侧点击“启动并连接 UI”或切换为实机板端联调")
+        painter.setPen(QPen(QColor(51, 64, 77), 1.0))
         painter.drawRect(self._view_rect)
         show_wireframe = self.show_wireframe or not show_image
         self._draw_content_reference(painter, show_wireframe)
@@ -227,8 +282,7 @@ class CanvasView(QWidget):
                 if x2 <= x1 or y2 <= y1:
                     continue
                 selected = item["path"] == self._selected_path
-                out_of_bounds = bool(item["path"] and
-                                     any(item["path"] in message for message in oob_messages))
+                out_of_bounds = bool(item["path"] and any(item["path"] in message for message in oob_messages))
                 if not show_wireframe and not selected and not out_of_bounds:
                     continue
                 if selected:
@@ -253,12 +307,12 @@ class CanvasView(QWidget):
                         and (x2 - x1) * self._scale >= 24):
                     painter.setFont(QFont("Arial", 7))
                     painter.setPen(QColor(216, 245, 223))
-                    painter.drawText(rect.adjusted(3, 2, -2, -2),
-                                     Qt.AlignLeft | Qt.AlignTop, item["text"][:16])
+                    painter.drawText(rect.adjusted(3, 2, -2, -2), Qt.AlignLeft | Qt.AlignTop, item["text"][:16])
         painter.setPen(QColor(120, 130, 140))
         painter.drawText(self.rect().adjusted(8, 8, -8, -8),
                          Qt.AlignBottom | Qt.AlignRight,
-                         "%dx%d %.2fx" % (self._frame_width, self._frame_height, self._scale))
+                         "%dx%d %.2fx%s" % (self._frame_width, self._frame_height, self._scale,
+                                            (" | Δ%.2f%%" % self._diff_pct) if self.show_diff else ""))
 
     def mousePressEvent(self, event):
         if event.button() != Qt.LeftButton:

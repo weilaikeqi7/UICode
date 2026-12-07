@@ -5,6 +5,8 @@ import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import QApplication, QWidget
 
 from unified_host.widgets.controls import ControlBinding
@@ -60,6 +62,70 @@ class ControlInputTests(unittest.TestCase):
             )
             self.assertEqual(binding.label.isHidden(), expected_hidden, spec["id"])
         host.close()
+
+    def test_wheel_does_not_change_select_spin_or_slider(self):
+        app = _app()
+        host = QWidget()
+        changes = []
+
+        def _make(spec):
+            return ControlBinding(
+                spec,
+                on_action=lambda _cid: None,
+                on_value=lambda cid, val: changes.append((cid, val)),
+                parent=host,
+            )
+
+        sel = _make({
+            "id": "result_code", "type": "select", "label": "应答 Result", "default": 0,
+            "options": [
+                {"value": 0, "label": "0: 成功"},
+                {"value": 1, "label": "1: 失败"},
+                {"value": 2, "label": "2: 忙/超时"},
+            ],
+        })
+        spin_i = _make({"id": "port", "type": "spin", "label": "端口", "default": 29341, "min": 1024, "max": 65535, "step": 1})
+        spin_f = _make({"id": "zoom", "type": "spin", "label": "变倍", "default": 1.0, "min": 1.0, "max": 8.0, "step": 0.5})
+        sld = _make({"id": "sld", "type": "slider", "label": "亮度", "default": 50, "min": 0, "max": 100, "step": 1})
+        host.show()
+
+        def _wheel(widget):
+            ev = QWheelEvent(
+                QPointF(5, 5), widget.mapToGlobal(QPointF(5, 5)),
+                QPoint(0, 0), QPoint(0, -120),
+                Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False,
+            )
+            widget.setFocus()
+            app.processEvents()
+            QApplication.sendEvent(widget, ev)
+            return ev
+
+        for binding in (sel, spin_i, spin_f, sld):
+            ev = _wheel(binding.widget)
+            self.assertFalse(ev.isAccepted(), binding.control_id)
+
+        self.assertEqual(sel.widget.currentData(), 0)
+        self.assertEqual(spin_i.widget.value(), 29341)
+        self.assertEqual(spin_f.widget.value(), 1.0)
+        self.assertEqual(sld.widget.value(), 50)
+        self.assertEqual(changes, [])
+        host.close()
+
+        from unified_host.main_window import MainWindow
+
+        win = MainWindow("bs7535")
+        try:
+            res_binding = win.bindings["result_code"]
+            ev_res = _wheel(res_binding.widget)
+            self.assertFalse(ev_res.isAccepted())
+            self.assertEqual(res_binding.widget.currentData(), 0)
+
+            ev_prod = _wheel(win.product_selector)
+            self.assertFalse(ev_prod.isAccepted())
+            self.assertEqual(win.current_product, "bs7535")
+        finally:
+            win.close()
+            app.processEvents()
 
 
 class EntryCoercionTests(unittest.TestCase):
@@ -121,6 +187,89 @@ class EntryCoercionTests(unittest.TestCase):
             ))
         finally:
             adapter.close()
+
+    def test_power_cards_gating_layout_and_search_sync(self):
+        from unified_host.schema import build_schema, control_map
+        from unified_host.widgets.sections import SectionCard
+        from unified_host.main_window import MainWindow
+
+        rg_schema = build_schema("rg26c")
+        rg_groups = {g["id"]: g for t in rg_schema["left_tabs"] for g in t.get("groups", [])}
+        self.assertIn("grp_ext_battery", rg_groups)
+        self.assertNotIn("grp_battery_display_mode", rg_groups)
+        rg_cids = {c["id"] for c in rg_groups["grp_ext_battery"]["controls"]}
+        self.assertTrue({"ext_bat_type", "ext_bat_id", "ext_bat_percent",
+                         "send_ext_battery", "send_ext_bat1", "send_ext_bat2"}.issubset(rg_cids))
+        self.assertNotIn("battery_display_mode", control_map(rg_schema))
+
+        bs_schema = build_schema("bs7535")
+        bs_groups = {g["id"]: g for t in bs_schema["left_tabs"] for g in t.get("groups", [])}
+        self.assertIn("grp_battery_display_mode", bs_groups)
+        self.assertNotIn("grp_ext_battery", bs_groups)
+
+        # Verify SectionCard layout order: input < primary < preset (vertical y)
+        app = _app()
+        bindings = {}
+        card = SectionCard(
+            rg_groups["grp_ext_battery"]["label"],
+            rg_groups["grp_ext_battery"]["controls"],
+            lambda _cid: None, lambda _cid, _val: None,
+            bindings, columns=2,
+            description=rg_groups["grp_ext_battery"].get("description", ""),
+        )
+        card.resize(460, 400)
+        card.show()
+        app.processEvents()
+        y_input = bindings["ext_bat_percent"].widget.mapTo(card, QPoint(0, 0)).y()
+        y_primary = bindings["send_ext_battery"].widget.mapTo(card, QPoint(0, 0)).y()
+        y_preset = bindings["send_ext_bat1"].widget.mapTo(card, QPoint(0, 0)).y()
+        self.assertLess(y_input, y_primary)
+        self.assertLess(y_primary, y_preset)
+        card.close()
+
+        # Verify MainWindow grouped search results & bidirectional control sync
+        win = MainWindow("rg26c")
+        try:
+            win.launch_panel.search_input.setText("电量")
+            app.processEvents()
+            self.assertIsNotNone(win.search_page)
+            cards = win.search_page.findChildren(SectionCard)
+            self.assertGreaterEqual(len(cards), 2)
+            self.assertIn("ext_bat_percent", win.search_page.bindings)
+            win.search_page.bindings["ext_bat_percent"].widget.setValue(42)
+            app.processEvents()
+            self.assertEqual(win.bindings["ext_bat_percent"].widget.value(), 42)
+        finally:
+            win.close()
+            app.processEvents()
+
+    def test_all_products_card_ux_parity_and_gating(self):
+        from unified_host.schema import build_schema
+
+        schemas = {pid: build_schema(pid) for pid in ("bs7535", "rg26c", "zk1756")}
+        input_types = {"entry", "spin", "select", "slider", "check"}
+        for pid, sc in schemas.items():
+            for tab in sc.get("left_tabs", []):
+                for grp in tab.get("groups", []):
+                    self.assertTrue(
+                        str(grp.get("description", "")).strip(),
+                        f"{pid}:{grp.get('id')} missing card description",
+                    )
+                    ctrls = grp.get("controls", [])
+                    if any(c.get("type") in input_types for c in ctrls):
+                        primaries = [c for c in ctrls if c.get("type") == "button" and c.get("role") == "primary"]
+                        self.assertLessEqual(
+                            len(primaries), 1,
+                            f"{pid}:{grp.get('id')} has multiple primary submit buttons: {primaries}",
+                        )
+
+        rg_gids = {g["id"] for t in schemas["rg26c"]["left_tabs"] for g in t.get("groups", [])}
+        self.assertTrue({"grp_power_sd", "grp_ext_battery", "grp_ptz", "grp_dialogs_i18n", "grp_hot_i18n"}.issubset(rg_gids))
+        self.assertTrue({"grp_osd_switch", "grp_wireless_status", "grp_battery_display_mode"}.isdisjoint(rg_gids))
+
+        zk_gids = {g["id"] for t in schemas["zk1756"]["left_tabs"] for g in t.get("groups", [])}
+        self.assertTrue({"grp_osd_switch", "grp_wireless_status", "grp_reticle", "grp_record"}.issubset(zk_gids))
+        self.assertTrue({"grp_observe_mode", "grp_lrf_countdown", "grp_ext_battery"}.isdisjoint(zk_gids))
 
 
 if __name__ == "__main__":

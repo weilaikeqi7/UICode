@@ -35,8 +35,8 @@ class WorkerClient(QObject):
         self.process.setProcessChannelMode(QProcess.SeparateChannels)
         self.process.readyReadStandardOutput.connect(self._read_stdout)
         self.process.readyReadStandardError.connect(self._read_stderr)
-        self.process.started.connect(lambda: self.started_changed.emit(True))
-        self.process.finished.connect(lambda _code, _status: self._on_finished())
+        self.process.started.connect(self._on_started)
+        self.process.finished.connect(self._on_finished)
         self.process.errorOccurred.connect(self._on_error)
 
     @property
@@ -125,13 +125,25 @@ class WorkerClient(QObject):
         if data:
             self.stderr_received.emit(data.decode("utf-8", "replace"))
 
-    def _on_finished(self):
+    def _on_started(self):
+        try:
+            self.started_changed.emit(True)
+        except RuntimeError:
+            pass
+
+    def _on_finished(self, _code: int = 0, _status=None):
         for request_id, (callback, timer) in list(self._pending.items()):
-            timer.stop()
+            try:
+                timer.stop()
+            except RuntimeError:
+                pass
             if callback:
                 callback(False, None, "worker exited")
         self._pending.clear()
-        self.started_changed.emit(False)
+        try:
+            self.started_changed.emit(False)
+        except RuntimeError:
+            pass
 
     def _on_error(self, error):
         if error == QProcess.FailedToStart:

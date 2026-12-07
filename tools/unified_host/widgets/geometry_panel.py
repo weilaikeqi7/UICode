@@ -1,4 +1,4 @@
-"""Center column: live frame, geometry audit and the LVGL widget tree."""
+"""Center column: live frame, geometry audit, and LVGL widget tree."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from typing import Any
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -38,6 +37,7 @@ class GeometryPanel(QTabWidget):
         self.check_wireframe = self.canvas_tab.check_wireframe
         self.check_hidden = self.canvas_tab.check_hidden
         self.check_unclipped = self.canvas_tab.check_unclipped
+        self.check_diff = self.canvas_tab.check_diff
         self.node_details = self.canvas_tab.node_details
         self.canvas.node_selected.connect(self._on_node_selected)
         self.addTab(self.canvas_tab, "实景")
@@ -88,11 +88,12 @@ class GeometryPanel(QTabWidget):
         self.check_wireframe.toggled.connect(self._apply_canvas_options)
         self.check_hidden.toggled.connect(self._apply_canvas_options)
         self.check_unclipped.toggled.connect(self._apply_canvas_options)
+        self.check_diff.toggled.connect(self._apply_canvas_options)
 
-    # ------------------------------------------------------------------ helpers
     def _apply_canvas_options(self):
         self.canvas.set_options(self.check_screen.isChecked(), self.check_wireframe.isChecked(),
-                                self.check_hidden.isChecked(), self.check_unclipped.isChecked())
+                                self.check_hidden.isChecked(), self.check_unclipped.isChecked(),
+                                self.check_diff.isChecked())
 
     def set_inspection(self, inspection: dict[str, Any]):
         dump = inspection.get("geo") or {}
@@ -125,8 +126,6 @@ class GeometryPanel(QTabWidget):
         try:
             self.tree.clear()
             needle = self.tree_filter.text().strip().lower()
-            # The legacy tree always lists hidden nodes; the checkbox only
-            # controls whether they are drawn/clickable on the canvas.
             self._flat_nodes = flatten_geo(self._dump, include_hidden=True)
             by_node = {id(item["node"]): item for item in self._flat_nodes}
 

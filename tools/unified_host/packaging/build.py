@@ -121,8 +121,8 @@ def build_bundle(output: Path, clean: bool) -> Path:
 
 def stage_resources(output: Path) -> None:
     internal = output / "_internal"
-    schemas = internal / "unified_host" / "schemas"
-    copy_tree(PACKAGE_ROOT / "schemas", schemas)
+    products = internal / "unified_host" / "products"
+    copy_tree(PACKAGE_ROOT / "products", products)
 
     vendor = internal / "vendor"
     for key in PRODUCT_KEYS:
@@ -185,7 +185,7 @@ def stage_resources(output: Path) -> None:
 
 
 def verify_layout(output: Path) -> None:
-    required = [output / "UnifiedBSHost.exe", output / "_internal" / "unified_host" / "schemas"]
+    required = [output / "UnifiedBSHost.exe", output / "_internal" / "unified_host" / "products"]
     for key in PRODUCT_KEYS:
         required.extend([
             output / "simulators" / key / "bin" / SIMULATORS[key],

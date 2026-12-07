@@ -2,16 +2,16 @@ from __future__ import annotations
 
 import sys
 
-from .products import get_product
+from .products import product_list
 
 
 def _load_fonts():
-    """Register the product font family used by the console theme."""
+    """Register bundled MiSans fonts dynamically from discovered products."""
     from PySide6.QtGui import QFontDatabase
 
     seen = set()
-    for key in ("bs7535", "rg26c", "zk1756"):
-        fonts_dir = get_product(key).fonts_dir
+    for product in product_list():
+        fonts_dir = product.fonts_dir
         if not fonts_dir.is_dir():
             continue
         for name in ("MiSans-Regular.ttf", "MiSans-Medium.ttf", "MiSans-Semibold.ttf"):
@@ -34,7 +34,7 @@ def gui_main(product: str | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("UnifiedBSHost")
     app.setOrganizationName("BSHostSuite")
-    app.setApplicationDisplayName("UnifiedBSHost")
+    app.setApplicationDisplayName("UnifiedBSHost v2")
     _load_fonts()
     app.setFont(QFont("MiSans", 9))
     apply_theme(app)

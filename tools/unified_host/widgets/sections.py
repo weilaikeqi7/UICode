@@ -43,7 +43,8 @@ class SectionCard(QFrame):
                  on_action: Callable[[str], None],
                  on_value: Callable[[str, Any], None],
                  store: dict[str, ControlBinding],
-                 columns: int = 2, parent=None):
+                 columns: int = 2, description: str = "",
+                 buttons_first: bool = False, parent=None):
         super().__init__(parent)
         self.setObjectName("Card")
         self.bindings: dict[str, ControlBinding] = {}
@@ -55,24 +56,62 @@ class SectionCard(QFrame):
             label.setObjectName("CardTitle")
             label.setWordWrap(True)
             outer.addWidget(label)
+        if description:
+            desc_lbl = QLabel(str(description), self)
+            desc_lbl.setObjectName("CardDesc")
+            desc_lbl.setWordWrap(True)
+            outer.addWidget(desc_lbl)
         bindings = _make_bindings(controls, on_action, on_value, self, store)
         self.bindings.update({binding.control_id: binding for binding in bindings})
 
         texts = [b for b in bindings if b.kind == "text"]
         buttons = [b for b in bindings if b.kind == "button"]
+        primary_btns = [b for b in buttons if b.control.get("role") == "primary"]
+        preset_btns = [b for b in buttons if b.control.get("role") == "preset"]
+        normal_btns = [b for b in buttons if b.control.get("role") not in ("primary", "preset")]
         checks = [b for b in bindings if b.kind == "check"]
         rows = [b for b in bindings if b.kind not in ("text", "button", "check")]
 
-        if buttons:
-            outer.addWidget(self._button_grid(buttons, columns))
-        if checks:
-            outer.addWidget(self._check_grid(checks, columns))
         narrow = [b for b in rows if not b.is_wide()]
         wide = [b for b in rows if b.is_wide()]
-        if narrow:
-            outer.addWidget(self._row_grid(narrow, columns))
-        for binding in wide:
-            outer.addWidget(self._wide_row(binding))
+
+        if buttons_first:
+            if buttons:
+                outer.addWidget(self._button_grid(buttons, columns))
+            if checks:
+                outer.addWidget(self._check_grid(checks, columns))
+            if narrow:
+                outer.addWidget(self._row_grid(narrow, columns))
+            for binding in wide:
+                outer.addWidget(self._wide_row(binding))
+        else:
+            # Parameter -> Action flow: inputs & checks first, then primary/normal send buttons, then preset scenarios
+            if checks:
+                outer.addWidget(self._check_grid(checks, columns))
+            if narrow:
+                outer.addWidget(self._row_grid(narrow, columns))
+            for binding in wide:
+                outer.addWidget(self._wide_row(binding))
+            if primary_btns and not checks and not rows and normal_btns:
+                outer.addWidget(self._button_grid(primary_btns + normal_btns, columns))
+            else:
+                if primary_btns:
+                    p_cols = 1 if len(primary_btns) == 1 else columns
+                    outer.addWidget(self._button_grid(primary_btns, p_cols))
+                if normal_btns:
+                    outer.addWidget(self._button_grid(normal_btns, columns))
+            if preset_btns:
+                if checks or rows or primary_btns or normal_btns:
+                    divider = QFrame(self)
+                    divider.setObjectName("CardDivider")
+                    divider.setFrameShape(QFrame.HLine)
+                    divider.setFixedHeight(1)
+                    outer.addWidget(divider)
+                    sub = QLabel("快捷一键场景（固定值）", self)
+                    sub.setObjectName("SubSectionLabel")
+                    outer.addWidget(sub)
+                outer.addWidget(self._button_grid(preset_btns, columns))
+
         for binding in texts:
             label = QLabel(clean_label(binding.control.get("label", "")), self)
             label.setObjectName("Hint")

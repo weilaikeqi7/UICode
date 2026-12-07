@@ -72,6 +72,19 @@ QLabel#CardTitle {
     font-size: 11px;
     font-weight: 600;
 }
+QLabel#CardDesc {
+    color: #798796;
+    font-size: 10px;
+}
+QLabel#SubSectionLabel {
+    color: #7E8D9B;
+    font-size: 10px;
+    font-weight: 600;
+}
+QFrame#CardDivider {
+    background: #25303B;
+    border: none;
+}
 QLabel#Hint {
     color: #5E6B79;
     font-size: 11px;
@@ -105,6 +118,25 @@ QPushButton:disabled {
     color: #52606D;
     background: #181E24;
     border-color: #242C35;
+}
+QPushButton[role="primary"] {
+    background: #233344;
+    border-color: #3E6084;
+    color: #EBF4FF;
+    font-weight: 600;
+}
+QPushButton[role="primary"]:hover {
+    background: #2B4055;
+    border-color: #5A86B5;
+}
+QPushButton[role="preset"] {
+    background: #182028;
+    border-color: #29333E;
+    color: #BCC6D2;
+}
+QPushButton[role="preset"]:hover {
+    background: #202A34;
+    border-color: #3D4B5A;
 }
 QPushButton#start_and_connect, QPushButton#start_connect {
     background: #E8B65A;

@@ -32,7 +32,8 @@ class ControlPage(QScrollArea):
             layout.addWidget(SectionCard(group.get("label", group.get("title", "")),
                                          controls, self.action_triggered.emit,
                                          self.value_changed.emit, self.bindings,
-                                         columns=2, parent=container))
+                                         columns=2, description=group.get("description", ""),
+                                         parent=container))
         # A tab may carry controls outside its groups; the first generation
         # dropped them whenever groups existed.
         loose = tab.get("controls") or []

@@ -1,4 +1,4 @@
-"""Allowlisted adapter from unified-worker commands to one product's host modules."""
+"""Product-agnostic adapter connecting the workbench/worker to DeviceTwin, Transports, and GeoEngine."""
 
 from __future__ import annotations
 
@@ -11,6 +11,11 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from .core import sim_transport
+from .core import wire_codec as link
+from .core.geo_engine import GeoAuditor
+from .core.transport import BoardAgentTransport, TraceReplaySession
+from .core.twin import DeviceTwin
 from .paths import app_root, ensure_data_root, source_root
 from .products import get_product
 from .schema import coerce_value, control_map, initial_values, load_schema, resolve
@@ -25,7 +30,7 @@ _ALLOWED_MODEL_METHODS = {
 
 
 class LinkLostError(RuntimeError):
-    """The simulator bridge is disconnected or its socket was reset."""
+    """The simulator or remote board bridge is disconnected."""
 
 
 def json_safe(value: Any) -> Any:
@@ -36,14 +41,6 @@ def json_safe(value: Any) -> Any:
 
 
 def serialize_audit(audit: dict[str, Any], geo_module) -> dict[str, Any]:
-    """Return a JSON-safe audit while preserving each node's visible rectangle.
-
-    The three product ``geo`` modules return ``Node`` objects in ``audit['nodes']``.
-    ``json_safe(default=str)`` would turn those into opaque strings, preventing the
-    Qt canvas from reproducing the legacy clipped geometry view.  Serialize the
-    fields explicitly and let the active product's own ``clipped_box`` decide the
-    product-specific clipping containers.
-    """
     result = {key: json_safe(value) for key, value in audit.items()
               if key not in ("nodes", "roots")}
     nodes = []
@@ -76,7 +73,79 @@ def serialize_audit(audit: dict[str, Any], geo_module) -> dict[str, Any]:
     return result
 
 
+def run_generic_offline_selftest(product_key: str, emit: Callable[[str, dict], None] | None = None) -> dict[str, Any]:
+    """Generic manifest-driven offline check that works for ANY 9341 product (including Product #4+)."""
+    emit = emit or (lambda *_args, **_kwargs: None)
+    product = get_product(product_key)
+    twin = DeviceTwin(product, stdout_log=False)
+    notif_msgs = list((product.manifest.get("coverage") or {}).get("notifications") or (
+        "MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO",
+        "MSG_4_NOTIFY_RESOURCE_PATH_INFO",
+        "MSG_4_NOTIFY_KEY_EVENT_INFO",
+        "MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO",
+        "MSG_4_NOTIFY_PERIPHERAL_SELF_TEST_INFO",
+    ))
+    checks = []
+    total = len(notif_msgs) + 4
+
+    def check(name: str, ok: bool, detail: Any = ""):
+        checks.append({"name": name, "ok": bool(ok), "detail": str(detail)})
+        emit("check_finished", {"name": name, "ok": bool(ok), "detail": str(detail),
+                                "index": len(checks), "total": total})
+
+    for msg_name in notif_msgs:
+        struct_name = link.registry_data.MSG_TO_NOTIFY_STRUCT.get(msg_name, "")
+        try:
+            msg_id = link.find_msg(msg_name, exact=True)
+            if struct_name == "UiNotificationResourcePathInfo":
+                mid, mtext = link.encode_notify_resource_paths("a", "b", "c", "d")
+                ok = mid == msg_id and len(mtext) > 22
+            elif struct_name == "UiNotificationReticleInfoUpdate":
+                ok = msg_id > 0
+            else:
+                body = link.pack_struct(struct_name, {}, header=True, strict=True)
+                ok = len(body) >= link.IPC_HEADER_BYTES
+            check("pack " + msg_name, ok)
+        except Exception as exc:
+            check("pack " + msg_name, False, exc)
+
+    check("media library has 28 entries", len(twin.media_library) == 28, len(twin.media_library))
+    check("device twin plugins mounted", len(twin.plugins) >= 1, sorted(twin.plugins.keys()))
+
+    # Verify WiFi password redaction works structurally
+    twin._emit("RX<-UI", "MSG_4_REQ_RES_GET_WIFI_INFO", {
+        "fields": {"ssid": twin.wifi_ssid, "password": twin.wifi_password},
+    }, msg_name="MSG_4_REQ_RES_GET_WIFI_INFO")
+    last_fields = ((twin.records[-1].get("detail") or {}).get("fields") or {}) if twin.records else {}
+    pw_val = str(last_fields.get("password", ""))
+    check("wifi password redacted in log", "REDACTED" in pw_val and twin.wifi_password not in pw_val, pw_val)
+
+    geo_profile = str((product.manifest.get("geo") or {}).get("profile") or "generic")
+    auditor = GeoAuditor(geo_profile)
+    synthetic = {
+        "roots": [
+            {"name": "screen", "x": 0, "y": 0, "w": product.canvas_width, "h": product.canvas_height,
+             "nodes": [{"p": "screen", "cls": "label", "x": 10, "y": 10, "w": 200, "h": 40,
+                        "rx": 10, "ry": 10, "hidden": False, "text": product.title, "kids": []}]},
+            {"name": "sys", "x": 0, "y": 0, "w": product.canvas_width, "h": product.canvas_height, "nodes": []},
+            {"name": "top", "x": 0, "y": 0, "w": product.canvas_width, "h": product.canvas_height, "nodes": []},
+        ],
+        "nodes_used": 1,
+    }
+    try:
+        audit = auditor.audit_geometry(synthetic, canvas_w=product.canvas_width, canvas_h=product.canvas_height,
+                                       fb_w=product.canvas_width, fb_h=product.canvas_height)
+        check("synthetic geometry audit", audit["ok"], audit["errors"][:3])
+    except Exception as exc:
+        check("synthetic geometry audit", False, exc)
+
+    failures = [item for item in checks if not item["ok"]]
+    return {"status": "PASS" if not failures else "FAIL", "checks": checks, "failures": failures}
+
+
 class ProductAdapter:
+    """Product-agnostic host adapter using DeviceTwin, Transports, GeoAuditor, and FaultInjector."""
+
     def __init__(self, product: str, emit: Callable[[str, dict[str, Any]], None]):
         self.key = product.lower()
         self.product = get_product(self.key)
@@ -85,43 +154,38 @@ class ProductAdapter:
         self.values = initial_values(self.schema)
         self.emit = emit
         self.sim = None
-        self.model = None
-        self.geo = None
+        self.transport_mode = "sim"  # sim | board | replay
+        self.replay_session: TraceReplaySession | None = None
+        self.link = link
+        self.simproc = sim_transport
+        self.model = DeviceTwin(self.product, sim=None, log_cb=self._on_model_log, stdout_log=False)
+        geo_profile = str((self.product.manifest.get("geo") or {}).get("profile") or self.key)
+        self.geo = GeoAuditor(geo_profile)
         self.workflows = None
         self.run = None
-        self.link = None
-        self.simproc = None
         self.canvas = [self.product.canvas_width, self.product.canvas_height,
                        self.product.canvas_width, self.product.canvas_height]
         self.auto_running = False
         self.selftest_running = False
         self.suite_running = False
+        self.fault_running = False
         self._frame_seq = 0
         self._record_timer_sec = 0
         self._stop_event = threading.Event()
         self._lock = threading.RLock()
-        # SimProc owns one TCP stream and one incremental frame decoder.  All
-        # interactive socket reads/writes must be serialized with each other
-        # and with automated runs; otherwise two readers can split the same
-        # envelope and corrupt it.  Lock order is ALWAYS `_io_lock` before
-        # `_lock` (never acquire `_io_lock` while already holding `_lock`).
+        # Lock order ALWAYS: `_io_lock` before `_lock`.
         self._io_lock = threading.RLock()
-        self._load_product_modules()
-        self._record_thread = threading.Thread(target=self._record_loop,
-                                               name="product-record-timer", daemon=True)
+        self._load_optional_legacy_suites()
+        self._sync_policies()
+        self._record_thread = threading.Thread(target=self._record_loop, name="product-record-timer", daemon=True)
         self._record_thread.start()
-        self._simulation_thread = None
-        # Only BS7535 currently owns timed host simulations (self-test,
-        # compass calibration, ranging countdown).  Other product models are
-        # event-driven; calling a missing tick method every 300 ms used to fill
-        # their protocol log with AttributeError records.
-        if callable(getattr(self.model, "tick_simulations", None)):
-            self._simulation_thread = threading.Thread(target=self._simulation_loop,
-                                                       name="product-simulation-timer", daemon=True)
-            self._simulation_thread.start()
+        self._simulation_thread = threading.Thread(target=self._simulation_loop, name="product-simulation-timer", daemon=True)
+        self._simulation_thread.start()
 
-    # ------------------------------------------------------------------ modules
-    def _load_product_modules(self):
+    def _load_optional_legacy_suites(self):
+        """Load product_hosts/<key>_host/{run,workflows} when present (for full E2E suites)."""
+        if not self.product.host_dir.is_dir():
+            return
         for name in list(sys.modules):
             if name in {"_kit", "host_model", "geo", "simproc", "link", "wire_tables", "run", "workflows"}:
                 del sys.modules[name]
@@ -129,30 +193,17 @@ class ProductAdapter:
                 del sys.modules[name]
         paths = [str(self.product.host_dir), str(self.product.shared_host_dir), str(app_root())]
         for path in reversed(paths):
-            # Product directories contain many same-named modules.  Always
-            # move the selected product to the front, even when a previous
-            # adapter already inserted that directory into sys.path.
             while path in sys.path:
                 sys.path.remove(path)
             sys.path.insert(0, path)
-        self.simproc = importlib.import_module("simproc")
-        self.link = importlib.import_module("link")
-        host_model = importlib.import_module("host_model")
-        self.geo = importlib.import_module("geo")
-        self.run = importlib.import_module("run")
-        self.workflows = importlib.import_module("workflows")
-        model_class = {
-            "bs7535": "BsHostControllerModel",
-            "rg26c": "HostControllerModel",
-            "zk1756": "ZkHostControllerModel",
-        }[self.key]
-        self.model = getattr(host_model, model_class)(sim=None, log_cb=self._on_model_log,
-                                                       stdout_log=False)
-        self._sync_policies()
+        try:
+            self.run = importlib.import_module("run")
+            self.workflows = importlib.import_module("workflows")
+        except Exception:
+            self.run = None
+            self.workflows = None
 
     def _on_model_log(self, entry, summary=None, detail=None):
-        # All three legacy models call log_cb with one complete record.  Keep
-        # the three-argument form for compatibility with older host models.
         if isinstance(entry, dict):
             record = dict(entry)
             record.setdefault("time", time.time())
@@ -184,17 +235,11 @@ class ProductAdapter:
                     self._io_lock.release()
 
     def _simulation_loop(self):
-        # The legacy Tk GUI calls tick_simulations() from a 300 ms timer.  The
-        # worker needs the same clock; otherwise actions such as the six-step
-        # self-test or active recording counter send only their initial packet
-        # and never advance.
         while not self._stop_event.wait(0.3):
             self._tick_simulations_once()
 
     def _tick_simulations_once(self):
-        if self._automation_active():
-            return
-        if self.sim is None or self.sim.sock is None:
+        if self._automation_active() or self.sim is None or self.sim.sock is None:
             return
         if not self._io_lock.acquire(timeout=0.1):
             return
@@ -204,17 +249,15 @@ class ProductAdapter:
                     return
                 if self.sim is None or self.sim.sock is None:
                     return
-                polled = []
-                poll = getattr(self.model, "poll_and_handle", None)
-                if callable(poll):
-                    polled = poll() or []
+                polled = self.model.poll_and_handle() or []
                 selftest = getattr(self.model, "selftest_sim", {})
                 was_selftest = bool(selftest.get("active"))
-                tick = getattr(self.model, "tick_simulations", None)
-                changed = bool(tick()) if callable(tick) else False
+                changed = False
+                if self.key == "bs7535" or self.model.live_sensor_sim or was_selftest or self.model.record_sim.get("active") or self.model.calib_sim.get("active") or self.model.lrf_sim.get("active"):
+                    changed = bool(self.model.tick_simulations())
                 if self.key == "bs7535" and (was_selftest or selftest.get("active")):
                     self._sync_selftest_controls()
-                if (changed or polled) and self.values.get("auto_refresh", True):
+                if (changed or polled) and self.values.get("auto_refresh", True) and getattr(self.sim, "supports_geo", True):
                     self.inspect()
         except Exception as exc:
             if not self._note_link_failure(exc):
@@ -224,24 +267,24 @@ class ProductAdapter:
             self._io_lock.release()
 
     def _sync_selftest_controls(self):
-        if self.key != "bs7535":
-            return
         selftest = getattr(self.model, "selftest_sim", {})
         items = list(selftest.get("items") or [0] * 7)
         values = {"selftest_state": 0 if selftest.get("active") else 1}
-        for index in range(6):
-            values["selftest_item_%d" % (index + 1)] = items[index]
+        count = min(7, int((self.product.manifest.get("defaults") or {}).get("selftest_count", 6)))
+        for index in range(count):
+            cid = "selftest_item_%d" % (index + 1)
+            if cid in self.controls:
+                values[cid] = items[index]
         self.values.update(values)
         self.emit("controls", {"values": json_safe(values)})
 
-    # ------------------------------------------------------------------ policy
     def _sync_policies(self):
         if self.model is None:
             return
         for name in ("auto_reply", "closed_loop", "result_code"):
             if name in self.values:
                 setattr(self.model, name, self.values[name])
-        if self.key == "bs7535" and hasattr(self.model, "live_sensor_sim"):
+        if hasattr(self.model, "live_sensor_sim"):
             self.model.live_sensor_sim = bool(self.values.get("dynamic_attitude", False))
 
     def set_control(self, control_id: str, value: Any):
@@ -255,8 +298,12 @@ class ProductAdapter:
             policy = control.get("policy")
             if policy and self.model is not None:
                 setattr(self.model, policy, value)
-            if control_id == "dynamic_attitude" and hasattr(self.model, "live_sensor_sim"):
+            if control_id == "dynamic_attitude":
                 self.model.live_sensor_sim = bool(value)
+            if control_id == "wifi_ssid":
+                self.model.wifi_ssid = str(value)
+            elif control_id == "wifi_password":
+                self.model.wifi_password = str(value)
             self.emit("controls", {"values": json_safe(self.values)})
             send_compass = (
                 control_id in ("compass_yaw", "compass_pitch", "compass_roll")
@@ -277,49 +324,31 @@ class ProductAdapter:
                     return
                 if self.sim is None or self.sim.sock is None:
                     return
-                values = {axis: self.values.get("compass_" + axis, 0.0)
-                          for axis in ("yaw", "pitch", "roll")}
-                self.model.send_notify("UiNotificationCompassData", values,
-                                       msg_name="MSG_4_NOTIFY_COMPASS_DATA")
+                values = {axis: self.values.get("compass_" + axis, 0.0) for axis in ("yaw", "pitch", "roll")}
+                self.model.send_notify("UiNotificationCompassData", values, msg_name="MSG_4_NOTIFY_COMPASS_DATA")
 
-    # ------------------------------------------------------------------ process
+    # ---------------- Process & Transport Connection ----------------
     def _sim_cwd(self) -> str:
         if getattr(sys, "frozen", False):
             return str(app_root() / "assets")
         return str(source_root())
 
     def _relative_resource(self, path: Path) -> str:
-        # LVGL's stdio filesystem prefixes IPC paths with "A:".  Absolute
-        # Windows paths such as A:C:/... are not valid for that driver, so all
-        # resource paths passed to the simulator must be relative to its
-        # explicitly configured working directory.
         return os.path.relpath(str(path), self._sim_cwd()).replace("\\", "/")
 
     def _resource_paths(self):
         if getattr(sys, "frozen", False):
             return (self._relative_resource(self.product.asset_dir), "mock_thumbs", "reticle",
                     self._relative_resource(self.product.lang_dir))
-        album = self.values.get("album_path", "ui/products/%s" % self.key)
-        thumb = self.values.get("thumbnail_path", "mock_thumbs")
-        translate = self.values.get("translate_path", "ui/products/%s/lang" % self.key)
-        return album, thumb, "reticle", translate
+        rel = self.product.asset_relpath
+        return rel, "mock_thumbs", "reticle", rel + "/lang"
 
     def _launch_geometry(self, params):
-        """Resolve the launch canvas from the selected schema option.
-
-        RG26C exposes its two launch geometries as the ``canvas`` select.  The
-        selected option carries both the LVGL canvas size and the physical
-        framebuffer size (960x720 inside a 1280x720 frame for the framed
-        variant), so the adapter must not guess from a legacy display string.
-        Explicit per-field params still win for automated callers.
-        """
         option = None
         choice = params.get("canvas", self.values.get("canvas"))
         control = self.controls.get("canvas")
         if control and control.get("type") == "select":
-            option = next((item for item in control.get("options", [])
-                           if item.get("value") == choice), None)
-
+            option = next((item for item in control.get("options", []) if item.get("value") == choice), None)
         canvas = (option or {}).get("canvas") or []
         framebuffer = (option or {}).get("framebuffer") or canvas
         width = int(params.get("width", canvas[0] if canvas else self.product.canvas_width))
@@ -335,14 +364,15 @@ class ProductAdapter:
 
     def _launch_args(self, params):
         width, height, fb_width, fb_height = self._launch_geometry(params)
+        launch_cfg = self.product.manifest.get("launch") or {}
         port = int(params.get("port", self.values.get("port", self.product.default_port)))
-        language = int(params.get("language", self.values.get("language", 0)))
-        first_screen = int(params.get("first_screen", self.values.get("first_screen", 0)))
+        language = int(params.get("language", self.values.get("language", launch_cfg.get("default_language", 0))))
+        first_screen = int(params.get("first_screen", self.values.get("first_screen", launch_cfg.get("default_first_screen", 0))))
         args = ["-W", str(width), "-H", str(height)]
         if (fb_width, fb_height) != (width, height):
             args += ["-fb", "%dx%d" % (fb_width, fb_height)]
         args += ["-l", str(language)]
-        if self.key != "bs7535":
+        if launch_cfg.get("supports_playback_view", True) and self.key != "bs7535":
             args += ["-v", str(int(params.get("playback_view", self.values.get("playback_view", 1))))]
         args += ["-p", str(first_screen)]
         args += self._resource_args()
@@ -350,16 +380,18 @@ class ProductAdapter:
         return args, port
 
     def _attach_startup(self, started: bool, first_screen: int):
+        launch_cfg = self.product.manifest.get("launch") or {}
         self.model.attach(self.sim)
         self._sync_policies()
         album, thumb, reticle, translate = self._resource_paths()
-        if self.key == "bs7535":
-            self.model.send_initial_mock_snapshot(album=album, thumb=thumb, translate=translate,
-                                                   start_selftest=(first_screen == 1))
+        if launch_cfg.get("startup_snapshot", self.key == "bs7535"):
+            self.model.send_initial_mock_snapshot(
+                album=album, thumb=thumb, reticle=reticle, translate=translate,
+                start_selftest=(first_screen == 1),
+            )
         else:
-            self.model.send_resource_paths(album=album, thumb=thumb, reticle=reticle,
-                                           translate=translate)
-            if self.key == "zk1756":
+            self.model.send_resource_paths(album=album, thumb=thumb, reticle=reticle, translate=translate)
+            if launch_cfg.get("startup_reticle_overall", False):
                 self.model.send_reticle_overall()
         self.model.drain_and_handle(settle=0.2, timeout=2.5)
 
@@ -367,36 +399,55 @@ class ProductAdapter:
         with self._io_lock:
             with self._lock:
                 self.stop()
+                self.transport_mode = "sim"
                 exe = str(Path(params.get("exe", self.product.simulator_exe)).resolve())
                 if not os.path.isfile(exe):
                     raise FileNotFoundError("simulator executable not found: %s" % exe)
                 args, port = self._launch_args(params)
                 headless = bool(params.get("headless", False))
-                config = self.simproc.SimConfig(
+                config = sim_transport.SimConfig(
                     dll_dirs=(str(Path(exe).parent),), verify_hello=True,
                     allow_stage_retry=False, create_no_window=True,
                 )
-                self.sim = self.simproc.SimProc(exe, args, cwd=self._sim_cwd(),
-                                                headless=headless, config=config)
+                self.sim = sim_transport.SimProc(exe, args, cwd=self._sim_cwd(),
+                                                 headless=headless, config=config)
                 self.sim.start_and_connect()
                 first_screen = int(params.get("first_screen", self.values.get("first_screen", 0)))
                 self._attach_startup(True, first_screen)
                 result = self.inspect()
-                result.update({"connected": True, "port": self.sim.port, "requested_port": port})
-                self.emit("status", {"connected": True, "port": self.sim.port})
+                result.update({"connected": True, "port": self.sim.port, "requested_port": port, "transport": "sim"})
+                self.emit("status", {"connected": True, "port": self.sim.port, "transport": "sim"})
                 return result
 
     def connect_existing(self, params):
         with self._io_lock:
             with self._lock:
                 self.stop()
+                self.transport_mode = "sim"
                 port = int(params.get("port", self.values.get("port", self.product.default_port)))
-                self.sim = self.simproc.SimProc.connect_existing(port)
+                host = str(params.get("host", "127.0.0.1"))
+                self.sim = sim_transport.SimProc.connect_existing(port, host=host)
                 self._attach_startup(False, 0)
                 result = self.inspect()
-                result.update({"connected": True, "port": port})
-                self.emit("status", {"connected": True, "port": port})
+                result.update({"connected": True, "port": port, "transport": "sim"})
+                self.emit("status", {"connected": True, "port": port, "transport": "sim"})
                 return result
+
+    def connect_board(self, params):
+        with self._io_lock:
+            with self._lock:
+                self.stop()
+                self.transport_mode = "board"
+                host = str(params.get("host", "192.168.1.10")).strip()
+                port = int(params.get("port", 29390))
+                agent = BoardAgentTransport(host, port)
+                agent.connect_and_hello()
+                self.sim = agent
+                self.model.attach(agent)
+                self._sync_policies()
+                self.emit("status", {"connected": True, "port": port, "host": host, "transport": "board"})
+                self.model._emit("INFO", "已连接 Linux 实机 board_agent %s:%d" % (host, port), agent.hello_info)
+                return {"connected": True, "host": host, "port": port, "transport": "board", "hello": agent.hello_info}
 
     def stop(self):
         with self._io_lock:
@@ -405,35 +456,32 @@ class ProductAdapter:
                     try:
                         self.sim.stop(graceful=True)
                     except Exception as exc:
-                        self.emit("log", {"direction": "ERROR", "summary": "simulator stop failed",
+                        self.emit("log", {"direction": "ERROR", "summary": "transport stop failed",
                                           "detail": str(exc), "time": time.time()})
                 self.sim = None
                 if self.model is not None:
                     self.model.attach(None)
-                self.emit("status", {"connected": False, "port": None})
+                self.emit("status", {"connected": False, "port": None, "transport": self.transport_mode})
                 return {"connected": False}
 
-    # ------------------------------------------------------------------ inspect
+    # ---------------- Inspection ----------------
     def _require_connected(self):
         if self.sim is None or self.sim.sock is None:
             raise LinkLostError("simulator is not connected")
 
     def _automation_active(self):
-        return self.auto_running or self.selftest_running or self.suite_running
+        return self.auto_running or self.selftest_running or self.suite_running or self.fault_running
 
     def _require_io_idle(self):
         if self._automation_active():
             raise RuntimeError("automation is running")
 
     def _is_link_failure(self, exc):
-        """True when the simulator side of the bridge is gone, not a bad request."""
-        if isinstance(exc, (ConnectionError, self.simproc.SimDied)):
+        if isinstance(exc, (ConnectionError, sim_transport.SimDied)):
             return True
-        return isinstance(exc, OSError) and getattr(exc, "winerror", None) in (
-            10053, 10054, 10058)  # WSAECONNABORTED / WSAECONNRESET / WSAECONNRESET
+        return isinstance(exc, OSError) and getattr(exc, "winerror", None) in (10053, 10054, 10058)
 
     def _note_link_failure(self, exc) -> bool:
-        """Drop a dead simulator once instead of leaving the UI polling a reset socket."""
         if not self._is_link_failure(exc):
             return False
         sim = self.sim
@@ -445,7 +493,7 @@ class ProductAdapter:
             self.sim = None
             if self.model is not None:
                 self.model.attach(None)
-        self.emit("status", {"connected": False, "port": None})
+        self.emit("status", {"connected": False, "port": None, "transport": self.transport_mode})
         self.emit("log", {"direction": "ERROR", "summary": "simulator connection lost",
                           "detail": str(exc), "time": time.time()})
         try:
@@ -468,13 +516,12 @@ class ProductAdapter:
                     dump = self.sim.geo()
                     state = self.sim.state()
                     cw, ch, fb_w, fb_h = self.canvas
-                    audit = self.geo.audit_geometry(dump, canvas_w=cw, canvas_h=ch,
-                                                    fb_w=fb_w, fb_h=fb_h)
+                    audit = self.geo.audit_geometry(dump, canvas_w=cw, canvas_h=ch, fb_w=fb_w, fb_h=fb_h)
                     result = {"geo": json_safe(dump), "state": json_safe(state),
                               "audit": serialize_audit(audit, self.geo),
                               "coverage": json_safe(self.model.coverage_summary()),
                               "canvas": list(self.canvas), "connected": True,
-                              "port": self.sim.port}
+                              "port": self.sim.port, "transport": self.transport_mode}
                     self.emit("inspection", result)
                     return result
         except Exception as exc:
@@ -489,6 +536,8 @@ class ProductAdapter:
                 self._require_io_idle()
                 with self._lock:
                     self._require_connected()
+                    if not getattr(self.sim, "supports_video", True):
+                        return {"sequence": self._frame_seq, "skipped": True, "reason": "board_mode"}
                     width = int(params.get("width", 0))
                     height = int(params.get("height", 0))
                     if width <= 0 or height <= 0:
@@ -501,8 +550,7 @@ class ProductAdapter:
                     if not ppm.startswith(b"P6\n"):
                         raise RuntimeError("simulator returned a non-PPM frame")
                     self._frame_seq += 1
-                    self.emit("frame", {"sequence": self._frame_seq, "width": width,
-                                        "height": height, "ppm": ppm})
+                    self.emit("frame", {"sequence": self._frame_seq, "width": width, "height": height, "ppm": ppm})
                     return {"sequence": self._frame_seq, "width": width, "height": height}
         except Exception as exc:
             if self._note_link_failure(exc):
@@ -514,47 +562,26 @@ class ProductAdapter:
             return {
                 "connected": self.sim is not None and self.sim.sock is not None,
                 "port": self.sim.port if self.sim is not None else None,
+                "transport": self.transport_mode,
+                "supports_geo": getattr(self.sim, "supports_geo", True) if self.sim is not None else True,
+                "supports_video": getattr(self.sim, "supports_video", True) if self.sim is not None else True,
                 "values": json_safe(self.values),
                 "model_state": json_safe(getattr(self.model, "state", {})),
                 "reticle": json_safe(getattr(self.model, "reticle", {})),
                 "coverage": json_safe(self.model.coverage_summary()),
                 "records": json_safe(list(getattr(self.model, "records", []))[-250:]),
+                "delay_rules": json_safe(self.model.fault_injector.delay_rules),
+                "trace_recording": self.model.trace_recorder.enabled,
                 "auto_running": self.auto_running,
                 "selftest_running": self.selftest_running,
                 "suite_running": self.suite_running,
                 "canvas": list(self.canvas),
             }
 
-    # ------------------------------------------------------------------ actions
+    # ---------------- Actions & Fault Injection ----------------
     def _bad_frame(self, kind):
         self._require_connected()
-        if kind == "unknown":
-            accepted, detail = self.sim.push_ipc(0x00010203, b"")
-        else:
-            if self.key == "rg26c":
-                msg_name = "MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO"
-                struct_name = "UiNotificationDeviceInitConfig"
-            else:
-                msg_name = "MSG_4_NOTIFY_VIDEO_ZOOM_INFO"
-                struct_name = "UiNotificationVideoZoomInfo"
-            msg_id = self.link.find_msg(msg_name, exact=True)
-            if kind == "truncated":
-                # 只有 18B 帧头、无结构体正文：concreteMsgType 正确但 actual_len
-                # 小于该消息的最小尺寸，validator 以截断帧拒收。
-                mtext = self.link.ipc_frame(msg_id)
-                accepted, detail = self.sim.push_raw_frame(msg_id, mtext)
-            elif kind == "concrete":
-                # 正文合法，但帧头 concreteMsgType 故意错成 0x99，与外层消息号
-                # 低 8 位不符，validator 以错位帧拒收。
-                body = self.link.pack_struct(struct_name, {}, header=True)[self.link.IPC_HEADER_BYTES:]
-                mtext = self.link.ipc_frame(0x0999, body)
-                accepted, detail = self.sim.push_raw_frame(msg_id, mtext)
-            else:
-                raise ValueError("unknown bad-frame kind %r" % kind)
-        self.model._emit("REJECT" if not accepted else "TX->UI",
-                         "坏帧(%s) -> %s (%s)" % (kind, "已拒收" if not accepted else "意外放行", detail),
-                         {"accepted": accepted, "detail": detail})
-        return {"accepted": accepted, "detail": detail}
+        return self.model.fault_injector.send_bad_frame(kind)
 
     def _custom(self, name, params):
         if name in ("start_and_connect", "rg26c_start_and_connect"):
@@ -583,22 +610,23 @@ class ProductAdapter:
             return self._bs7535_full_hud()
         if name == "rg26c_unlock_all":
             self._require_connected()
-            for struct, values in {
-                "UiNotificationDeviceAbility": {
-                    "cameraVideoInputCount": 1, "lowLightVideoInputCount": 1,
-                    "infraredVideoInputCount": 1, "mcfVideoInputCount": 1,
-                    "mainDisplayCount": 1, "wifiCount": 1, "compassCount": 1,
-                    "gnssCount": 1, "rangeFinderCount": 1, "panTiltCount": 1,
-                },
-                "UiNotificationObserveMode": {"mainScreenMode": 2, "pipMode": 0},
-                "UiNotificationMainMenuOperate": {"action": 1, "option": 0},
-            }.items():
-                self.model.send_notify(struct, values)
+            ab = dict((self.product.manifest.get("defaults") or {}).get("device_ability") or {})
+            self.model.send_notify("UiNotificationDeviceAbility", ab)
+            self.model.send_notify("UiNotificationObserveMode", {"mainScreenMode": 2, "pipMode": 0})
+            self.model.send_notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0})
             return {"ok": True}
         if name == "zk1756_full_status":
-            return self._zk1756_full_status()
+            self._require_connected()
+            self.model.send_notify("UiNotificationPeripheralRealTimeInfo", {"sdPercent": 62, "sdAvailableGB": 32.5, "batteryPercent": 88, "externalPower": 0})
+            self.model.send_notify("UiNotificationVideoZoomInfo", {"zoomValue": 4.5, "precision": 1})
+            self.model.send_notify("UiNotificationOsdShowSwitch", {"all": 1, "datetime": 1})
+            return {"ok": True}
         if name == "zk1756_attitude_range":
-            return self._zk1756_attitude_range()
+            self._require_connected()
+            self.model.send_notify("UiNotificationCompassData", {"yaw": 45.0, "pitch": 3.5, "roll": -6.2})
+            self.model.send_notify("UiNotificationRangeFinderStatus", {"state": 1})
+            self.model.send_notify("UiNotificationRangeData", {"targetCount": 1, "hasLocation": 0, "firstDistance": 256.4})
+            return {"ok": True}
         raise KeyError("unsupported custom action %r" % name)
 
     def _export_report(self, params):
@@ -622,50 +650,24 @@ class ProductAdapter:
         self._require_connected()
         payloads = [
             ("UiNotificationObserveMode", {"mainScreenMode": 2, "pipMode": 0}),
-            ("UiNotificationRangeFinderOperate", {"sw": 1}),
-            ("UiNotificationLaserRangeInfo", {"targetCount": 2, "firstDistance": 1000.0,
-                                               "lastDistance": 1240.0}),
-            ("UiNotificationRangeCoolingCountDown", {"countDown": 58}),
-            ("UiNotificationCompassInfo", {"yaw": 358.0, "pitch": 0.0, "roll": 0.0}),
+            ("UiNotificationRangeFinderStatus", {"state": 1}),
+            ("UiNotificationRangeData", {"targetCount": 2, "firstDistance": 1000.0, "lastDistance": 1240.0}),
+            ("UiNotificationRangeCountdown", {"countDown": 58}),
+            ("UiNotificationCompassData", {"yaw": 358.0, "pitch": 0.0, "roll": 0.0}),
             ("UiNotificationRecordStatus", {"countUpTime": 83}),
-            ("UiNotificationCaptureStatus", {"captureStatus": 1}),
-            ("UiNotificationRealTimePeripheralStatus", {"sdCardPercent": 62, "sdAvailableGB": 30.1,
-                                                         "batteryPercent": 86, "externalPower": 0}),
-            ("UiNotificationWifiStatus", {"wifiStatus": 1}),
-            ("UiNotificationBluetoothStatus", {"bluetoothStatus": 1}),
-            ("UiNotificationStarFlashStatus", {"starFlashStatus": 0}),
+            ("UiNotificationCaptureStatus", {"action": 1}),
+            ("UiNotificationPeripheralRealTimeInfo", {"sdPercent": 62, "sdAvailableGB": 30.1,
+                                                      "batteryPercent": 86, "externalPower": 0}),
+            ("UiNotificationDeviceStatus", {"wifi": 1, "bluetooth": 1, "sle": 0}),
             ("UiNotificationVideoZoomInfo", {"zoomValue": 4.0, "precision": 1}),
             ("UiNotificationInfraredPseudoColorMode", {"mode": 0}),
-            ("UiNotificationOsdSwitch", {"osdSwitch": 1, "dateTimeSwitch": 1}),
+            ("UiNotificationOsdShowSwitch", {"all": 1, "datetime": 1}),
         ]
-        for struct, values in payloads:
-            self.model.send_notify(struct, values)
+        for struct_name, values in payloads:
+            self.model.send_notify(struct_name, values)
         return {"ok": True, "notifications": len(payloads)}
 
-    def _zk1756_full_status(self):
-        self._require_connected()
-        for struct, values in [
-            ("UiNotificationRealTimePeripheralStatus", {"sdCardPercent": 62, "sdAvailableGB": 32.5,
-                                                         "batteryPercent": 88}),
-            ("UiNotificationVideoZoomInfo", {"zoomValue": 4.5, "precision": 1}),
-            ("UiNotificationOsdSwitch", {"osdSwitch": 1, "dateTimeSwitch": 1}),
-        ]:
-            self.model.send_notify(struct, values)
-        return {"ok": True}
-
-    def _zk1756_attitude_range(self):
-        self._require_connected()
-        for struct, values in [
-            ("UiNotificationCompassInfo", {"yaw": 45.0, "pitch": 3.5, "roll": -6.2}),
-            ("UiNotificationRangeFinderOperate", {"sw": 1}),
-            ("UiNotificationLaserRangeInfo", {"targetCount": 1, "hasLocation": 0,
-                                               "firstDistance": 256.4}),
-        ]:
-            self.model.send_notify(struct, values)
-        return {"ok": True}
-
     def _send_response(self, step):
-        """Send fixed or legacy variable-length responses on their shared REQ/RES id."""
         msg_name = step["msg"]
         values = dict(step.get("values") or {})
         result = int(values.pop("result", self.model.result_code)) & 0xFF
@@ -677,8 +679,7 @@ class ProductAdapter:
                 raise ValueError("unknown version response field(s): %s" % sorted(values))
             self.model.version_str = version
             msg_id, mtext = self.link.encode_rsp_version(result, version)
-            return self.model.send_raw_response(msg_name, msg_id, mtext,
-                                                {"result": result, "version": version})
+            return self.model.send_raw_response(msg_name, msg_id, mtext, {"result": result, "version": version})
 
         if raw == "wifi":
             ssid = str(values.pop("ssid", "")).strip()
@@ -705,17 +706,14 @@ class ProductAdapter:
             step = resolve(raw_step, self.values)
             op = step["op"]
             if op == "notify":
-                result = self.model.send_notify(step["struct"], step.get("values", {}),
-                                                msg_name=step.get("msg"))
+                result = self.model.send_notify(step["struct"], step.get("values", {}), msg_name=step.get("msg"))
                 results.append({"op": op, "result": json_safe(result)})
             elif op == "key":
-                result = self.model.send_key(int(step["code"]), int(step.get("in_menu", 1)),
-                                             int(step.get("event", 1)))
+                result = self.model.send_key(int(step["code"]), int(step.get("in_menu", 1)), int(step.get("event", 1)))
                 results.append({"op": op, "result": json_safe(result)})
             elif op == "menu":
                 result = self.model.send_notify("UiNotificationMainMenuOperate",
-                                                {"action": int(step["action"]),
-                                                 "option": int(step["option"])})
+                                                {"action": int(step["action"]), "option": int(step["option"])})
                 results.append({"op": op, "result": json_safe(result)})
             elif op == "delay":
                 time.sleep(max(0.0, min(5.0, float(step.get("seconds", 0)))))
@@ -742,6 +740,8 @@ class ProductAdapter:
                 results.append({"op": op, "result": json_safe(result)})
             elif op == "bad_frame":
                 results.append({"op": op, "result": self._bad_frame(step["kind"])})
+            elif op == "fault_scenario":
+                results.append({"op": op, "result": self.model.fault_injector.run_scenario(step["scenario"])})
             elif op == "custom":
                 results.append({"op": op, "result": json_safe(self._custom(step["name"], step))})
             else:
@@ -758,11 +758,11 @@ class ProductAdapter:
                 control = self.controls[control_id]
                 if control["type"] != "button":
                     raise ValueError("control %r is not a button" % control_id)
-                params = dict(params or {})
                 results = self._execute_steps(control["action"])
                 if (not self._automation_active()
                         and self.values.get("auto_refresh", True)
-                        and self.sim is not None and self.sim.sock is not None):
+                        and self.sim is not None and self.sim.sock is not None
+                        and getattr(self.sim, "supports_geo", True)):
                     try:
                         self.inspect()
                     except Exception as exc:
@@ -770,44 +770,101 @@ class ProductAdapter:
                                           "detail": str(exc), "time": time.time()})
                 return {"ok": True, "results": json_safe(results)}
 
-    # ------------------------------------------------------------------ automation
+    # ---------------- New v2 Commands (Packet Crafter / Faults / Trace) ----------------
+    def send_raw_packet(self, params: dict[str, Any]) -> dict[str, Any]:
+        with self._io_lock:
+            with self._lock:
+                self._require_connected()
+                kind = str(params.get("kind") or "notify")
+                msg_name = str(params.get("msg_name") or "")
+                struct_name = str(params.get("struct_name") or "")
+                fields = dict(params.get("fields") or {})
+                allow_oob = bool(params.get("allow_oob", True))
+                if kind == "notify":
+                    acc, det = self.model.send_notify(struct_name, fields, msg_name=msg_name,
+                                                      clamp_bounds=(not allow_oob))
+                else:
+                    acc, det = self.model.send_response_struct(msg_name, struct_name, fields)
+                return {"ok": acc, "accepted": acc, "detail": det}
+
+    def set_delay_rule(self, params: dict[str, Any]) -> dict[str, Any]:
+        msg_name = str(params.get("msg_name") or "")
+        delay_ms = int(params.get("delay_ms", 0))
+        rules = self.model.fault_injector.set_delay_rule(msg_name, delay_ms)
+        return {"ok": True, "delay_rules": rules}
+
+    def run_fault_scenario(self, params: dict[str, Any]) -> dict[str, Any]:
+        with self._io_lock:
+            with self._lock:
+                return self.model.fault_injector.run_scenario(str(params.get("scenario") or ""))
+
+    def toggle_trace_record(self, params: dict[str, Any]) -> dict[str, Any]:
+        enabled = bool(params.get("enabled", False))
+        if enabled:
+            path = params.get("path") or str(ensure_data_root() / "traces" / ("%s-%s.jsonl" % (self.key, time.strftime("%Y%m%d-%H%M%S"))))
+            saved = self.model.trace_recorder.start(path)
+            return {"enabled": True, "path": str(saved)}
+        saved = self.model.trace_recorder.stop()
+        return {"enabled": False, "path": str(saved) if saved else ""}
+
+    def load_trace(self, params: dict[str, Any]) -> dict[str, Any]:
+        path = Path(str(params.get("path") or ""))
+        self.replay_session = TraceReplaySession(path)
+        self.transport_mode = "replay"
+        self.model._emit("INFO", "加载 Trace %s (%d 帧)" % (path.name, self.replay_session.total), {"path": str(path)})
+        return {"ok": True, "total": self.replay_session.total, "path": str(path)}
+
+    def step_trace(self, params: dict[str, Any]) -> dict[str, Any]:
+        if self.replay_session is None:
+            raise RuntimeError("no trace loaded")
+        with self._io_lock:
+            with self._lock:
+                if bool(params.get("all", False)):
+                    res = self.replay_session.replay_all(twin=self.model)
+                    return {"ok": True, "replayed": len(res), "remaining": self.replay_session.remaining}
+                res = self.replay_session.step(twin=self.model)
+                if res is None:
+                    return {"ok": True, "done": True, "remaining": 0}
+                self.model._emit("TX->UI" if res["replayed_to_sim"] else "INFO",
+                                 "回放 [%d/%d] %s" % (res["index"], res["total"], res["event"].get("msg_name")),
+                                 res["event"])
+                return {"ok": True, "done": False, "remaining": self.replay_session.remaining, **res}
+
+    # ---------------- Workflows & Automation ----------------
     def _start_auto(self):
         with self._lock:
             if self._automation_active():
                 raise RuntimeError("automation is already running")
+            if self.workflows is None:
+                return self._start_fault_matrix()
             self._require_connected()
             self.auto_running = True
-            # Automated runs are demonstrative: never keep an inherited SDL
-            # dummy driver.  BS7535 restarts before its first module; the other
-            # products restart below only when their current simulator is hidden.
-            was_headless = self.sim.headless
-            self.sim.headless = False
+            was_headless = getattr(self.sim, "headless", False)
+            if hasattr(self.sim, "headless"):
+                self.sim.headless = False
         saved = {name: getattr(self.model, name) for name in ("auto_reply", "closed_loop", "result_code")}
         emit = lambda event_type, payload: self._workflow_emit(event_type, payload, "auto")
 
         def worker():
             try:
                 with self._io_lock:
-                    if self.key != "bs7535" and was_headless:
+                    if self.key != "bs7535" and was_headless and hasattr(self.sim, "start_and_connect"):
                         self.sim.stop(graceful=True)
                         self.sim.start_and_connect()
                         self.model.attach(self.sim)
                     if self.key == "rg26c":
-                        result = self.workflows.run_auto(self.model, self.sim, emit=emit,
-                                                         canvas=tuple(self.canvas))
+                        result = self.workflows.run_auto(self.model, self.sim, emit=emit, canvas=tuple(self.canvas))
                     else:
                         result = self.workflows.run_auto(self.model, self.sim, emit=emit)
                 payload = {"kind": "auto", **json_safe(result)}
             except Exception as exc:
-                payload = {"kind": "auto", "status": "FAIL",
-                           "error": str(exc), "checks": [], "failures": []}
+                payload = {"kind": "auto", "status": "FAIL", "error": str(exc), "checks": [], "failures": []}
             finally:
                 for name, value in saved.items():
                     setattr(self.model, name, value)
             self.auto_running = False
             self.emit("workflow_result", payload)
-            self.emit("status", {"connected": self.sim is not None,
-                                 "auto_running": False, "selftest_running": False})
+            self.emit("status", {"connected": self.sim is not None, "auto_running": False, "selftest_running": False})
 
         threading.Thread(target=worker, name="product-auto", daemon=True).start()
         return {"started": True}
@@ -817,20 +874,21 @@ class ProductAdapter:
             if self._automation_active():
                 raise RuntimeError("automation is already running")
             self.selftest_running = True
+
         def emit(event_type, payload):
             self._workflow_emit(event_type, payload, "selftest")
             if event_type == "check_finished":
-                # Keep each offline check visible in the UI instead of
-                # flashing the entire list in one event-loop turn.
                 time.sleep(0.03)
 
         def worker():
             try:
-                result = self.workflows.run_offline_selftest(emit=emit)
+                if self.workflows is not None:
+                    result = self.workflows.run_offline_selftest(emit=emit)
+                else:
+                    result = run_generic_offline_selftest(self.key, emit=emit)
                 payload = {"kind": "selftest", **json_safe(result)}
             except Exception as exc:
-                payload = {"kind": "selftest", "status": "FAIL",
-                           "error": str(exc), "checks": [], "failures": []}
+                payload = {"kind": "selftest", "status": "FAIL", "error": str(exc), "checks": [], "failures": []}
             self.selftest_running = False
             self.emit("workflow_result", payload)
             self.emit("status", {"auto_running": False, "selftest_running": False})
@@ -838,12 +896,32 @@ class ProductAdapter:
         threading.Thread(target=worker, name="product-selftest", daemon=True).start()
         return {"started": True}
 
+    def _start_fault_matrix(self):
+        with self._lock:
+            if self._automation_active():
+                raise RuntimeError("automation is already running")
+            self.fault_running = True
+
+        def worker():
+            try:
+                with self._io_lock:
+                    res = self.model.fault_injector.run_fault_matrix()
+                payload = {"kind": "faults", **json_safe(res)}
+            except Exception as exc:
+                payload = {"kind": "faults", "status": "FAIL", "error": str(exc), "checks": [], "failures": []}
+            self.fault_running = False
+            self.emit("workflow_result", payload)
+            self.emit("status", {"fault_running": False})
+
+        threading.Thread(target=worker, name="product-faults", daemon=True).start()
+        return {"started": True}
+
     def _workflow_emit(self, event_type, payload, kind):
         self.emit("workflow_progress", {"kind": kind, "type": event_type, **json_safe(payload)})
 
     def _start_suite(self, params):
         with self._lock:
-            if self.auto_running or self.selftest_running or self.suite_running:
+            if self._automation_active():
                 raise RuntimeError("automation is already running")
             self.suite_running = True
 
@@ -852,13 +930,8 @@ class ProductAdapter:
                 result = self.run_full_suite(params)
                 payload = {"kind": "suite", **json_safe(result)}
             except Exception as exc:
-                payload = {
-                    "kind": "suite", "status": "FAIL", "error": str(exc),
-                    "checks": [], "failures": [], "results": [],
-                }
-            # Clear the running flag before publishing the result so the GUI
-            # can immediately enable a new run without a transient "already
-            # running" race.
+                payload = {"kind": "suite", "status": "FAIL", "error": str(exc),
+                           "checks": [], "failures": [], "results": []}
             self.suite_running = False
             self.emit("workflow_result", payload)
             self.emit("status", {"suite_running": False})
@@ -869,22 +942,26 @@ class ProductAdapter:
     def run_full_suite(self, params):
         if self.sim is not None:
             self.stop()
+        if self.run is None:
+            res = run_generic_offline_selftest(self.key)
+            return {
+                "status": res["status"], "total": 1,
+                "passed": 1 if res["status"] == "PASS" else 0,
+                "failed": 0 if res["status"] == "PASS" else 1,
+                "skipped": 0,
+                "results": [{"name": "manifest_generic_selftest", **res}],
+            }
         exe = str(Path(params.get("exe", self.product.simulator_exe)).resolve())
         if not os.path.isfile(exe):
             raise FileNotFoundError(exe)
         suite_kwargs = {}
         if getattr(sys, "frozen", False):
-            # The legacy CLI defaults to the source tree.  A portable run must
-            # use the same assets working directory and font/image overrides as
-            # the interactive adapter, otherwise language packs and thumbnails
-            # are silently missing even though the simulator itself starts.
-            suite_kwargs = {"sim_cwd": self._sim_cwd(),
-                            "sim_extra_args": self._resource_args()}
+            suite_kwargs = {"sim_cwd": self._sim_cwd(), "sim_extra_args": self._resource_args()}
         result = self.run.run_suite(exe=exe, port=int(params.get("port", self.product.default_port)),
                                     filter_name=str(params.get("filter", "")), headless=False,
                                     progress_cb=lambda item: self.emit("suite_progress", json_safe(item)),
                                     **suite_kwargs)
-        summary = {
+        return {
             "status": "PASS" if all(item["status"] != "FAIL" for item in result) else "FAIL",
             "total": len(result),
             "passed": sum(1 for item in result if item["status"] == "PASS"),
@@ -892,7 +969,6 @@ class ProductAdapter:
             "skipped": sum(1 for item in result if item["status"] == "SKIP"),
             "results": json_safe(result),
         }
-        return summary
 
     def close(self):
         self._stop_event.set()

@@ -1,4 +1,4 @@
-"""Three-column console: launch rail | canvas | product controls."""
+"""Three-column v2 workbench: search + transport/remote | canvas + diff | capabilities + crafter."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import time
 from typing import Any
 
 from PySide6.QtCore import QEvent, QSettings, QTimer, Qt
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSpinBox,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QPlainTextEdit,
+    QPushButton,
     QSplitter,
     QTabWidget,
     QTextEdit,
@@ -27,23 +28,25 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .products import get_product, product_list
+from .products import product_list
 from .schema import load_schema
 from .widgets.control_page import ControlPage
+from .widgets.controls import NO_WHEEL_WIDGET_TYPES
 from .widgets.geometry_panel import GeometryPanel
 from .widgets.launch_panel import LaunchPanel
 from .widgets.log_panel import LogPanel
+from .widgets.new_product_dialog import NewProductDialog
+from .widgets.packet_crafter import PacketCrafterTab
 from .widgets.workflow_panel import WorkflowPanel
 from .worker_client import WorkerClient
 
 CONNECTED_COLOR = "#4CC38A"
 DISCONNECTED_COLOR = "#E5534B"
+WARNING_COLOR = "#E8B65A"
 IDLE_COLOR = "#8C99A7"
 
 
 class StatusChip(QLabel):
-    """Small pill in the top bar: a state dot plus one short fact."""
-
     def __init__(self, text: str = "", parent=None):
         super().__init__(parent)
         self.setObjectName("StatChip")
@@ -57,25 +60,28 @@ class StatusChip(QLabel):
 class MainWindow(QMainWindow):
     def __init__(self, product: str | None = None):
         super().__init__()
-        self.setWindowTitle("UnifiedBSHost — BS7535 / RG26C / ZK1756")
+        self.setWindowTitle("UnifiedBSHost v2 — 9341 插件化设备孪生测试工作台")
         self.setMinimumSize(1180, 760)
-        self.resize(1600, 980)
+        self.resize(1640, 1000)
         self.worker = WorkerClient(self)
         self.worker.event_received.connect(self._on_event)
         self.worker.stderr_received.connect(self._on_stderr)
         self.worker.process_error.connect(self._on_process_error)
         self.worker.started_changed.connect(self._on_worker_started)
+
         self.schema: dict[str, Any] = {}
         self.bindings = {}
         self.control_pages: dict[str, ControlPage] = {}
+        self.packet_crafter: PacketCrafterTab | None = None
+        self.search_page: ControlPage | None = None
+        self.search_tab_index: int = -1
         self.current_product = ""
         self._connected = False
         self._building = True
         self._workflow_running = False
         self._control_sync_gen = 0
         self._pending_controls: dict[str, int] = {}
-        # 应用级事件过滤：无论焦点落在哪个子控件（按钮/画布等），
-        # 键盘 ↑↓/Enter/Esc 都优先路由到遥控，避免被子控件吞掉。
+        self._search_query = ""
         QApplication.instance().installEventFilter(self)
 
         root = QWidget()
@@ -93,10 +99,9 @@ class MainWindow(QMainWindow):
 
         self.launch_panel = LaunchPanel({"launch_options": [], "policies": [],
                                          "result_options": [], "remote_controls": []})
-        self.launch_panel.action_triggered.connect(self._on_action)
-        self.launch_panel.value_changed.connect(self._on_value)
-        self.launch_panel.setMinimumWidth(268)
-        self.launch_panel.setMaximumWidth(380)
+        self._connect_launch_panel(self.launch_panel)
+        self.launch_panel.setMinimumWidth(285)
+        self.launch_panel.setMaximumWidth(400)
         self.main_splitter.addWidget(self.launch_panel)
 
         self.geometry = GeometryPanel()
@@ -113,12 +118,12 @@ class MainWindow(QMainWindow):
         self.control_tabs = QTabWidget()
         self.control_tabs.setObjectName("ControlTabs")
         self.control_tabs.setDocumentMode(True)
-        self.control_tabs.setMinimumWidth(320)
+        self.control_tabs.setMinimumWidth(340)
         self.main_splitter.addWidget(self.control_tabs)
         self.main_splitter.setStretchFactor(0, 0)
         self.main_splitter.setStretchFactor(1, 1)
         self.main_splitter.setStretchFactor(2, 0)
-        self.main_splitter.setSizes([300, 900, 430])
+        self.main_splitter.setSizes([315, 860, 465])
         self.body_splitter.addWidget(self.main_splitter)
 
         self.bottom_tabs = QTabWidget()
@@ -126,20 +131,27 @@ class MainWindow(QMainWindow):
         self.log_panel = LogPanel()
         self.log_panel.clear_requested.connect(lambda: self._on_action("clear_logs"))
         self.log_panel.export_requested.connect(lambda: self._on_action("export_report"))
+        self.log_panel.trace_record_toggled.connect(self._on_trace_record_toggled)
+
         self.workflow_panel = WorkflowPanel()
         self.workflow_panel.auto_requested.connect(lambda: self._run_auto())
         self.workflow_panel.selftest_requested.connect(self._run_selftest)
         self.workflow_panel.suite_requested.connect(lambda: self._run_suite())
-        self.bottom_tabs.addTab(self.log_panel, "协议日志")
-        self.bottom_tabs.addTab(self.workflow_panel, "自动走查")
+        self.workflow_panel.faults_requested.connect(lambda: self._run_fault_matrix())
+        self.bottom_tabs.addTab(self.log_panel, "协议时序线")
+        self.bottom_tabs.addTab(self.workflow_panel, "自动化与故障矩阵")
         self.body_splitter.addWidget(self.bottom_tabs)
         self.body_splitter.setStretchFactor(0, 1)
         self.body_splitter.setStretchFactor(1, 0)
-        self.body_splitter.setSizes([700, 260])
+        self.body_splitter.setSizes([720, 260])
         root_layout.addWidget(self.body_splitter, 1)
 
         self.setCentralWidget(root)
         self.product_selector.currentIndexChanged.connect(self._on_product_changed)
+        self.transport_selector.currentIndexChanged.connect(self._on_transport_changed)
+
+        QShortcut(QKeySequence("Ctrl+K"), self, activated=self._focus_search)
+
         self.state_timer = QTimer(self)
         self.state_timer.setInterval(1000)
         self.state_timer.timeout.connect(self._poll_state)
@@ -157,33 +169,55 @@ class MainWindow(QMainWindow):
         if self.current_product == "":
             self._select_product(initial)
 
+    def _focus_search(self):
+        self.launch_panel.search_input.setFocus()
+        self.launch_panel.search_input.selectAll()
+
+    def _connect_launch_panel(self, panel: LaunchPanel):
+        panel.action_triggered.connect(self._on_action)
+        panel.value_changed.connect(self._on_value)
+        panel.search_changed.connect(self._on_search_changed)
+        panel.board_connect_requested.connect(self._on_board_connect)
+        panel.trace_load_requested.connect(self._on_trace_load)
+        panel.trace_step_requested.connect(self._on_trace_step)
+
     # ------------------------------------------------------------------ chrome
     def _build_top_bar(self) -> QWidget:
         bar = QFrame()
         bar.setObjectName("TopBar")
-        bar.setFixedHeight(46)
+        bar.setFixedHeight(48)
         layout = QHBoxLayout(bar)
-        layout.setContentsMargins(16, 0, 16, 0)
-        layout.setSpacing(14)
+        layout.setContentsMargins(14, 0, 14, 0)
+        layout.setSpacing(10)
 
-        mark = QLabel("UNIFIED&nbsp;HOST", bar)
+        mark = QLabel("UNIFIED&nbsp;HOST&nbsp;v2", bar)
         mark.setObjectName("AppMark")
         mark.setTextFormat(Qt.RichText)
         layout.addWidget(mark)
-        sub = QLabel("模拟器控制台", bar)
-        sub.setObjectName("AppSub")
-        layout.addWidget(sub)
-        layout.addSpacing(10)
 
         self.product_selector = QComboBox(bar)
-        for item in product_list():
-            self.product_selector.addItem(item.title, item.key)
+        self._refresh_product_selector()
         self.product_selector.setMinimumWidth(120)
         layout.addWidget(self.product_selector)
 
+        add_prod_btn = QPushButton("+ 新增产品", bar)
+        add_prod_btn.setToolTip("零代码创建新 9341 协议产品清单 (product.toml)")
+        add_prod_btn.clicked.connect(self._open_new_product_wizard)
+        layout.addWidget(add_prod_btn)
+
+        self.transport_selector = QComboBox(bar)
+        self.transport_selector.addItem("通道: 本地模拟器", "sim")
+        self.transport_selector.addItem("通道: 实机板端 TCP", "board")
+        self.transport_selector.addItem("通道: Trace 回放", "replay")
+        layout.addWidget(self.transport_selector)
+
         self.connection_label = StatusChip("未连接", bar)
-        self.connection_label.setMinimumWidth(170)
+        self.connection_label.setMinimumWidth(150)
         layout.addWidget(self.connection_label)
+
+        self.sync_chip = StatusChip("状态同步", bar)
+        self.sync_chip.set_state(CONNECTED_COLOR, "状态同步")
+        layout.addWidget(self.sync_chip)
 
         self.coverage_chip = StatusChip("覆盖 —", bar)
         layout.addWidget(self.coverage_chip)
@@ -191,10 +225,30 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.audit_chip)
 
         layout.addStretch(1)
-        hint = QLabel("↑ ↓ 遥控　Enter 确认　Esc 返回", bar)
+        hint = QLabel("Ctrl+K 搜能力　↑ ↓ 遥控　Enter 确认　Esc 返回", bar)
         hint.setObjectName("Hint")
         layout.addWidget(hint)
         return bar
+
+    def _refresh_product_selector(self):
+        self.product_selector.blockSignals(True)
+        self.product_selector.clear()
+        for item in product_list():
+            self.product_selector.addItem(item.title, item.key)
+        self.product_selector.blockSignals(False)
+
+    def _open_new_product_wizard(self):
+        dlg = NewProductDialog(self)
+        if dlg.exec() and dlg.created_product_id:
+            self._refresh_product_selector()
+            idx = self.product_selector.findData(dlg.created_product_id)
+            if idx >= 0:
+                self.product_selector.setCurrentIndex(idx)
+                self._select_product(dlg.created_product_id)
+
+    def _on_transport_changed(self):
+        mode = self.transport_selector.currentData() or "sim"
+        self.launch_panel.set_transport_mode(mode)
 
     # --------------------------------------------------------------- lifecycle
     def _on_product_changed(self, index):
@@ -218,13 +272,14 @@ class MainWindow(QMainWindow):
         try:
             old = self.launch_panel
             self.launch_panel = LaunchPanel(self.schema)
-            self.launch_panel.action_triggered.connect(self._on_action)
-            self.launch_panel.value_changed.connect(self._on_value)
-            self.launch_panel.setMinimumWidth(268)
-            self.launch_panel.setMaximumWidth(380)
+            self._connect_launch_panel(self.launch_panel)
+            self.launch_panel.set_transport_mode(self.transport_selector.currentData() or "sim")
+            self.launch_panel.setMinimumWidth(285)
+            self.launch_panel.setMaximumWidth(400)
             self.main_splitter.replaceWidget(0, self.launch_panel)
             old.hide()
             old.deleteLater()
+
             while self.control_tabs.count():
                 page = self.control_tabs.widget(0)
                 self.control_tabs.removeTab(0)
@@ -232,6 +287,9 @@ class MainWindow(QMainWindow):
                 page.setParent(None)
                 page.deleteLater()
             self.control_pages.clear()
+            self.search_page = None
+            self.search_tab_index = -1
+
             self.bindings = dict(self.launch_panel.bindings)
             for tab in self.schema.get("left_tabs", []):
                 page = ControlPage(tab)
@@ -241,6 +299,12 @@ class MainWindow(QMainWindow):
                 self.control_tabs.addTab(page, str(title))
                 self.control_pages[tab.get("id", title)] = page
                 self.bindings.update(page.bindings)
+
+            self.packet_crafter = PacketCrafterTab(self.control_tabs)
+            self.packet_crafter.send_packet_requested.connect(self._on_send_raw_packet)
+            self.packet_crafter.delay_rule_requested.connect(self._on_delay_rule)
+            self.control_tabs.addTab(self.packet_crafter, "协议发包 & 延迟")
+
             self.log_panel.clear()
             self.workflow_panel.tree.clear()
             self.geometry.canvas.clear_frame()
@@ -254,6 +318,118 @@ class MainWindow(QMainWindow):
         self.audit_chip.set_state(IDLE_COLOR, "几何 —")
         self.worker.start(product)
 
+    # --------------------------------------------------------------- search tab
+    @staticmethod
+    def _referenced_controls(value) -> set[str]:
+        refs: set[str] = set()
+        if isinstance(value, dict):
+            if set(value) == {"control"}:
+                ref = value.get("control")
+                if isinstance(ref, str) and ref:
+                    refs.add(ref)
+            else:
+                for item in value.values():
+                    refs.update(MainWindow._referenced_controls(item))
+        elif isinstance(value, list):
+            for item in value:
+                refs.update(MainWindow._referenced_controls(item))
+        return refs
+
+    def _on_search_changed(self, text: str):
+        self._search_query = text.strip().lower()
+        if self.search_tab_index >= 0 and self.search_tab_index < self.control_tabs.count():
+            w = self.control_tabs.widget(self.search_tab_index)
+            self.control_tabs.removeTab(self.search_tab_index)
+            if w is not None:
+                w.deleteLater()
+            self.search_page = None
+            self.search_tab_index = -1
+        if not self._search_query:
+            return
+
+        matched_groups = []
+        for tab in self.schema.get("left_tabs", []):
+            tab_label = str(tab.get("label", ""))
+            for group in tab.get("groups", []):
+                ctrls = list(group.get("controls", []) or [])
+                if not ctrls:
+                    continue
+                g_text = " ".join([
+                    str(group.get("label", "")),
+                    str(group.get("keywords", "")),
+                    str(group.get("description", "")),
+                ]).lower()
+                if self._search_query in g_text:
+                    picked = ctrls
+                else:
+                    direct_ids = set()
+                    for c in ctrls:
+                        hay = " ".join([
+                            str(c.get("id", "")), str(c.get("label", "")),
+                            str(c.get("keywords", "")), str(c.get("note", "")),
+                        ]).lower()
+                        if self._search_query in hay:
+                            direct_ids.add(c["id"])
+                    if not direct_ids:
+                        continue
+                    keep_ids = set(direct_ids)
+                    for c in ctrls:
+                        if c["id"] in direct_ids:
+                            keep_ids.update(self._referenced_controls(c.get("action")))
+                    picked = [c for c in ctrls if c["id"] in keep_ids]
+
+                matched_groups.append({
+                    "id": group.get("id", ""),
+                    "label": "[%s] %s" % (tab_label, group.get("label", "")) if tab_label else group.get("label", ""),
+                    "description": group.get("description", ""),
+                    "controls": picked,
+                })
+
+        if not matched_groups:
+            matched_groups = [{
+                "id": "grp_search_hits",
+                "label": "匹配「%s」(0 个)" % text.strip(),
+                "controls": [{
+                    "id": "__empty_hint__", "parity_id": "__empty_hint__",
+                    "type": "text", "label": "无匹配控件，请尝试：电量 / 外接 / 百分比 / 弹窗 / 自检 / 云台",
+                    "default": "无匹配控件",
+                }],
+            }]
+            tab_title = "搜索 (0)"
+        else:
+            tab_title = "搜索 (%d组)" % len(matched_groups)
+
+        search_tab_def = {
+            "id": "__search__",
+            "label": "搜索结果",
+            "groups": matched_groups,
+        }
+        page = ControlPage(search_tab_def)
+        page.action_triggered.connect(self._on_action)
+        page.value_changed.connect(self._on_value)
+        for cid, b in page.bindings.items():
+            if cid in self.bindings:
+                b.set_value(self._current_binding_value(self.bindings[cid]), force=True)
+        self.search_page = page
+        self.search_tab_index = self.control_tabs.insertTab(0, page, tab_title)
+        self.control_tabs.setCurrentIndex(0)
+
+    @staticmethod
+    def _current_binding_value(binding):
+        k = binding.kind
+        if k == "check":
+            return binding.widget.isChecked()
+        if k == "select":
+            return binding.widget.currentData()
+        if k in ("spin", "slider"):
+            return binding.widget.value()
+        if k == "entry":
+            return binding.widget.text()
+        if k == "text":
+            return binding.widget.toPlainText()
+        return None
+
+    # --------------------------------------------------------------- worker callbacks
     def _on_worker_started(self, running):
         if running:
             self.set_connection(False, "Worker 已启动")
@@ -271,8 +447,7 @@ class MainWindow(QMainWindow):
     def _on_stderr(self, text):
         for line in text.splitlines():
             if line.strip():
-                self.log_panel.add_record({"direction": "STDERR", "summary": line,
-                                           "time": time.time()})
+                self.log_panel.add_record({"direction": "STDERR", "summary": line, "time": time.time()})
 
     def closeEvent(self, event: QCloseEvent):
         self._save_layout()
@@ -281,7 +456,6 @@ class MainWindow(QMainWindow):
         self.worker.stop()
         super().closeEvent(event)
 
-    # ------------------------------------------------------------------ layout
     def _save_layout(self):
         settings = QSettings()
         settings.setValue("ui/window", self.saveGeometry())
@@ -300,11 +474,9 @@ class MainWindow(QMainWindow):
         if body_split is not None:
             self.body_splitter.restoreState(body_split)
 
-    # ------------------------------------------------------------------ status
     def set_connection(self, connected: bool, text: str):
         self.connection_label.set_state(CONNECTED_COLOR if connected else DISCONNECTED_COLOR, text)
 
-    # ------------------------------------------------------------------ events
     def _on_event(self, event_type: str, payload: dict[str, Any]):
         if event_type == "ready":
             self.set_connection(False, "Worker 就绪")
@@ -321,22 +493,22 @@ class MainWindow(QMainWindow):
         elif event_type == "log_cleared":
             self.log_panel.clear()
         elif event_type == "status":
-            # Automation status updates do not always include connection
-            # state.  They must not turn a live simulator into "未连接" or
-            # stop frame polling when a self-test finishes.
-            if payload.get("auto_running") or payload.get("selftest_running") or payload.get("suite_running"):
+            if payload.get("auto_running") or payload.get("selftest_running") or payload.get("suite_running") or payload.get("fault_running"):
                 self._workflow_running = True
                 if self.workflow_panel.suite_button.isEnabled():
-                    text = "完整回归运行中（模拟器窗口可见）" if payload.get("suite_running") else \
-                        "自动遍历运行中（模拟器窗口可见）" if payload.get("auto_running") else \
-                        "离线自检运行中"
+                    text = ("完整回归运行中" if payload.get("suite_running")
+                            else "故障注入矩阵运行中" if payload.get("fault_running")
+                            else "自动遍历运行中" if payload.get("auto_running")
+                            else "离线自检运行中")
                     self.workflow_panel.set_running(True, text)
             if "connected" not in payload:
                 return
             connected = bool(payload.get("connected"))
             self._connected = connected
             port = payload.get("port")
-            self.set_connection(connected, ("端口 %s" % port) if connected and port
+            tmode = payload.get("transport", "sim")
+            prefix = "实机 " if tmode == "board" else ""
+            self.set_connection(connected, ("%s端口 %s" % (prefix, port)) if connected and port
                                 else ("已连接" if connected else "未连接"))
         elif event_type == "workflow_progress":
             self.workflow_panel.add_progress(payload)
@@ -349,51 +521,49 @@ class MainWindow(QMainWindow):
                 self.workflow_panel.set_result(payload)
         elif event_type == "suite_progress":
             self.workflow_panel.add_suite_progress(payload)
-        elif event_type == "shutdown":
-            pass
 
     def _apply_state(self, ok, result, error, expected_gen=None):
         if not ok or not isinstance(result, dict):
             return
         if expected_gen is None or expected_gen == self._control_sync_gen:
             self._apply_values(result.get("values") or {})
+        if self.packet_crafter and isinstance(result.get("delay_rules"), dict):
+            self.packet_crafter.update_delay_rules(result["delay_rules"])
         for page in self.control_pages.values():
-            for control_id, binding in page.bindings.items():
+            for _control_id, binding in page.bindings.items():
                 if binding.control["type"] == "text":
                     source = binding.control.get("source")
                     if source == "coverage":
-                        binding.set_value(json.dumps(result.get("coverage", {}), ensure_ascii=False,
-                                                     indent=2, default=str))
+                        binding.set_value(json.dumps(result.get("coverage", {}), ensure_ascii=False, indent=2, default=str))
                     elif source == "reticle":
-                        binding.set_value(json.dumps(result.get("reticle", {}), ensure_ascii=False,
-                                                     indent=2, default=str))
+                        binding.set_value(json.dumps(result.get("reticle", {}), ensure_ascii=False, indent=2, default=str))
                     elif source == "state":
-                        binding.set_value(json.dumps(result.get("model_state", {}), ensure_ascii=False,
-                                                     indent=2, default=str))
-        status = result.get("status") or {}
+                        binding.set_value(json.dumps(result.get("model_state", {}), ensure_ascii=False, indent=2, default=str))
         self._connected = bool(result.get("connected"))
-        if self._connected:
-            port = result.get("port")
-            self.set_connection(True, ("端口 %s" % port) if port else "已连接")
-        else:
-            self.set_connection(False, "未连接")
-        if result.get("auto_running") or result.get("selftest_running") or result.get("suite_running"):
-            self._workflow_running = True
-            if self.workflow_panel.suite_button.isEnabled():
-                self.workflow_panel.set_running(
-                    True, "完整回归运行中（模拟器窗口可见）" if result.get("suite_running")
-                    else "自动遍历运行中（模拟器窗口可见）" if result.get("auto_running")
-                    else "离线自检运行中")
+        port = result.get("port")
+        self.set_connection(self._connected, ("端口 %s" % port) if self._connected and port else ("已连接" if self._connected else "未连接"))
 
     def _apply_values(self, values):
         if self._building:
             return
+        any_editing = False
         for control_id, value in values.items():
             if self._pending_controls.get(control_id, 0) > 0:
                 continue
             binding = self.bindings.get(control_id)
             if binding:
+                if binding.is_editing():
+                    any_editing = True
                 binding.set_value(value)
+            if self.search_page and control_id in self.search_page.bindings:
+                sb = self.search_page.bindings[control_id]
+                if sb.is_editing():
+                    any_editing = True
+                sb.set_value(value)
+        if any_editing:
+            self.sync_chip.set_state(WARNING_COLOR, "草稿编辑中 · 冻结覆盖")
+        else:
+            self.sync_chip.set_state(CONNECTED_COLOR, "状态同步")
         self.geometry.set_view_values(values)
 
     def _update_status(self, coverage, audit):
@@ -403,11 +573,10 @@ class MainWindow(QMainWindow):
             if isinstance(value, (list, tuple, set)):
                 return len(value)
             return value or 0
-        notify = count(coverage.get("notifications", coverage.get("notify", {})))
-        request = count(coverage.get("requests", coverage.get("request", {})))
-        response = count(coverage.get("responses", coverage.get("response", {})))
-        self.coverage_chip.set_state(IDLE_COLOR, "notify %s · request %s · response %s"
-                                     % (notify, request, response))
+        notify = count(coverage.get("notify_done", coverage.get("notifications", {})))
+        request = count(coverage.get("req_done", coverage.get("requests", {})))
+        response = count(coverage.get("rsp_done", coverage.get("responses", {})))
+        self.coverage_chip.set_state(IDLE_COLOR, "N %s · Q %s · R %s" % (notify, request, response))
         ok = bool(audit.get("ok")) if audit else None
         if ok is None:
             self.audit_chip.set_state(IDLE_COLOR, "几何 —")
@@ -415,7 +584,7 @@ class MainWindow(QMainWindow):
             self.audit_chip.set_state(CONNECTED_COLOR if ok else DISCONNECTED_COLOR,
                                       "几何 %s" % ("PASS" if ok else "FAIL"))
 
-    # ------------------------------------------------------------------ input
+    # ------------------------------------------------------------------ input & commands
     def _send_control_value(self, control_id, value):
         self._control_sync_gen += 1
         self._pending_controls[control_id] = self._pending_controls.get(control_id, 0) + 1
@@ -433,7 +602,10 @@ class MainWindow(QMainWindow):
         focus = self.focusWidget()
         if focus is None:
             return
-        for binding in self.bindings.values():
+        pools = list(self.bindings.values())
+        if self.search_page is not None:
+            pools.extend(self.search_page.bindings.values())
+        for binding in pools:
             if binding.is_editing():
                 binding.flush()
                 break
@@ -442,14 +614,18 @@ class MainWindow(QMainWindow):
         if self._workflow_running and control_id not in (
                 "show_screen", "show_wireframe", "show_hidden", "show_unclipped", "tree_filter"):
             return
+        main_b = self.bindings.get(control_id)
+        if main_b is not None and not main_b.is_editing() and self._current_binding_value(main_b) != value:
+            main_b.set_value(value, force=True)
+        if self.search_page is not None:
+            search_b = self.search_page.bindings.get(control_id)
+            if search_b is not None and not search_b.is_editing() and self._current_binding_value(search_b) != value:
+                search_b.set_value(value, force=True)
         self._send_control_value(control_id, value)
         if control_id in ("show_screen", "show_wireframe", "show_hidden", "show_unclipped"):
             self.geometry.set_view_values({control_id: value})
             if control_id == "show_screen" and value:
                 self._poll_frame()
-        elif control_id == "tree_filter":
-            if not self.geometry.tree_filter.hasFocus() and self.geometry.tree_filter.text() != str(value):
-                self.geometry.tree_filter.setText(str(value))
 
     def _on_view_value(self, control_id, value):
         if not self._building:
@@ -459,31 +635,51 @@ class MainWindow(QMainWindow):
         text = "path=%s | cls=%s | x=%s y=%s w=%s h=%s | vis=%s | text=%s" % (
             node["path"], node["cls"], node["x"], node["y"], node["w"], node["h"],
             not node["hidden"], node["text"])
-        for control_id in ("selected_info", "selected_node_info"):
-            binding = self.bindings.get(control_id)
-            if binding:
-                binding.set_value(text)
-                self.worker.request("set_control", {"id": control_id, "value": text})
+        binding = self.bindings.get("selected_node_info")
+        if binding:
+            binding.set_value(text)
+            self.worker.request("set_control", {"id": "selected_node_info", "value": text})
 
     def _on_action(self, control_id: str):
         if self._workflow_running and control_id not in ("clear_logs", "export_report"):
             return
         self._flush_focused_control()
         if control_id == "export_report":
-            path, _ = QFileDialog.getSaveFileName(self, "导出测试报告", "bs-host-report.md",
-                                                  "Markdown (*.md)")
+            path, _ = QFileDialog.getSaveFileName(self, "导出测试报告", "bs-host-report.md", "Markdown (*.md)")
             if not path:
                 return
-            self.worker.request("execute_action", {"id": control_id, "params": {"path": path}},
-                                callback=self._action_done)
+            self.worker.request("execute_action", {"id": control_id, "params": {"path": path}}, callback=self._action_done)
             return
         self.worker.request("execute_action", {"id": control_id}, callback=self._action_done)
+
+    def _on_board_connect(self, host: str, port: int):
+        self.set_connection(False, "连接实机 %s:%d..." % (host, port))
+        self.worker.request("connect_board", {"host": host, "port": port}, callback=self._action_done)
+
+    def _on_trace_record_toggled(self, enabled: bool):
+        self.worker.request("toggle_trace_record", {"enabled": enabled}, callback=self._action_done)
+
+    def _on_trace_load(self, path: str):
+        if path:
+            self.worker.request("load_trace", {"path": path}, callback=self._action_done)
+
+    def _on_trace_step(self, replay_all: bool):
+        self.worker.request("step_trace", {"all": replay_all}, callback=self._action_done)
+
+    def _on_send_raw_packet(self, params: dict):
+        self.worker.request("send_raw_packet", params, callback=self._action_done)
+
+    def _on_delay_rule(self, params: dict):
+        self.worker.request("set_delay_rule", params, callback=lambda ok, res, err: (
+            self.packet_crafter.update_delay_rules((res or {}).get("delay_rules") or {})
+            if ok and self.packet_crafter else self._action_done(ok, res, err)
+        ))
 
     def _action_done(self, ok, result, error):
         if not ok:
             self.log_panel.add_record({"direction": "ERROR", "summary": error, "time": time.time()})
         elif isinstance(result, dict) and result.get("path"):
-            self.log_panel.add_record({"direction": "INFO", "summary": "报告已导出: %s" % result["path"],
+            self.log_panel.add_record({"direction": "INFO", "summary": "操作成功 -> %s" % result["path"],
                                        "time": time.time()})
 
     def _set_workflow_controls_enabled(self, enabled):
@@ -505,24 +701,20 @@ class MainWindow(QMainWindow):
         self.workflow_panel.status.setText(error)
 
     def _run_auto(self):
-        self._begin_workflow("自动遍历运行中（模拟器窗口可见）")
-        self.worker.request("auto", callback=self._automation_started)
-
-    def _automation_started(self, ok, _result, error):
-        if not ok:
-            self._workflow_start_failed(error)
+        self._begin_workflow("自动遍历运行中")
+        self.worker.request("auto", callback=lambda ok, _r, err: self._workflow_start_failed(err) if not ok else None)
 
     def _run_selftest(self):
         self._begin_workflow("离线自检运行中")
-        self.worker.request("selftest", callback=self._automation_started)
+        self.worker.request("selftest", callback=lambda ok, _r, err: self._workflow_start_failed(err) if not ok else None)
 
     def _run_suite(self):
-        self._begin_workflow("完整回归运行中（模拟器窗口可见）")
-        self.worker.request("suite", callback=self._suite_started)
+        self._begin_workflow("完整回归运行中")
+        self.worker.request("suite", callback=lambda ok, _r, err: self._workflow_start_failed(err) if not ok else None)
 
-    def _suite_started(self, ok, _result, error):
-        if not ok:
-            self._workflow_start_failed(error)
+    def _run_fault_matrix(self):
+        self._begin_workflow("故障注入矩阵运行中")
+        self.worker.request("fault_matrix", callback=lambda ok, _r, err: self._workflow_start_failed(err) if not ok else None)
 
     def _show_suite_result(self, result):
         self._workflow_running = False
@@ -552,8 +744,7 @@ class MainWindow(QMainWindow):
         if not self.geometry.check_screen.isChecked():
             return
         self.worker.request("frame", callback=lambda ok, _result, error:
-                            self.log_panel.add_record({"direction": "ERROR", "summary": error,
-                                                       "time": time.time()})
+                            self.log_panel.add_record({"direction": "ERROR", "summary": error, "time": time.time()})
                             if not ok and self._connected else None, timeout_ms=4000)
 
     def _remote_control_for_key(self, key):
@@ -563,10 +754,13 @@ class MainWindow(QMainWindow):
             Qt.Key_Escape: "remote_escape",
         }
         control_id = mapping.get(key)
-        if control_id == "remote_escape" and self.current_product == "rg26c":
-            control_id = "remote_close_menu"
-        if control_id == "remote_escape" and self.current_product == "bs7535":
-            control_id = "remote_esc"
+        if control_id == "remote_escape":
+            esc_id = str((self.schema.get("product") == "rg26c" and "remote_close_menu") or
+                         (self.schema.get("product") == "bs7535" and "remote_esc") or
+                         "remote_escape")
+            control_id = esc_id if esc_id in self.bindings else (
+                "remote_close_menu" if "remote_close_menu" in self.bindings else "remote_esc"
+            )
         return control_id if control_id in self.bindings else None
 
     @staticmethod
@@ -575,7 +769,9 @@ class MainWindow(QMainWindow):
                                    QAbstractSpinBox, QComboBox, QAbstractItemView))
 
     def eventFilter(self, obj, event):
-        # 在事件到达焦点子控件之前拦截遥控键，保证键盘始终能驱动模拟器。
+        if event.type() == QEvent.Wheel and isinstance(obj, NO_WHEEL_WIDGET_TYPES):
+            event.ignore()
+            return True
         if event.type() == QEvent.KeyPress and not event.isAutoRepeat():
             if (QApplication.activeModalWidget() is None
                     and self._connected and self.worker.running

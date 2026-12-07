@@ -1,6 +1,6 @@
-from __future__ import annotations
+"""Workflow & automated matrix test panel (with Fault Matrix button)."""
 
-import json
+from __future__ import annotations
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
@@ -19,6 +19,7 @@ class WorkflowPanel(QWidget):
     auto_requested = Signal()
     selftest_requested = Signal()
     suite_requested = Signal()
+    faults_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -27,15 +28,15 @@ class WorkflowPanel(QWidget):
         self.auto_button = QPushButton("一键全自动遍历测试")
         self.selftest_button = QPushButton("离线自检")
         self.suite_button = QPushButton("完整回归")
-        self.auto_button.setToolTip("在可见模拟器窗口中逐步运行，并显示每个模块的结果")
-        self.selftest_button.setToolTip("逐项显示离线协议与业务检查")
-        self.suite_button.setToolTip("在可见模拟器窗口中逐用例运行完整回归")
+        self.faults_button = QPushButton("故障注入回归")
         self.auto_button.clicked.connect(self.auto_requested.emit)
         self.selftest_button.clicked.connect(self.selftest_requested.emit)
         self.suite_button.clicked.connect(self.suite_requested.emit)
+        self.faults_button.clicked.connect(self.faults_requested.emit)
         row.addWidget(self.auto_button)
         row.addWidget(self.selftest_button)
         row.addWidget(self.suite_button)
+        row.addWidget(self.faults_button)
         row.addStretch(1)
         layout.addLayout(row)
         self.status = QLabel("就绪")
@@ -48,9 +49,8 @@ class WorkflowPanel(QWidget):
         layout.addWidget(self.tree, 1)
 
     def set_running(self, running: bool, text="运行中"):
-        self.auto_button.setEnabled(not running)
-        self.selftest_button.setEnabled(not running)
-        self.suite_button.setEnabled(not running)
+        for b in (self.auto_button, self.selftest_button, self.suite_button, self.faults_button):
+            b.setEnabled(not running)
         self.status.setText(text if running else "就绪")
         if running:
             self.tree.clear()
@@ -61,7 +61,7 @@ class WorkflowPanel(QWidget):
 
     def add_progress(self, payload: dict):
         kind = payload.get("kind", "")
-        label = {"auto": "自动遍历", "selftest": "离线自检"}.get(kind, "自动化")
+        label = {"auto": "自动遍历", "selftest": "离线自检", "faults": "故障注入"}.get(kind, "自动化")
         phase = payload.get("progress_type", payload.get("type", ""))
         name = str(payload.get("name", ""))
         total = int(payload.get("total", 0) or 0)
@@ -70,8 +70,7 @@ class WorkflowPanel(QWidget):
             self.progress.setRange(0, total)
         if phase == "case_started":
             self.progress.setValue(max(0, index - 1))
-            position = "%d/%d" % (index, total) if total else ""
-            self.status.setText("%s %s：%s" % (label, position, name))
+            self.status.setText("%s %s：%s" % (label, ("%d/%d" % (index, total)) if total else "", name))
         elif phase == "case_finished":
             status = str(payload.get("status", "FAIL"))
             failures = [item for item in payload.get("checks", []) if not item.get("ok")]
@@ -85,10 +84,6 @@ class WorkflowPanel(QWidget):
             QTreeWidgetItem(self.tree, [status, name, str(payload.get("detail", ""))])
             self.progress.setValue(index)
             self.status.setText("%s %d/%d：%s %s" % (label, index, total, status, name))
-        elif phase == "case_progress":
-            self.status.setText("%s：%s，%d 项检查，%d 项失败" % (
-                label, name, int(payload.get("checks", 0) or 0),
-                int(payload.get("failures", 0) or 0)))
 
     def add_suite_progress(self, payload: dict):
         item = payload.get("result", payload)
@@ -100,8 +95,7 @@ class WorkflowPanel(QWidget):
             self.progress.setValue(min(index, total))
         name = str(item.get("name", ""))
         if event_type == "case_started":
-            position = "%d/%d" % (index, total) if total else ""
-            self.status.setText("完整回归 %s：%s" % (position, name))
+            self.status.setText("完整回归 %s：%s" % (("%d/%d" % (index, total)) if total else "", name))
         elif event_type == "case_finished":
             status = str(item.get("status", "FAIL"))
             failures = [check for check in item.get("checks", []) if not check.get("ok")]

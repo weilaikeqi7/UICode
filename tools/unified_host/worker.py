@@ -7,22 +7,14 @@ import json
 import os
 import sys
 import threading
+import time
 import traceback
 from typing import Any
 
 from .paths import ensure_data_root
-from .product_adapter import LinkLostError, ProductAdapter, json_safe
-from .products import get_product, product_list
-from .protocol import (
-    FrameDecoder,
-    ProtocolError,
-    decode_binary_frame,
-    decode_json,
-    encode_binary_frame,
-    encode_json,
-    event,
-    response,
-)
+from .product_adapter import LinkLostError, ProductAdapter, json_safe, run_generic_offline_selftest
+from .products import get_product
+from .protocol import FrameDecoder, ProtocolError, decode_json, encode_binary_frame, encode_json, event, response
 
 
 class Worker:
@@ -36,10 +28,6 @@ class Worker:
         with self._send_lock:
             if self._closed:
                 return
-            # A windowed PyInstaller process has sys.stdout == None even when
-            # QProcess redirected the underlying standard handle.  Writing to
-            # fd 1 keeps the worker protocol alive in both console and
-            # windowed builds.
             view = memoryview(data)
             while view:
                 written = os.write(1, view)
@@ -49,8 +37,7 @@ class Worker:
         payload = dict(payload or {})
         if event_type == "frame":
             ppm = payload.pop("ppm")
-            self._send(encode_binary_frame(payload["sequence"], payload["width"],
-                                           payload["height"], ppm))
+            self._send(encode_binary_frame(payload["sequence"], payload["width"], payload["height"], ppm))
             return
         self._send(encode_json(event(event_type, **json_safe(payload))))
 
@@ -60,7 +47,7 @@ class Worker:
         params = command.get("params") or {}
         try:
             if name == "ping":
-                result = {"pong": True, "time": __import__("time").time()}
+                result = {"pong": True, "time": time.time()}
             elif name == "set_control":
                 result = self.adapter.set_control(str(params["id"]), params.get("value"))
             elif name == "execute_action":
@@ -69,6 +56,8 @@ class Worker:
                 result = self.adapter.start(params)
             elif name == "connect":
                 result = self.adapter.connect_existing(params)
+            elif name == "connect_board":
+                result = self.adapter.connect_board(params)
             elif name == "stop":
                 result = self.adapter.stop()
             elif name == "inspect":
@@ -81,6 +70,20 @@ class Worker:
                 result = self.adapter._start_auto()
             elif name == "selftest":
                 result = self.adapter._start_selftest()
+            elif name == "fault_matrix":
+                result = self.adapter._start_fault_matrix()
+            elif name == "run_fault_scenario":
+                result = self.adapter.run_fault_scenario(params)
+            elif name == "set_delay_rule":
+                result = self.adapter.set_delay_rule(params)
+            elif name == "send_raw_packet":
+                result = self.adapter.send_raw_packet(params)
+            elif name == "toggle_trace_record":
+                result = self.adapter.toggle_trace_record(params)
+            elif name == "load_trace":
+                result = self.adapter.load_trace(params)
+            elif name == "step_trace":
+                result = self.adapter.step_trace(params)
             elif name == "suite":
                 result = self.adapter._start_suite(params)
             elif name == "shutdown":
@@ -92,27 +95,21 @@ class Worker:
             if not self._closed:
                 self._send(encode_json(response(request_id, True, json_safe(result))))
         except LinkLostError as exc:
-            # A disconnected simulator is an expected state, not a worker crash.
-            # The adapter already emitted one concise "connection lost" log when
-            # it dropped the socket; do not add a traceback on every queued frame.
             if not self._closed:
                 self._send(encode_json(response(request_id, False, error=str(exc))))
         except Exception as exc:
             if not self._closed:
                 self._send(encode_json(response(request_id, False, error=str(exc))))
                 self.emit("log", {"direction": "ERROR", "summary": "worker command failed",
-                                  "detail": traceback.format_exc(), "time": __import__("time").time()})
+                                  "detail": traceback.format_exc(), "time": time.time()})
         return name == "shutdown"
 
     def run(self):
         ensure_data_root()
         self.emit("ready", {"product": self.product, "title": get_product(self.product).title,
-                            "version": 1, "pid": __import__("os").getpid()})
+                            "version": 2, "pid": os.getpid()})
         decoder = FrameDecoder()
         while not self._closed:
-            # os.read returns as soon as any pipe bytes are available.  A
-            # buffered stdin.read(65536) can wait for a full buffer or EOF,
-            # which deadlocks the request/response protocol.
             data = os.read(0, 65536)
             if not data:
                 break
@@ -120,14 +117,14 @@ class Worker:
                 frames = decoder.feed(data)
             except ProtocolError as exc:
                 self.emit("log", {"direction": "ERROR", "summary": "protocol error",
-                                  "detail": str(exc), "time": __import__("time").time()})
+                                  "detail": str(exc), "time": time.time()})
                 break
             for _kind, payload in frames:
                 try:
                     command = decode_json(payload)
                 except ProtocolError as exc:
                     self.emit("log", {"direction": "ERROR", "summary": "invalid command",
-                                      "detail": str(exc), "time": __import__("time").time()})
+                                      "detail": str(exc), "time": time.time()})
                     continue
                 if self.dispatch(command):
                     break
@@ -136,8 +133,6 @@ class Worker:
 
 
 def worker_main(product: str) -> int:
-    # Product modules are legacy host tools and may print diagnostics.  Keep
-    # fd 1 pristine for the binary protocol while imports are initialised.
     diagnostic = sys.stderr
     if diagnostic is None:
         diagnostic = open(os.devnull, "w", encoding="utf-8")
@@ -159,8 +154,10 @@ def headless_selftest(products: list[str], with_simulator: bool = False) -> int:
             try:
                 if with_simulator:
                     report = adapter.run_full_suite({})
-                else:
+                elif adapter.workflows is not None:
                     report = adapter.workflows.run_offline_selftest()
+                else:
+                    report = run_generic_offline_selftest(key)
             finally:
                 adapter.close()
         report["product"] = key
@@ -170,8 +167,6 @@ def headless_selftest(products: list[str], with_simulator: bool = False) -> int:
                         ensure_ascii=False, indent=2, default=str) + "\n"
     encoded = output.encode("utf-8")
     if sys.stdout is not None and hasattr(sys.stdout, "buffer"):
-        # Redirected Windows stdout commonly uses GBK.  Write UTF-8 bytes
-        # directly so non-ASCII check names cannot abort an otherwise valid run.
         sys.stdout.buffer.write(encoded)
         sys.stdout.buffer.flush()
     else:
