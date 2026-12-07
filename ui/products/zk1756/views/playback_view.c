@@ -467,6 +467,14 @@ bool zk_playback_view_is_spin_editing(const zk_pb_spin_t * spin)
     return (spin != NULL && spin->value != NULL) ? lv_obj_has_state(spin->value, LV_STATE_USER_1) : false;
 }
 
+void zk_playback_view_clear_spin_editing(zk_playback_view_t * v)
+{
+    if(v == NULL) return;
+    for(int f = 0; f < 5; f++) {
+        zk_playback_view_set_spin_editing(&v->spins[f], false);
+    }
+}
+
 void zk_playback_view_update_storage(zk_playback_view_t * v, uint32_t total_files)
 {
     if(v == NULL || v->storage_label == NULL) return;
@@ -509,6 +517,10 @@ void zk_playback_view_sync_filters(zk_playback_view_t * v, const ui_media_browse
 void zk_playback_view_show_delete_dialog(zk_playback_view_t * v, const char * filename)
 {
     if(v == NULL || v->delete_dialog.root == NULL || v->delete_dialog.text_label == NULL) return;
+    lv_obj_set_style_text_font(v->delete_dialog.text_label, zk_fonts()->medium_15, 0);
+    lv_obj_set_width(v->delete_dialog.text_label, lv_pct(100));
+    lv_label_set_long_mode(v->delete_dialog.text_label, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(v->delete_dialog.text_label, LV_TEXT_ALIGN_CENTER, 0);
     char buf[UI_IPC_FILENAME_MAX + 96];
     if(filename != NULL && filename[0] != '\0') {
         snprintf(buf, sizeof(buf), "%s\n%s",

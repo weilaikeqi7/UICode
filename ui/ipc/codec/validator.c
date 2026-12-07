@@ -427,10 +427,8 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
         ROE_S32 rc = validate_length_prefixed_strings(raw_data->data, actual_len,
                                                       sizeof(UiResponseGetWifiInfo), 3U);
         if(rc != ROE_SUCCESS) {
-            char hex_buf[220];
-            format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
-            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:wifi_strings actual:%u data:[%s]",
-                        (unsigned long)msgType, (unsigned)actual_len, hex_buf);
+            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:wifi_strings actual:%u",
+                        (unsigned long)msgType, (unsigned)actual_len);
         }
         return rc;
     }
@@ -452,8 +450,8 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
         }
         const UiNotificationDeviceInitConfig * cfg =
             (const UiNotificationDeviceInitConfig *)raw_data->data;
-        /* 唯一的帧内业务值域校验：语言/卫星制式枚举上界为 3 */
-        if(cfg->language > 3U || cfg->satelliteSystem > 3U) {
+        /* 卫星制式枚举上界为 3；language 为动态外置语言包 ID（u8: 0..255），由产品层按已装包回退 */
+        if(cfg->satelliteSystem > 3U) {
             UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:init_cfg_enum lang:%u sat:%u",
                         (unsigned long)msgType,
                         (unsigned)cfg->language,

@@ -23,6 +23,16 @@
 #include <stdio.h>
 #include <string.h>
 
+static void detach_self_test_popup(zk_app_ctx_t * ctx)
+{
+    ui_popup_stack_t * stack = &ctx->views.popup_stack;
+    if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
+        (void)ui_popup_stack_pop(stack);
+    } else if(ui_popup_stack_contains(stack, &ctx->views.self_test.popup)) {
+        (void)ui_popup_stack_remove(stack, &ctx->views.self_test.popup);
+    }
+}
+
 /* 退出自检屏：清理自检定时器、隐藏确认标签并按 osd_all_on 切回主屏/纯净屏 */
 static void dismiss_self_test_screen(zk_app_ctx_t * ctx)
 {
@@ -34,9 +44,12 @@ static void dismiss_self_test_screen(zk_app_ctx_t * ctx)
     if(ctx->views.self_test.confirm_label != NULL) {
         lv_obj_set_hidden(ctx->views.self_test.confirm_label, true);
     }
-    lv_obj_t * target = ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.status_bar.osd_off_screen;
-    if(target != NULL && lv_screen_active() != target) {
-        lv_screen_load(target);
+    if(ctx->views.self_test.screen != NULL &&
+       lv_screen_active() == ctx->views.self_test.screen) {
+        lv_obj_t * target = ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.status_bar.osd_off_screen;
+        if(target != NULL) {
+            lv_screen_load(target);
+        }
     }
 }
 
@@ -46,8 +59,10 @@ static void self_test_auto_pass_cb(lv_timer_t * timer)
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)lv_timer_get_user_data(timer);
     if(ctx == NULL) return;
     ctx->self_test_timer = NULL;
+    bool was_on_selftest = (ctx->views.self_test.screen != NULL &&
+                            lv_screen_active() == ctx->views.self_test.screen);
     dismiss_self_test_screen(ctx);
-    if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
+    if(was_on_selftest && ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
         (void)ui_ipc_send_exit_dialog_box();
     }
     lv_timer_delete(timer);
@@ -166,6 +181,9 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
         ctx->state.active_ext_dialog = (uint8_t)kind;
         zk_dialogs_configure_ext_dialog(&ctx->views.dialogs, kind);
         if(!ui_popup_stack_contains(stack, &ctx->views.dialogs.power_off_popup)) {
+            (void)ui_popup_stack_push(stack, &ctx->views.dialogs.power_off_popup);
+        } else if(ui_popup_stack_top(stack) != &ctx->views.dialogs.power_off_popup) {
+            (void)ui_popup_stack_remove(stack, &ctx->views.dialogs.power_off_popup);
             (void)ui_popup_stack_push(stack, &ctx->views.dialogs.power_off_popup);
         } else if(ctx->views.dialogs.power_off_popup.default_focus != NULL) {
             lv_group_focus_obj(ctx->views.dialogs.power_off_popup.default_focus);
@@ -363,13 +381,25 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
     }
 
     if(all_pass) {
-        ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000, ctx);
+        bool on_selftest = (ctx->views.self_test.screen != NULL &&
+                            lv_screen_active() == ctx->views.self_test.screen) ||
+                           ui_popup_stack_contains(&ctx->views.popup_stack, &ctx->views.self_test.popup);
+        detach_self_test_popup(ctx);
+        if(ctx->views.self_test.confirm_label != NULL) {
+            lv_obj_set_hidden(ctx->views.self_test.confirm_label, true);
+        }
+        if(on_selftest) {
+            ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000, ctx);
+        }
     } else {
         lv_obj_set_hidden(ctx->views.self_test.confirm_label, false);
-        if(lv_screen_active() != ctx->views.self_test.screen) {
+        if(ctx->views.self_test.screen != NULL &&
+           lv_screen_active() != ctx->views.self_test.screen) {
             lv_screen_load(ctx->views.self_test.screen);
         }
-        (void)ui_popup_stack_push(&ctx->views.popup_stack, &ctx->views.self_test.popup);
+        if(!ui_popup_stack_contains(&ctx->views.popup_stack, &ctx->views.self_test.popup)) {
+            (void)ui_popup_stack_push(&ctx->views.popup_stack, &ctx->views.self_test.popup);
+        }
     }
 
     /*

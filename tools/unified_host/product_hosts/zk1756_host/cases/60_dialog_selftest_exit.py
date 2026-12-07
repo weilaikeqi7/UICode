@@ -55,10 +55,15 @@ def run(env):
     env.check("unpushed selftest dismiss sends EXIT_DIALOG_BOX",
               "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
 
-    # 2. 全通过 1s 自动退出切回主屏并回发 EXIT_DIALOG_BOX
+    # 2. 失败态入栈后直接切全通过 -> 必须摘除 self_test.popup 并在 1s 后自动退出切回主屏
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 2, 1, 1, 1, 1], "reserved": 0,
+    })
+    env.state_is("popup_depth", 1, label="fail before pass pushes selftest popup")
     env.notify("UiNotificationPeripheralSelfTestInfo", {
         "selfCheckState": 1, "selfItem": [1, 1, 1, 1, 1, 1, 1], "reserved": 0,
     })
+    env.state_is("popup_depth", 0, label="fail->pass transition detaches selftest popup")
     time.sleep(1.25)
     env.sim.ping()
     sk, _ = _screen_kind(env)
@@ -161,6 +166,39 @@ def run(env):
     env.press_key(ENTER)  # 进入回放列表
     _take_reqs(env, settle=0.45)
     env.state_is("in_playback_page", 1, label="entered playback list")
+
+    # 7a. 回放页后台收到自检全通过：不可强切回主屏或误发 EXIT_DIALOG_BOX
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 1, 1, 1, 1, 1], "reserved": 0,
+    })
+    time.sleep(1.25)
+    env.sim.ping()
+    env.state_is("in_playback_page", 1, label="background all-pass keeps playback state")
+    sk, _ = _screen_kind(env)
+    env.check("background all-pass keeps playback screen", sk == "playback", sk)
+    msgs, _ = _take_reqs(env)
+    env.check("background all-pass from playback sends no EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" not in msgs, msgs)
+
+    # 7b. 删除二次确认弹窗三语换行零溢出，且延迟列表响应不可抢走 Cancel 焦点
+    env.press_key(DOWN)
+    env.press_key(ENTER)  # Delete Mode
+    env.press_key(UP)
+    env.press_key(ENTER)  # 打开 delete_dialog（默认聚焦 Cancel）
+    env.state_is("pb_delete_confirm_open", 1, label="delete_dialog open for async guard check")
+    for lang_id, tag in ((0, "zh"), (2, "ru"), (1, "en")):
+        _switch_lang(env, lang_id)
+        env.audit("pb_del_" + tag, fail_on_warn=True)
+    import link as _zk_link
+    mid_list, raw_list = _zk_link.encode_rsp_media_list(
+        0, len(env.model.media_library), env.model.media_library[:12])
+    env.model.send_raw_response("MSG_4_REQ_RES_GET_MEDIA_FILE_LIST", mid_list, raw_list, {})
+    env.sim.ping()
+    env.press_key(ENTER)  # 若焦点没被列表回包抢走，此处应取消弹窗且不发删除请求
+    env.state_is("pb_delete_confirm_open", 0, label="delete_dialog cancel works after delayed list rsp")
+    msgs, _ = _take_reqs(env)
+    env.check("delayed list rsp did not hijack focus to delete file",
+              "MSG_4_REQ_RES_DEL_MEDIA_FILE" not in msgs, msgs)
 
     env.notify("UiNotificationMainMenuOperate", {"action": 0, "option": 0})  # ESC -> L1
     env.state_is("in_playback_page", 0, label="MAIN_MENU_OPERATE(0,0) leaves playback list")

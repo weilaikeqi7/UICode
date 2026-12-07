@@ -249,6 +249,7 @@ void zk_menu_hide_all(zk_app_ctx_t * ctx)
         ctx->state.playback_delete_confirm_open = false;
         ctx->state.playback_delete_target[0] = '\0';
         zk_playback_view_hide_delete_dialog(&ctx->views.playback);
+        zk_playback_view_clear_spin_editing(&ctx->views.playback);
         for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
             if(ctx->state.reticle_overlay_state[i] == 1U &&
                ctx->views.status_bar.reticle_overlay_boxes[i] != NULL) {

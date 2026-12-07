@@ -407,6 +407,17 @@ void rg_menu_view_update_ring_positions(rg_menu_view_t * v, const rg_state_t * s
     }
 }
 
+/* 纯 ASCII 数值/代号（磁偏角 -12 / .05、倍率 x4.0、亮度、制式等）在阿语 RTL 下保持 LTR，
+ * 避免 BiDi 翻转负号/小数点顺序；含非 ASCII 字符的译文才跟随 RTL。 */
+static bool is_ascii_value(const char * s)
+{
+    if(s == NULL || s[0] == '\0') return false;
+    for(const unsigned char * p = (const unsigned char *)s; *p != '\0'; p++) {
+        if(*p >= 0x80U) return false;
+    }
+    return true;
+}
+
 /* 配置单行：名称走 i18n 翻译，值串原样显示（数字/型号等不翻译） */
 static void setup_submenu_row(rg_menu_view_t * v,
                               uint8_t idx,
@@ -425,6 +436,12 @@ static void setup_submenu_row(rg_menu_view_t * v,
                         (name_zh && name_zh[0] != '\0') ? ui_i18n_tr(name_zh) : "",
                         val_str,
                         show_arrows);
+    if(r->value_label != NULL) {
+        lv_base_dir_t vdir = (ui_i18n_is_rtl() && !is_ascii_value(val_str))
+                                 ? LV_BASE_DIR_RTL
+                                 : LV_BASE_DIR_LTR;
+        lv_obj_set_style_base_dir(r->value_label, vdir, 0);
+    }
 }
 
 /* 按功能域填充 L2：先隐藏全部 8 行池再点亮所需行，行数必须与
@@ -599,6 +616,12 @@ void rg_menu_view_populate_badpixel(rg_menu_view_t * v, const rg_state_t * st)
     rg_mc_row_configure(&v->badpixel_rows[3], NULL, false, ui_i18n_tr("恢复"), "", false);
     rg_mc_row_configure(&v->badpixel_rows[4], NULL, false, ui_i18n_tr("保存"), "", false);
     rg_mc_row_configure(&v->badpixel_rows[5], NULL, false, ui_i18n_tr("返回"), "", false);
+    if(v->badpixel_rows[0].value_label != NULL) {
+        lv_obj_set_style_base_dir(v->badpixel_rows[0].value_label, LV_BASE_DIR_LTR, 0);
+    }
+    if(v->badpixel_rows[1].value_label != NULL) {
+        lv_obj_set_style_base_dir(v->badpixel_rows[1].value_label, LV_BASE_DIR_LTR, 0);
+    }
 
     if(st->badpixel_open &&
        st->badpixel_item_state == RG_ITEM_SELECT_STATE &&
@@ -664,7 +687,9 @@ void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
             lv_obj_set_style_text_align(v->submenu_rows[i].name_label, name_align, 0);
         }
         if(v->submenu_rows[i].value_label != NULL) {
-            lv_obj_set_style_base_dir(v->submenu_rows[i].value_label, dir, 0);
+            const char * val = lv_label_get_text(v->submenu_rows[i].value_label);
+            lv_base_dir_t vdir = (rtl && !is_ascii_value(val)) ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
+            lv_obj_set_style_base_dir(v->submenu_rows[i].value_label, vdir, 0);
         }
     }
     for(uint32_t i = 0; i < RG_BADPIXEL_ROWS; i++) {
@@ -673,7 +698,7 @@ void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
             lv_obj_set_style_text_align(v->badpixel_rows[i].name_label, name_align, 0);
         }
         if(v->badpixel_rows[i].value_label != NULL) {
-            lv_obj_set_style_base_dir(v->badpixel_rows[i].value_label, dir, 0);
+            lv_obj_set_style_base_dir(v->badpixel_rows[i].value_label, LV_BASE_DIR_LTR, 0);
         }
     }
 

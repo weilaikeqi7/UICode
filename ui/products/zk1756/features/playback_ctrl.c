@@ -155,6 +155,7 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     ctx->state.playback_delete_confirm_open = false;
     ctx->state.playback_delete_target[0] = '\0';
     zk_playback_view_hide_delete_dialog(pv);
+    zk_playback_view_clear_spin_editing(pv);
 
     lv_screen_load(pv->screen);
     zk_playback_view_rebuild_focus(pv, pv->btn_all.root);
@@ -170,6 +171,7 @@ void zk_playback_leave(zk_app_ctx_t * ctx)
     ctx->state.playback_delete_confirm_open = false;
     ctx->state.playback_delete_target[0] = '\0';
     zk_playback_view_hide_delete_dialog(&ctx->views.playback);
+    zk_playback_view_clear_spin_editing(&ctx->views.playback);
 
     for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
         if(ctx->state.reticle_overlay_state[i] == 1U &&
@@ -533,7 +535,7 @@ ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view)
     zk_playback_view_update_storage(pv, view->total_count);
     zk_playback_view_update_pager(pv, pb);
 
-    if(!ctx->state.playback_page_active) {
+    if(!ctx->state.playback_page_active || ctx->state.playback_delete_confirm_open) {
         ctx->state.playback_pending_focus = (uint8_t)ZK_PB_FOCUS_KEEP;
         return ROE_SUCCESS;
     }
@@ -577,11 +579,13 @@ ROE_S32 zk_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
     }
     if(res->result != 0U) {
         UI_LOG_WARN("[PLAYBACK] delete failed result:%u", (unsigned)res->result);
-        zk_playback_view_t * pv = &ctx->views.playback;
-        lv_obj_t * target = zk_playback_view_item_obj(pv, ctx->state.playback.restore_row);
-        if(target == NULL && pv->active_count > 0U) target = zk_playback_view_item_obj(pv, 0U);
-        if(target == NULL) target = pv->btn_all.root;
-        zk_playback_view_rebuild_focus(pv, target);
+        if(!ctx->state.playback_delete_confirm_open) {
+            zk_playback_view_t * pv = &ctx->views.playback;
+            lv_obj_t * target = zk_playback_view_item_obj(pv, ctx->state.playback.restore_row);
+            if(target == NULL && pv->active_count > 0U) target = zk_playback_view_item_obj(pv, 0U);
+            if(target == NULL) target = pv->btn_all.root;
+            zk_playback_view_rebuild_focus(pv, target);
+        }
         return ROE_FAILURE;
     }
 
@@ -608,6 +612,11 @@ ROE_S32 zk_playback_on_rsp_play(const UiResponsePlayMediaFile * res)
     }
     if(!ctx->state.in_playback_page || !ctx->state.playback_page_active) {
         return ROE_SUCCESS;
+    }
+    if(ctx->state.playback_delete_confirm_open) {
+        ctx->state.playback_delete_confirm_open = false;
+        ctx->state.playback_delete_target[0] = '\0';
+        zk_playback_view_hide_delete_dialog(&ctx->views.playback);
     }
 
     lv_obj_t * pb_scr = ctx->views.playback.playbar_screen;

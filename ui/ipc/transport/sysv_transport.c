@@ -137,6 +137,26 @@ void ui_ipc_sysv_unregister(ui_runtime_ctx_t * runtime)
  *           push 失败（队列已 stop）-> 直接 break。
  * message 为栈缓冲区，事件按值拷贝入队后即可复用。
  */
+/* 高频周期/连续上报通知：避免串口/控制台刷屏及 fflush(stdout) 锁竞争 */
+static int is_high_freq_notify(ROE_SL msg_type)
+{
+    switch(msg_type) {
+    case MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO:
+    case MSG_4_NOTIFY_PERIPHERAL_BAT_VOL_INFO:
+    case MSG_4_NOTIFY_COMPASS_DATA:
+    case MSG_4_NOTIFY_COMPASS_CALIBRATION_SCORE:
+    case MSG_4_NOTIFY_GNSS_DATA:
+    case MSG_4_NOTIFY_RANGE_DATA:
+    case MSG_4_NOTIFY_RANGE_COUNT_DOWN:
+    case MSG_4_NOTIFY_RECORD_STATUS:
+    case MSG_4_NOTIFY_PANTILT_HORIZONTAL_ANGLE:
+    case MSG_4_NOTIFY_PANTILT_VERTICAL_ANGLE:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 void * ui_ipc_sysv_receiver_thread(void * arg)
 {
     ui_runtime_ctx_t * runtime = (ui_runtime_ctx_t *)arg;
@@ -180,26 +200,42 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
         event.received_bytes = (ROE_SIZE)received;
         memcpy(&event.raw_data, message.msgData, (ROE_SIZE)received);
 
-        if(event.msg_type != MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO &&
-           event.msg_type != MSG_4_NOTIFY_COMPASS_DATA) {
-            char hex_buf[220];
+        if(!is_high_freq_notify(event.msg_type)) {
             ROE_SIZE data_bytes = event.received_bytes - sizeof(ROE_S32);
-            format_hex_preview(event.raw_data.data, data_bytes, 64U, hex_buf, sizeof(hex_buf));
-            if(data_bytes >= sizeof(UiIpcMessageHeader)) {
-                const UiIpcMessageHeader * hdr = (const UiIpcMessageHeader *)event.raw_data.data;
-                UI_LOG_INFO("[IPC][RX_RAW] type:0x%lx bytes:%u dataLen:%d ver:%u concrete:0x%02x data:[%s]",
-                            (unsigned long)event.msg_type,
-                            (unsigned)event.received_bytes,
-                            event.raw_data.dataLength,
-                            (unsigned)hdr->version,
-                            (unsigned)hdr->concreteMsgType,
-                            hex_buf);
+            if(event.msg_type == MSG_4_REQ_RES_GET_WIFI_INFO) {
+                if(data_bytes >= sizeof(UiIpcMessageHeader)) {
+                    const UiIpcMessageHeader * hdr = (const UiIpcMessageHeader *)event.raw_data.data;
+                    UI_LOG_INFO("[IPC][RX_RAW] type:0x%lx bytes:%u dataLen:%d ver:%u concrete:0x%02x data:[redacted]",
+                                (unsigned long)event.msg_type,
+                                (unsigned)event.received_bytes,
+                                event.raw_data.dataLength,
+                                (unsigned)hdr->version,
+                                (unsigned)hdr->concreteMsgType);
+                } else {
+                    UI_LOG_INFO("[IPC][RX_RAW] type:0x%lx bytes:%u dataLen:%d short_data:[redacted]",
+                                (unsigned long)event.msg_type,
+                                (unsigned)event.received_bytes,
+                                event.raw_data.dataLength);
+                }
             } else {
-                UI_LOG_INFO("[IPC][RX_RAW] type:0x%lx bytes:%u dataLen:%d short_data:[%s]",
-                            (unsigned long)event.msg_type,
-                            (unsigned)event.received_bytes,
-                            event.raw_data.dataLength,
-                            hex_buf);
+                char hex_buf[220];
+                format_hex_preview(event.raw_data.data, data_bytes, 64U, hex_buf, sizeof(hex_buf));
+                if(data_bytes >= sizeof(UiIpcMessageHeader)) {
+                    const UiIpcMessageHeader * hdr = (const UiIpcMessageHeader *)event.raw_data.data;
+                    UI_LOG_INFO("[IPC][RX_RAW] type:0x%lx bytes:%u dataLen:%d ver:%u concrete:0x%02x data:[%s]",
+                                (unsigned long)event.msg_type,
+                                (unsigned)event.received_bytes,
+                                event.raw_data.dataLength,
+                                (unsigned)hdr->version,
+                                (unsigned)hdr->concreteMsgType,
+                                hex_buf);
+                } else {
+                    UI_LOG_INFO("[IPC][RX_RAW] type:0x%lx bytes:%u dataLen:%d short_data:[%s]",
+                                (unsigned long)event.msg_type,
+                                (unsigned)event.received_bytes,
+                                event.raw_data.dataLength,
+                                hex_buf);
+                }
             }
         }
 

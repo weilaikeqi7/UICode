@@ -179,6 +179,7 @@ typedef struct {
     rg_hint_mode_t hint_mode;
     uint8_t        hint_btn_index; /* 0=确定, 1=取消 */
     uint8_t        dialog_layer_mask;
+    bool           shutdown_over_range_tip; /* true=关机确认压在测距提示之上，false=测距提示在之上 */
     uint8_t        shutdown_btn_index; /* 0=确定, 1=取消 */
     char           wifi_ssid[256];
     char           wifi_password[256];

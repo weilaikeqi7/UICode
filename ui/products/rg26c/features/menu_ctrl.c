@@ -99,7 +99,7 @@ static void bind_top_focus_group(rg_app_ctx_t * ctx, uint8_t target_slot, bool f
 void rg_menu_open_top(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
-    if((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) != 0U ||
+    if(ctx->state.dialog_layer_mask != 0U ||
        ctx->state.in_playback_list || ctx->state.in_video_play) {
         return;
     }
@@ -205,7 +205,8 @@ void rg_menu_go_back_one_level(rg_app_ctx_t * ctx)
             rg_playback_restore_focus(ctx);
         } else {
             st->in_playback_list = false;
-            if(ctx->views.osd.main_screen != NULL) {
+            if((st->dialog_layer_mask & RG_DLG_LAYER_SELFTEST) == 0U &&
+               ctx->views.osd.main_screen != NULL) {
                 lv_screen_load(ctx->views.osd.main_screen);
             }
             rg_menu_return_to_top(ctx, RG_MENU_PLAYBACK);
@@ -232,6 +233,9 @@ void rg_menu_go_back_one_level(rg_app_ctx_t * ctx)
             bind_submenu_focus(ctx, false);
         }
     } else if(st->hint_mode != RG_HINT_NONE) {
+        if(st->hint_mode == RG_HINT_FORMAT_SD_RUN || st->hint_mode == RG_HINT_FACTORY_RESET_RUN) {
+            return;
+        }
         if(st->hint_mode == RG_HINT_COMPASS_CALIB_RUN || st->hint_mode == RG_HINT_COMPASS_CALIB_END) {
             UiRequestStopCompassCalibration req = { .saveFlag = 0U };
             (void)ui_ipc_send_stop_compass_calibration(&req);
@@ -1116,13 +1120,32 @@ static void dismiss_self_test_only(rg_app_ctx_t * ctx)
     if(ctx->views.self_test.confirm_box != NULL) {
         lv_obj_set_hidden(ctx->views.self_test.confirm_box, true);
     }
-    if(lv_screen_active() != ctx->views.osd.main_screen) {
+    if(ctx->views.self_test.screen != NULL &&
+       lv_screen_active() == ctx->views.self_test.screen &&
+       ctx->views.osd.main_screen != NULL) {
         lv_screen_load(ctx->views.osd.main_screen);
     }
     ctx->state.dialog_layer_mask &= (uint8_t)~RG_DLG_LAYER_SELFTEST;
 }
 
-/* 外置弹窗存在时按优先级恢复焦点，仅当 dialog_layer_mask 归零才退回底层菜单/OSD */
+static void focus_range_tip_dialog(rg_menu_view_t * mv, lv_group_t * grp)
+{
+    if(grp == NULL) return;
+    lv_group_remove_all_objs(grp);
+    lv_group_add_obj(grp, mv->hint_box);
+    lv_group_focus_obj(mv->hint_box);
+}
+
+static void focus_shutdown_dialog(rg_state_t * st, rg_menu_view_t * mv, lv_group_t * grp)
+{
+    if(grp == NULL) return;
+    lv_group_remove_all_objs(grp);
+    lv_group_add_obj(grp, mv->dialog_ok);
+    lv_group_add_obj(grp, mv->dialog_cancel);
+    lv_group_focus_obj(st->shutdown_btn_index == 0U ? mv->dialog_ok : mv->dialog_cancel);
+}
+
+/* 外置弹窗存在时按后弹先聚焦顺序恢复焦点，仅当 dialog_layer_mask 归零才退回底层菜单/OSD */
 static void restore_dialog_or_underlying_focus(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
@@ -1132,19 +1155,13 @@ static void restore_dialog_or_underlying_focus(rg_app_ctx_t * ctx)
 
     if((st->dialog_layer_mask & RG_DLG_LAYER_SHUTTING_DOWN) != 0U) {
         if(grp != NULL) lv_group_remove_all_objs(grp);
+    } else if((st->dialog_layer_mask & RG_DLG_LAYER_SHUTDOWN) != 0U &&
+              (st->shutdown_over_range_tip || (st->dialog_layer_mask & RG_DLG_LAYER_RANGE_TIP) == 0U)) {
+        focus_shutdown_dialog(st, mv, grp);
     } else if((st->dialog_layer_mask & RG_DLG_LAYER_RANGE_TIP) != 0U) {
-        if(grp != NULL) {
-            lv_group_remove_all_objs(grp);
-            lv_group_add_obj(grp, mv->hint_box);
-            lv_group_focus_obj(mv->hint_box);
-        }
+        focus_range_tip_dialog(mv, grp);
     } else if((st->dialog_layer_mask & RG_DLG_LAYER_SHUTDOWN) != 0U) {
-        if(grp != NULL) {
-            lv_group_remove_all_objs(grp);
-            lv_group_add_obj(grp, mv->dialog_ok);
-            lv_group_add_obj(grp, mv->dialog_cancel);
-            lv_group_focus_obj(st->shutdown_btn_index == 0U ? mv->dialog_ok : mv->dialog_cancel);
-        }
+        focus_shutdown_dialog(st, mv, grp);
     } else if((st->dialog_layer_mask & RG_DLG_LAYER_SELFTEST) != 0U) {
         if(grp != NULL) {
             lv_group_remove_all_objs(grp);
@@ -1184,6 +1201,7 @@ static void shutdown_dlg_event_cb(lv_event_t * e)
         lv_obj_set_hidden(mv->dialog_box, true);
         st->dialog_layer_mask = (uint8_t)((st->dialog_layer_mask & ~RG_DLG_LAYER_SHUTDOWN) |
                                           RG_DLG_LAYER_SHUTTING_DOWN);
+        st->shutdown_over_range_tip = false;
         lv_label_set_text(mv->hint_label, ui_i18n_tr("正在关机，请勿进行任何操作"));
         /* 关机提示改挂屏幕中央偏上（-100），区别于测距提示的顶部位置 */
         lv_obj_align(mv->hint_box, LV_ALIGN_CENTER, 0, -100);
@@ -1192,6 +1210,7 @@ static void shutdown_dlg_event_cb(lv_event_t * e)
     } else {
         lv_obj_set_hidden(mv->dialog_box, true);
         st->dialog_layer_mask &= (uint8_t)~RG_DLG_LAYER_SHUTDOWN;
+        st->shutdown_over_range_tip = false;
         if(st->dialog_layer_mask == 0U) {
             (void)ui_ipc_send_exit_dialog_box();
         }
@@ -1225,10 +1244,18 @@ static void hint_tip_event_cb(lv_event_t * e)
 void rg_menu_exit_self_test(rg_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
+    bool had_selftest = ((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) != 0U) ||
+                        (ctx->views.self_test.screen != NULL &&
+                         lv_screen_active() == ctx->views.self_test.screen);
     dismiss_self_test_only(ctx);
-    if(ctx->state.dialog_layer_mask == 0U) {
+    if(had_selftest && ctx->state.dialog_layer_mask == 0U) {
         (void)ui_ipc_send_exit_dialog_box();
     }
+    restore_dialog_or_underlying_focus(ctx);
+}
+
+void rg_menu_sync_dialog_focus(rg_app_ctx_t * ctx)
+{
     restore_dialog_or_underlying_focus(ctx);
 }
 
@@ -1423,16 +1450,20 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
             lv_obj_set_hidden(mv->hint_box, true);
         }
         st->dialog_layer_mask |= RG_DLG_LAYER_SHUTDOWN;
+        st->shutdown_over_range_tip = true;
         st->shutdown_btn_index = 1U;
         lv_label_set_text(mv->dialog_text, ui_i18n_tr("确定关机？"));
         lv_obj_set_hidden(mv->dialog_box, false);
+        lv_obj_move_foreground(mv->dialog_box);
         restore_dialog_or_underlying_focus(ctx);
     } else if(dlg->dialogType == 4U) {
         st->dialog_layer_mask &= (uint8_t)~RG_DLG_LAYER_SHUTTING_DOWN;
         st->dialog_layer_mask |= RG_DLG_LAYER_RANGE_TIP;
+        st->shutdown_over_range_tip = false;
         lv_label_set_text(mv->hint_label, ui_i18n_tr("请先打开测距机"));
         lv_obj_align(mv->hint_box, LV_ALIGN_TOP_MID, 0, 100);
         lv_obj_set_hidden(mv->hint_box, false);
+        lv_obj_move_foreground(mv->hint_box);
         restore_dialog_or_underlying_focus(ctx);
     } else if(dlg->dialogType == 0U && dlg->option == 1U) {
         lv_obj_set_hidden(mv->dialog_box, true);
@@ -1443,9 +1474,14 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
             dismiss_self_test_only(ctx);
         }
         st->dialog_layer_mask = 0U;
+        st->shutdown_over_range_tip = false;
         (void)ui_ipc_send_exit_dialog_box();
         restore_focus_after_global_dlg(ctx);
     } else if(dlg->dialogType == 0U && dlg->option == 0U) {
+        bool had_layer = (st->dialog_layer_mask != 0U) ||
+                         (ctx->views.self_test.screen != NULL &&
+                          lv_screen_active() == ctx->views.self_test.screen) ||
+                         (ctx->self_test_timer != NULL);
         if((st->dialog_layer_mask & RG_DLG_LAYER_SHUTTING_DOWN) != 0U) {
             st->dialog_layer_mask &= (uint8_t)~RG_DLG_LAYER_SHUTTING_DOWN;
             if((st->dialog_layer_mask & RG_DLG_LAYER_RANGE_TIP) != 0U) {
@@ -1455,18 +1491,20 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
             } else {
                 lv_obj_set_hidden(mv->hint_box, true);
             }
+        } else if((st->dialog_layer_mask & RG_DLG_LAYER_SHUTDOWN) != 0U &&
+                  (st->shutdown_over_range_tip || (st->dialog_layer_mask & RG_DLG_LAYER_RANGE_TIP) == 0U)) {
+            lv_obj_set_hidden(mv->dialog_box, true);
+            st->dialog_layer_mask &= (uint8_t)~RG_DLG_LAYER_SHUTDOWN;
+            st->shutdown_over_range_tip = false;
         } else if((st->dialog_layer_mask & RG_DLG_LAYER_RANGE_TIP) != 0U) {
             lv_obj_set_hidden(mv->hint_box, true);
             st->dialog_layer_mask &= (uint8_t)~RG_DLG_LAYER_RANGE_TIP;
-        } else if((st->dialog_layer_mask & RG_DLG_LAYER_SHUTDOWN) != 0U) {
-            lv_obj_set_hidden(mv->dialog_box, true);
-            st->dialog_layer_mask &= (uint8_t)~RG_DLG_LAYER_SHUTDOWN;
         } else if((st->dialog_layer_mask & RG_DLG_LAYER_SELFTEST) != 0U ||
                   lv_screen_active() == ctx->views.self_test.screen ||
                   ctx->self_test_timer != NULL) {
             dismiss_self_test_only(ctx);
         }
-        if(st->dialog_layer_mask == 0U) {
+        if(had_layer && st->dialog_layer_mask == 0U) {
             (void)ui_ipc_send_exit_dialog_box();
         }
         restore_dialog_or_underlying_focus(ctx);

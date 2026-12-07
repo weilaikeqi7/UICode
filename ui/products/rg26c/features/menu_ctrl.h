@@ -44,6 +44,7 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
 void rg_menu_on_device_ability(rg_app_ctx_t * ctx);
 /* 退出自检屏回到主屏（确认键或定时器超时触发），并清理自检弹窗层位 */
 void rg_menu_exit_self_test(rg_app_ctx_t * ctx);
+void rg_menu_sync_dialog_focus(rg_app_ctx_t * ctx);
 
 #ifdef __cplusplus
 }

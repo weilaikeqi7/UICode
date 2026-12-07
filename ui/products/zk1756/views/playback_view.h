@@ -123,6 +123,7 @@ void zk_playback_view_relocalize(zk_playback_view_t * v, const zk_state_t * st);
 void zk_playback_view_set_btn_highlight(zk_pb_btn_t * btn, bool highlighted);
 void zk_playback_view_set_spin_editing(zk_pb_spin_t * spin, bool editing);
 bool zk_playback_view_is_spin_editing(const zk_pb_spin_t * spin);
+void zk_playback_view_clear_spin_editing(zk_playback_view_t * v);
 
 /* ---- 状态刷新接口：均由 playback_ctrl 在 IPC 响应（0x03）/按键处理后调用 ---- */
 void zk_playback_view_update_storage(zk_playback_view_t * v, uint32_t total_files);

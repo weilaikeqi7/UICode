@@ -209,22 +209,24 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
     }
 
     if(all_pass) {
-        if(lv_screen_active() == ctx->views.self_test.screen) {
-            ctx->state.dialog_layer_mask |= RG_DLG_LAYER_SELFTEST;
+        bool on_selftest = ((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) != 0U) ||
+                           (ctx->views.self_test.screen != NULL &&
+                            lv_screen_active() == ctx->views.self_test.screen);
+        if(ctx->views.self_test.confirm_box != NULL) {
+            lv_obj_set_hidden(ctx->views.self_test.confirm_box, true);
         }
-        ctx->self_test_timer = lv_timer_create(self_test_timer_cb, 1000U, ctx);
+        if(on_selftest) {
+            ctx->state.dialog_layer_mask |= RG_DLG_LAYER_SELFTEST;
+            ctx->self_test_timer = lv_timer_create(self_test_timer_cb, 1000U, ctx);
+        }
     } else {
         ctx->state.dialog_layer_mask |= RG_DLG_LAYER_SELFTEST;
-        if(lv_screen_active() != ctx->views.self_test.screen) {
+        if(ctx->views.self_test.screen != NULL &&
+           lv_screen_active() != ctx->views.self_test.screen) {
             lv_screen_load(ctx->views.self_test.screen);
         }
         lv_obj_set_hidden(ctx->views.self_test.confirm_box, false);
-        lv_group_t * grp = ui_keypad_get_group();
-        if(grp != NULL) {
-            lv_group_remove_all_objs(grp);
-            lv_group_add_obj(grp, ctx->views.self_test.confirm_box);
-            lv_group_focus_obj(ctx->views.self_test.confirm_box);
-        }
+        rg_menu_sync_dialog_focus(ctx);
         ctx->self_test_timer = lv_timer_create(self_test_timer_cb, 60000U, ctx);
     }
 }

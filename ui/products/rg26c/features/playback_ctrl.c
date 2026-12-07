@@ -362,7 +362,9 @@ void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile *
     (void)res;
     if(ctx == NULL || !ctx->state.in_playback_list) return;
     ctx->state.in_video_play = true;
-    lv_screen_load(ctx->views.playback.video_screen);
+    if((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) == 0U) {
+        lv_screen_load(ctx->views.playback.video_screen);
+    }
     if(ctx->state.dialog_layer_mask == 0U) {
         rg_playback_restore_focus(ctx);
     }
@@ -375,7 +377,9 @@ void rg_playback_on_rsp_stop(rg_app_ctx_t * ctx, const UiResponseStopMediaFilePl
     if(ctx == NULL || !ctx->state.in_video_play) return;
     ctx->state.in_video_play = false;
     ctx->state.in_playback_list = true;
-    lv_screen_load(ctx->views.playback.screen);
+    if((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) == 0U) {
+        lv_screen_load(ctx->views.playback.screen);
+    }
     if(ctx->state.dialog_layer_mask == 0U) {
         rg_playback_restore_focus(ctx);
     }

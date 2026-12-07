@@ -151,6 +151,41 @@ def run(env):
     env.check("final opt=0 sends EXIT_DIALOG_BOX",
               "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
 
+    # 6b. 反向叠加 4 -> 2（后弹先响应）：ENTER 取消关机留 RANGE_TIP，MAIN_MENU_OPERATE(1) 受阻塞，再 ENTER 退测距提示
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 4, "option": 0})
+    env.notify("UiNotificationDialogBoxDisplay", {"dialogType": 2, "option": 0})
+    env.state_is("dialog_mask", 6, label="reverse layered dialog_mask=6")
+    env.notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0})
+    env.state_is("top_menu_open", 0, label="menu_open blocked while global dialog active")
+    env.press_key(ENTER)  # shutdown 默认焦点在 Cancel -> 关闭 shutdown，恢复 RANGE_TIP 焦点
+    env.state_is("dialog_mask", 4, label="ENTER dismisses top shutdown leaving RANGE_TIP")
+    msgs, _ = _take_reqs(env)
+    env.check("partial dismiss after 4->2 does not send EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" not in msgs, msgs)
+    env.press_key(ENTER)  # 关闭 RANGE_TIP
+    env.state_is("dialog_mask", 0, label="second ENTER dismisses RANGE_TIP")
+    msgs, _ = _take_reqs(env)
+    env.check("final ENTER after 4->2 sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
+
+    # 6c. 后台非自检屏收到全通过自检通知，不强切屏且不误发 EXIT_DIALOG_BOX
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 1, 1, 1, 1, 1], "reserved": 0,
+    })
+    time.sleep(1.25)
+    env.sim.ping()
+    sk, _ = _screen_kind(env)
+    env.check("background all-pass keeps osd screen", sk == "osd", sk)
+    msgs, _ = _take_reqs(env)
+    env.check("background all-pass sends no EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" not in msgs, msgs)
+
+    # 6d. DeviceInitConfig 允许动态 language>=4 通过校验（产品层安全回退）
+    env.notify("UiNotificationDeviceInitConfig", {
+        "satelliteSystem": 0, "targetRecognitionSwitch": 0, "language": 4,
+    })
+    _switch_lang(env, 0)
+
     # 7. 菜单逐级退出 MAIN_MENU_OPERATE(0,0) 与回放强退 MAIN_MENU_OPERATE(0,1)
     env.notify("UiNotificationDeviceAbility", {
         "cameraVideoInputCount": 1, "lowLightVideoInputCount": 1,

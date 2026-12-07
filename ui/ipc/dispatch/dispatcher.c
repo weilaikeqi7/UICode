@@ -118,19 +118,17 @@ static void log_dispatched_notification(ROE_SL msg_type, const char * name,
         return;
     }
     case MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO:
-        /* 高频周期状态上报，默认静默以免刷屏淹没关键事件日志 */
-        return;
+    case MSG_4_NOTIFY_PERIPHERAL_BAT_VOL_INFO:
     case MSG_4_NOTIFY_COMPASS_DATA:
-        /* 高频周期状态上报（接入真实电子罗盘后持续刷新），默认静默以免刷屏淹没关键事件日志 */
+    case MSG_4_NOTIFY_COMPASS_CALIBRATION_SCORE:
+    case MSG_4_NOTIFY_GNSS_DATA:
+    case MSG_4_NOTIFY_RANGE_DATA:
+    case MSG_4_NOTIFY_RANGE_COUNT_DOWN:
+    case MSG_4_NOTIFY_RECORD_STATUS:
+    case MSG_4_NOTIFY_PANTILT_HORIZONTAL_ANGLE:
+    case MSG_4_NOTIFY_PANTILT_VERTICAL_ANGLE:
+        /* 高频周期/连续状态上报，默认静默以免刷屏及 fflush(stdout) 阻塞 */
         return;
-    case MSG_4_NOTIFY_RANGE_DATA: {
-        const UiNotificationRangeData * m = (const UiNotificationRangeData *)data;
-        UI_LOG_INFO("[IPC][NTF] %s(0x%lx) targets:%u hasLoc:%u firstDist:%.2f lastDist:%.2f",
-                    name, (unsigned long)msg_type,
-                    (unsigned)m->targetCount, (unsigned)m->hasLocation,
-                    (double)m->firstDistance, (double)m->lastDistance);
-        return;
-    }
     default: {
         char hex_buf[192];
         format_payload_hex(payload, payload_len, 48U, hex_buf, sizeof(hex_buf));
