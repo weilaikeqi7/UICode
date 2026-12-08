@@ -184,25 +184,48 @@ class DeviceTwin:
         isp_dgain: int = 20,
         sensor_dgain: int = 20,
         sensor_again: int = 20,
+        exposure_time_type: int | None = None,
+        isp_dgain_type: int | None = None,
+        sensor_dgain_type: int | None = None,
+        sensor_again_type: int | None = None,
     ) -> dict[str, Any]:
         ae = 1 if int(ae_auto) != 0 else 0
         min_u = max(0, int(min_exposure_us))
-        max_u = max(1, int(max_exposure_us))
-        if max_u < min_u:
+        max_u = max(0, int(max_exposure_us))
+        if min_u > 0 and max_u > 0 and max_u < min_u:
             min_u, max_u = max_u, min_u
         exp_u = max(0, int(exposure_us))
         isp_g = max(0, min(100, int(isp_dgain)))
         sdg = max(0, min(100, int(sensor_dgain)))
         sag = max(0, min(100, int(sensor_again)))
 
+        def _sub_type(raw_val: int | None) -> int:
+            if ae != 0:
+                return 1
+            return 0 if raw_val is None else (1 if int(raw_val) != 0 else 0)
+
+        t_exp = _sub_type(exposure_time_type)
+        t_isp = _sub_type(isp_dgain_type)
+        t_sdg = _sub_type(sensor_dgain_type)
+        t_sag = _sub_type(sensor_again_type)
+
         self.state["ae_auto"] = ae
-        self.state["exposure_time_type"] = ae
-        self.state["isp_dgain_type"] = ae
-        self.state["sensor_dgain_type"] = ae
-        self.state["sensor_again_type"] = ae
+        self.state["exposure_time_type"] = t_exp
+        self.state["isp_dgain_type"] = t_isp
+        self.state["sensor_dgain_type"] = t_sdg
+        self.state["sensor_again_type"] = t_sag
         self.state["exposure_us"] = exp_u
-        self.state["min_exposure_us"] = min_u
-        self.state["max_exposure_us"] = max_u
+        self.state["exp_info_min_us"] = min_u
+        self.state["exp_info_max_us"] = max_u
+
+        cur_min = int(self.state.get("min_exposure_us", 100))
+        cur_max = int(self.state.get("max_exposure_us", 33000))
+        new_min = min_u if min_u > 0 else cur_min
+        new_max = max_u if max_u > 0 else cur_max
+        if (min_u > 0 or max_u > 0) and new_max > 0 and new_max >= new_min:
+            self.state["min_exposure_us"] = new_min
+            self.state["max_exposure_us"] = new_max
+
         self.state["isp_dgain"] = isp_g
         self.state["sensor_dgain"] = sdg
         self.state["sensor_again"] = sag
@@ -211,24 +234,17 @@ class DeviceTwin:
         if self.sim is not None and getattr(self.sim, "sock", True) is not None:
             res_u8 = int(self.result_code) & 0xFF
             self.send_response_struct(
-                "MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA",
-                "UiResponseGetVideoInputCameraParameters",
-                {
-                    "result": res_u8,
-                    "minExposureTimeUs": min_u,
-                    "maxExposureTimeUs": max_u,
-                },
-            )
-            self.send_response_struct(
                 "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO",
                 "UiResponseGetCameraExposureInfo",
                 {
                     "result": res_u8,
                     "exposureType": ae,
-                    "exposureTimeType": ae,
-                    "ispDigitalGainType": ae,
-                    "sensorDigitalGainType": ae,
-                    "sensorAnalogGainType": ae,
+                    "exposureTimeType": t_exp,
+                    "ispDigitalGainType": t_isp,
+                    "sensorDigitalGainType": t_sdg,
+                    "sensorAnalogGainType": t_sag,
+                    "minExposureTimeUs": min_u,
+                    "maxExposureTimeUs": max_u,
                     "exposureTimeUs": exp_u,
                     "ispDigitalGain": isp_g,
                     "sensorDigitalGain": sdg,
@@ -239,12 +255,16 @@ class DeviceTwin:
         else:
             self._emit(
                 "INFO",
-                "已更新孪生体曝光参数 type=%d exp=%dus [%d..%d] gain=%d/%d/%d（未连接，进页自动应答时生效）"
-                % (ae, exp_u, min_u, max_u, isp_g, sdg, sag),
+                "已更新孪生体曝光参数 type=%d sub=(%d,%d,%d,%d) exp=%dus 7.2.10=[%d..%d] gain=%d/%d/%d（未连接，进页自动应答时生效）"
+                % (ae, t_exp, t_isp, t_sdg, t_sag, exp_u, min_u, max_u, isp_g, sdg, sag),
             )
         return {
             "pushed": pushed,
             "ae_auto": ae,
+            "exposure_time_type": t_exp,
+            "isp_dgain_type": t_isp,
+            "sensor_dgain_type": t_sdg,
+            "sensor_again_type": t_sag,
             "exposure_us": exp_u,
             "min_exposure_us": min_u,
             "max_exposure_us": max_u,

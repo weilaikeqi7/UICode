@@ -181,7 +181,7 @@ UI_IPC_STATIC_ASSERT(sizeof(UiResponseFormatDisk) == 19, "Resp FormatDisk size d
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseFreezeVideoInput) == 19, "Resp FreezeVideoInput size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetAppVersion) == 20, "Resp GetAppVersion size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetAudioParameters) == 19, "Resp GetAudioParameters size drift");
-UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetCameraExposureInfo) == 31, "Resp GetCameraExposureInfo size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetCameraExposureInfo) == 39, "Resp GetCameraExposureInfo size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetMediaFileList) == 24, "Resp GetMediaFileList size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralCameraModuleParameters) == 19, "Resp GetPeripheralCameraModuleParameters size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralCompassParameters) == 22, "Resp GetPeripheralCompassParameters size drift");

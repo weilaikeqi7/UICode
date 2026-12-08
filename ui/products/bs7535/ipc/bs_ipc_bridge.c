@@ -493,12 +493,6 @@ static void on_rsp_get_user_media(void * u, const UiResponseGetUserMediaConfig *
     if(r != NULL && r->result == 0U) bs_settings_apply_user_media((bs_app_ctx_t *)u, r);
 }
 
-static uint8_t gain_wire_to_ui(uint8_t wire_val)
-{
-    if(wire_val >= 100U) return 10U;
-    return (uint8_t)((wire_val + 5U) / 10U);
-}
-
 static void on_rsp_get_camera_para(void * u, const UiResponseGetVideoInputCameraParameters * r)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
@@ -519,16 +513,39 @@ static void on_rsp_get_camera_exposure_info(void * u, const UiResponseGetCameraE
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
     if(ctx == NULL || r == NULL || r->result != 0U) return;
     bs_state_t * st = &ctx->state;
+
+    /* 7.2.10 最小/最大曝光时间 0 为无效，表示保持当前已记录限值不变 */
+    uint32_t new_min = (r->minExposureTimeUs != 0U) ? r->minExposureTimeUs : st->min_exposure_us;
+    uint32_t new_max = (r->maxExposureTimeUs != 0U) ? r->maxExposureTimeUs : st->max_exposure_us;
+    if((r->minExposureTimeUs != 0U || r->maxExposureTimeUs != 0U) &&
+       new_max > 0U && new_max >= new_min) {
+        st->min_exposure_us = new_min;
+        st->max_exposure_us = new_max;
+        st->exposure_limits_valid = true;
+    }
+
     st->ae_auto = (r->exposureType != 0U);
+    if(st->ae_auto) {
+        st->exp_time_auto = true;
+        st->isp_dgain_auto = true;
+        st->sensor_dgain_auto = true;
+        st->sensor_again_auto = true;
+    } else {
+        st->exp_time_auto = (r->exposureTimeType != 0U);
+        st->isp_dgain_auto = (r->ispDigitalGainType != 0U);
+        st->sensor_dgain_auto = (r->sensorDigitalGainType != 0U);
+        st->sensor_again_auto = (r->sensorAnalogGainType != 0U);
+    }
+
     uint32_t exp_us = r->exposureTimeUs;
     if(st->exposure_limits_valid && st->max_exposure_us >= st->min_exposure_us) {
         if(exp_us < st->min_exposure_us) exp_us = st->min_exposure_us;
         if(exp_us > st->max_exposure_us) exp_us = st->max_exposure_us;
     }
     st->exposure_us = exp_us;
-    if(r->ispDigitalGain <= 100U) st->isp_dgain = gain_wire_to_ui(r->ispDigitalGain);
-    if(r->sensorDigitalGain <= 100U) st->sensor_dgain = gain_wire_to_ui(r->sensorDigitalGain);
-    if(r->sensorAnalogGain <= 100U) st->sensor_again = gain_wire_to_ui(r->sensorAnalogGain);
+    if(r->ispDigitalGain <= 100U) st->isp_dgain = r->ispDigitalGain;
+    if(r->sensorDigitalGain <= 100U) st->sensor_dgain = r->sensorDigitalGain;
+    if(r->sensorAnalogGain <= 100U) st->sensor_again = r->sensorAnalogGain;
     bs_menu_nav_refresh(ctx);
 }
 

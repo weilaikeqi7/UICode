@@ -318,6 +318,14 @@ class EntryCoercionTests(unittest.TestCase):
             self.assertEqual(adapter.values["cam_exposure_us"], 7000)
             self.assertEqual(adapter.values["cam_max_exposure_us"], 250000)
             self.assertEqual(adapter.values["cam_isp_dgain"], 40)
+            self.assertEqual(adapter.values["cam_exp_time_auto"], 0)
+
+            res_mix = adapter.execute_action("preset_exp_mix_time_only")
+            self.assertTrue(res_mix["ok"])
+            self.assertEqual(adapter.model.state["ae_auto"], 0)
+            self.assertEqual(adapter.model.state["exposure_time_type"], 0)
+            self.assertEqual(adapter.model.state["isp_dgain_type"], 1)
+            self.assertEqual(adapter.values["cam_isp_dgain_auto"], 1)
 
             class _FakeSim:
                 sock = None
@@ -334,18 +342,24 @@ class EntryCoercionTests(unittest.TestCase):
             adapter.sim = sim
             adapter.model.attach(sim)
             adapter.set_control("cam_ae_auto", "0")
+            adapter.set_control("cam_exp_time_auto", "0")
+            adapter.set_control("cam_isp_dgain_auto", "1")
             adapter.set_control("cam_exposure_us", "150000")
-            adapter.set_control("cam_min_exposure_us", "5000")
-            adapter.set_control("cam_max_exposure_us", "300000")
+            adapter.set_control("cam_min_exposure_us", "0")
+            adapter.set_control("cam_max_exposure_us", "0")
             res_conn = adapter.execute_action("apply_camera_exposure")
             self.assertTrue(res_conn["results"][0]["result"]["pushed"])
-            self.assertEqual(len(sim.pushed), 2)
-            self.assertEqual(sim.pushed[0][0], "UiResponseGetVideoInputCameraParameters")
-            self.assertEqual(sim.pushed[0][1]["minExposureTimeUs"], 5000)
-            self.assertEqual(sim.pushed[0][1]["maxExposureTimeUs"], 300000)
-            self.assertEqual(sim.pushed[1][0], "UiResponseGetCameraExposureInfo")
-            self.assertEqual(sim.pushed[1][1]["exposureType"], 0)
-            self.assertEqual(sim.pushed[1][1]["exposureTimeUs"], 150000)
+            self.assertEqual(len(sim.pushed), 1)
+            self.assertEqual(sim.pushed[0][0], "UiResponseGetCameraExposureInfo")
+            self.assertEqual(sim.pushed[0][1]["exposureType"], 0)
+            self.assertEqual(sim.pushed[0][1]["exposureTimeType"], 0)
+            self.assertEqual(sim.pushed[0][1]["ispDigitalGainType"], 1)
+            self.assertEqual(sim.pushed[0][1]["minExposureTimeUs"], 0)
+            self.assertEqual(sim.pushed[0][1]["maxExposureTimeUs"], 0)
+            self.assertEqual(sim.pushed[0][1]["exposureTimeUs"], 150000)
+            # 0 invalid keeps previously stored boot/preset limits intact
+            self.assertEqual(adapter.model.state["min_exposure_us"], 2000)
+            self.assertEqual(adapter.model.state["max_exposure_us"], 250000)
         finally:
             adapter.sim = None
             adapter.model.attach(None)

@@ -226,13 +226,17 @@ typedef struct {
     bool     fog_on;
     uint8_t  fog_intensity;  /* UI 0..10（协议值 = UI*10） */
     bool     ae_auto;
+    bool     exp_time_auto;
+    bool     isp_dgain_auto;
+    bool     sensor_dgain_auto;
+    bool     sensor_again_auto;
     bool     exposure_limits_valid;
     uint32_t exposure_us;
     uint32_t min_exposure_us;
     uint32_t max_exposure_us;
-    uint8_t  isp_dgain;      /* UI 0..10（协议值 = UI*10） */
-    uint8_t  sensor_dgain;   /* UI 0..10（协议值 = UI*10） */
-    uint8_t  sensor_again;   /* UI 0..10（协议值 = UI*10） */
+    uint8_t  isp_dgain;      /* UI 0..100（与协议值 1:1，步进 1） */
+    uint8_t  sensor_dgain;   /* UI 0..100（与协议值 1:1，步进 1） */
+    uint8_t  sensor_again;   /* UI 0..100（与协议值 1:1，步进 1） */
 
     /* 红外 ISP & 坏点 NUC */
     uint8_t  pseudo_color;       /* 0..14 */

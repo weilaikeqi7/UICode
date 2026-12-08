@@ -23,6 +23,7 @@ typedef struct {
     char          label[64];
     char          value[64];
     bool          sw_checked;
+    bool          indented;
 } bs_drawer_item_t;
 
 typedef struct {

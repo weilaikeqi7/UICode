@@ -131,12 +131,26 @@ void bs_drawer_set_header(bs_drawer_view_t * v, bs_icon_id_t icon,
 void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
                           bs_row_kind_t kind, bs_icon_id_t icon,
                           const char * label, const char * value_text,
-                          bool sw_checked, bool focused, bool lock_edit)
+                          bool sw_checked, bool focused, bool lock_edit,
+                          bool indented)
 {
     if(v == NULL || slot_idx >= BS_DRAWER_MAX_ROWS) return;
     bs_drawer_row_t * r = &v->rows[slot_idx];
 
-    bs_icon_set_id(r->icon, icon);
+    if(indented) {
+        lv_obj_set_width(r->root, BS_DRAWER_ROW_W - 28);
+        lv_obj_set_style_margin_left(r->root, 28, 0);
+        lv_obj_set_hidden(r->icon, true);
+        lv_obj_align(r->label, LV_ALIGN_LEFT_MID, 18, 0);
+        lv_obj_set_width(r->label, 160);
+    } else {
+        lv_obj_set_width(r->root, BS_DRAWER_ROW_W);
+        lv_obj_set_style_margin_left(r->root, 0, 0);
+        bs_icon_set_id(r->icon, icon);
+        lv_obj_set_hidden(r->icon, false);
+        lv_obj_align(r->label, LV_ALIGN_LEFT_MID, 44, 0);
+        lv_obj_set_width(r->label, 164);
+    }
     lv_label_set_text(r->label, label ? label : "");
 
     /* 先全部隐藏右侧可互换部件 */
@@ -156,25 +170,42 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
     if(is_lock) {
         lv_obj_set_style_bg_color(r->root, lv_color_hex(BS_COL_AMBER), 0);
         lv_obj_set_style_bg_opa(r->root, BS_OPA_ROW_LOCK, 0);
+        lv_obj_set_style_border_side(r->root, LV_BORDER_SIDE_FULL, 0);
         lv_obj_set_style_border_color(r->root, lv_color_hex(BS_COL_AMBER), 0);
         lv_obj_set_style_border_width(r->root, BS_BORDER_FOCUS, 0);
+        lv_obj_set_style_radius(r->root, BS_RADIUS_ROW, 0);
     } else if(is_danger && focused) {
         lv_obj_set_style_bg_color(r->root, lv_color_hex(BS_COL_DANGER), 0);
         lv_obj_set_style_bg_opa(r->root, BS_OPA_ROW_DANGER, 0);
+        lv_obj_set_style_border_side(r->root, LV_BORDER_SIDE_FULL, 0);
         lv_obj_set_style_border_color(r->root, lv_color_hex(BS_COL_DANGER), 0);
         lv_obj_set_style_border_width(r->root, BS_BORDER_FOCUS, 0);
+        lv_obj_set_style_radius(r->root, BS_RADIUS_ROW, 0);
     } else if(is_danger) {
         lv_obj_set_style_bg_color(r->root, lv_color_hex(BS_COL_DANGER), 0);
         lv_obj_set_style_bg_opa(r->root, BS_OPA_ROW_DANGER, 0);
+        lv_obj_set_style_border_side(r->root, LV_BORDER_SIDE_FULL, 0);
         lv_obj_set_style_border_width(r->root, 0, 0);
+        lv_obj_set_style_radius(r->root, BS_RADIUS_ROW, 0);
     } else if(focused) {
         lv_obj_set_style_bg_color(r->root, lv_color_hex(BS_COL_ACCENT), 0);
         lv_obj_set_style_bg_opa(r->root, BS_OPA_ROW_FOCUS, 0);
+        lv_obj_set_style_border_side(r->root, LV_BORDER_SIDE_FULL, 0);
         lv_obj_set_style_border_color(r->root, lv_color_hex(BS_COL_ACCENT), 0);
         lv_obj_set_style_border_width(r->root, BS_BORDER_FOCUS, 0);
+        lv_obj_set_style_radius(r->root, BS_RADIUS_ROW, 0);
+    } else if(indented) {
+        lv_obj_set_style_bg_color(r->root, lv_color_hex(BS_COL_SURFACE_DARK), 0);
+        lv_obj_set_style_bg_opa(r->root, 64U, 0);
+        lv_obj_set_style_border_side(r->root, LV_BORDER_SIDE_LEFT, 0);
+        lv_obj_set_style_border_color(r->root, lv_color_hex(BS_COL_BORDER_SUBTLE), 0);
+        lv_obj_set_style_border_width(r->root, 2, 0);
+        lv_obj_set_style_radius(r->root, 4, 0);
     } else {
         lv_obj_set_style_bg_opa(r->root, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_side(r->root, LV_BORDER_SIDE_FULL, 0);
         lv_obj_set_style_border_width(r->root, 0, 0);
+        lv_obj_set_style_radius(r->root, BS_RADIUS_ROW, 0);
     }
 
     lv_color_t icon_col = lv_color_hex(
@@ -182,7 +213,10 @@ void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
         (is_danger ? BS_COL_DANGER :
         (focused ? BS_COL_ACCENT : BS_COL_TEXT_SECONDARY)));
     bs_icon_set_color(r->icon, icon_col);
-    lv_obj_set_style_text_color(r->label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+    lv_obj_set_style_text_color(
+        r->label,
+        lv_color_hex((indented && !focused && !is_lock) ? BS_COL_TEXT_SECONDARY : BS_COL_TEXT_PRIMARY),
+        0);
 
     switch(kind) {
         case BS_ROW_SUBMENU:

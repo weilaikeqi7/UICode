@@ -362,7 +362,7 @@ STRUCT_SIZES = {
     "UiResponseFreezeVideoInput": 19,
     "UiResponseGetAppVersion": 20,
     "UiResponseGetAudioParameters": 19,
-    "UiResponseGetCameraExposureInfo": 31,
+    "UiResponseGetCameraExposureInfo": 39,
     "UiResponseGetMediaFileList": 24,
     "UiResponseGetPeripheralCameraModuleParameters": 19,
     "UiResponseGetPeripheralCompassParameters": 22,
@@ -1757,7 +1757,7 @@ STRUCTS = {
     },
     "UiResponseGetCameraExposureInfo": {
         "source": "wire_responses.h",
-        "size": 31,
+        "size": 39,
         "fields": [
             ("header", "UiIpcMessageHeader", 1),
             ("result", "ROE_U8", 1),
@@ -1766,6 +1766,8 @@ STRUCTS = {
             ("ispDigitalGainType", "ROE_U8", 1),
             ("sensorDigitalGainType", "ROE_U8", 1),
             ("sensorAnalogGainType", "ROE_U8", 1),
+            ("minExposureTimeUs", "ROE_U32", 1),
+            ("maxExposureTimeUs", "ROE_U32", 1),
             ("exposureTimeUs", "ROE_U32", 1),
             ("ispDigitalGain", "ROE_U8", 1),
             ("sensorDigitalGain", "ROE_U8", 1),

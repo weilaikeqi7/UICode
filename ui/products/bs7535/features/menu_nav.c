@@ -48,7 +48,7 @@ void bs_menu_nav_refresh(bs_app_ctx_t * ctx)
         bool focused = (i == st->focus_row);
         bs_drawer_config_row(&ctx->views.drawer, i, it->kind, it->icon,
                              it->label, it->value, it->sw_checked,
-                             focused, st->lock_edit);
+                             focused, st->lock_edit, it->indented);
     }
     bs_drawer_set_visible_rows(&ctx->views.drawer, s_cur_model.item_count, st->focus_row);
 

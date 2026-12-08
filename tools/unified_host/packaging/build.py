@@ -28,6 +28,7 @@ SIMULATORS = {
     "zk1756": "zk1756lcUiAarch64V01c01Glibc.exe",
 }
 ASSET_DIRS = ("fonts", "images", "lang", "mock_thumbs")
+OPTIONAL_ASSET_DIRS = ("images",)
 # SDL2 dynamically loads SDL3 on this build, and SDL3 depends on iconv.
 # They are not copied by CMake into Release/bin, so stage the matching MSYS2
 # runtime explicitly instead of relying on the build machine's PATH.
@@ -87,7 +88,7 @@ def validate_inputs() -> None:
             raise FileNotFoundError("simulator not found: %s (run tools/cmake_win_sim.ps1 first)" % exe)
         for name in ASSET_DIRS:
             path = PROJECT_ROOT / "ui" / "products" / key / name
-            if not path.is_dir():
+            if not path.is_dir() and name not in OPTIONAL_ASSET_DIRS:
                 raise FileNotFoundError("asset directory not found: %s" % path)
         host = PACKAGE_ROOT / "product_hosts" / (key + "_host")
         if not host.is_dir():
@@ -140,7 +141,12 @@ def stage_resources(output: Path) -> None:
             shutil.copy2(runtime / name, target_bin / name)
         asset_root = PROJECT_ROOT / "ui" / "products" / key
         for name in ASSET_DIRS:
-            copy_tree(asset_root / name, output / "assets" / "ui" / "products" / key / name)
+            src_dir = asset_root / name
+            dst_dir = output / "assets" / "ui" / "products" / key / name
+            if src_dir.is_dir():
+                copy_tree(src_dir, dst_dir)
+            else:
+                dst_dir.mkdir(parents=True, exist_ok=True)
         baseline = PACKAGE_ROOT / "product_hosts" / (key + "_host") / "baseline"
         if baseline.is_dir():
             copy_tree(baseline, output / "baselines" / key)

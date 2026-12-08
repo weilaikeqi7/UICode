@@ -19,8 +19,18 @@ static void add_row(bs_page_model_t * m, uint16_t id, bs_icon_id_t icon, bs_row_
     r->icon = icon;
     r->kind = kind;
     r->sw_checked = sw;
+    r->indented = false;
     snprintf(r->label, sizeof(r->label), "%s", label ? label : "");
     snprintf(r->value, sizeof(r->value), "%s", val ? val : "");
+}
+
+static void add_sub_row(bs_page_model_t * m, uint16_t id, bs_row_kind_t kind,
+                        const char * label, const char * val, bool sw)
+{
+    add_row(m, id, BS_ICON_NONE, kind, label, val, sw);
+    if(m != NULL && m->item_count > 0U) {
+        m->items[m->item_count - 1U].indented = true;
+    }
 }
 
 static const char * on_off_str(bool v)
@@ -134,15 +144,34 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             snprintf(out->tag, sizeof(out->tag), st->lock_edit ? "L3 · LOCK" : "L3");
 
             add_row(out, 0, BS_ICON_GEAR, BS_ROW_TOGGLE, ui_i18n_text("aeSwitch"), "", st->ae_auto);
-            snprintf(vbuf, sizeof(vbuf), "%u ms", (unsigned)(st->exposure_us / 1000U));
-            add_row(out, 1, BS_ICON_CLOCK, BS_ROW_VALUE, ui_i18n_text("expTime"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->isp_dgain);
-            add_row(out, 2, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("ispDgain"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->sensor_dgain);
-            add_row(out, 3, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("sensorDgain"), vbuf, false);
-            snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->sensor_again);
-            add_row(out, 4, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("sensorAgain"), vbuf, false);
-            add_row(out, 5, BS_ICON_REFRESH, BS_ROW_ACTION, ui_i18n_text("restoreAutoExposure"), ui_i18n_text("apply"), false);
+            if(st->ae_auto) {
+                const char * auto_txt = ui_i18n_text("auto");
+                add_row(out, 1, BS_ICON_CLOCK, BS_ROW_INFO, ui_i18n_text("expTime"), auto_txt, false);
+                add_row(out, 2, BS_ICON_SUN, BS_ROW_INFO, ui_i18n_text("ispDgain"), auto_txt, false);
+                add_row(out, 3, BS_ICON_SUN, BS_ROW_INFO, ui_i18n_text("sensorDgain"), auto_txt, false);
+                add_row(out, 4, BS_ICON_SUN, BS_ROW_INFO, ui_i18n_text("sensorAgain"), auto_txt, false);
+            } else {
+                add_row(out, 10, BS_ICON_CLOCK, BS_ROW_TOGGLE, ui_i18n_text("expTimeAuto"), "", st->exp_time_auto);
+                if(!st->exp_time_auto) {
+                    snprintf(vbuf, sizeof(vbuf), "%u ms", (unsigned)(st->exposure_us / 1000U));
+                    add_sub_row(out, 1, BS_ROW_VALUE, ui_i18n_text("expTime"), vbuf, false);
+                }
+                add_row(out, 11, BS_ICON_SUN, BS_ROW_TOGGLE, ui_i18n_text("ispDgainAuto"), "", st->isp_dgain_auto);
+                if(!st->isp_dgain_auto) {
+                    snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->isp_dgain);
+                    add_sub_row(out, 2, BS_ROW_VALUE, ui_i18n_text("ispDgain"), vbuf, false);
+                }
+                add_row(out, 12, BS_ICON_SUN, BS_ROW_TOGGLE, ui_i18n_text("sensorDgainAuto"), "", st->sensor_dgain_auto);
+                if(!st->sensor_dgain_auto) {
+                    snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->sensor_dgain);
+                    add_sub_row(out, 3, BS_ROW_VALUE, ui_i18n_text("sensorDgain"), vbuf, false);
+                }
+                add_row(out, 13, BS_ICON_SUN, BS_ROW_TOGGLE, ui_i18n_text("sensorAgainAuto"), "", st->sensor_again_auto);
+                if(!st->sensor_again_auto) {
+                    snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->sensor_again);
+                    add_sub_row(out, 4, BS_ROW_VALUE, ui_i18n_text("sensorAgain"), vbuf, false);
+                }
+            }
             break;
         }
 

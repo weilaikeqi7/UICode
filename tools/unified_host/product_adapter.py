@@ -282,14 +282,18 @@ class ProductAdapter:
         st = self.model.state
         mapping = (
             ("cam_ae_auto", "ae_auto"),
+            ("cam_exp_time_auto", "exposure_time_type"),
+            ("cam_isp_dgain_auto", "isp_dgain_type"),
+            ("cam_sensor_dgain_auto", "sensor_dgain_type"),
+            ("cam_sensor_again_auto", "sensor_again_type"),
             ("cam_exposure_us", "exposure_us"),
-            ("cam_min_exposure_us", "min_exposure_us"),
-            ("cam_max_exposure_us", "max_exposure_us"),
+            ("cam_min_exposure_us", "exp_info_min_us" if st.get("exp_info_min_us") is not None else "min_exposure_us"),
+            ("cam_max_exposure_us", "exp_info_max_us" if st.get("exp_info_max_us") is not None else "max_exposure_us"),
             ("cam_isp_dgain", "isp_dgain"),
             ("cam_sensor_dgain", "sensor_dgain"),
             ("cam_sensor_again", "sensor_again"),
         )
-        values = {cid: int(st[key]) for cid, key in mapping if cid in self.controls and key in st}
+        values = {cid: int(st[key]) for cid, key in mapping if cid in self.controls and key in st and st[key] is not None}
         if values:
             self.values.update(values)
             self.emit("controls", {"values": json_safe(values)})

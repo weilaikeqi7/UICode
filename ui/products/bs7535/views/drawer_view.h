@@ -58,11 +58,12 @@ void bs_drawer_set_visible(bs_drawer_view_t * v, bool visible);
 void bs_drawer_set_header(bs_drawer_view_t * v, bs_icon_id_t icon,
                           const char * title, const char * tag);
 
-/* 配置某行槽的显示形态、图标、标题、当前值、开关态与焦点/锁定状态 */
+/* 配置某行槽的显示形态、图标、标题、当前值、开关态、焦点/锁定与阶梯缩进状态 */
 void bs_drawer_config_row(bs_drawer_view_t * v, uint8_t slot_idx,
                           bs_row_kind_t kind, bs_icon_id_t icon,
                           const char * label, const char * value_text,
-                          bool sw_checked, bool focused, bool lock_edit);
+                          bool sw_checked, bool focused, bool lock_edit,
+                          bool indented);
 
 void bs_drawer_set_visible_rows(bs_drawer_view_t * v, uint8_t count, uint8_t focus_slot);
 

@@ -698,13 +698,79 @@ def run(env):
     env.press_key(ENTER)
     env.state_is("page", 5, "Opened Visible Exposure page A25")
     env.drain(0.2)
-    env.press_key(DOWN)   # row 1: 曝光时间
-    env.press_key(DOWN)   # row 2: ISP 数字增益
-    _check_0_10_row(2, "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST", "manualIspDigitalGain", "isp_dgain")
-    env.press_key(DOWN)   # row 3: Sensor 数字增益
-    _check_0_10_row(2, "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST", "manualSensorDigitalGain", "sensor_dgain")
-    env.press_key(DOWN)   # row 4: Sensor 模拟增益
-    _check_0_10_row(2, "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST", "manualSensorAnalogGain", "sensor_again")
+
+    def _check_0_100_gain_step(field_name, label):
+        env.press_key(ENTER)  # LOCK (默认 20)
+        env.press_key(UP)     # 20 -> 21
+        env.press_key(DOWN)   # 21 -> 20
+        env.press_key(ENTER)  # UNLOCK
+        step_vals = [f.get(field_name) for f in _requests(env.drain(0.3), "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST")]
+        env.check("%s defaults to 20 and steps 1:1 by 1 (20->21->20)" % label, step_vals == [21, 20], step_vals)
+
+    env.press_key(ENTER)  # row 0: 自动曝光 -> 关（4 项初始自动）
+    env.drain(0.2)
+    env.press_key(DOWN)   # row 1: 自动曝光时间
+    env.press_key(DOWN)   # row 2: 自动 ISP 增益
+    env.press_key(ENTER)  # 关 -> 展开 row 3: ISP 数字增益
+    env.press_key(DOWN)   # row 3: ISP 数字增益
+    _check_0_100_gain_step("manualIspDigitalGain", "isp_dgain")
+    env.press_key(DOWN)   # row 4: 自动 Sensor 数增
+    env.press_key(ENTER)  # 关 -> 展开 row 5: Sensor 数字增益
+    env.press_key(DOWN)   # row 5: Sensor 数字增益
+    _check_0_100_gain_step("manualSensorDigitalGain", "sensor_dgain")
+    env.press_key(DOWN)   # row 6: 自动 Sensor 模增
+    env.press_key(ENTER)  # 关 -> 展开 row 7: Sensor 模拟增益
+    env.press_key(DOWN)   # row 7: Sensor 模拟增益
+    _check_0_100_gain_step("manualSensorAnalogGain", "sensor_again")
+
+    # 校验 3 项增益 0..100 边界钳位（1->0->0 与 99->100->100，UI 直接显示 0 / 100）
+    env.model.state.update({
+        "ae_auto": 0, "exposure_time_type": 1,
+        "isp_dgain_type": 0, "sensor_dgain_type": 0, "sensor_again_type": 0,
+        "isp_dgain": 1, "sensor_dgain": 1, "sensor_again": 1,
+    })
+    env.esc()
+    env.press_key(ENTER)
+    env.drain(0.25)
+    env.press_key(DOWN)  # row 1: 自动曝光时间
+    for field_name, label in (
+        ("manualIspDigitalGain", "isp_dgain"),
+        ("manualSensorDigitalGain", "sensor_dgain"),
+        ("manualSensorAnalogGain", "sensor_again"),
+    ):
+        env.press_key(DOWN)  # 自动开关
+        env.press_key(DOWN)  # 数值子行 (当前 1)
+        env.press_key(ENTER)
+        env.press_key(DOWN)  # 1 -> 0
+        env.press_key(DOWN)  # 0 -> 0
+        env.press_key(ENTER)
+        low_vals = [f.get(field_name) for f in _requests(env.drain(0.25), "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST")]
+        env.check("%s clamps at min=0 and displays '0'" % label,
+                  low_vals == [0, 0] and "0" in _visible_texts(env), low_vals)
+
+    env.model.state.update({
+        "ae_auto": 0, "exposure_time_type": 1,
+        "isp_dgain_type": 0, "sensor_dgain_type": 0, "sensor_again_type": 0,
+        "isp_dgain": 99, "sensor_dgain": 99, "sensor_again": 99,
+    })
+    env.esc()
+    env.press_key(ENTER)
+    env.drain(0.25)
+    env.press_key(DOWN)  # row 1: 自动曝光时间
+    for field_name, label in (
+        ("manualIspDigitalGain", "isp_dgain"),
+        ("manualSensorDigitalGain", "sensor_dgain"),
+        ("manualSensorAnalogGain", "sensor_again"),
+    ):
+        env.press_key(DOWN)  # 自动开关
+        env.press_key(DOWN)  # 数值子行 (当前 99)
+        env.press_key(ENTER)
+        env.press_key(UP)    # 99 -> 100
+        env.press_key(UP)    # 100 -> 100
+        env.press_key(ENTER)
+        high_vals = [f.get(field_name) for f in _requests(env.drain(0.25), "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST")]
+        env.check("%s clamps at max=100 and displays '100'" % label,
+                  high_vals == [100, 100] and "100" in _visible_texts(env), high_vals)
 
     # 12b. 03 红外图像 (亮度、对比度)
     _open_l1_row(env, 2)
@@ -723,16 +789,18 @@ def run(env):
     _check_0_10_row(5, "MSG_4_REQ_RES_MAIN_DISPLAY_CONTRAST_ADJUST", "contrast", "main_contrast")
     env.force_close_menu()
 
-    # 12d. 可见光当前曝光信息获取 (0x03040109) + 整数 ms 显示 + 分段步进与上下限钳位
+    # 12d. 7.2.10 可见光曝光信息获取 (0x03040109)、进页不重发 7.2.1、0 无效、总自动/手动单项自动、1/5/50ms 步进
     env.model.state.update({
-        "ae_auto": 0,
-        "exposure_time_type": 0,
-        "isp_dgain_type": 0,
-        "sensor_dgain_type": 0,
-        "sensor_again_type": 0,
+        "ae_auto": 1,
+        "exposure_time_type": 1,
+        "isp_dgain_type": 1,
+        "sensor_dgain_type": 1,
+        "sensor_again_type": 1,
         "exposure_us": 7000,
-        "min_exposure_us": 2000,
-        "max_exposure_us": 250000,
+        "min_exposure_us": 100,
+        "max_exposure_us": 33000,
+        "exp_info_min_us": 2000,
+        "exp_info_max_us": 250000,
         "isp_dgain": 40,
         "sensor_dgain": 60,
         "sensor_again": 80,
@@ -742,28 +810,50 @@ def run(env):
     for _ in range(6):
         env.press_key(DOWN)  # row 6: 曝光与增益
     env.press_key(ENTER)
-    env.state_is("page", 5, "Entered Visible Exposure page A25")
+    env.state_is("page", 5, "Entered Visible Exposure page A25 (total auto)")
     exp_enter = env.drain(0.3)
-    env.check("Entering VisExp requests GET_VIDEO_INPUT_CAMERA_PARA and GET_CAMERA_EXPOSURE_INFO",
-              any(h["msg_name"] == "MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA" for h in exp_enter)
-              and any(h["msg_name"] == "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO" for h in exp_enter),
+    env.check("Entering VisExp requests ONLY GET_CAMERA_EXPOSURE_INFO (not GET_VIDEO_INPUT_CAMERA_PARA)",
+              any(h["msg_name"] == "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO" for h in exp_enter)
+              and not any(h["msg_name"] == "MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA" for h in exp_enter),
               [h["msg_name"] for h in exp_enter])
-    env.state_is("ae_auto", 0, "Synced ae_auto=0 from GET_CAMERA_EXPOSURE_INFO")
-    env.state_is("exposure_us", 7000, "Synced exposure_us=7000 from GET_CAMERA_EXPOSURE_INFO")
-    env.state_is("min_exposure_us", 2000, "Synced min_exposure_us=2000 from GET_VIDEO_INPUT_CAMERA_PARA")
-    env.state_is("max_exposure_us", 250000, "Synced max_exposure_us=250000 from GET_VIDEO_INPUT_CAMERA_PARA")
-    env.state_is("isp_dgain", 4, "Synced isp_dgain=4 (40->4)")
-    env.state_is("sensor_dgain", 6, "Synced sensor_dgain=6 (60->6)")
-    env.state_is("sensor_again", 8, "Synced sensor_again=8 (80->8)")
-    exp_texts = _visible_texts(env)
-    env.check("Exposure shows integer ms ('7 ms', no '.0 ms')",
-              "7 ms" in exp_texts and not any(".0 ms" in t for t in exp_texts), exp_texts)
+    env.state_is("ae_auto", 1, "Synced ae_auto=1 from GET_CAMERA_EXPOSURE_INFO")
+    env.state_is("drawer_rows", 5, "Total auto mode renders 5 read-only/toggle rows")
+    env.state_is("min_exposure_us", 2000, "Synced min_exposure_us=2000 from 7.2.10")
+    env.state_is("max_exposure_us", 250000, "Synced max_exposure_us=250000 from 7.2.10")
+    auto_texts = _visible_texts(env)
+    env.check("Total auto hides numeric values and shows '自动'",
+              "自动" in auto_texts and "7 ms" not in auto_texts, auto_texts)
 
-    # 锁定曝光时间 (row 1): 递增 7 -> 8 -> 9 -> 10 -> 20 -> ... -> 100 -> 200 -> 250 -> 250
-    env.press_key(DOWN)  # row 1: 曝光时间
+    # Row 0: 自动曝光 开 -> 关，下方 4 项初始均为自动 (5 行)，且 7.2.9 发送 0xFFFFFFFF / 0xFF
+    env.press_key(ENTER)
+    t_man = _requests(env.drain(0.25), "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST")
+    env.check("AE ON->OFF initializes all 4 sub-items auto in 7.2.9",
+              t_man and t_man[-1]["exposureType"] == 0
+              and t_man[-1]["exposureTimeUs"] == 0xFFFFFFFF
+              and t_man[-1]["manualIspDigitalGain"] == 0xFF
+              and t_man[-1]["manualSensorDigitalGain"] == 0xFF
+              and t_man[-1]["manualSensorAnalogGain"] == 0xFF, t_man)
+    env.state_is("drawer_rows", 5, "AE manual with 4 sub-autos keeps 5 rows")
+    env.press_key(DOWN)   # row 1: 自动曝光时间
+    env.press_key(ENTER)  # 关 -> 展开曝光时间行，7.2.9 仅曝光时间发实值，3 增益发 0xFF
+    t_sub = _requests(env.drain(0.25), "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST")
+    env.check("Disabling exp_time_auto sends exposureTimeUs=7000 while gains stay 0xFF",
+              t_sub and t_sub[-1]["exposureType"] == 0
+              and t_sub[-1]["exposureTimeUs"] == 7000
+              and t_sub[-1]["manualIspDigitalGain"] == 0xFF
+              and t_sub[-1]["manualSensorDigitalGain"] == 0xFF
+              and t_sub[-1]["manualSensorAnalogGain"] == 0xFF, t_sub)
+    env.state_is("drawer_rows", 6, "Expanded exposure time adds numeric row (6 rows)")
+    env.press_key(DOWN)   # row 2: 曝光时间 (7 ms)
+    env.check("Manual exposure time displays integer '7 ms'",
+              "7 ms" in _visible_texts(env), _visible_texts(env))
+
+    # 锁定曝光时间 (row 2): 1/5/50ms 递增 7->8->9->10->15->...->95->100->150->200->250->250
     env.press_key(ENTER)
     env.state_is("lock_edit", 1, "Exposure time entered LOCK")
-    inc_expected_ms = [8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 250, 250]
+    inc_expected_ms = (
+        [8, 9, 10] + list(range(15, 101, 5)) + [150, 200, 250, 250]
+    )
     inc_got_us = []
     inc_got_texts = []
     for exp_ms in inc_expected_ms:
@@ -774,12 +864,14 @@ def run(env):
             inc_got_us.append(reqs[-1].get("exposureTimeUs"))
         vis = _visible_texts(env)
         inc_got_texts.append(("%d ms" % exp_ms) in vis)
-    env.check("Exposure segmented step-up [1ms/10ms/100ms] and max clamp (250000us)",
+    env.check("Exposure segmented step-up [1ms/5ms/50ms] and max clamp (250000us)",
               inc_got_us == [v * 1000 for v in inc_expected_ms] and all(inc_got_texts),
               {"us": inc_got_us, "texts_ok": inc_got_texts})
 
-    # 递减 250 -> 150 -> 100 -> 90 -> ... -> 10 -> 9 -> 8 -> ... -> 2 -> 2
-    dec_expected_ms = [150, 100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 9, 8, 7, 6, 5, 4, 3, 2, 2]
+    # 递减 250 -> 200 -> 150 -> 100 -> 95 -> ... -> 10 -> 9 -> ... -> 2 -> 2
+    dec_expected_ms = (
+        [200, 150, 100] + list(range(95, 9, -5)) + [9, 8, 7, 6, 5, 4, 3, 2, 2]
+    )
     dec_got_us = []
     dec_got_texts = []
     for exp_ms in dec_expected_ms:
@@ -790,33 +882,56 @@ def run(env):
             dec_got_us.append(reqs[-1].get("exposureTimeUs"))
         vis = _visible_texts(env)
         dec_got_texts.append(("%d ms" % exp_ms) in vis)
-    env.check("Exposure segmented step-down with 100/10 stops and min clamp (2000us)",
+    env.check("Exposure segmented step-down [50ms/5ms/1ms] with 100/10 stops and min clamp (2000us)",
               dec_got_us == [v * 1000 for v in dec_expected_ms] and all(dec_got_texts),
               {"us": dec_got_us, "texts_ok": dec_got_texts})
     env.press_key(ENTER)
     env.state_is("lock_edit", 0, "Exposure time exited LOCK")
 
-    # 亚毫秒下限 (100us -> 0 ms) 与非整十上限 (33000us -> 33 ms)
+    # 7.2.10 返回 min=0 max=0（无效）应保留当前 [2000..250000]；全手动 4 项展开共 9 行
     env.model.state.update({
-        "ae_auto": 1,
-        "exposure_time_type": 1,
+        "ae_auto": 0,
+        "exposure_time_type": 0,
+        "isp_dgain_type": 0,
+        "sensor_dgain_type": 0,
+        "sensor_again_type": 0,
+        "exposure_us": 15000,
+        "exp_info_min_us": 0,
+        "exp_info_max_us": 0,
+        "isp_dgain": 30,
+        "sensor_dgain": 50,
+        "sensor_again": 70,
+    })
+    env.esc()
+    env.state_is("page", 4, "ESC back to Vis ISP")
+    env.press_key(ENTER)
+    env.drain(0.3)
+    env.state_is("page", 5, "Re-entered VisExp page (all manual)")
+    env.state_is("drawer_rows", 9, "All-4-manual mode expands to 9 rows")
+    env.state_is("min_exposure_us", 2000, "7.2.10 min=0 preserved min_exposure_us=2000")
+    env.state_is("max_exposure_us", 250000, "7.2.10 max=0 preserved max_exposure_us=250000")
+
+    # 亚毫秒下限 (100us -> 0 ms) 与非整五上限 (33000us -> 33 ms)
+    env.model.state.update({
+        "ae_auto": 0,
+        "exposure_time_type": 0,
         "isp_dgain_type": 1,
         "sensor_dgain_type": 1,
         "sensor_again_type": 1,
         "exposure_us": 2000,
-        "min_exposure_us": 100,
-        "max_exposure_us": 33000,
+        "exp_info_min_us": 100,
+        "exp_info_max_us": 33000,
         "isp_dgain": 20,
         "sensor_dgain": 20,
         "sensor_again": 20,
     })
     env.esc()
-    env.state_is("page", 4, "ESC back to Vis ISP")
-    env.press_key(ENTER)  # 重新进入 曝光与增益，触发重新查询
+    env.press_key(ENTER)
     env.drain(0.3)
-    env.state_is("page", 5, "Re-entered VisExp page")
+    env.state_is("page", 5, "Re-entered VisExp page (sub-ms)")
     env.state_is("exposure_us", 2000, "Synced 2000us")
-    env.press_key(DOWN)  # row 1: 曝光时间
+    env.press_key(DOWN)  # row 1: 自动曝光时间
+    env.press_key(DOWN)  # row 2: 曝光时间
     env.press_key(ENTER)
     sub_down_us = []
     for _ in range(3):  # 2000 -> 1000 -> 100 -> 100
@@ -828,12 +943,12 @@ def run(env):
               sub_down_us == [1000, 100, 100] and "0 ms" in _visible_texts(env),
               {"us": sub_down_us, "texts": _visible_texts(env)})
     sub_up_us = []
-    for _ in range(13):  # 0->1..10(10步), 10->20->30->33(3步)
+    for _ in range(15):  # 0->1..10(10步), 10->15->20->25->30->33(5步)
         env.press_key(UP)
         reqs = _requests(env.drain(0.2), "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST")
         if reqs:
             sub_up_us.append(reqs[-1].get("exposureTimeUs"))
-    env.check("Step up from 100us reaches 1000us then 30000us -> 33000us",
+    env.check("Step up from 100us reaches 1000us then 30000us -> 33000us (5ms band)",
               sub_up_us[0] == 1000 and sub_up_us[-2:] == [30000, 33000] and "33 ms" in _visible_texts(env),
               {"us": sub_up_us, "texts": _visible_texts(env)})
     env.press_key(ENTER)

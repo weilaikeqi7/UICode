@@ -30,10 +30,10 @@ static void send_exposure(const bs_state_t * st)
         req.manualSensorAnalogGain = UCHAR_MAX;
     } else {
         req.exposureType = 0U;
-        req.exposureTimeUs = st->exposure_us; /* 9341 协议：微秒 */
-        req.manualIspDigitalGain = (uint8_t)(st->isp_dgain * 10U);
-        req.manualSensorDigitalGain = (uint8_t)(st->sensor_dgain * 10U);
-        req.manualSensorAnalogGain = (uint8_t)(st->sensor_again * 10U);
+        req.exposureTimeUs = st->exp_time_auto ? UINT32_MAX : st->exposure_us; /* 9341 协议：微秒 */
+        req.manualIspDigitalGain = st->isp_dgain_auto ? UCHAR_MAX : st->isp_dgain;
+        req.manualSensorDigitalGain = st->sensor_dgain_auto ? UCHAR_MAX : st->sensor_dgain;
+        req.manualSensorAnalogGain = st->sensor_again_auto ? UCHAR_MAX : st->sensor_again;
     }
     (void)ui_ipc_send_camera_exposure(&req);
 }
@@ -131,7 +131,6 @@ static void exec_vis_isp(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int 
         (void)ui_ipc_send_camera_hue(&req);
     } else if(cmd_id == 6U && !is_step) {
         bs_menu_nav_open_page(ctx, BS_PAGE_VIS_EXP);
-        (void)ui_ipc_send_get_video_input_camera_parameters();
         (void)ui_ipc_send_get_camera_exposure_info();
     }
 }
@@ -140,29 +139,59 @@ static void exec_vis_exp(bs_state_t * st, uint16_t cmd_id, bool is_step, int del
 {
     if(cmd_id == 0U && !is_step) {
         st->ae_auto = !st->ae_auto;
+        /* 切换总模式时 4 项初始均置自动（切手动后由用户按需关闭单项自动展开调节） */
+        st->exp_time_auto = true;
+        st->isp_dgain_auto = true;
+        st->sensor_dgain_auto = true;
+        st->sensor_again_auto = true;
         send_exposure(st);
+    } else if(cmd_id == 10U && !is_step) {
+        if(!st->ae_auto) {
+            st->exp_time_auto = !st->exp_time_auto;
+            if(!st->exp_time_auto && st->exposure_limits_valid && st->max_exposure_us >= st->min_exposure_us) {
+                if(st->exposure_us < st->min_exposure_us) st->exposure_us = st->min_exposure_us;
+                if(st->exposure_us > st->max_exposure_us) st->exposure_us = st->max_exposure_us;
+            }
+            send_exposure(st);
+        }
+    } else if(cmd_id == 11U && !is_step) {
+        if(!st->ae_auto) {
+            st->isp_dgain_auto = !st->isp_dgain_auto;
+            send_exposure(st);
+        }
+    } else if(cmd_id == 12U && !is_step) {
+        if(!st->ae_auto) {
+            st->sensor_dgain_auto = !st->sensor_dgain_auto;
+            send_exposure(st);
+        }
+    } else if(cmd_id == 13U && !is_step) {
+        if(!st->ae_auto) {
+            st->sensor_again_auto = !st->sensor_again_auto;
+            send_exposure(st);
+        }
     } else if(cmd_id == 1U && is_step) {
         uint32_t min_u = st->min_exposure_us;
         uint32_t max_u = (st->max_exposure_us > 0U && st->max_exposure_us >= min_u)
                              ? st->max_exposure_us
                              : 33000U;
         st->ae_auto = false;
+        st->exp_time_auto = false;
         st->exposure_us = bs_state_step_exposure_us(st->exposure_us, delta, min_u, max_u);
         send_exposure(st);
     } else if(cmd_id == 2U && is_step) {
         st->ae_auto = false;
-        st->isp_dgain = (uint8_t)bs_state_step_int((int)st->isp_dgain, delta, 0, 10, false);
+        st->isp_dgain_auto = false;
+        st->isp_dgain = (uint8_t)bs_state_step_int((int)st->isp_dgain, delta, 0, 100, false);
         send_exposure(st);
     } else if(cmd_id == 3U && is_step) {
         st->ae_auto = false;
-        st->sensor_dgain = (uint8_t)bs_state_step_int((int)st->sensor_dgain, delta, 0, 10, false);
+        st->sensor_dgain_auto = false;
+        st->sensor_dgain = (uint8_t)bs_state_step_int((int)st->sensor_dgain, delta, 0, 100, false);
         send_exposure(st);
     } else if(cmd_id == 4U && is_step) {
         st->ae_auto = false;
-        st->sensor_again = (uint8_t)bs_state_step_int((int)st->sensor_again, delta, 0, 10, false);
-        send_exposure(st);
-    } else if(cmd_id == 5U && !is_step) {
-        st->ae_auto = true;
+        st->sensor_again_auto = false;
+        st->sensor_again = (uint8_t)bs_state_step_int((int)st->sensor_again, delta, 0, 100, false);
         send_exposure(st);
     }
 }

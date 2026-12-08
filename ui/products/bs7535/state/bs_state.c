@@ -85,12 +85,16 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     st->vis_hue = 5U;
     st->fog_intensity = 4U;
     st->ae_auto = true;
+    st->exp_time_auto = true;
+    st->isp_dgain_auto = true;
+    st->sensor_dgain_auto = true;
+    st->sensor_again_auto = true;
     st->exposure_us = 10000U;
     st->min_exposure_us = 100U;
     st->max_exposure_us = 33000U;
-    st->isp_dgain = 2U;
-    st->sensor_dgain = 2U;
-    st->sensor_again = 2U;
+    st->isp_dgain = 20U;
+    st->sensor_dgain = 20U;
+    st->sensor_again = 20U;
 
     /* 红外 ISP */
     st->pseudo_color = 0U;
@@ -212,11 +216,11 @@ uint32_t bs_state_step_exposure_us(uint32_t cur_us, int delta, uint32_t min_us, 
         uint32_t cur_ms = cur_us / 1000U;
         int64_t next_ms;
         if(inc) {
-            uint32_t step_ms = (cur_ms < 10U) ? 1U : ((cur_ms < 100U) ? 10U : 100U);
+            uint32_t step_ms = (cur_ms < 10U) ? 1U : ((cur_ms < 100U) ? 5U : 50U);
             next_ms = (int64_t)cur_ms + (int64_t)step_ms;
             if(cur_ms < 100U && next_ms > 100) next_ms = 100;
         } else {
-            uint32_t step_ms = (cur_ms <= 10U) ? 1U : ((cur_ms <= 100U) ? 10U : 100U);
+            uint32_t step_ms = (cur_ms <= 10U) ? 1U : ((cur_ms <= 100U) ? 5U : 50U);
             next_ms = (int64_t)cur_ms - (int64_t)step_ms;
             if(cur_ms > 100U && next_ms < 100) next_ms = 100;
             else if(cur_ms > 10U && next_ms < 10) next_ms = 10;

@@ -309,17 +309,19 @@ class TestV2Architecture(unittest.TestCase):
             "ispDigitalGainType": 0,
             "sensorDigitalGainType": 1,
             "sensorAnalogGainType": 0,
+            "minExposureTimeUs": 2000,
+            "maxExposureTimeUs": 250000,
             "exposureTimeUs": 125000,
             "ispDigitalGain": 40,
             "sensorDigitalGain": 60,
             "sensorAnalogGain": 80,
         }
         raw = link.pack_struct("UiResponseGetCameraExposureInfo", fields, header=True)
-        self.assertEqual(len(raw), 31)
-        self.assertEqual(raw[18:], struct.pack("<BBBBBBIBBB", 0, 0, 1, 0, 1, 0, 125000, 40, 60, 80))
+        self.assertEqual(len(raw), 39)
+        self.assertEqual(raw[18:], struct.pack("<BBBBBBIIIBBB", 0, 0, 1, 0, 1, 0, 2000, 250000, 125000, 40, 60, 80))
 
         unpacked, end_pos = link.unpack_struct("UiResponseGetCameraExposureInfo", raw, has_header=True)
-        self.assertEqual(end_pos, 31)
+        self.assertEqual(end_pos, 39)
         self.assertEqual(unpacked, fields)
 
         sim = _MemorySim()
@@ -346,10 +348,41 @@ class TestV2Architecture(unittest.TestCase):
             "ispDigitalGainType": 0,
             "sensorDigitalGainType": 0,
             "sensorAnalogGainType": 0,
+            "minExposureTimeUs": 100,
+            "maxExposureTimeUs": 33000,
             "exposureTimeUs": 7000,
             "ispDigitalGain": 40,
             "sensorDigitalGain": 60,
             "sensorAnalogGain": 80,
+        })
+
+        # Manual overall with mixed per-item auto sentinels
+        mixed_req = link.pack_struct("UiRequestAdjustCameraExposure", {
+            "exposureType": 0,
+            "exposureTimeUs": 0xFFFFFFFF,
+            "manualIspDigitalGain": 30,
+            "manualSensorDigitalGain": 0xFF,
+            "manualSensorAnalogGain": 50,
+        }, header=False)
+        twin.handle_tx_frame(adj_msg, link.ipc_frame(adj_msg, mixed_req))
+        twin.state["exp_info_min_us"] = 0
+        twin.state["exp_info_max_us"] = 0
+        twin.handle_tx_frame(msg_id, link.ipc_frame(msg_id, b""))
+        kind, pushed_fields, pushed_msg = sim.pushed[-1]
+        self.assertEqual(kind, "struct:UiResponseGetCameraExposureInfo")
+        self.assertEqual(pushed_fields, {
+            "result": 0,
+            "exposureType": 0,
+            "exposureTimeType": 1,
+            "ispDigitalGainType": 0,
+            "sensorDigitalGainType": 1,
+            "sensorAnalogGainType": 0,
+            "minExposureTimeUs": 0,
+            "maxExposureTimeUs": 0,
+            "exposureTimeUs": 7000,
+            "ispDigitalGain": 30,
+            "sensorDigitalGain": 60,
+            "sensorAnalogGain": 50,
         })
 
         auto_req = link.pack_struct("UiRequestAdjustCameraExposure", {
@@ -360,6 +393,8 @@ class TestV2Architecture(unittest.TestCase):
             "manualSensorAnalogGain": 0xFF,
         }, header=False)
         twin.handle_tx_frame(adj_msg, link.ipc_frame(adj_msg, auto_req))
+        twin.state["exp_info_min_us"] = None
+        twin.state["exp_info_max_us"] = None
 
         twin.handle_tx_frame(msg_id, link.ipc_frame(msg_id, b""))
         kind, pushed_fields, pushed_msg = sim.pushed[-1]
@@ -372,10 +407,12 @@ class TestV2Architecture(unittest.TestCase):
             "ispDigitalGainType": 1,
             "sensorDigitalGainType": 1,
             "sensorAnalogGainType": 1,
+            "minExposureTimeUs": 100,
+            "maxExposureTimeUs": 33000,
             "exposureTimeUs": 7000,
-            "ispDigitalGain": 40,
+            "ispDigitalGain": 30,
             "sensorDigitalGain": 60,
-            "sensorAnalogGain": 80,
+            "sensorAnalogGain": 50,
         })
 
 

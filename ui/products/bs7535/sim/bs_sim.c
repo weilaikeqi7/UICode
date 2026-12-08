@@ -52,7 +52,9 @@ static const char * state_json(char * buf, size_t cap)
         "\"popup_depth\":%u,\"active_modal\":%u,\"low_bat_visible\":%d,"
         "\"self_test_active\":%d,\"focused\":%d,"
         "\"lang_id\":%d,\"lang_pack_count\":%d,\"ability_mask\":%u,"
-        "\"ae_auto\":%d,\"exposure_us\":%u,\"min_exposure_us\":%u,\"max_exposure_us\":%u,"
+        "\"ae_auto\":%d,\"exp_time_auto\":%d,\"isp_dgain_auto\":%d,"
+        "\"sensor_dgain_auto\":%d,\"sensor_again_auto\":%d,"
+        "\"exposure_us\":%u,\"min_exposure_us\":%u,\"max_exposure_us\":%u,"
         "\"isp_dgain\":%u,\"sensor_dgain\":%u,\"sensor_again\":%u}",
         (unsigned)st->page, drawer_vis, (unsigned)st->focus_row,
         (unsigned)ctx->views.drawer.visible_count, (int)st->lock_edit, (unsigned)st->aux_card,
@@ -70,7 +72,9 @@ static const char * state_json(char * buf, size_t cap)
         (unsigned)ui_popup_stack_depth(&ctx->views.popup_stack), (unsigned)st->active_modal, low_bat_vis,
         (int)st->self_test_active, focused,
         ui_i18n_current_lang_id(), ui_i18n_pack_count(), (unsigned)ability_mask,
-        (int)st->ae_auto, (unsigned)st->exposure_us,
+        (int)st->ae_auto, (int)st->exp_time_auto, (int)st->isp_dgain_auto,
+        (int)st->sensor_dgain_auto, (int)st->sensor_again_auto,
+        (unsigned)st->exposure_us,
         (unsigned)st->min_exposure_us, (unsigned)st->max_exposure_us,
         (unsigned)st->isp_dgain, (unsigned)st->sensor_dgain, (unsigned)st->sensor_again);
 
