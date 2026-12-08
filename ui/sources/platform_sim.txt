@@ -1,0 +1,6 @@
+# 模拟器专用 .c 清单（路径相对 ui/；CMake 与 GNU Make 共读）
+# 主控替身 TCP 桥接 + LVGL 几何导出：仅 Windows/Linux 宿主模拟器编译，
+# ARM 目标绝不链接（socket 与界面自省只服务对测）。
+app/sim_host_bridge.c
+app/sim_host_control.c
+app/sim_geo_dump.c

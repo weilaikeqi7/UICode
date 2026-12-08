@@ -11,7 +11,6 @@
  */
 #include "ui/ipc/transport/transport.h"
 #include "ui/base/log.h"
-#include "ui/ipc/codec/decoder.h"
 #include "ui/ipc/transport/event_queue.h"
 
 #include <string.h>
@@ -73,21 +72,4 @@ ROE_S32 ui_ipc_sim_push_raw(ROE_SL msg_type, const UiIpcRawData * raw_data, ROE_
     event.received_bytes = received_bytes;
     memcpy(&event.raw_data, raw_data, received_bytes);
     return ui_ipc_event_queue_push(&event);
-}
-
-/* 便捷注入：走真实组帧器（自动补合法帧头/时间戳/长度前缀），
- * 再把 msgData 强转 UiIpcRawData*（二者布局逐字节重叠）入队。 */
-ROE_S32 ui_ipc_sim_push_frame(ROE_SL msg_type,
-                              const void * payload,
-                              ROE_SIZE payload_size,
-                              const char * const * strings,
-                              ROE_U8 string_count)
-{
-    UiIpcMessageBuffer msg;
-    ROE_SIZE msg_bytes = 0U;
-    if(ui_ipc_encode_frame(msg_type, payload, payload_size, strings, string_count, &msg, &msg_bytes) !=
-       ROE_SUCCESS) {
-        return ROE_FAILURE;
-    }
-    return ui_ipc_sim_push_raw(msg_type, (const UiIpcRawData *)msg.msgData, msg_bytes);
 }

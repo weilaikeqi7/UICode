@@ -118,6 +118,18 @@ void zk_menu_view_refresh_standby_minutes(const zk_menu_view_t * v, int minutes)
     lv_label_set_text(v->standby_time.label, buf);
 }
 
+void zk_menu_view_set_datetime(zk_menu_view_t * v, const ui_datetime_t * dt)
+{
+    if(v == NULL || dt == NULL) return;
+    if(v->settings_date.label != NULL) {
+        lv_label_set_text_fmt(v->settings_date.label, "%02d/%02d/%02d",
+                              dt->year % 100, dt->month, dt->day);
+    }
+    if(v->settings_time.label != NULL) {
+        lv_label_set_text_fmt(v->settings_time.label, "%02d:%02d", dt->hour, dt->minute);
+    }
+}
+
 bool zk_menu_view_is_top_open(const zk_menu_view_t * v)
 {
     if(v == NULL) return false;
@@ -286,9 +298,12 @@ void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_stat
     recolor_icon(v->settings_date.icon, ZK_COLOR_ICON_GRAY, 255);
     v->settings_time = zk_row_label_create(v->settings_rows_box, IMAGES_PATH "setitem2.png",
                                            IMAGES_PATH "Dots.png", "");
+    zk_menu_view_set_datetime(v, &st->now);
     v->settings_language = zk_row_label_create(v->settings_rows_box, IMAGES_PATH "setitem3.png",
                                                IMAGES_PATH "Dots.png",
                                                ui_i18n_pack_lang_name(ui_i18n_current_index()));
+    /* ZK1756 设置页暂不开放语言切换行（隐藏后 flex 自动折叠，保留句柄供 IPC 同步） */
+    lv_obj_set_hidden(v->settings_language.root, true);
     v->settings_factory_reset = zk_row_enter_create(v->settings_rows_box, IMAGES_PATH "setitem4.png");
     v->settings_format_sd = zk_row_enter_create(v->settings_rows_box, IMAGES_PATH "setitem6.png");
     v->settings_system_info = zk_row_enter_create(v->settings_rows_box, IMAGES_PATH "setitem5.png");

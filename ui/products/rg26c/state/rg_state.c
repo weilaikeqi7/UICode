@@ -37,11 +37,10 @@ void rg_state_init(rg_state_t * st, const ui_app_args_t * args)
     ui_clock_now(&st->now);
     st->edit_dt = st->now;
 
-    /* 默认外设全开（可由 MSG_4_NOTIFY_DEVICE_ABILITY 或 --no-gnss / --no-compass 裁剪） */
-    /* 硬件上 GNSS 与罗盘同模组，故 --no-compass 同时关闭 GNSS */
+    /* 默认外设全开（可由 MSG_4_NOTIFY_DEVICE_ABILITY 裁剪） */
     st->has_mcf     = true;
-    st->has_gnss    = !st->args.sim_no_gnss && !st->args.sim_no_compass;
-    st->has_compass = !st->args.sim_no_compass;
+    st->has_gnss    = true;
+    st->has_compass = true;
     st->has_pantilt = true;
 
     /* 1. 图像模式默认状态 */
@@ -73,7 +72,7 @@ void rg_state_init(rg_state_t * st, const ui_app_args_t * args)
     st->declination_total = 0;
 
     /* 7. 设置默认状态 */
-    st->lang_idx    = (st->args.language_index >= 0 && st->args.language_index <= 3)
+    st->lang_idx    = (st->args.language_index >= 0 && st->args.language_index <= 255)
                           ? (uint8_t)st->args.language_index
                           : 0U;
     st->wifi_sw_idx = 1U; /* 关 */

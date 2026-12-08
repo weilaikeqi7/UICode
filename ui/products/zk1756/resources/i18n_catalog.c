@@ -58,6 +58,8 @@ static const ui_i18n_source_map_t s_source_map[] = {
     {"Save all changes related to \ndividing lines?", "saveReticleQuestion"},
     {"Detected changes, do you \nwant to save them?", "saveChangesQuestion"},
     {"Is the device powered off?", "powerOffQuestion"},
+    {"Shutting down, do not perform any operations!!!", "warningShuttingDown"},
+    {"Please turn on the range finder first!!!", "tipTurnOnRangefinder"},
     {"When performing hot pixel \nrepair, please close the \nobjective lens cover", "pixelRepairInstruction"},
     {"Confirm formatting the SD card?", "formatQuestion"},
     {"Device name", "deviceName"}, {"Password", "password"},
@@ -73,6 +75,7 @@ static const ui_i18n_source_map_t s_source_map[] = {
     {"Range Finder", "rangefinder"}, {"Electronic Compass", "compass"},
     {"Satellite Positioning", "gnss"}, {"Self-check in progress", "tipSelfTesting"},
     {"Normal", "normal"}, {"Abnormal", "abnormal"},
+    {"Confirm deleting this file?", "deleteFileQuestion"},
 };
 
 static const ui_i18n_entry_kv_t s_en_entries[] = {
@@ -184,6 +187,7 @@ static const ui_i18n_entry_kv_t s_en_entries[] = {
     {"powerOffQuestion", "Is the device powered off?"},
     {"pixelRepairInstruction", "When performing hot pixel \nrepair, please close the \nobjective lens cover"},
     {"formatQuestion", "Confirm formatting the SD card?"},
+    {"deleteFileQuestion", "Confirm deleting this file?"},
     {"deviceName", "Device name"}, {"videoUrl", "Video URL"}, {"appVersion", "Version"},
     {"standbyMinutesFormat", "%d minutes"},
     {"standbyMinutesFormat_one", "%d minute"},

@@ -28,6 +28,30 @@ static void create_filter_sep(lv_obj_t * parent, const char * text)
     lv_obj_set_style_text_color(lbl, lv_color_hex(RG_COLOR_TEXT1), 0);
 }
 
+static void create_filter_gap(lv_obj_t * parent, int32_t w)
+{
+    lv_obj_t * gap = rg_panel_create(parent);
+    lv_obj_set_size(gap, w, 1);
+}
+
+static lv_obj_t * create_pb_dialog_btn(lv_obj_t * parent, const char * text)
+{
+    lv_obj_t * lbl = lv_label_create(parent);
+    lv_obj_set_size(lbl, lv_pct(100), LV_SIZE_CONTENT);
+    lv_label_set_text(lbl, text);
+    lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(lbl, rg_fonts()->misans_regular_16, 0);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(RG_COLOR_TEXT1), 0);
+    lv_obj_set_style_radius(lbl, 4, 0);
+    lv_obj_set_style_pad_ver(lbl, 12, 0);
+    lv_obj_set_style_bg_color(lbl, lv_color_hex(RG_COLOR_TRANSPARENT), 0);
+    lv_obj_set_style_bg_opa(lbl, 0, 0);
+    lv_obj_set_style_bg_color(lbl, lv_color_hex(RG_COLOR_BG3), LV_PART_MAIN | LV_STATE_FOCUSED);
+    lv_obj_set_style_bg_opa(lbl, RG_OPA_BG3, LV_PART_MAIN | LV_STATE_FOCUSED);
+    lv_obj_set_style_text_color(lbl, lv_color_hex(RG_COLOR_TEXT2), LV_PART_MAIN | LV_STATE_FOCUSED);
+    return lbl;
+}
+
 /* 表格行焦点回调：整行 4 个 cell 一起染色（焦点在行 root 上，
  * 子 label 不会自动继承文本色）；普通态与 FOCUSED 态都写防状态样式覆盖 */
 static void table_row_focus_cb(lv_event_t * e)
@@ -158,18 +182,18 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
 
     rg_pb_btn_init(&v->btn_all, v->filter_bar, ui_i18n_tr("全部"), RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
     /* 步进框统一 keep_arrow_space=true：编辑切换时过滤栏布局不跳动；
-     * 分隔符用 label 文本（" - "/" : "）而非线条，随 flex 排布 */
-    create_filter_sep(v->filter_bar, "   ");
+     * 分隔符用紧凑 label 文本（"-" / ":"）与 6px 占位条，避免 960 画布下挤压右侧按钮 */
+    create_filter_gap(v->filter_bar, 6);
     v->spins[UI_MEDIA_FIELD_YEAR] = rg_date_spin_create(v->filter_bar, "2026", RG_PB_SPIN_W, true, true);
-    create_filter_sep(v->filter_bar, " - ");
+    create_filter_sep(v->filter_bar, "-");
     v->spins[UI_MEDIA_FIELD_MONTH] = rg_date_spin_create(v->filter_bar, "01", RG_PB_SPIN_W, true, true);
-    create_filter_sep(v->filter_bar, " - ");
+    create_filter_sep(v->filter_bar, "-");
     v->spins[UI_MEDIA_FIELD_DAY] = rg_date_spin_create(v->filter_bar, "01", RG_PB_SPIN_W, true, true);
-    create_filter_sep(v->filter_bar, "   ");
+    create_filter_gap(v->filter_bar, 6);
     v->spins[UI_MEDIA_FIELD_HOUR] = rg_date_spin_create(v->filter_bar, "00", RG_PB_SPIN_W, true, true);
-    create_filter_sep(v->filter_bar, " : ");
+    create_filter_sep(v->filter_bar, ":");
     v->spins[UI_MEDIA_FIELD_MINUTE] = rg_date_spin_create(v->filter_bar, "00", RG_PB_SPIN_W, true, true);
-    create_filter_sep(v->filter_bar, "   ");
+    create_filter_gap(v->filter_bar, 6);
     rg_pb_btn_init(&v->btn_search, v->filter_bar, ui_i18n_tr("搜索"), RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
 
     /* 右侧两模式按钮独立挂在 page 上：左侧 filter_bar 因步进框含占位箭头总高比
@@ -245,6 +269,33 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     /* btn_page 仅为只读页码显示，不入焦点组（focus_obj_at 跳过） */
     rg_pb_btn_init(&v->btn_page, v->pager_bar, "1/1", RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
     rg_pb_btn_init(&v->btn_next, v->pager_bar, ui_i18n_tr("下一页"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
+
+    /* 删除二次确认弹窗（挂在 v->page 居中，默认隐藏） */
+    v->delete_dialog = rg_panel_create(v->page);
+    lv_obj_set_style_min_width(v->delete_dialog, 280, 0);
+    lv_obj_set_style_max_width(v->delete_dialog, 460, 0);
+    lv_obj_center(v->delete_dialog);
+    lv_obj_set_flex_flow(v->delete_dialog, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(v->delete_dialog, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_radius(v->delete_dialog, 4, 0);
+    lv_obj_set_style_bg_color(v->delete_dialog, lv_color_hex(RG_COLOR_BG2), 0);
+    lv_obj_set_style_bg_opa(v->delete_dialog, RG_OPA_BG2, 0);
+    lv_obj_set_style_border_width(v->delete_dialog, 1, 0);
+    lv_obj_set_style_border_color(v->delete_dialog, lv_color_hex(RG_COLOR_BORDER2), 0);
+    lv_obj_set_hidden(v->delete_dialog, true);
+
+    v->delete_text = lv_label_create(v->delete_dialog);
+    lv_obj_set_style_max_width(v->delete_text, 456, 0);
+    lv_label_set_long_mode(v->delete_text, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(v->delete_text, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(v->delete_text, rg_fonts()->misans_regular_16, 0);
+    lv_obj_set_style_text_color(v->delete_text, lv_color_hex(RG_COLOR_TEXT1), 0);
+    lv_obj_set_style_pad_hor(v->delete_text, 24, 0);
+    lv_obj_set_style_pad_ver(v->delete_text, 16, 0);
+    lv_label_set_text(v->delete_text, ui_i18n_tr("确定删除该文件？"));
+
+    v->delete_ok = create_pb_dialog_btn(v->delete_dialog, ui_i18n_tr("确定"));
+    v->delete_cancel = create_pb_dialog_btn(v->delete_dialog, ui_i18n_tr("取消"));
 
     /* ---- 2. 视频播放屏 ---- */
     /* 全透明：视频由底层硬件直出，这里只叠底部操作提示条；
@@ -381,6 +432,26 @@ void rg_playback_view_set_items(rg_playback_view_t * v,
     }
 }
 
+void rg_playback_view_show_delete_dialog(rg_playback_view_t * v, const char * filename)
+{
+    if(v == NULL || v->delete_dialog == NULL || v->delete_text == NULL) return;
+    char buf[160];
+    if(filename != NULL && filename[0] != '\0') {
+        snprintf(buf, sizeof(buf), "%s\n%s", ui_i18n_tr("确定删除该文件？"), filename);
+    } else {
+        snprintf(buf, sizeof(buf), "%s", ui_i18n_tr("确定删除该文件？"));
+    }
+    lv_label_set_text(v->delete_text, buf);
+    lv_obj_set_hidden(v->delete_dialog, false);
+    lv_obj_move_foreground(v->delete_dialog);
+}
+
+void rg_playback_view_hide_delete_dialog(rg_playback_view_t * v)
+{
+    if(v == NULL || v->delete_dialog == NULL) return;
+    lv_obj_set_hidden(v->delete_dialog, true);
+}
+
 /* 槽位总数 = 固定前 9 槽 + 页内条目数 + 返回/上一页/下一页 3 槽 */
 uint8_t rg_playback_view_focus_count(const rg_state_t * st)
 {
@@ -412,10 +483,25 @@ lv_obj_t * rg_playback_view_focus_obj_at(rg_playback_view_t * v,
     return v->btn_all.root;
 }
 
-/* 语言切换：重译按钮/表头，并重新同步过滤文本（"全部"占位随语言变） */
+/* 语言切换：重译按钮/表头并同步阿拉伯语 RTL 文本方向，重新同步过滤文本 */
 void rg_playback_view_relocalize(rg_playback_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
+    bool rtl = ui_i18n_is_rtl();
+    lv_base_dir_t dir = rtl ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
+
+    lv_obj_t * const btn_labels[] = {
+        v->btn_all.label, v->btn_search.label,
+        v->btn_mode_play.label, v->btn_mode_delete.label,
+        v->btn_back.label, v->btn_prev.label, v->btn_next.label,
+        v->delete_text, v->delete_ok, v->delete_cancel,
+    };
+    for(size_t i = 0; i < sizeof(btn_labels) / sizeof(btn_labels[0]); i++) {
+        if(btn_labels[i] != NULL) {
+            lv_obj_set_style_base_dir(btn_labels[i], dir, 0);
+        }
+    }
+
     lv_label_set_text(v->btn_all.label, ui_i18n_tr("全部"));
     lv_label_set_text(v->btn_search.label, ui_i18n_tr("搜索"));
     lv_label_set_text(v->btn_mode_play.label, ui_i18n_tr("播放模式"));
@@ -423,10 +509,18 @@ void rg_playback_view_relocalize(rg_playback_view_t * v, const rg_state_t * st)
     lv_label_set_text(v->btn_back.label, ui_i18n_tr("返回"));
     lv_label_set_text(v->btn_prev.label, ui_i18n_tr("上一页"));
     lv_label_set_text(v->btn_next.label, ui_i18n_tr("下一页"));
+    if(v->delete_ok != NULL) lv_label_set_text(v->delete_ok, ui_i18n_tr("确定"));
+    if(v->delete_cancel != NULL) lv_label_set_text(v->delete_cancel, ui_i18n_tr("取消"));
+    if(st->pb_delete_confirm_open) {
+        rg_playback_view_show_delete_dialog(v, st->pb_delete_target);
+    } else if(v->delete_text != NULL) {
+        lv_label_set_text(v->delete_text, ui_i18n_tr("确定删除该文件？"));
+    }
     if(!v->is_thumb_view) {
         static const char * const k_col_titles[4] = { "名称", "大小", "时长", "时间" };
         for(int i = 0; i < 4; i++) {
             if(v->table_header_cells[i] != NULL) {
+                lv_obj_set_style_base_dir(v->table_header_cells[i], dir, 0);
                 lv_label_set_text(v->table_header_cells[i], ui_i18n_tr(k_col_titles[i]));
             }
         }

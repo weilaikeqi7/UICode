@@ -166,8 +166,7 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_style_bg_opa(v->tooltip_box, RG_OPA_BG2, 0);
     lv_obj_set_style_border_width(v->tooltip_box, 1, 0);
     lv_obj_set_style_border_color(v->tooltip_box, lv_color_hex(RG_COLOR_BORDER1), 0);
-    lv_obj_set_style_pad_left(v->tooltip_box, 10, 0);
-    lv_obj_set_style_pad_right(v->tooltip_box, 25, 0);
+    lv_obj_set_style_pad_hor(v->tooltip_box, 14, 0);
     lv_obj_set_style_pad_ver(v->tooltip_box, 8, 0);
     lv_obj_set_hidden(v->tooltip_box, true);
 
@@ -191,10 +190,12 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_size(v->submenu_title_box, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_style_bg_color(v->submenu_title_box, lv_color_hex(RG_COLOR_BG4), 0);
     lv_obj_set_style_bg_opa(v->submenu_title_box, RG_OPA_BG4, 0);
-    lv_obj_set_style_pad_left(v->submenu_title_box, 12, 0);
+    lv_obj_set_style_pad_hor(v->submenu_title_box, 12, 0);
     lv_obj_set_style_pad_ver(v->submenu_title_box, 10, 0);
 
     v->submenu_title_label = lv_label_create(v->submenu_title_box);
+    lv_obj_set_width(v->submenu_title_label, lv_pct(100));
+    lv_label_set_long_mode(v->submenu_title_label, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
     lv_obj_set_style_text_font(v->submenu_title_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->submenu_title_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_label_set_text(v->submenu_title_label, "");
@@ -221,6 +222,8 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
 
     /* ---- 4. 菜单通用确认/信息弹窗（window_box，对应原工程 ui_window） ---- */
     v->window_box = rg_panel_create(main_page);
+    lv_obj_set_style_min_width(v->window_box, 280, 0);
+    lv_obj_set_style_max_width(v->window_box, 400, 0);
     lv_obj_set_flex_flow(v->window_box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(v->window_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_radius(v->window_box, 4, 0);
@@ -231,10 +234,13 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_hidden(v->window_box, true);
 
     v->window_text = lv_label_create(v->window_box);
+    lv_obj_set_style_max_width(v->window_text, 396, 0);
+    lv_label_set_long_mode(v->window_text, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(v->window_text, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(v->window_text, rg_fonts()->misans_regular_16, 0);
     lv_obj_set_style_text_color(v->window_text, lv_color_hex(RG_COLOR_TEXT1), 0);
-    lv_obj_set_style_pad_hor(v->window_text, 55, 0);
-    lv_obj_set_style_pad_ver(v->window_text, 12, 0);
+    lv_obj_set_style_pad_hor(v->window_text, 20, 0);
+    lv_obj_set_style_pad_ver(v->window_text, 16, 0);
     lv_label_set_text(v->window_text, "");
 
     v->window_ok = create_window_btn(v->window_box, ui_i18n_tr("确定"));
@@ -242,36 +248,50 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
 
     /* ---- 5. 日期时间设置弹窗（date_box，对应原工程 ui_Setdate） ---- */
     v->date_box = rg_panel_create(main_page);
-    lv_obj_set_flex_flow(v->date_box, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_flow(v->date_box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(v->date_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_max_width(v->date_box, 400, 0);
     lv_obj_set_style_radius(v->date_box, 4, 0);
     lv_obj_set_style_bg_color(v->date_box, lv_color_hex(RG_COLOR_BG2), 0);
     lv_obj_set_style_bg_opa(v->date_box, RG_OPA_BG2, 0);
     lv_obj_set_style_border_width(v->date_box, 1, 0);
     lv_obj_set_style_border_color(v->date_box, lv_color_hex(RG_COLOR_BORDER2), 0);
-    lv_obj_set_style_pad_all(v->date_box, 10, 0);
-    lv_obj_set_style_pad_column(v->date_box, 5, 0);
+    lv_obj_set_style_pad_hor(v->date_box, 14, 0);
+    lv_obj_set_style_pad_ver(v->date_box, 12, 0);
+    lv_obj_set_style_pad_row(v->date_box, 10, 0);
     lv_obj_set_hidden(v->date_box, true);
 
+    lv_obj_t * date_fields_row = rg_panel_create(v->date_box);
+    lv_obj_set_flex_flow(date_fields_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(date_fields_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(date_fields_row, 4, 0);
+    lv_obj_set_style_base_dir(date_fields_row, LV_BASE_DIR_LTR, 0);
+
     /* 日期 6 槽宽：年为 4 位数字取 60px，月/日/时/分/秒各为 2 位数字取 40px */
-    v->date_spins[0] = rg_date_spin_create(v->date_box, "2026", 60, false, false);
-    create_date_sep(v->date_box, "-");
-    v->date_spins[1] = rg_date_spin_create(v->date_box, "01", 40, false, false);
-    create_date_sep(v->date_box, "-");
-    v->date_spins[2] = rg_date_spin_create(v->date_box, "01", 40, false, false);
-    create_date_sep(v->date_box, " ");
-    v->date_spins[3] = rg_date_spin_create(v->date_box, "00", 40, false, false);
-    create_date_sep(v->date_box, ":");
-    v->date_spins[4] = rg_date_spin_create(v->date_box, "00", 40, false, false);
-    create_date_sep(v->date_box, ":");
-    v->date_spins[5] = rg_date_spin_create(v->date_box, "00", 40, false, false);
-    create_date_sep(v->date_box, " ");
-    v->date_ok = create_date_btn(v->date_box, ui_i18n_tr("确定"));
-    create_date_sep(v->date_box, " ");
-    v->date_cancel = create_date_btn(v->date_box, ui_i18n_tr("取消"));
+    v->date_spins[0] = rg_date_spin_create(date_fields_row, "2026", 60, false, false);
+    create_date_sep(date_fields_row, "-");
+    v->date_spins[1] = rg_date_spin_create(date_fields_row, "01", 40, false, false);
+    create_date_sep(date_fields_row, "-");
+    v->date_spins[2] = rg_date_spin_create(date_fields_row, "01", 40, false, false);
+    create_date_sep(date_fields_row, " ");
+    v->date_spins[3] = rg_date_spin_create(date_fields_row, "00", 40, false, false);
+    create_date_sep(date_fields_row, ":");
+    v->date_spins[4] = rg_date_spin_create(date_fields_row, "00", 40, false, false);
+    create_date_sep(date_fields_row, ":");
+    v->date_spins[5] = rg_date_spin_create(date_fields_row, "00", 40, false, false);
+
+    lv_obj_t * date_btn_row = rg_panel_create(v->date_box);
+    lv_obj_set_flex_flow(date_btn_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(date_btn_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(date_btn_row, 20, 0);
+
+    v->date_ok = create_date_btn(date_btn_row, ui_i18n_tr("确定"));
+    v->date_cancel = create_date_btn(date_btn_row, ui_i18n_tr("取消"));
 
     /* ---- 6. 全局关机确认弹窗 (lv_layer_top()) ---- */
     v->dialog_box = rg_panel_create(lv_layer_top());
+    lv_obj_set_style_min_width(v->dialog_box, 280, 0);
+    lv_obj_set_style_max_width(v->dialog_box, 560, 0);
     lv_obj_center(v->dialog_box);
     lv_obj_set_flex_flow(v->dialog_box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(v->dialog_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -283,10 +303,13 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_hidden(v->dialog_box, true);
 
     v->dialog_text = lv_label_create(v->dialog_box);
+    lv_obj_set_style_max_width(v->dialog_text, 556, 0);
+    lv_label_set_long_mode(v->dialog_text, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(v->dialog_text, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(v->dialog_text, rg_fonts()->misans_regular_16, 0);
     lv_obj_set_style_text_color(v->dialog_text, lv_color_hex(RG_COLOR_TEXT1), 0);
-    lv_obj_set_style_pad_hor(v->dialog_text, 55, 0);
-    lv_obj_set_style_pad_ver(v->dialog_text, 12, 0);
+    lv_obj_set_style_pad_hor(v->dialog_text, 28, 0);
+    lv_obj_set_style_pad_ver(v->dialog_text, 16, 0);
     lv_label_set_text(v->dialog_text, ui_i18n_tr("确定关机？"));
 
     v->dialog_ok = create_window_btn(v->dialog_box, ui_i18n_tr("确定"));
@@ -294,6 +317,7 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
 
     /* ---- 7. 全局顶部轻提示条 (lv_layer_top()) ---- */
     v->hint_box = rg_panel_create(lv_layer_top());
+    lv_obj_set_style_max_width(v->hint_box, 760, 0);
     lv_obj_align(v->hint_box, LV_ALIGN_TOP_MID, 0, 100);
     lv_obj_set_flex_flow(v->hint_box, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(v->hint_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -302,18 +326,20 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_style_bg_opa(v->hint_box, RG_OPA_BG1, 0);
     lv_obj_set_style_border_width(v->hint_box, 1, 0);
     lv_obj_set_style_border_color(v->hint_box, lv_color_hex(RG_COLOR_BORDER2), 0);
-    lv_obj_set_style_pad_left(v->hint_box, 6, 0);
-    lv_obj_set_style_pad_ver(v->hint_box, 4, 0);
+    lv_obj_set_style_pad_hor(v->hint_box, 14, 0);
+    lv_obj_set_style_pad_ver(v->hint_box, 8, 0);
+    lv_obj_set_style_pad_column(v->hint_box, 8, 0);
     lv_obj_set_hidden(v->hint_box, true);
 
     v->hint_icon = lv_image_create(v->hint_box);
     lv_image_set_src(v->hint_icon, IMAGES_PATH "hint-02.png");
 
     v->hint_label = lv_label_create(v->hint_box);
+    lv_obj_set_style_max_width(v->hint_label, 690, 0);
+    lv_label_set_long_mode(v->hint_label, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_style_text_align(v->hint_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(v->hint_label, rg_fonts()->misans_regular_14, 0);
     lv_obj_set_style_text_color(v->hint_label, lv_color_hex(RG_COLOR_TEXT1), 0);
-    lv_obj_set_style_pad_left(v->hint_label, 2, 0);
-    lv_obj_set_style_pad_right(v->hint_label, 60, 0);
     lv_label_set_text(v->hint_label, "");
 
     rg_menu_view_rebuild_top_icons(v, st);
@@ -381,6 +407,17 @@ void rg_menu_view_update_ring_positions(rg_menu_view_t * v, const rg_state_t * s
     }
 }
 
+/* 纯 ASCII 数值/代号（磁偏角 -12 / .05、倍率 x4.0、亮度、制式等）在阿语 RTL 下保持 LTR，
+ * 避免 BiDi 翻转负号/小数点顺序；含非 ASCII 字符的译文才跟随 RTL。 */
+static bool is_ascii_value(const char * s)
+{
+    if(s == NULL || s[0] == '\0') return false;
+    for(const unsigned char * p = (const unsigned char *)s; *p != '\0'; p++) {
+        if(*p >= 0x80U) return false;
+    }
+    return true;
+}
+
 /* 配置单行：名称走 i18n 翻译，值串原样显示（数字/型号等不翻译） */
 static void setup_submenu_row(rg_menu_view_t * v,
                               uint8_t idx,
@@ -399,6 +436,12 @@ static void setup_submenu_row(rg_menu_view_t * v,
                         (name_zh && name_zh[0] != '\0') ? ui_i18n_tr(name_zh) : "",
                         val_str,
                         show_arrows);
+    if(r->value_label != NULL) {
+        lv_base_dir_t vdir = (ui_i18n_is_rtl() && !is_ascii_value(val_str))
+                                 ? LV_BASE_DIR_RTL
+                                 : LV_BASE_DIR_LTR;
+        lv_obj_set_style_base_dir(r->value_label, vdir, 0);
+    }
 }
 
 /* 按功能域填充 L2：先隐藏全部 8 行池再点亮所需行，行数必须与
@@ -420,7 +463,6 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
     static const char * const k_day_night[2] = { "白天", "黑夜" };
     static const char * const k_fusion[3] = { "可见光", "红外", "融合" };
     static const char * const k_gnss_sys[4] = { "BD", "GPS", "GLONASS", "GNSS" };
-    static const char * const k_langs[4] = { "中文", "英文", "俄文", "阿拉伯语" };
     static const char * const k_pseudos[8] = {
         "白热", "黑热", "铁红", "沙漠黄", "绿热", "红热", "凸显", "勾边"
     };
@@ -481,9 +523,10 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
         setup_submenu_row(v, 5, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
         break;
 
-    case RG_MENU_SETTINGS:
+    case RG_MENU_SETTINGS: {
+        const char * lang_name = ui_i18n_pack_lang_name(ui_i18n_current_index());
         setup_submenu_row(v, 0, IMAGES_PATH "modesetitem1.png", false, "语言",
-                          ui_i18n_tr(k_langs[st->lang_idx & 3U]), true);
+                          (lang_name != NULL) ? lang_name : "", true);
         setup_submenu_row(v, 1, IMAGES_PATH "modesetitem2.png", false, "恢复出厂设置", "", false);
         setup_submenu_row(v, 2, IMAGES_PATH "modesetitem3.png", false, "格式化", "", false);
         setup_submenu_row(v, 3, IMAGES_PATH "modesetitem4.png", false, "日期时间设置", "", false);
@@ -493,6 +536,7 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
         setup_submenu_row(v, 6, IMAGES_PATH "modesetitem7.png", false, "版本", "", false);
         setup_submenu_row(v, 7, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
         break;
+    }
 
     case RG_MENU_PSEUDOCOLOR:
         setup_submenu_row(v, 0, IMAGES_PATH "modepseudoitem2.png", false, "类型",
@@ -547,6 +591,13 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
     default:
         break;
     }
+
+    if(st->current_menu_state == domain &&
+       st->submenu_item_state == RG_ITEM_SELECT_STATE &&
+       st->submenu_index < RG_MAX_SUBMENU_ROWS &&
+       !lv_obj_is_hidden(v->submenu_rows[st->submenu_index].root)) {
+        rg_mc_row_set_selected(&v->submenu_rows[st->submenu_index], true);
+    }
 }
 
 /* L3 坏点面板固定 6 行：row0 数量只读（无箭头），row1 阈值可调，
@@ -565,6 +616,18 @@ void rg_menu_view_populate_badpixel(rg_menu_view_t * v, const rg_state_t * st)
     rg_mc_row_configure(&v->badpixel_rows[3], NULL, false, ui_i18n_tr("恢复"), "", false);
     rg_mc_row_configure(&v->badpixel_rows[4], NULL, false, ui_i18n_tr("保存"), "", false);
     rg_mc_row_configure(&v->badpixel_rows[5], NULL, false, ui_i18n_tr("返回"), "", false);
+    if(v->badpixel_rows[0].value_label != NULL) {
+        lv_obj_set_style_base_dir(v->badpixel_rows[0].value_label, LV_BASE_DIR_LTR, 0);
+    }
+    if(v->badpixel_rows[1].value_label != NULL) {
+        lv_obj_set_style_base_dir(v->badpixel_rows[1].value_label, LV_BASE_DIR_LTR, 0);
+    }
+
+    if(st->badpixel_open &&
+       st->badpixel_item_state == RG_ITEM_SELECT_STATE &&
+       st->badpixel_index < RG_BADPIXEL_ROWS) {
+        rg_mc_row_set_selected(&v->badpixel_rows[st->badpixel_index], true);
+    }
 }
 
 void rg_menu_view_sync_date_spins(rg_menu_view_t * v, const ui_datetime_t * dt)
@@ -601,29 +664,65 @@ void rg_menu_view_hide_window(rg_menu_view_t * v)
     lv_obj_set_hidden(v->window_box, true);
 }
 
-/* 语言切换后重翻译所有可见固定文案与 L2/L3 菜单（populate 会清掉编辑态高亮，
- * 故按状态恢复当前选中行的青色样式）；不重译 window_text/hint_label 等动态弹窗，
- * 前提是菜单内切换语言位于设置域且此时无业务弹窗打开 */
+/* 语言切换后重翻译所有可见固定文案与 L2/L3 菜单（populate 内部自动保留当前选中行的高亮样式），
+ * 并同步阿拉伯语 RTL 文本方向与对齐。 */
 void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
 {
     if(v == NULL || st == NULL) return;
+    bool rtl = ui_i18n_is_rtl();
+    lv_base_dir_t dir = rtl ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
+    lv_text_align_t name_align = rtl ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
+
+    if(v->tooltip_label != NULL) {
+        lv_obj_set_style_base_dir(v->tooltip_label, dir, 0);
+        lv_obj_set_style_text_align(v->tooltip_label, name_align, 0);
+    }
+    if(v->submenu_title_label != NULL) {
+        lv_obj_set_style_base_dir(v->submenu_title_label, dir, 0);
+        lv_obj_set_style_text_align(v->submenu_title_label, name_align, 0);
+    }
+    for(uint32_t i = 0; i < RG_MAX_SUBMENU_ROWS; i++) {
+        if(v->submenu_rows[i].name_label != NULL) {
+            lv_obj_set_style_base_dir(v->submenu_rows[i].name_label, dir, 0);
+            lv_obj_set_style_text_align(v->submenu_rows[i].name_label, name_align, 0);
+        }
+        if(v->submenu_rows[i].value_label != NULL) {
+            const char * val = lv_label_get_text(v->submenu_rows[i].value_label);
+            lv_base_dir_t vdir = (rtl && !is_ascii_value(val)) ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
+            lv_obj_set_style_base_dir(v->submenu_rows[i].value_label, vdir, 0);
+        }
+    }
+    for(uint32_t i = 0; i < RG_BADPIXEL_ROWS; i++) {
+        if(v->badpixel_rows[i].name_label != NULL) {
+            lv_obj_set_style_base_dir(v->badpixel_rows[i].name_label, dir, 0);
+            lv_obj_set_style_text_align(v->badpixel_rows[i].name_label, name_align, 0);
+        }
+        if(v->badpixel_rows[i].value_label != NULL) {
+            lv_obj_set_style_base_dir(v->badpixel_rows[i].value_label, LV_BASE_DIR_LTR, 0);
+        }
+    }
+
+    lv_obj_t * const center_labels[] = {
+        v->window_text, v->window_ok, v->window_cancel,
+        v->date_ok, v->date_cancel,
+        v->dialog_text, v->dialog_ok, v->dialog_cancel,
+        v->hint_label,
+    };
+    for(size_t i = 0; i < sizeof(center_labels) / sizeof(center_labels[0]); i++) {
+        if(center_labels[i] != NULL) {
+            lv_obj_set_style_base_dir(center_labels[i], dir, 0);
+        }
+    }
+
     if(st->top_current_slot < st->top_icon_count) {
         rg_menu_domain_t dom = st->top_domains[st->top_current_slot];
         lv_label_set_text(v->tooltip_label, ui_i18n_tr(rg_menu_domain_title_zh(dom)));
     }
     if(st->current_menu_state != RG_MENU_NONE) {
         rg_menu_view_populate_submenu(v, st, st->current_menu_state);
-        if(st->submenu_item_state == RG_ITEM_SELECT_STATE &&
-           st->submenu_index < RG_MAX_SUBMENU_ROWS) {
-            rg_mc_row_set_selected(&v->submenu_rows[st->submenu_index], true);
-        }
     }
     if(st->badpixel_open) {
         rg_menu_view_populate_badpixel(v, st);
-        if(st->badpixel_item_state == RG_ITEM_SELECT_STATE &&
-           st->badpixel_index < RG_BADPIXEL_ROWS) {
-            rg_mc_row_set_selected(&v->badpixel_rows[st->badpixel_index], true);
-        }
     }
     lv_label_set_text(v->window_ok, ui_i18n_tr("确定"));
     lv_label_set_text(v->window_cancel, ui_i18n_tr("取消"));
@@ -632,4 +731,9 @@ void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
     lv_label_set_text(v->dialog_text, ui_i18n_tr("确定关机？"));
     lv_label_set_text(v->dialog_ok, ui_i18n_tr("确定"));
     lv_label_set_text(v->dialog_cancel, ui_i18n_tr("取消"));
+    if((st->dialog_layer_mask & RG_DLG_LAYER_SHUTTING_DOWN) != 0U) {
+        lv_label_set_text(v->hint_label, ui_i18n_tr("正在关机，请勿进行任何操作"));
+    } else if((st->dialog_layer_mask & RG_DLG_LAYER_RANGE_TIP) != 0U) {
+        lv_label_set_text(v->hint_label, ui_i18n_tr("请先打开测距机"));
+    }
 }

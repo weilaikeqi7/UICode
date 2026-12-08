@@ -84,7 +84,7 @@ void rg_menu_view_set_top_icon_hot(rg_menu_view_t * v, const rg_state_t * st, ui
 /* 查找功能域在 top_domains 中的槽位下标；未命中（或 st 为 NULL）返回 -1 */
 int  rg_menu_view_find_domain_slot(const rg_state_t * st, rg_menu_domain_t domain);
 
-/* 按功能域填充 L2 行池（先全部隐藏再逐行配置；会清除选中高亮） */
+/* 按功能域填充 L2 行池（先全部隐藏再逐行配置；若填充当前域且处于 SELECT 态则自动保留青色选中高亮） */
 void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg_menu_domain_t domain);
 void rg_menu_view_populate_badpixel(rg_menu_view_t * v, const rg_state_t * st);
 void rg_menu_view_sync_date_spins(rg_menu_view_t * v, const ui_datetime_t * dt);

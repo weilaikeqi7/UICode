@@ -1,296 +1,201 @@
 /*
- * dialogs_view.c —— BS7535 全部模态弹框与数字编辑器的构建实现。
- * 12 个弹框/编辑器均在 init 创建即隐藏，且构建时已直接经 i18n 完成首帧翻译
- * （语言切换后由 relocalize 重刷）；其中仅 power_off 挂 lv_layer_top() 且在
- * 本文件 init 自带焦点组、由 ipc_bridge 压入 popup_stack，其余 11 个由
- * settings_ctrl / compass_badpixel_ctrl / reticle_ctrl 通过隐藏切换与
- * ui_focus_set_list 管理，按键回调均在控制器侧注册。
+ * dialogs_view.c —— BS7535 方案A 统一 lv_layer_top() 弹窗/Toast/低电警报实现。
  */
 #include "ui/products/bs7535/views/dialogs_view.h"
 #include "ui/kit/i18n.h"
 #include "ui/products/bs7535/resources/font_table.h"
+#include "ui/products/bs7535/views/bs_icons.h"
 #include "ui/products/bs7535/views/layout_metrics.h"
 #include "ui/products/bs7535/views/theme_tokens.h"
 
-#include <stdio.h>
 #include <string.h>
 
-/* 弹框底部动作按钮统一样式：宽度按百分比分配，获焦时青色高亮。 */
-static void style_action_btn(const bs_row_item_t * btn, int32_t width_pct)
+static void toast_hide_cb(lv_timer_t * t)
 {
-    lv_obj_set_size(btn->root, lv_pct(width_pct), lv_pct(100));
-    lv_obj_set_style_border_color(btn->root, lv_color_hex(BS_COLOR_BORDER_TEAL), 0);
-    lv_obj_set_style_border_opa(btn->root, 255, 0);
-    lv_obj_set_style_border_width(btn->root, 1, 0);
-    lv_obj_set_style_bg_color(btn->root, lv_color_hex(BS_COLOR_ACCENT_CYAN), LV_PART_MAIN | LV_STATE_FOCUSED);
-    lv_obj_set_style_bg_opa(btn->root, BS_OPA_ROW_EDIT, LV_PART_MAIN | LV_STATE_FOCUSED);
-    lv_obj_align(btn->label, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_text_font(btn->label, bs_fonts()->regular_20, 0);
+    bs_dialogs_view_t * v = (bs_dialogs_view_t *)lv_timer_get_user_data(t);
+    if(v != NULL && v->toast_box != NULL) {
+        lv_obj_set_hidden(v->toast_box, true);
+    }
 }
 
-/* 弹框外壳统一样式：深色底 + 青色描边，纵向 flex 布局，创建即隐藏。 */
-static void style_dialog_shell(lv_obj_t * box, int32_t w, int32_t h, int32_t x, int32_t y)
+void bs_dialogs_view_init(bs_dialogs_view_t * v)
 {
-    lv_obj_set_size(box, w, h);
-    lv_obj_set_pos(box, x, y);
-    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_radius(box, 4, 0);
-    lv_obj_set_style_bg_color(box, lv_color_hex(BS_COLOR_MENU_BG), 0);
-    lv_obj_set_style_bg_opa(box, 255, 0);
-    lv_obj_set_style_border_color(box, lv_color_hex(BS_COLOR_BORDER_TEAL), 0);
-    lv_obj_set_style_border_opa(box, 255, 0);
-    lv_obj_set_style_border_width(box, 1, 0);
-    lv_obj_set_hidden(box, true);
-}
-
-/* 构建全部弹框与编辑器（均默认隐藏）。power_off 挂 top 层并自带焦点组，
- * 默认焦点落在 Cancel 上，防止关机误触。 */
-void bs_dialogs_view_init(bs_dialogs_view_t * v, lv_obj_t * main_screen)
-{
-    if(v == NULL || main_screen == NULL) return;
+    if(v == NULL) return;
     memset(v, 0, sizeof(*v));
+    const bs_fonts_t * f = bs_fonts();
+    lv_obj_t * top = lv_layer_top();
 
-    /* 1. PowerOff 弹框（挂在 lv_layer_top() 居中） */
-    v->power_off = bs_dialog_box_create(lv_layer_top(), BS_DLG_W, BS_DLG_H,
-                                        "Is the device powered off?", "OK", "Cancel");
-    lv_obj_center(v->power_off.root);
-    v->power_off_popup.root = v->power_off.root;
-    v->power_off_popup.group = lv_group_create();
-    if(v->power_off_popup.group != NULL) {
-        lv_group_add_obj(v->power_off_popup.group, v->power_off.ok_btn.root);
-        lv_group_add_obj(v->power_off_popup.group, v->power_off.cancel_btn.root);
-    }
-    v->power_off_popup.default_focus = v->power_off.cancel_btn.root;
+    /* ---- 1. 统一 ConfirmModal ---- */
+    v->modal_backdrop = bs_panel_create(top);
+    lv_obj_set_size(v->modal_backdrop, BS_SCREEN_W, BS_SCREEN_H);
+    lv_obj_set_style_bg_color(v->modal_backdrop, lv_color_hex(0x000000U), 0);
+    lv_obj_set_style_bg_opa(v->modal_backdrop, LV_OPA_TRANSP, 0);
+    lv_obj_set_hidden(v->modal_backdrop, true);
 
-    /* 2. 主屏标准双按钮弹框 */
-    v->compass_calib = bs_dialog_box_create(
-        main_screen, BS_DLG_W, BS_DLG_H,
-        "Rotate 360° around the three \naxes(X, Y, Z) for three times each.",
-        "Start", "Cancel");
-    lv_obj_set_pos(v->compass_calib.root, BS_DLG_X, BS_DLG_Y);
+    v->modal_box = bs_glass_box_create(v->modal_backdrop, BS_MODAL_W, BS_MODAL_H,
+                                       BS_COL_CARD_BG, BS_OPA_MODAL_BG, BS_RADIUS_PANEL);
+    lv_obj_center(v->modal_box);
 
-    v->format_sd = bs_dialog_box_create(
-        main_screen, BS_DLG_W, BS_DLG_H,
-        "Confirm formatting the SD card?", "OK", "Cancel");
-    lv_obj_set_pos(v->format_sd.root, BS_DLG_X, BS_DLG_Y);
+    v->modal_icon = bs_icon_create(v->modal_box, BS_ICON_WARN, 32, 32, lv_color_hex(BS_COL_ACCENT));
+    lv_obj_set_pos(v->modal_icon, 26, 26);
 
-    v->factory_reset = bs_dialog_box_create(
-        main_screen, BS_DLG_W, BS_DLG_H,
-        "Are you sure you want to restore\nfactory settings ?", "OK", "Cancel");
-    lv_obj_set_pos(v->factory_reset.root, BS_DLG_X, BS_DLG_Y);
+    v->modal_msg = lv_label_create(v->modal_box);
+    lv_obj_set_style_text_font(v->modal_msg, f->med_20, 0);
+    lv_obj_set_style_text_color(v->modal_msg, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+    lv_label_set_long_mode(v->modal_msg, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(v->modal_msg, BS_MODAL_W - 96);
+    lv_obj_set_pos(v->modal_msg, 72, 28);
 
-    v->save_reticle = bs_dialog_box_create(
-        main_screen, BS_DLG_W, BS_DLG_H,
-        "Save all changes related to \ndividing lines?", "OK", "Cancel");
-    lv_obj_set_pos(v->save_reticle.root, BS_DLG_X, BS_DLG_Y);
+    v->btn_cancel = bs_button_create(v->modal_box, 180, 48, ui_i18n_text("cancel"), false);
+    lv_obj_set_pos(v->btn_cancel.root, 36, BS_MODAL_H - 72);
 
-    v->save_changes = bs_dialog_box_create(
-        main_screen, BS_DLG_W, BS_DLG_H,
-        "Detected changes, do you \nwant to save them?", "OK", "Cancel");
-    lv_obj_set_pos(v->save_changes.root, BS_DLG_X, BS_DLG_Y);
+    v->btn_confirm = bs_button_create(v->modal_box, 180, 48, ui_i18n_text("confirm"), false);
+    lv_obj_set_pos(v->btn_confirm.root, BS_MODAL_W - 216, BS_MODAL_H - 72);
 
-    v->zero_action = bs_dialog_box_create(
-        main_screen, BS_DLG_W, BS_DLG_H,
-        "Clear or Reset zero?", "Clear", "Reset");
-    lv_obj_center(v->zero_action.root);
+    v->modal_popup.root = v->modal_backdrop;
+    v->modal_popup.group = lv_group_create();
+    lv_group_set_wrap(v->modal_popup.group, true);
+    lv_group_add_obj(v->modal_popup.group, v->btn_cancel.root);
+    lv_group_add_obj(v->modal_popup.group, v->btn_confirm.root);
+    v->modal_popup.default_focus = v->btn_cancel.root;
 
-    /* 3. 系统信息框（430x210 单按钮） */
-    v->info.root = bs_panel_create(main_screen);
-    style_dialog_shell(v->info.root, BS_DLG_INFO_W, BS_DLG_INFO_H, BS_DLG_X, BS_DLG_Y);
+    /* ---- 2. ToastOverlay ---- */
+    v->toast_box = bs_glass_box_create(top, LV_SIZE_CONTENT, 44,
+                                       BS_COL_CARD_BG, BS_OPA_MODAL_BG, BS_RADIUS_PILL);
+    lv_obj_set_style_pad_hor(v->toast_box, 22, 0);
+    lv_obj_set_style_pad_ver(v->toast_box, 8, 0);
+    lv_obj_align(v->toast_box, LV_ALIGN_TOP_MID, 0, BS_TOAST_Y);
+    lv_obj_set_hidden(v->toast_box, true);
 
-    v->info.text_panel = bs_panel_create(v->info.root);
-    lv_obj_set_size(v->info.text_panel, lv_pct(100), lv_pct(75));
-    lv_obj_set_flex_flow(v->info.text_panel, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(v->info.text_panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_hor(v->info.text_panel, 10, 0);
+    v->toast_label = lv_label_create(v->toast_box);
+    lv_obj_set_style_text_font(v->toast_label, f->med_18, 0);
+    lv_obj_set_style_text_color(v->toast_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+    lv_obj_center(v->toast_label);
 
-    v->info.text_label = lv_label_create(v->info.text_panel);
-    lv_obj_set_size(v->info.text_label, lv_pct(100), LV_SIZE_CONTENT);
-    lv_label_set_long_mode(v->info.text_label, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_style_text_align(v->info.text_label, LV_TEXT_ALIGN_LEFT, 0);
-    lv_obj_set_style_base_dir(v->info.text_label, LV_BASE_DIR_LTR, 0);
-    lv_obj_set_style_text_color(v->info.text_label, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(v->info.text_label, bs_fonts()->regular_20, 0);
-    lv_label_set_text(v->info.text_label, "");
+    v->toast_timer = lv_timer_create(toast_hide_cb, 2000U, v);
+    lv_timer_pause(v->toast_timer);
 
-    lv_obj_t * info_actions = bs_panel_create(v->info.root);
-    lv_obj_set_size(info_actions, lv_pct(100), lv_pct(25));
-    lv_obj_set_flex_flow(info_actions, LV_FLEX_FLOW_ROW);
-    v->info.ok_btn = bs_row_item_create(info_actions, ui_i18n_tr_literal("Confirm"));
-    style_action_btn(&v->info.ok_btn, 100);
+    /* ---- 3. LowBatBanner ---- */
+    v->low_bat_box = bs_glass_box_create(top, BS_LOWBAT_W, BS_LOWBAT_H,
+                                         BS_COL_DANGER, BS_OPA_MODAL_BG, BS_RADIUS_PILL);
+    lv_obj_set_style_border_color(v->low_bat_box, lv_color_hex(BS_COL_DANGER), 0);
+    lv_obj_set_style_border_width(v->low_bat_box, BS_BORDER_FOCUS, 0);
+    lv_obj_align(v->low_bat_box, LV_ALIGN_TOP_MID, 0, 84);
+    lv_obj_set_hidden(v->low_bat_box, true);
 
-    /* 4. 日期编辑器 */
-    v->date_editor.root = bs_menu_box_create(main_screen, BS_MENU_L2_STD_W);
-    lv_obj_set_pos(v->date_editor.root, BS_DLG_X, BS_DLG_Y);
-    lv_obj_set_hidden(v->date_editor.root, true);
-    v->date_editor.year = bs_row_item1_create(v->date_editor.root, "2026", false);
-    v->date_editor.month = bs_row_item1_create(v->date_editor.root, "01", false);
-    v->date_editor.day = bs_row_item1_create(v->date_editor.root, "01", false);
-    v->date_editor.confirm = bs_row_item_create(v->date_editor.root, ui_i18n_tr_literal("Confirm"));
+    v->low_bat_icon = bs_icon_create(v->low_bat_box, BS_ICON_WARN, 24, 24, lv_color_hex(BS_COL_DANGER));
+    lv_obj_align(v->low_bat_icon, LV_ALIGN_LEFT_MID, 16, 0);
 
-    /* 5. 时间编辑器 */
-    v->time_editor.root = bs_menu_box_create(main_screen, BS_MENU_L2_STD_W);
-    lv_obj_set_pos(v->time_editor.root, BS_DLG_X, BS_DLG_Y);
-    lv_obj_set_hidden(v->time_editor.root, true);
-    v->time_editor.hour = bs_row_item1_create(v->time_editor.root, "00", false);
-    v->time_editor.minute = bs_row_item1_create(v->time_editor.root, "00", false);
-    v->time_editor.confirm = bs_row_item_create(v->time_editor.root, ui_i18n_tr_literal("Confirm"));
-
-    /* 6. 磁偏角 6 位数字编辑器（360x133） */
-    v->declination.root = bs_panel_create(main_screen);
-    style_dialog_shell(v->declination.root, BS_DLG_DECL_W, BS_DLG_H, BS_DLG_DECL_X, BS_DLG_Y);
-
-    v->declination.digits_panel = bs_panel_create(v->declination.root);
-    lv_obj_set_size(v->declination.digits_panel, lv_pct(100), lv_pct(65));
-    lv_obj_set_flex_flow(v->declination.digits_panel, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(v->declination.digits_panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(v->declination.digits_panel, BS_NUM_PAD_COL, 0);
-
-    for(int i = 0; i < 4; i++) {
-        v->declination.digits[i] = bs_num_cell_create(v->declination.digits_panel, i == 0 ? "+" : "0");
-    }
-    v->declination.decimal_point = lv_label_create(v->declination.digits_panel);
-    lv_obj_set_style_text_color(v->declination.decimal_point, lv_color_hex(BS_COLOR_TEXT_WHITE), 0);
-    lv_obj_set_style_text_font(v->declination.decimal_point, bs_fonts()->semibold_24, 0);
-    lv_label_set_text(v->declination.decimal_point, ".");
-    for(int i = 4; i < 6; i++) {
-        v->declination.digits[i] = bs_num_cell_create(v->declination.digits_panel, "0");
-    }
-
-    lv_obj_t * decl_actions = bs_panel_create(v->declination.root);
-    lv_obj_set_size(decl_actions, lv_pct(100), lv_pct(35));
-    lv_obj_set_flex_flow(decl_actions, LV_FLEX_FLOW_ROW);
-    v->declination.ok_btn = bs_row_item_create(decl_actions, ui_i18n_tr_literal("Save"));
-    style_action_btn(&v->declination.ok_btn, 50);
-    v->declination.cancel_btn = bs_row_item_create(decl_actions, ui_i18n_tr_literal("Cancel"));
-    style_action_btn(&v->declination.cancel_btn, 50);
-
-    /* 7. 分划板距离 4 位数字编辑器（306x133） */
-    v->distance_editor.root = bs_panel_create(main_screen);
-    style_dialog_shell(v->distance_editor.root, BS_DLG_W, BS_DLG_H, BS_DLG_X, BS_DLG_Y);
-
-    v->distance_editor.digits_panel = bs_panel_create(v->distance_editor.root);
-    lv_obj_set_size(v->distance_editor.digits_panel, lv_pct(100), lv_pct(65));
-    lv_obj_set_flex_flow(v->distance_editor.digits_panel, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(v->distance_editor.digits_panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(v->distance_editor.digits_panel, BS_NUM_PAD_COL, 0);
-
-    for(int i = 0; i < 4; i++) {
-        v->distance_editor.digits[i] = bs_num_cell_create(v->distance_editor.digits_panel, "0");
-    }
-
-    lv_obj_t * dist_actions = bs_panel_create(v->distance_editor.root);
-    lv_obj_set_size(dist_actions, lv_pct(100), lv_pct(35));
-    lv_obj_set_flex_flow(dist_actions, LV_FLEX_FLOW_ROW);
-    v->distance_editor.ok_btn = bs_row_item_create(dist_actions, ui_i18n_tr_literal("OK"));
-    style_action_btn(&v->distance_editor.ok_btn, 50);
-    v->distance_editor.cancel_btn = bs_row_item_create(dist_actions, ui_i18n_tr_literal("Cancel"));
-    style_action_btn(&v->distance_editor.cancel_btn, 50);
+    v->low_bat_label = lv_label_create(v->low_bat_box);
+    lv_obj_set_style_text_font(v->low_bat_label, f->semi_20, 0);
+    lv_obj_set_style_text_color(v->low_bat_label, lv_color_hex(BS_COL_TEXT_PRIMARY), 0);
+    lv_obj_align(v->low_bat_label, LV_ALIGN_LEFT_MID, 48, 0);
 }
 
-/* 只需显式释放 top 层的关机弹框（不随主屏销毁）；其余控件随 main_screen 删除。 */
 void bs_dialogs_view_deinit(bs_dialogs_view_t * v)
 {
     if(v == NULL) return;
-    if(v->power_off_popup.group != NULL) {
-        lv_group_delete(v->power_off_popup.group);
-        v->power_off_popup.group = NULL;
+    if(v->toast_timer != NULL) {
+        lv_timer_delete(v->toast_timer);
+        v->toast_timer = NULL;
     }
-    if(v->power_off.root != NULL) {
-        lv_obj_delete(v->power_off.root);
-        v->power_off.root = NULL;
+    if(v->modal_popup.group != NULL) {
+        lv_group_delete(v->modal_popup.group);
+        v->modal_popup.group = NULL;
+    }
+    if(v->modal_backdrop != NULL) {
+        lv_obj_delete(v->modal_backdrop);
+        v->modal_backdrop = NULL;
+    }
+    if(v->toast_box != NULL) {
+        lv_obj_delete(v->toast_box);
+        v->toast_box = NULL;
+    }
+    if(v->low_bat_box != NULL) {
+        lv_obj_delete(v->low_bat_box);
+        v->low_bat_box = NULL;
     }
     memset(v, 0, sizeof(*v));
 }
 
-/* 系统信息框内容：有 WiFi 时显示名称/密码/视频地址/版本四行，否则仅版本号。 */
-void bs_dialogs_refresh_info_text(bs_dialogs_view_t * v, const bs_state_t * st)
-{
-    if(v == NULL || st == NULL || v->info.text_label == NULL) return;
-    if(st->info_has_wifi) {
-        lv_label_set_text_fmt(v->info.text_label, "%s : %s\n%s : %s\n%s : %s\n%s : %s",
-                              ui_i18n_tr("Device name"), st->info_ssid,
-                              ui_i18n_tr("Password"), st->info_password,
-                              ui_i18n_tr("Video URL"), st->info_video_url,
-                              ui_i18n_tr("Version"), st->info_version);
-    } else {
-        lv_label_set_text(v->info.text_label, st->info_version);
-    }
-}
-
-/* 把磁偏角状态同步到 6 个数字格：符号 + 百/十/个位 + 小数点后十分/百分位。 */
-void bs_dialogs_sync_declination_digits(bs_dialogs_view_t * v, const bs_declination_state_t * dec)
-{
-    if(v == NULL || dec == NULL) return;
-    char buf[8];
-    snprintf(buf, sizeof(buf), "%c", (char)dec->sign);
-    lv_label_set_text(v->declination.digits[0].label, buf);
-    snprintf(buf, sizeof(buf), "%d", dec->hundreds);
-    lv_label_set_text(v->declination.digits[1].label, buf);
-    snprintf(buf, sizeof(buf), "%d", dec->tens);
-    lv_label_set_text(v->declination.digits[2].label, buf);
-    snprintf(buf, sizeof(buf), "%d", dec->ones);
-    lv_label_set_text(v->declination.digits[3].label, buf);
-    snprintf(buf, sizeof(buf), "%d", dec->tenths);
-    lv_label_set_text(v->declination.digits[4].label, buf);
-    snprintf(buf, sizeof(buf), "%d", dec->hundredths);
-    lv_label_set_text(v->declination.digits[5].label, buf);
-}
-
-/* 语言切换后重刷全部弹框文案。罗盘校准弹框按校准步骤三态切换：
- * step 0 未开始(Start)、step 1 校准中(Stop)、step 2 待确认保存(Ok)。 */
 void bs_dialogs_view_relocalize(bs_dialogs_view_t * v, const bs_state_t * st)
 {
-    if(v == NULL) return;
+    bs_dialogs_sync_low_bat(v, st);
+}
 
-    bs_apply_dialog_text(v->power_off.text_label, "Is the device powered off?");
-    lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->power_off.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+void bs_dialogs_show_modal(bs_dialogs_view_t * v, ui_popup_stack_t * stack,
+                           const char * message, const char * confirm_txt,
+                           const char * cancel_txt, bool danger_theme)
+{
+    if(v == NULL || stack == NULL) return;
+    v->modal_danger = danger_theme;
+    uint32_t border_hex = danger_theme ? BS_COL_DANGER : BS_COL_ACCENT;
 
-    if(st != NULL && st->compass_calib_step == 1U) {
-        bs_apply_dialog_text(v->compass_calib.text_label,
-                             "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
-        lv_label_set_text(v->compass_calib.ok_btn.label, ui_i18n_tr_literal("Stop"));
-    } else if(st != NULL && st->compass_calib_step == 2U) {
-        bs_apply_dialog_text(v->compass_calib.text_label, "Confirm saving the result?");
-        lv_label_set_text(v->compass_calib.ok_btn.label, ui_i18n_tr_literal("Ok"));
+    lv_obj_set_style_border_color(v->modal_box, lv_color_hex(border_hex), 0);
+    lv_obj_set_style_border_width(v->modal_box, BS_BORDER_FOCUS, 0);
+    bs_icon_set_color(v->modal_icon, lv_color_hex(border_hex));
+    lv_label_set_text(v->modal_msg, message ? message : "");
+
+    lv_group_remove_all_objs(v->modal_popup.group);
+    if(confirm_txt != NULL && cancel_txt != NULL) {
+        lv_label_set_text(v->btn_confirm.label, confirm_txt);
+        lv_label_set_text(v->btn_cancel.label, cancel_txt);
+        lv_obj_set_pos(v->btn_cancel.root, 36, BS_MODAL_H - 72);
+        lv_obj_set_pos(v->btn_confirm.root, BS_MODAL_W - 216, BS_MODAL_H - 72);
+        lv_obj_set_hidden(v->btn_cancel.root, false);
+        lv_obj_set_hidden(v->btn_confirm.root, false);
+        lv_group_add_obj(v->modal_popup.group, v->btn_cancel.root);
+        lv_group_add_obj(v->modal_popup.group, v->btn_confirm.root);
+        v->modal_popup.default_focus = v->btn_cancel.root;
+    } else if(confirm_txt != NULL) {
+        lv_label_set_text(v->btn_confirm.label, confirm_txt);
+        lv_obj_set_pos(v->btn_confirm.root, (BS_MODAL_W - 180) / 2, BS_MODAL_H - 72);
+        lv_obj_set_hidden(v->btn_cancel.root, true);
+        lv_obj_set_hidden(v->btn_confirm.root, false);
+        lv_group_add_obj(v->modal_popup.group, v->btn_confirm.root);
+        v->modal_popup.default_focus = v->btn_confirm.root;
     } else {
-        bs_apply_dialog_text(v->compass_calib.text_label,
-                             "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
-        lv_label_set_text(v->compass_calib.ok_btn.label, ui_i18n_tr_literal("Start"));
+        lv_obj_set_hidden(v->btn_cancel.root, true);
+        lv_obj_set_hidden(v->btn_confirm.root, true);
+        v->modal_popup.default_focus = NULL;
     }
-    lv_label_set_text(v->compass_calib.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    bs_button_set_danger(&v->btn_confirm, danger_theme);
 
-    bs_apply_dialog_text(v->format_sd.text_label, "Confirm formatting the SD card?");
-    lv_label_set_text(v->format_sd.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->format_sd.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    if(!ui_popup_stack_contains(stack, &v->modal_popup)) {
+        (void)ui_popup_stack_push(stack, &v->modal_popup);
+    } else if(v->modal_popup.default_focus != NULL) {
+        lv_group_focus_obj(v->modal_popup.default_focus);
+    }
+}
 
-    bs_apply_dialog_text(v->factory_reset.text_label, "Are you sure you want to restore\nfactory settings ?");
-    lv_label_set_text(v->factory_reset.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->factory_reset.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+void bs_dialogs_close_modal(bs_dialogs_view_t * v, ui_popup_stack_t * stack)
+{
+    if(v == NULL || stack == NULL) return;
+    (void)ui_popup_stack_remove(stack, &v->modal_popup);
+}
 
-    bs_apply_dialog_text(v->save_reticle.text_label, "Save all changes related to \ndividing lines?");
-    lv_label_set_text(v->save_reticle.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->save_reticle.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+void bs_dialogs_show_toast(bs_dialogs_view_t * v, const char * text, bool is_error)
+{
+    if(v == NULL || v->toast_box == NULL || v->toast_label == NULL) return;
+    lv_label_set_text(v->toast_label, text ? text : "");
+    lv_obj_set_style_border_color(v->toast_box,
+                                  lv_color_hex(is_error ? BS_COL_DANGER : BS_COL_ACCENT), 0);
+    lv_obj_set_hidden(v->toast_box, false);
+    if(v->toast_timer != NULL) {
+        lv_timer_reset(v->toast_timer);
+        lv_timer_resume(v->toast_timer);
+    }
+}
 
-    bs_apply_dialog_text(v->save_changes.text_label, "Detected changes, do you \nwant to save them?");
-    lv_label_set_text(v->save_changes.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->save_changes.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
-
-    bs_apply_dialog_text(v->zero_action.text_label, "Clear or Reset zero?");
-    lv_label_set_text(v->zero_action.ok_btn.label, ui_i18n_tr_literal("Clear"));
-    lv_label_set_text(v->zero_action.cancel_btn.label, ui_i18n_tr_literal("Reset"));
-
-    lv_label_set_text(v->info.ok_btn.label, ui_i18n_tr_literal("Confirm"));
-    if(st != NULL) bs_dialogs_refresh_info_text(v, st);
-
-    lv_label_set_text(v->date_editor.confirm.label, ui_i18n_tr_literal("Confirm"));
-    lv_label_set_text(v->time_editor.confirm.label, ui_i18n_tr_literal("Confirm"));
-
-    lv_label_set_text(v->declination.ok_btn.label, ui_i18n_tr_literal("Save"));
-    lv_label_set_text(v->declination.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
-
-    lv_label_set_text(v->distance_editor.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->distance_editor.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+void bs_dialogs_sync_low_bat(bs_dialogs_view_t * v, const bs_state_t * st)
+{
+    if(v == NULL || st == NULL || v->low_bat_box == NULL) return;
+    uint8_t bat_pct = (st->battery_percent > 100U) ? 100U : st->battery_percent;
+    bool show = (bat_pct < BS_LOW_BAT_STRONG_PCT) && !st->ext_power &&
+                !st->in_fullscreen_play && !st->self_test_active;
+    lv_obj_set_hidden(v->low_bat_box, !show);
+    if(show) {
+        lv_label_set_text_fmt(v->low_bat_label, ui_i18n_text("lowBatWarn"),
+                              (unsigned)bat_pct);
+    }
 }

@@ -50,16 +50,6 @@ void ui_ipc_sim_set_tx_observer(ui_ipc_sim_tx_observer_t observer, void * ctx);
 /* 注入已组好的原始帧（模拟 rx 线程收包），线程安全（走事件队列锁）。
  * 【死锁警告】底层阻塞入队：若在单线程 tx_observer 中向已满队列（32 槽）注帧会自锁死。 */
 ROE_S32 ui_ipc_sim_push_raw(ROE_SL msg_type, const UiIpcRawData * raw_data, ROE_SIZE received_bytes);
-/* 便捷注入：先用真实组帧器编码（保证帧头/时间戳合法）再阻塞入队
- * （单线程 tx_observer 中向满 32 槽队列注帧同样会自锁死）；
- * payload 仅含业务载荷（不含 18B header，由组帧器自动前置）；
- * strings/string_count 仅适用于载荷后紧跟纯 length-prefixed 串的报文
- * （资源路径/版本/WiFi）；媒体列表等交替结构请拼字节走 ui_ipc_sim_push_raw。 */
-ROE_S32 ui_ipc_sim_push_frame(ROE_SL msg_type,
-                              const void * payload,
-                              ROE_SIZE payload_size,
-                              const char * const * strings,
-                              ROE_U8 string_count);
 
 #ifdef __cplusplus
 }

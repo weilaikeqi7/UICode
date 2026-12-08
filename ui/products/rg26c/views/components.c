@@ -64,6 +64,7 @@ rg_mc_row_t rg_mc_row_create(lv_obj_t * parent)
     out.icon = lv_image_create(out.root);
     out.name_label = lv_label_create(out.root);
     lv_obj_set_size(out.name_label, RG_MC_NAME_W, LV_SIZE_CONTENT);
+    lv_label_set_long_mode(out.name_label, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
     lv_obj_set_style_text_font(out.name_label, rg_fonts()->misans_regular_14, 0);
     lv_obj_set_style_text_color(out.name_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_label_set_text(out.name_label, "");
@@ -73,6 +74,7 @@ rg_mc_row_t rg_mc_row_create(lv_obj_t * parent)
 
     out.value_label = lv_label_create(out.root);
     lv_obj_set_size(out.value_label, RG_MC_VAL_W, LV_SIZE_CONTENT);
+    lv_label_set_long_mode(out.value_label, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
     lv_obj_set_style_text_align(out.value_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(out.value_label, rg_fonts()->misans_regular_14, 0);
     lv_obj_set_style_text_color(out.value_label, lv_color_hex(RG_COLOR_TEXT1), 0);
@@ -256,6 +258,9 @@ void rg_pb_btn_init(rg_pb_btn_t * btn, lv_obj_t * parent, const char * text, int
     lv_obj_set_style_border_width(btn->root, 1, 0);
 
     btn->label = lv_label_create(btn->root);
+    lv_obj_set_width(btn->label, w - 10);
+    lv_label_set_long_mode(btn->label, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+    lv_obj_set_style_text_align(btn->label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(btn->label);
     lv_label_set_text(btn->label, text ? text : "");
     lv_obj_set_style_text_font(btn->label, rg_fonts()->misans_regular_14, 0);

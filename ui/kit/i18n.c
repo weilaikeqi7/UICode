@@ -250,13 +250,12 @@ static bool has_txt_ext(const char * name)
             (ext[2] == 'x' || ext[2] == 'X') && (ext[3] == 't' || ext[3] == 'T'));
 }
 
-/* 复数规则推断优先级：先判断 lang_id==2（俄语 SLAVIC）/ 3（阿拉伯语 ARABIC）优先于名称嗅探；
- * 其次按语言显示名关键字嗅探（西里尔/阿拉伯文或英文名）；最后兜底 lang_id==1 -> EN，其余 OTHER。 */
+/* 复数规则推断优先级：若文件显式写了语言显示名，先按名称关键字嗅探（俄/阿/英），
+ * 其余显式非空语言名一律归 OTHER（避免非阿语但 lang_id==3 的自定义包误触发 RTL）；
+ * 仅当未写语言名时才按历史 lang_id==2(SLAVIC)/3(ARABIC)/1(EN) 兜底。 */
 static ui_i18n_plural_rule_t infer_plural_rule(int lang_id, const char * lang_name)
 {
-    if(lang_id == 2) return UI_I18N_PLURAL_SLAVIC;
-    if(lang_id == 3) return UI_I18N_PLURAL_ARABIC;
-    if(lang_name != NULL) {
+    if(lang_name != NULL && lang_name[0] != '\0') {
         if(strstr(lang_name, "Рус") != NULL || strstr(lang_name, "Rus") != NULL) {
             return UI_I18N_PLURAL_SLAVIC;
         }
@@ -264,7 +263,10 @@ static ui_i18n_plural_rule_t infer_plural_rule(int lang_id, const char * lang_na
             return UI_I18N_PLURAL_ARABIC;
         }
         if(strstr(lang_name, "Eng") != NULL) return UI_I18N_PLURAL_EN;
+        return UI_I18N_PLURAL_OTHER;
     }
+    if(lang_id == 2) return UI_I18N_PLURAL_SLAVIC;
+    if(lang_id == 3) return UI_I18N_PLURAL_ARABIC;
     return (lang_id == 1) ? UI_I18N_PLURAL_EN : UI_I18N_PLURAL_OTHER;
 }
 
@@ -330,6 +332,9 @@ static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pac
 
     free(buf);
     if(!has_any_kv) return -1;
+    char explicit_name[I18N_TEXT_MAX];
+    str_copy(explicit_name, sizeof(explicit_name),
+             out_pack->lang_name[0] != '\0' ? out_pack->lang_name : out_pack->pack_name);
     if(out_pack->lang_name[0] == '\0') {
         str_copy(out_pack->lang_name, sizeof(out_pack->lang_name),
                  out_pack->pack_name[0] != '\0' ? out_pack->pack_name : filename);
@@ -341,7 +346,7 @@ static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pac
     if(out_pack->builtin_index >= 0) {
         out_pack->plural_rule = s_catalog->builtin_packs[out_pack->builtin_index].plural_rule;
     } else {
-        out_pack->plural_rule = infer_plural_rule(out_pack->lang_id, out_pack->lang_name);
+        out_pack->plural_rule = infer_plural_rule(out_pack->lang_id, explicit_name);
     }
     return 0;
 }
@@ -521,7 +526,12 @@ int ui_i18n_load_index(int index)
             char * k = trim_inplace(trimmed);
             char * v = trim_inplace(eq + 1);
             if(k[0] == '\0') continue;
-            if(strcmp(k, "langId") == 0 || strcmp(k, "language") == 0 || strcmp(k, "langType") == 0) {
+            /* 只跳过纯元数据键。注意不能跳过 "language"：它既是 [meta] 里的
+             * 包显示名，也是语言包里合法的界面词条（如俄语 language = Язык）。
+             * 历史实现把它一并跳过，导致「无内置底包的语言」（俄语/阿拉伯语等，
+             * 内置包只有 zh/en）该键在词表中缺失，取词回退到源语言中文，
+             * 表现为「切俄语后语言行仍显示中文、切英语却正常」。 */
+            if(strcmp(k, "langId") == 0 || strcmp(k, "langType") == 0) {
                 continue;
             }
 
@@ -602,8 +612,12 @@ int ui_i18n_sync_ipc_dir(const char * ipc_translate_dir)
     int keep_lang_id = ui_i18n_current_lang_id();
     if(keep_lang_id < 0) keep_lang_id = s_pending_lang_id; /* 尚未加载过语言时退而保持意向语言 */
     int rc = scan_directory_and_merge_builtins(target);
-    if(rc == 0 && keep_lang_id >= 0) {
-        int idx = ui_i18n_find_by_lang_id(keep_lang_id);
+    if(rc == 0) {
+        int idx = (keep_lang_id >= 0) ? ui_i18n_find_by_lang_id(keep_lang_id) : -1;
+        if(idx < 0 && s_current >= 0 && s_pack_count > 0) {
+            idx = (s_catalog != NULL) ? ui_i18n_find_by_lang_id(s_catalog->source_lang_id) : 0;
+            if(idx < 0) idx = 0;
+        }
         if(idx >= 0) (void)ui_i18n_load_index(idx);
     }
     return rc;
@@ -633,6 +647,25 @@ int ui_i18n_current_lang_id(void)
     return (s_current >= 0 && s_current < s_pack_count) ? s_packs[s_current].lang_id : -1;
 }
 bool ui_i18n_is_source_lang(void) { return s_is_source_lang; }
+bool ui_i18n_is_rtl(void)
+{
+    if(s_current < 0 || s_current >= s_pack_count) return false;
+    const i18n_pack_t * p = &s_packs[s_current];
+    if(p->plural_rule == UI_I18N_PLURAL_ARABIC) return true;
+    if(p->lang_name[0] != '\0') {
+        if(strstr(p->lang_name, "فارسی") != NULL ||
+           strstr(p->lang_name, "עברית") != NULL ||
+           strstr(p->lang_name, "اردو") != NULL ||
+           strstr(p->lang_name, "Persian") != NULL ||
+           strstr(p->lang_name, "Farsi") != NULL ||
+           strstr(p->lang_name, "Hebrew") != NULL ||
+           strstr(p->lang_name, "Urdu") != NULL ||
+           strstr(p->lang_name, "RTL") != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
 const char * ui_i18n_directory(void) { return s_dir; }
 
 const char * ui_i18n_pack_lang_name(int index)

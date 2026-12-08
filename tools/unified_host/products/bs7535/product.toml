@@ -1,0 +1,315 @@
+[product]
+id = "bs7535"
+title = "BS7535"
+simulator_exe = "bs7535UiAarch64V01c01Glibc.exe"
+default_port = 29342
+asset_relpath = "ui/products/bs7535"
+description = "1280x1024 方案一战术 HUD + 左侧单层抽屉 + 5:4 回放 + 20 枪分划 + 6 项自检"
+
+[[resolutions]]
+id = 0
+label = "1280x1024 (全屏战术 HUD)"
+width = 1280
+height = 1024
+fb_width = 1280
+fb_height = 1024
+framed = false
+
+[launch]
+default_language = 0
+default_first_screen = 0
+supports_playback_view = false
+default_playback_view = 1
+startup_snapshot = true
+startup_reticle_overall = false
+in_menu_widget = "spin"
+
+[input]
+scheme = "four_key"
+has_esc = true
+has_close_all = true
+invert_up_down = false
+up_label = "▲ UP (+/上移/+1)"
+down_label = "▼ DOWN (-/下移/-1)"
+enter_label = "⏎ ENTER (M)"
+esc_id = "remote_esc"
+esc_label = "ESC 退回"
+close_all_id = "remote_close_all_menus"
+close_all_label = "关全部菜单"
+up_code = 0
+down_code = 1
+enter_code = 4
+key_event = 1
+
+[[languages]]
+id = 0
+code = "zh"
+label = "中文"
+rtl = false
+
+[[languages]]
+id = 1
+code = "en"
+label = "English"
+rtl = false
+
+[[languages]]
+id = 2
+code = "ru"
+label = "Русский"
+rtl = false
+
+[capabilities]
+enabled = [
+  "power_sd",
+  "system_ui",
+  "osd_video",
+  "wireless",
+  "compass",
+  "gnss",
+  "lrf",
+  "ir_badpixel",
+  "reticle",
+  "playback",
+  "selftest_dialogs",
+]
+
+[defaults]
+version_str = "BS7535_V01.01_HOST"
+wifi_ssid = "BS7535_AP_HOST"
+wifi_password = "12345678"
+wifi_url = "rtsp://192.168.1.1/live"
+zoom_step = 1.0
+zoom_max = 8.0
+pseudo_color_count = 15
+selftest_count = 6
+reticle_guns = 20
+wire_counts = [28, 73, 24]
+
+[defaults.device_ability]
+cameraVideoInputCount = 1
+lowLightVideoInputCount = 0
+infraredVideoInputCount = 1
+remoteVideoInputCount = 0
+mcfVideoInputCount = 1
+mainDisplayCount = 1
+extendedDisplayCount = 1
+remoteDisplayCount = 0
+audioInputCount = 1
+audioOutputCount = 1
+usbCount = 1
+wifiCount = 1
+bleCount = 1
+sleCount = 1
+compassCount = 1
+gnssCount = 0
+rangeFinderCount = 1
+panTiltCount = 0
+
+[defaults.state]
+lang = 0
+zoom_value = 1.0
+zoom_precision = 1
+standby_timeout = 300
+shutdown_timeout = 0
+distance_unit = 0
+show_datetime = 1
+battery_percent = 86
+battery_display_mode = 1
+burst_count = 1
+max_record_sec = 300
+rav_sw = 0
+rav_dur = 10
+mic_sw = 0
+main_mode = 2
+pip_mode = 1
+pip_sw = 0
+extend_sw = 0
+freeze_sw = 0
+recog_sw = 0
+main_bri = 75
+main_con = 50
+cam_mode = 0
+cam_bri = 50
+cam_con = 50
+cam_sat = 50
+cam_hue = 50
+fog_sw = 0
+fog_str = 40
+ae_auto = 1
+exposure_us = 10000
+min_exposure_us = 100
+max_exposure_us = 33000
+isp_dgain = 20
+sensor_dgain = 20
+sensor_again = 20
+pseudo_color = 0
+pseudo_color_count = 15
+ir_brightness = 50
+ir_contrast = 50
+ir_enhance = 5
+ir_scenario = 0
+ir_hotspot = 0
+nuc_op = 0
+wifi_sw = 1
+bt_sw = 1
+sle_sw = 0
+sd_percent = 62
+sd_avail_gb = 30.1
+ext_power = 0
+range_sw = 0
+range_freq = 0
+range_dur = 60
+bad_pixel_count = 5
+bad_pixel_thresh = 120
+hot_pixel_val = 12
+compass_sw = 1
+yaw = 358.0
+pitch = 1.5
+roll = -2.0
+declination = 2.5
+
+[geo]
+profile = "bs7535"
+
+[coverage]
+notifications = [
+  "MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO",
+  "MSG_4_NOTIFY_RESOURCE_PATH_INFO",
+  "MSG_4_NOTIFY_KEY_EVENT_INFO",
+  "MSG_4_NOTIFY_MAIN_MENU_OPERATE",
+  "MSG_4_NOTIFY_DIALOG_BOX_DISP",
+  "MSG_4_NOTIFY_RETICLE_OVERALL_INFO",
+  "MSG_4_NOTIFY_RETICLE_INFO_UPDATING",
+  "MSG_4_NOTIFY_OSD_INFO_SHOW_SWITCH",
+  "MSG_4_NOTIFY_VIDEO_ZOOM_INFO",
+  "MSG_4_NOTIFY_VIDEO_OUTPUT_FREEZING",
+  "MSG_4_NOTIFY_OBSERVE_MODE",
+  "MSG_4_NOTIFY_INFRARED_PSEUDO_COLOR_MODE",
+  "MSG_4_NOTIFY_CAPTURE_STATUS",
+  "MSG_4_NOTIFY_RECORD_STATUS",
+  "MSG_4_NOTIFY_MEDIA_FILE_PLAY_OPERATE",
+  "MSG_4_NOTIFY_DEVICE_ABILITY",
+  "MSG_4_NOTIFY_DEVICE_STATUS",
+  "MSG_4_NOTIFY_PERIPHERAL_SELF_TEST_INFO",
+  "MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO",
+  "MSG_4_NOTIFY_INFRARED_BAD_PIXEL_THRESHOLD",
+  "MSG_4_NOTIFY_INFRARED_BAD_PIXEL_NUM",
+  "MSG_4_NOTIFY_INFRARED_HOT_PIXEL_REPAIRED_CORRECTED_VALUE",
+  "MSG_4_NOTIFY_COMPASS_DATA",
+  "MSG_4_NOTIFY_MAGNETIC_DECLINATION",
+  "MSG_4_NOTIFY_COMPASS_CALIBRATION_SCORE",
+  "MSG_4_NOTIFY_RANGE_FINDER_STATUS",
+  "MSG_4_NOTIFY_RANGE_DATA",
+  "MSG_4_NOTIFY_RANGE_COUNT_DOWN",
+]
+requests = [
+  "MSG_4_REQ_RES_GET_USER_COMMON_CONFIG",
+  "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG",
+  "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG",
+  "MSG_4_REQ_RES_SET_USER_MEDIA_CONFIG",
+  "MSG_4_REQ_RES_CAPTURE_MEDIA_FILE",
+  "MSG_4_REQ_RES_RECORD_MEDIA_FILE",
+  "MSG_4_REQ_RES_EXIT_MENU_MODE",
+  "MSG_4_REQ_RES_EXIT_DIALOG_BOX",
+  "MSG_4_REQ_RES_SHUTDOWN",
+  "MSG_4_REQ_RES_GET_VERSION_INFO",
+  "MSG_4_REQ_RES_GET_WIFI_INFO",
+  "MSG_4_REQ_RES_SET_SYSTEM_TIME",
+  "MSG_4_REQ_RES_FORMAT_DISK_PARTITION",
+  "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING",
+  "MSG_4_REQ_RES_SAVE_LANGUAGE_CONFIG",
+  "MSG_4_REQ_RES_MAIN_DISPLAY_BRIGHTNESS_ADJUST",
+  "MSG_4_REQ_RES_MAIN_DISPLAY_CONTRAST_ADJUST",
+  "MSG_4_REQ_RES_EXTEND_DISPLAY_SWITCH",
+  "MSG_4_REQ_RES_PIP_SWITCH",
+  "MSG_4_REQ_RES_PIP_OBSERVE_MODE_SWITCHING",
+  "MSG_4_REQ_RES_MAIN_OBSERVE_MODE_SWITCHING",
+  "MSG_4_REQ_RES_VIDEO_ZOOM",
+  "MSG_4_REQ_RES_VIDEO_OUTPUT_FREEZE",
+  "MSG_4_REQ_RES_OBJECT_RECOGNITION_SWITCH",
+  "MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA",
+  "MSG_4_REQ_RES_CAMERA_DAYNIGHT_MODE_SWITCHING",
+  "MSG_4_REQ_RES_CAMERA_BRIGHTNESS_ADJUST",
+  "MSG_4_REQ_RES_CAMERA_CONTRAST_ADJUST",
+  "MSG_4_REQ_RES_CAMERA_SATURATION_ADJUST",
+  "MSG_4_REQ_RES_CAMERA_HUE_ADJUST",
+  "MSG_4_REQ_RES_CAMERA_DEHAZE_SWITCH",
+  "MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST",
+  "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST",
+  "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO",
+  "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA",
+  "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING",
+  "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST",
+  "MSG_4_REQ_RES_INFRARED_CONTRAST_ADJUST",
+  "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST",
+  "MSG_4_REQ_RES_INFRARED_SCENARIO_MODE_SWITCHING",
+  "MSG_4_REQ_RES_INFRARED_HOTSPOT_TRACKING_SWITCH",
+  "MSG_4_REQ_RES_GET_PERIPHERAL_INFRARED_MODULE_PARA",
+  "MSG_4_REQ_RES_INFRARED_SD_NUC",
+  "MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL",
+  "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD",
+  "MSG_4_REQ_RES_INFRARED_BAD_PIXEL_OPERATE",
+  "MSG_4_REQ_RES_INFRARED_HOT_PIXEL_REPAIR_OPERATE",
+  "MSG_4_REQ_RES_GET_PERIPHERAL_COMPASS_PARA",
+  "MSG_4_REQ_RES_COMPASS_SWITCH",
+  "MSG_4_REQ_RES_COMPASS_SET_MAGNETIC_DECLINATION",
+  "MSG_4_REQ_RES_COMPASS_SAVE_CONFIG",
+  "MSG_4_REQ_RES_COMPASS_START_CALIBRATION",
+  "MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION",
+  "MSG_4_REQ_RES_RANGE_FINDER_OPERATE",
+  "MSG_4_REQ_RES_RANGE_FREQUENCY_ADJUST",
+  "MSG_4_REQ_RES_RANGE_TIME_DURATION_ADJUST",
+  "MSG_4_REQ_RES_WIFI_SWITCH",
+  "MSG_4_REQ_RES_BLUETOOTH_SWITCH",
+  "MSG_4_REQ_RES_STAR_FLASH_SWITCH",
+  "MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA",
+  "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE",
+  "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE",
+  "MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION",
+  "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO",
+  "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST",
+  "MSG_4_REQ_RES_EXIT_PLAYBACK_MEDIA_LIST",
+  "MSG_4_REQ_RES_DEL_MEDIA_FILE",
+  "MSG_4_REQ_RES_PLAY_MEDIA_FILE",
+  "MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE",
+  "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY",
+]
+responses = [
+  "MSG_4_REQ_RES_GET_VERSION_INFO",
+  "MSG_4_REQ_RES_GET_WIFI_INFO",
+  "MSG_4_REQ_RES_GET_USER_COMMON_CONFIG",
+  "MSG_4_REQ_RES_GET_USER_MEDIA_CONFIG",
+  "MSG_4_REQ_RES_CAPTURE_MEDIA_FILE",
+  "MSG_4_REQ_RES_RECORD_MEDIA_FILE",
+  "MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA",
+  "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO",
+  "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA",
+  "MSG_4_REQ_RES_GET_PERIPHERAL_INFRARED_MODULE_PARA",
+  "MSG_4_REQ_RES_GET_PERIPHERAL_COMPASS_PARA",
+  "MSG_4_REQ_RES_INFRARED_SD_NUC",
+  "MSG_4_REQ_RES_SET_RETICLE_COMMON_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR",
+  "MSG_4_REQ_RES_WEAPON_SET_RETICLE_LUMA",
+  "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_OPERATE_MARK_CONFIG",
+  "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE",
+  "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE",
+  "MSG_4_REQ_RES_WEAPON_SET_SHOOT_POSITION",
+  "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO",
+  "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST",
+  "MSG_4_REQ_RES_DEL_MEDIA_FILE",
+  "MSG_4_REQ_RES_PLAY_MEDIA_FILE",
+  "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY",
+]
+
+[[presets]]
+id = "bs7535_full_hud"
+label = "一键推送满状态 HUD (融合/1000~1240m/N358°/录像/电量86%)"
+description = "一次性推送观察模式、双目标测距、罗盘、录拍状态、电量 86% 与 OSD 开关"

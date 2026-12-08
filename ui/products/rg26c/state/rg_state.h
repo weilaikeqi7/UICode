@@ -73,9 +73,10 @@ typedef enum {
 } rg_hint_mode_t;
 
 /* 全局弹窗叠加层位掩码（与原 dialogboxlayle 位定义严格一致） */
-#define RG_DLG_LAYER_SELFTEST  (1U << 0)
-#define RG_DLG_LAYER_SHUTDOWN  (1U << 1)
-#define RG_DLG_LAYER_RANGE_TIP (1U << 2)
+#define RG_DLG_LAYER_SELFTEST      (1U << 0)
+#define RG_DLG_LAYER_SHUTDOWN      (1U << 1)
+#define RG_DLG_LAYER_RANGE_TIP     (1U << 2)
+#define RG_DLG_LAYER_SHUTTING_DOWN (1U << 3)
 
 typedef struct {
     ui_app_args_t args;
@@ -142,7 +143,7 @@ typedef struct {
     float   roll_deg;
 
     /* 7. 设置与日期时间编辑 */
-    uint8_t       lang_idx;    /* 0=中文, 1=英文, 2=俄文, 3=阿拉伯语 */
+    uint8_t       lang_idx;    /* 当前生效语言包 lang_id（动态支持 0..255） */
     uint8_t       wifi_sw_idx; /* 0=开, 1=关 */
     bool          date_editor_open;
     uint8_t       date_editor_index; /* 0..7 */
@@ -178,6 +179,7 @@ typedef struct {
     rg_hint_mode_t hint_mode;
     uint8_t        hint_btn_index; /* 0=确定, 1=取消 */
     uint8_t        dialog_layer_mask;
+    bool           shutdown_over_range_tip; /* true=关机确认压在测距提示之上，false=测距提示在之上 */
     uint8_t        shutdown_btn_index; /* 0=确定, 1=取消 */
     char           wifi_ssid[256];
     char           wifi_password[256];
@@ -201,6 +203,9 @@ typedef struct {
     uint8_t                  pb_focus_index;
     uint8_t                  pb_item_state; /* 0=NAVIGATION, 1=SELECT */
     uint8_t                  pb_req_type;   /* 未启用历史预留字段（分页请求态现由 playback.pending_req 维护） */
+    bool                     pb_delete_confirm_open;
+    uint8_t                  pb_delete_btn_index; /* 0=确定, 1=取消 */
+    char                     pb_delete_target[64];
     bool                     in_playback_list;
     bool                     in_video_play;
 } rg_state_t;

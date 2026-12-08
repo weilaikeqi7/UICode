@@ -1,13 +1,13 @@
-<#
+ï»¿<#
 .SYNOPSIS
-    ÔÚ Windows ÉÏÓÃ MinGW-w64 ¹¹½¨ LVGL Ä£ÄâÆ÷£¨SDL2 ´°¿Ú£©£¬¿ÉÖ±½ÓÔËĞĞµ÷ÊÔ¡£
+    åœ¨ Windows ä¸Šç”¨ MinGW-w64 æ„å»º LVGL æ¨¡æ‹Ÿå™¨ï¼ˆSDL2 çª—å£ï¼‰ï¼Œå¯ç›´æ¥è¿è¡Œè°ƒè¯•ã€‚
 
 .DESCRIPTION
-    ¡¤ ²»ÔÙÓ²±àÂë¹¤¾ßÁ´Â·¾¶£º°´ -ToolchainRoot > D:\msys64\ucrt64 > C:\msys64\ucrt64 >
-      D:\msys64\mingw64 > CLion ×Ô´ø mingw > PATH µÄË³Ğò×Ô¶¯Ì½²â£¬ÕÒ²»µ½Ê±¸ø³ö°²×°Ö¸Òı¡£
-    ¡¤ SDL2 °´ -SdlRoot > ¹¤¾ßÁ´¸ù > D:\libs\SDL2\x86_64-w64-mingw32 Ì½²â£¬ÒªÇó´æÔÚ
-      lib\cmake\SDL2\SDL2Config.cmake£¨¶¥²ã CMakeLists ÓÃµÄÊÇ find_package(SDL2 CONFIG)£©¡£
-    ¡¤ ¹¹½¨Ä¿Â¼ cmake-build\sim\<²úÆ·>\<BuildType>£¬²úÎïÔÚ cmake-build\sim\<²úÆ·>\<BuildType>\bin\£¬SDL2.dll ×Ô¶¯¿½µ½ÅÔ±ß¡£
+    Â· ä¸å†ç¡¬ç¼–ç å·¥å…·é“¾è·¯å¾„ï¼šæŒ‰ -ToolchainRoot > D:\msys64\ucrt64 > C:\msys64\ucrt64 >
+      D:\msys64\mingw64 > CLion è‡ªå¸¦ mingw > PATH çš„é¡ºåºè‡ªåŠ¨æ¢æµ‹ï¼Œæ‰¾ä¸åˆ°æ—¶ç»™å‡ºå®‰è£…æŒ‡å¼•ã€‚
+    Â· SDL2 æŒ‰ -SdlRoot > å·¥å…·é“¾æ ¹ > D:\libs\SDL2\x86_64-w64-mingw32 æ¢æµ‹ï¼Œè¦æ±‚å­˜åœ¨
+      lib\cmake\SDL2\SDL2Config.cmakeï¼ˆé¡¶å±‚ CMakeLists ç”¨çš„æ˜¯ find_package(SDL2 CONFIG)ï¼‰ã€‚
+    Â· æ„å»ºç›®å½• cmake-build\sim\<äº§å“>\<BuildType>ï¼Œäº§ç‰©åœ¨ cmake-build\sim\<äº§å“>\<BuildType>\bin\ï¼ŒSDL2.dll è‡ªåŠ¨æ‹·åˆ°æ—è¾¹ã€‚
 
 .EXAMPLE
     .\tools\cmake_win_sim.ps1 -Product bs7535
@@ -56,7 +56,7 @@ function Find-Exe {
     return $null
 }
 
-# ---------- 1. ÕÒ MinGW-w64 ¹¤¾ßÁ´ ----------
+# ---------- 1. æ‰¾ MinGW-w64 å·¥å…·é“¾ ----------
 $cands = @()
 if (-not [string]::IsNullOrWhiteSpace($ToolchainRoot)) { $cands += $ToolchainRoot }
 $cands += @(
@@ -78,12 +78,12 @@ foreach ($c in $cands) {
 }
 
 if ($TC -eq "") {
-    throw ("ÕÒ²»µ½ MinGW-w64 ¹¤¾ßÁ´¡£ÇëÈÎÑ¡Ò»ÖÖ·½Ê½×°ºÃÔÙÖØÅÜ£º" + $NL +
+    throw ("æ‰¾ä¸åˆ° MinGW-w64 å·¥å…·é“¾ã€‚è¯·ä»»é€‰ä¸€ç§æ–¹å¼è£…å¥½å†é‡è·‘ï¼š" + $NL +
         "  1) winget install MSYS2.MSYS2" + $NL +
-        "     È»ºó pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-gdb" + $NL +
-        "  2) ÒÑÓĞ msys2£ºÓÃ -ToolchainRoot D:\msys64\ucrt64 ÏÔÊ½Ö¸¶¨" + $NL +
-        "  3) ×° CLion£¨×Ô´ø mingw£©" + $NL +
-        "ÒÑ³¢ÊÔ£º{0}" -f ($cands -join " | "))
+        "     ç„¶å pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-gdb" + $NL +
+        "  2) å·²æœ‰ msys2ï¼šç”¨ -ToolchainRoot D:\msys64\ucrt64 æ˜¾å¼æŒ‡å®š" + $NL +
+        "  3) è£… CLionï¼ˆè‡ªå¸¦ mingwï¼‰" + $NL +
+        "å·²å°è¯•ï¼š{0}" -f ($cands -join " | "))
 }
 
 $Gcc   = Join-Path $TC "bin\gcc.exe"
@@ -93,7 +93,7 @@ $TcBin = Join-Path $TC "bin"
 $prevPath = $env:PATH
 $env:PATH = $TcBin + ";" + $env:PATH
 
-# ---------- 2. ÕÒ cmake / ninja ----------
+# ---------- 2. æ‰¾ cmake / ninja ----------
 $cmakeDirs = @($TcBin)
 foreach ($msys in @("D:\msys64", "C:\msys64")) {
     $cmakeDirs += @((Join-Path $msys "ucrt64\bin"), (Join-Path $msys "usr\bin"))
@@ -107,10 +107,10 @@ foreach ($jetbrains in @("C:\Program Files\JetBrains", "D:\Program Files\JetBrai
 $Cmake = Find-Exe -Name "cmake" -Dirs $cmakeDirs
 $Ninja = Find-Exe -Name "ninja" -Dirs $cmakeDirs
 
-if (-not $Cmake) { throw "ÕÒ²»µ½ cmake.exe¡£msys2 ÏÂÖ´ĞĞ£ºpacman -S --needed mingw-w64-ucrt-x86_64-cmake" }
-if (-not $Ninja) { throw "ÕÒ²»µ½ ninja.exe¡£msys2 ÏÂÖ´ĞĞ£ºpacman -S --needed mingw-w64-ucrt-x86_64-ninja" }
+if (-not $Cmake) { throw "æ‰¾ä¸åˆ° cmake.exeã€‚msys2 ä¸‹æ‰§è¡Œï¼špacman -S --needed mingw-w64-ucrt-x86_64-cmake" }
+if (-not $Ninja) { throw "æ‰¾ä¸åˆ° ninja.exeã€‚msys2 ä¸‹æ‰§è¡Œï¼špacman -S --needed mingw-w64-ucrt-x86_64-ninja" }
 
-# ---------- 3. ÕÒ SDL2£¨±ØĞë´ø CMake config£©----------
+# ---------- 3. æ‰¾ SDL2ï¼ˆå¿…é¡»å¸¦ CMake configï¼‰----------
 $sdlCands = @()
 if (-not [string]::IsNullOrWhiteSpace($SdlRoot)) { $sdlCands += $SdlRoot }
 $sdlCands += @($TC, "D:\libs\SDL2\x86_64-w64-mingw32")
@@ -120,15 +120,15 @@ foreach ($c in $sdlCands) {
     if ($c -and (Test-Path (Join-Path $c "lib\cmake\SDL2\SDL2Config.cmake"))) { $SDL = $c; break }
 }
 if ($SDL -eq "") {
-    throw ("ÕÒ²»µ½´ø CMake ÅäÖÃµÄ SDL2£¨ĞèÒª <root>\lib\cmake\SDL2\SDL2Config.cmake£©¡£" + $NL +
-        "  msys2 ÏÂÖ´ĞĞ£ºpacman -S --needed mingw-w64-ucrt-x86_64-SDL2" + $NL +
-        "  »òÓÃ -SdlRoot Ö¸¶¨ SDL2 ¸ùÄ¿Â¼¡£ÒÑ³¢ÊÔ£º{0}" -f ($sdlCands -join " | "))
+    throw ("æ‰¾ä¸åˆ°å¸¦ CMake é…ç½®çš„ SDL2ï¼ˆéœ€è¦ <root>\lib\cmake\SDL2\SDL2Config.cmakeï¼‰ã€‚" + $NL +
+        "  msys2 ä¸‹æ‰§è¡Œï¼špacman -S --needed mingw-w64-ucrt-x86_64-SDL2" + $NL +
+        "  æˆ–ç”¨ -SdlRoot æŒ‡å®š SDL2 æ ¹ç›®å½•ã€‚å·²å°è¯•ï¼š{0}" -f ($sdlCands -join " | "))
 }
 
 if ($Jobs -le 0) { $Jobs = [Math]::Max(1, [Environment]::ProcessorCount) }
 
 Write-Host ""
-Write-Host "¹¤¾ßÁ´ : $TC" -ForegroundColor Cyan
+Write-Host "å·¥å…·é“¾ : $TC" -ForegroundColor Cyan
 Write-Host "SDL2   : $SDL" -ForegroundColor Cyan
 Write-Host "cmake  : $Cmake" -ForegroundColor DarkGray
 Write-Host "ninja  : $Ninja" -ForegroundColor DarkGray
@@ -143,7 +143,7 @@ foreach ($P in $Products) {
     $exe      = Join-Path $binDir ($TargetMap[$P] + ".exe")
 
     if ($Clean -or $CleanOnly) {
-        Write-Host "[Clean] Windows Ä£ÄâÆ÷ $P ($BuildType) ..." -ForegroundColor Cyan
+        Write-Host "[Clean] Windows æ¨¡æ‹Ÿå™¨ $P ($BuildType) ..." -ForegroundColor Cyan
         if (Test-Path $BuildDir) { Remove-Item -Recurse -Force $BuildDir }
         if (Test-Path $exe) { Remove-Item -Force $exe }
     }
@@ -164,15 +164,15 @@ foreach ($P in $Products) {
             "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
         )
         & $Cmake @cfgArgs
-        if ($LASTEXITCODE -ne 0) { throw "cmake ÅäÖÃÊ§°Ü ($P)" }
+        if ($LASTEXITCODE -ne 0) { throw "cmake é…ç½®å¤±è´¥ ($P)" }
     }
 
     if (-not $ConfigureOnly) {
         Write-Host "[2/3] build $P ..." -ForegroundColor Cyan
         & $Cmake --build $BuildDir -j $Jobs
-        if ($LASTEXITCODE -ne 0) { throw "±àÒëÊ§°Ü ($P)" }
+        if ($LASTEXITCODE -ne 0) { throw "ç¼–è¯‘å¤±è´¥ ($P)" }
 
-        Write-Host "[3/3] ÊÕÎ²£º¿½±´ SDL2.dll -> sim\$P\$BuildType\bin\ ..." -ForegroundColor Cyan
+        Write-Host "[3/3] æ”¶å°¾ï¼šæ‹·è´ SDL2.dll -> sim\$P\$BuildType\bin\ ..." -ForegroundColor Cyan
         New-Item -ItemType Directory -Force -Path $binDir | Out-Null
         if (Test-Path $sdlDll) { Copy-Item $sdlDll $binDir -Force }
         if (Test-Path (Join-Path $TcBin "libwinpthread-1.dll")) { Copy-Item (Join-Path $TcBin "libwinpthread-1.dll") $binDir -Force }
@@ -181,15 +181,15 @@ foreach ($P in $Products) {
             $mb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
             Write-Host ("    OK {0}  ({1} MB)" -f $exe, $mb) -ForegroundColor Green
         } else {
-            Write-Warning "Ã»ÕÒµ½²úÎï $exe"
+            Write-Warning "æ²¡æ‰¾åˆ°äº§ç‰© $exe"
         }
 
         if ($Run -and (Test-Path $exe)) {
-            Write-Host "Æô¶¯Ä£ÄâÆ÷ $exe ..." -ForegroundColor Yellow
+            Write-Host "å¯åŠ¨æ¨¡æ‹Ÿå™¨ $exe ..." -ForegroundColor Yellow
             Start-Process -FilePath $exe -WorkingDirectory $binDir
         }
     }
 }
 
 Write-Host ""
-Write-Host "Windows Ä£ÄâÆ÷¹¹½¨Íê³É£º$($Products -join ', ') / $BuildType" -ForegroundColor Green
+Write-Host "Windows æ¨¡æ‹Ÿå™¨æ„å»ºå®Œæˆï¼š$($Products -join ', ') / $BuildType" -ForegroundColor Green

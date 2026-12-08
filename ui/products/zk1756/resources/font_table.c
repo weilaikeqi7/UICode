@@ -1,8 +1,7 @@
 /*
  * zk1756 字体规格表：交公共 ui/kit/font_loader 表驱动加载。
  * 每行 = {目标槽位, 主 TTF, fallback1, fallback2, 像素字号}。
- * 关键点：zk1756 为基准版式，像素字号与槽位名标称值一致（无缩放）；
- * 镜像产品 bs7535 的同名表仅字号列按 1.25x 放大。西文主字体 Webnar
+ * 槽位名中的数字即实际加载的像素字号；西文主字体 Webnar
  * 缺中文字形时沿 fallback 链回退 MiSans，保证多语言覆盖。
  */
 #include "ui/products/zk1756/resources/font_table.h"

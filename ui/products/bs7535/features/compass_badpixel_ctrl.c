@@ -1,527 +1,330 @@
 /*
- * compass_badpixel_ctrl.c — 罗盘校准 / 磁偏角编辑 / 坏点与热像素修复控制器
- *
- * 业务职责：
- *   - 罗盘校准三步弹框状态机（compass_calib_step）：
- *       0=未开始（按钮 Start）→ ENTER 发 start_compass_calibration(method=0,
- *         number=-1 不指定采样点数，由主控决定)，step=1（按钮变 Stop）；
- *       1=采集中 → ENTER 发 stop(saveFlag=0) 停止但不保存，step=2
- *         （文案换成"确认保存？"，按钮变 Ok）；
- *       2=待确认 → ENTER 再发 stop(saveFlag=1) 保存并关闭。
- *     采集中 ESC/Cancel 会补发 stop(saveFlag=0) 终止主控采集（历史 Bug 修复）。
- *   - 磁偏角 6 位编辑器（符号 + 百/十/个/十分/百分位）：
- *     每次改位即发 set_compass_declination 让罗盘实时预览草稿值，
- *     但 committed_deg 只在 Ok 时更新并追加 save_compass_config 落盘；
- *     ESC/Cancel 回滚 UI 数字并回发 committed_deg，主控与 UI 同步还原。
- *   - 坏点面板：阈值行编辑态内 UP/DOWN 步进（夹在 bad_pixel_min/max 之间，
- *     上下界由 MSG_4_NOTIFY_INFRARED_BAD_PIXEL_THRESHOLD 通知经桥回调
- *     on_bad_pixel_threshold 刷新），每步即发 set_bad_pixel_threshold；
- *     Clear/Restore/Save 三键映射 bad_pixel_operate opType=0/1/2。
- *   - 热像素面板：Clear/Restore/Save 映射 hot_pixel_repair opType=0/1/2，
- *     无阈值行。坏点面板由红外坏点通知回刷计数，热像素面板由红外热像素通知
- *     回刷修正值（Correction）。
- *
- * 与其他层关系：读写 bs_state、发 ui_ipc 请求；面板/弹框控件由 views 创建，
- * 显隐与行切换调 menu_nav 的 show/hide 辅助函数。
+ * compass_badpixel_ctrl.c —— A09/A21 红外 ISP、NUC、手动去坏点；A10/A17 罗盘与 24 点校准。
+ * HM-TM36 自己绘制并管理去坏点光标，UI 只发送协议规定的功能/方向/去除操作。
  */
-#include "ui/products/bs7535/features/menu_nav.h"
-#include "ui/products/bs7535/features/bs_features.h"
 #include "ui/ipc/client/client.h"
 #include "ui/kit/focus_mgr.h"
 #include "ui/kit/i18n.h"
+#include "ui/products/bs7535/features/menu_nav.h"
+#include "ui/products/bs7535/features/menu_schema.h"
 
-/* 以参考行实际渲染宽度统一同面板各行宽度（内容长短不一会导致焦点框宽窄不齐）；
- * 必须先 update_layout 才能取到布局后的宽度 */
-static void unify_mc_panel_widths(lv_obj_t * panel,
-                                  lv_obj_t * const * rows,
-                                  uint32_t count,
-                                  lv_obj_t * ref_row)
+#include <math.h>
+
+static void step_declination_centideg(bs_declination_state_t * d, int delta)
 {
-    if(panel == NULL || ref_row == NULL) return;
-    lv_obj_update_layout(panel);
-    int32_t w = lv_obj_get_width(ref_row);
-    if(w <= 0) return;
-    for(uint32_t i = 0; i < count; i++) {
-        if(rows[i] != NULL && rows[i] != ref_row) {
-            lv_obj_set_width(rows[i], w);
-        }
-    }
+    int32_t cdeg = (int32_t)lroundf(d->editing_deg * 100.0f) + delta;
+    if(cdeg > 18000) cdeg = 18000;
+    if(cdeg < -18000) cdeg = -18000;
+    bs_declination_from_deg(d, (cdeg == 0) ? 0.0f : ((float)cdeg / 100.0f), false);
 }
 
-/* ---- 1. 顶层 Compass Calibration & Dead Pixel Repair ---- */
-/* 两个顶层入口共用回调：user_data 0=罗盘校准子菜单，非 0=坏点修复子菜单 */
-static void top_compass_badpixel_cb(lv_event_t * e)
+void bs_compass_open_save_modal(bs_app_ctx_t * ctx)
 {
-    bs_app_ctx_t * ctx = bs_app_ctx();
     if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    bool is_badpixel = ((uintptr_t)lv_event_get_user_data(e) != 0U);
-    lv_obj_t * row = lv_event_get_current_target(e);
-    lv_event_code_t code = lv_event_get_code(e);
-
-    if(code == LV_EVENT_FOCUSED) {
-        bs_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src),
-                               is_badpixel ? "Dead Pixel Repair" : "Compass Calibration");
-        return;
+    bs_aux_cards_view_t * v = &ctx->views.aux_cards;
+    ctx->state.compass_calib_step = 2U;
+    lv_obj_move_foreground(v->calib_save_card);
+    if(!ui_popup_stack_contains(&ctx->views.popup_stack, &v->calib_save_popup)) {
+        (void)ui_popup_stack_push(&ctx->views.popup_stack, &v->calib_save_popup);
     }
-    if(code != LV_EVENT_KEY) return;
-
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        bs_menu_hide_top(ctx);
-    } else if(key == LV_KEY_ENTER) {
-        lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
-        if(is_badpixel) bs_menu_show_bad_pixel_submenu(ctx);
-        else bs_menu_show_compass_submenu(ctx);
-    }
+    bool valid_done = (ctx->state.compass_calib_total > 0U) &&
+                      (ctx->state.compass_calib_pts >= ctx->state.compass_calib_total) &&
+                      (ctx->state.compass_calib_score >= 10U) &&
+                      (ctx->state.compass_calib_score <= 100U);
+    lv_group_focus_obj(valid_done ? v->calib_btn_save.root : v->calib_btn_discard.root);
+    bs_sync_ui(ctx);
 }
 
-/* ---- 2. 罗盘校准二级菜单与 3 步状态机弹框 ---- */
-/* 弹框复位到初始态：step=0、说明文案与 Start 按钮 */
-static void reset_compass_calib_dialog(bs_app_ctx_t * ctx)
+void bs_compass_close_save_modal(bs_app_ctx_t * ctx)
 {
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
+    if(ctx == NULL) return;
+    ui_popup_stack_t * stack = &ctx->views.popup_stack;
+    ui_popup_desc_t * pop = &ctx->views.aux_cards.calib_save_popup;
+    if(ui_popup_stack_top(stack) == pop) {
+        (void)ui_popup_stack_pop(stack);
+    } else if(ui_popup_stack_contains(stack, pop)) {
+        (void)ui_popup_stack_remove(stack, pop);
+    }
+    ctx->state.compass_calib_step = 1U;
+    bs_sync_ui(ctx);
+}
+
+static void finish_compass_calib(bs_app_ctx_t * ctx, bool save_flag)
+{
+    UiRequestStopCompassCalibration req = { save_flag ? 1U : 0U };
+    (void)ui_ipc_send_stop_compass_calibration(&req);
+    bs_compass_close_save_modal(ctx);
     ctx->state.compass_calib_step = 0U;
-    bs_apply_dialog_text(d->compass_calib.text_label,
-                         "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
-    lv_label_set_text(d->compass_calib.ok_btn.label, ui_i18n_tr_literal("Start"));
-}
-
-static void show_compass_calib_dialog(bs_app_ctx_t * ctx)
-{
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    reset_compass_calib_dialog(ctx);
-    lv_obj_set_hidden(d->compass_calib.root, false);
-    lv_obj_t * objs[] = { d->compass_calib.ok_btn.root, d->compass_calib.cancel_btn.root };
-    (void)ui_focus_set_list(objs, 2U, objs[0]);
-    bs_menu_relayout(ctx);
-}
-
-/* 关闭校准弹框回到罗盘子菜单；cancel_active=true（ESC/Cancel 路径）且仍在
- * 采集中（step==1）时补发 stop(saveFlag=0)，避免主控继续后台采集 */
-static void hide_compass_calib_dialog(bs_app_ctx_t * ctx, bool cancel_active)
-{
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    bs_menu_view_t * m = &ctx->views.menu;
-
-    if(cancel_active && ctx->state.compass_calib_step == 1U) {
-        UiRequestStopCompassCalibration req = { .saveFlag = 0U };
-        (void)ui_ipc_send_stop_compass_calibration(&req);
-    }
-    reset_compass_calib_dialog(ctx);
-    lv_obj_set_hidden(d->compass_calib.root, true);
-    lv_obj_set_state(m->compass_start.root, LV_STATE_USER_1, false);
-    bs_menu_show_compass_submenu(ctx);
-    (void)ui_focus_obj(m->compass_start.root);
-}
-
-/* Ok/Cancel 共用回调（user_data 非 0=Ok）。Ok 按 step 推进三步状态机：
- * 0→1 启动采集、1→2 停止待确认、2→保存关闭（详见文件头） */
-static void compass_calib_dialog_btn_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    if(key == LV_KEY_ESC || (key == LV_KEY_ENTER && !is_ok)) {
-        /* 修复历史 Bug：ESC 与 Cancel 一致终止校准并重置 step=0 */
-        hide_compass_calib_dialog(ctx, true);
-        return;
-    }
-    if(key != LV_KEY_ENTER) return;
-
-    if(ctx->state.compass_calib_step == 0U) {
-        ctx->state.compass_calib_step = 1U;
-        UiRequestStartCompassCalibration req = { .method = 0, .number = -1 };
-        (void)ui_ipc_send_start_compass_calibration(&req);
-        lv_label_set_text(d->compass_calib.ok_btn.label, ui_i18n_tr_literal("Stop"));
-    } else if(ctx->state.compass_calib_step == 1U) {
-        ctx->state.compass_calib_step = 2U;
-        UiRequestStopCompassCalibration req = { .saveFlag = 0U };
-        (void)ui_ipc_send_stop_compass_calibration(&req);
-        bs_apply_dialog_text(d->compass_calib.text_label, "Confirm saving the result?");
-        lv_label_set_text(d->compass_calib.ok_btn.label, ui_i18n_tr_literal("Ok"));
-    } else {
-        UiRequestStopCompassCalibration req = { .saveFlag = 1U };
-        (void)ui_ipc_send_stop_compass_calibration(&req);
-        hide_compass_calib_dialog(ctx, false);
+    ctx->state.compass_calib_auto_prompted = false;
+    bs_menu_nav_go_back(ctx);
+    if(save_flag) {
+        bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
     }
 }
 
-/* ---- 3. 磁偏角 6 位编辑器（草稿/提交分离） ---- */
-/* 打开编辑器：用已提交值 committed_deg 重建各位数字（丢弃上次未提交草稿），
- * 焦点序=6 个数字位 + Ok + Cancel */
-static void show_declination_editor(bs_app_ctx_t * ctx)
+static void on_calib_btn_key(lv_event_t * e)
 {
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    bs_declination_from_deg(&ctx->state.declination,
-                            ctx->state.declination.committed_deg,
-                            false);
-    bs_dialogs_sync_declination_digits(d, &ctx->state.declination);
-    for(int i = 0; i < 6; i++) {
-        bs_num_cell_set_editing(&d->declination.digits[i], false);
-    }
-    lv_obj_set_hidden(d->declination.root, false);
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_event_get_user_data(e);
+    if(ctx == NULL || lv_event_get_code(e) != LV_EVENT_KEY) return;
+    if(ctx->state.page != BS_PAGE_COMPASS_CAL) return;
 
-    lv_obj_t * objs[8] = {
-        d->declination.digits[0].box, d->declination.digits[1].box,
-        d->declination.digits[2].box, d->declination.digits[3].box,
-        d->declination.digits[4].box, d->declination.digits[5].box,
-        d->declination.ok_btn.root,   d->declination.cancel_btn.root,
-    };
-    (void)ui_focus_set_list(objs, 8U, objs[0]);
-    bs_menu_relayout(ctx);
-}
+    lv_obj_t * tgt = lv_event_get_target_obj(e);
+    bs_aux_cards_view_t * v = &ctx->views.aux_cards;
+    uint32_t key = lv_event_get_key(e);
 
-/* 关闭编辑器回罗盘子菜单；rollback=true 时回滚草稿并回发 committed_deg */
-static void hide_declination_editor(bs_app_ctx_t * ctx, bool rollback)
-{
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    bs_menu_view_t * m = &ctx->views.menu;
-
-    for(int i = 0; i < 6; i++) {
-        bs_num_cell_set_editing(&d->declination.digits[i], false);
-    }
-    if(rollback) {
-        /* 还原到 committed_deg 并同步回发，确保取消后主控与 UI 完全回退 */
-        bs_declination_from_deg(&ctx->state.declination,
-                                ctx->state.declination.committed_deg,
-                                false);
-        bs_dialogs_sync_declination_digits(d, &ctx->state.declination);
-        UiRequestSetCompassDeclination req = {
-            .declination = ctx->state.declination.committed_deg
-        };
-        (void)ui_ipc_send_set_compass_declination(&req);
-    }
-
-    lv_obj_set_hidden(d->declination.root, true);
-    lv_obj_set_state(m->compass_declination.root, LV_STATE_USER_1, false);
-    bs_menu_show_compass_submenu(ctx);
-    (void)ui_focus_obj(m->compass_declination.root);
-}
-
-/* 单个数字位回调（user_data=位下标 0..5：0 符号，1..5 百/十/个/十分/百分位）。
- * ENTER 切换该位编辑态；编辑态内 UP/DOWN 环形 +1/-1（DOWN 用 +9 实现借位减一），
- * 改完立即回发 set_compass_declination 让主控实时预览草稿值（不落盘） */
-static void declination_digit_event_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-    uint32_t idx = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    if(idx >= 6U) return;
-
-    bs_num_cell_t * cell = &d->declination.digits[idx];
-    bool editing = bs_num_cell_is_editing(cell);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_ESC) {
-        bs_num_cell_set_editing(cell, false);
-        hide_declination_editor(ctx, true);
-        return;
-    }
-    if(key == LV_KEY_ENTER) {
-        bs_num_cell_set_editing(cell, !editing);
-        return;
-    }
-    if(key != LV_KEY_UP && key != LV_KEY_DOWN) return;
-
-    if(!editing) {
-        if(key == LV_KEY_UP) (void)ui_focus_next();
-        else (void)ui_focus_prev();
-        return;
-    }
-
-    bs_declination_state_t * dec = &ctx->state.declination;
-    int delta = (key == LV_KEY_UP) ? 1 : 9; /* +9 mod 10 等价 -1，实现环形递减 */
-    if(idx == 0U) {
-        dec->sign = (dec->sign == '+') ? '-' : '+';
-    } else if(idx == 1U) {
-        dec->hundreds = (dec->hundreds + delta) % 10;
-    } else if(idx == 2U) {
-        dec->tens = (dec->tens + delta) % 10;
-    } else if(idx == 3U) {
-        dec->ones = (dec->ones + delta) % 10;
-    } else if(idx == 4U) {
-        dec->tenths = (dec->tenths + delta) % 10;
-    } else if(idx == 5U) {
-        dec->hundredths = (dec->hundredths + delta) % 10;
-    }
-
-    dec->editing_deg = bs_declination_to_deg(dec);
-    bs_dialogs_sync_declination_digits(d, dec);
-
-    UiRequestSetCompassDeclination req = { .declination = dec->editing_deg };
-    (void)ui_ipc_send_set_compass_declination(&req);
-}
-
-/* 编辑器 Ok/Cancel 共用回调（user_data 非 0=Ok）。
- * Ok：草稿提升为 committed_deg，再发 set + save_compass_config 持久化；
- * ESC/Cancel：整体回滚（含回发已提交值给主控） */
-static void declination_btn_event_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    if(key == LV_KEY_ESC || (key == LV_KEY_ENTER && !is_ok)) {
-        hide_declination_editor(ctx, true);
-    } else if(key == LV_KEY_ENTER && is_ok) {
-        float val = bs_declination_to_deg(&ctx->state.declination);
-        ctx->state.declination.editing_deg = val;
-        ctx->state.declination.committed_deg = val;
-        hide_declination_editor(ctx, false);
-
-        UiRequestSetCompassDeclination req = { .declination = val };
-        (void)ui_ipc_send_set_compass_declination(&req);
-        (void)ui_ipc_send_save_compass_config();
-    }
-}
-
-/* 罗盘子菜单行回调（user_data=行下标）：0=Start Calibration 弹框，
- * 1=Declination 编辑器，2=Return 回顶层 */
-static void compass_sub_event_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    uint32_t idx = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    lv_obj_t * row = lv_event_get_current_target(e);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        bs_menu_hide_compass_submenu(ctx);
-        return;
-    }
-    if(key != LV_KEY_ENTER) return;
-
-    if(idx == 0U) {
-        lv_obj_set_state(row, LV_STATE_USER_1, true);
-        show_compass_calib_dialog(ctx);
-    } else if(idx == 1U) {
-        lv_obj_set_state(row, LV_STATE_USER_1, true);
-        show_declination_editor(ctx);
-    } else {
-        bs_menu_hide_compass_submenu(ctx);
-    }
-}
-
-/* ---- 4. 坏点修复与热像素修复面板 ---- */
-/* 打开坏点面板：bp_count（计数显示行）不参与焦点环，仅作展示 */
-static void show_bad_pixel_panel(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->bad_pixel_panel, false);
-    lv_obj_t * const bad_rows[] = {
-        m->bp_count.root,   m->bp_threshold.root, m->bp_clear.root,
-        m->bp_restore.root, m->bp_save.root,      m->bp_return.root,
-    };
-    unify_mc_panel_widths(m->bad_pixel_panel, bad_rows, 6U, m->bp_threshold.root);
-    bs_menu_relayout(ctx);
-
-    lv_obj_t * focus_objs[] = {
-        m->bp_threshold.root, m->bp_clear.root, m->bp_restore.root,
-        m->bp_save.root,      m->bp_return.root,
-    };
-    (void)ui_focus_set_list(focus_objs, 5U, focus_objs[0]);
-}
-
-static void hide_bad_pixel_panel(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->bad_pixel_panel, true);
-    lv_obj_set_state(m->bp_threshold.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->bad_pixel_repair_row.root, LV_STATE_USER_1, false);
-    bs_menu_show_bad_pixel_submenu(ctx);
-    (void)ui_focus_obj(m->bad_pixel_repair_row.root);
-}
-
-static void show_hot_pixel_panel(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->hot_pixel_panel, false);
-    lv_obj_t * const hot_rows[] = {
-        m->hp_correction.root, m->hp_clear.root, m->hp_restore.root,
-        m->hp_save.root,       m->hp_return.root,
-    };
-    unify_mc_panel_widths(m->hot_pixel_panel, hot_rows, 5U, m->hp_clear.root);
-    bs_menu_relayout(ctx);
-
-    lv_obj_t * focus_objs[] = {
-        m->hp_clear.root, m->hp_restore.root, m->hp_save.root, m->hp_return.root,
-    };
-    (void)ui_focus_set_list(focus_objs, 4U, focus_objs[0]);
-}
-
-static void hide_hot_pixel_panel(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->hot_pixel_panel, true);
-    lv_obj_set_state(m->hot_pixel_repair_row.root, LV_STATE_USER_1, false);
-    bs_menu_show_bad_pixel_submenu(ctx);
-    (void)ui_focus_obj(m->hot_pixel_repair_row.root);
-}
-
-/* 坏点二级子菜单行回调（user_data=行下标）：0=坏点面板，1=热像素面板，
- * 2=Return 回顶层 */
-static void bad_pixel_sub_event_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    uint32_t idx = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    lv_obj_t * row = lv_event_get_current_target(e);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        bs_menu_hide_bad_pixel_submenu(ctx);
-        return;
-    }
-    if(key != LV_KEY_ENTER) return;
-
-    if(idx == 0U) {
-        lv_obj_set_state(row, LV_STATE_USER_1, true);
-        show_bad_pixel_panel(ctx);
-    } else if(idx == 1U) {
-        lv_obj_set_state(row, LV_STATE_USER_1, true);
-        show_hot_pixel_panel(ctx);
-    } else {
-        bs_menu_hide_bad_pixel_submenu(ctx);
-    }
-}
-
-/* 坏点面板行回调（user_data=行下标：0 阈值、1 Clear、2 Restore、3 Save、4 Return）。
- * 阈值行编辑态内 UP/DOWN 步进并即时下发；注意下限条件是 >0 且 >min 双重夹紧，
- * 上限用通知回刷的 bad_pixel_max。Clear/Restore/Save → opType=idx-1(0/1/2) */
-static void bp_panel_event_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    uint32_t idx = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    lv_obj_t * row = lv_event_get_current_target(e);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-
-    if(key == LV_KEY_ESC) {
-        lv_obj_set_state(row, LV_STATE_USER_1, false);
-        hide_bad_pixel_panel(ctx);
-        return;
-    }
-
-    if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    } else if(idx == 0U && (key == LV_KEY_UP || key == LV_KEY_DOWN)) {
-        if(key == LV_KEY_UP) {
-            if(ctx->state.bad_pixel_threshold < ctx->state.bad_pixel_max) {
-                ctx->state.bad_pixel_threshold++;
-            }
+    if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
+        lv_group_focus_obj((tgt == v->calib_btn_cancel.root) ? v->calib_btn_finish.root : v->calib_btn_cancel.root);
+    } else if(key == LV_KEY_ENTER) {
+        if(tgt == v->calib_btn_cancel.root) {
+            finish_compass_calib(ctx, false);
         } else {
-            if(ctx->state.bad_pixel_threshold > 0U &&
-               ctx->state.bad_pixel_threshold > ctx->state.bad_pixel_min) {
-                ctx->state.bad_pixel_threshold--;
+            bs_compass_open_save_modal(ctx);
+        }
+    } else if(key == LV_KEY_ESC) {
+        finish_compass_calib(ctx, false);
+    }
+}
+
+static void on_calib_save_btn_key(lv_event_t * e)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_event_get_user_data(e);
+    if(ctx == NULL || lv_event_get_code(e) != LV_EVENT_KEY) return;
+    if(ctx->state.page != BS_PAGE_COMPASS_CAL) return;
+
+    lv_obj_t * tgt = lv_event_get_target_obj(e);
+    bs_aux_cards_view_t * v = &ctx->views.aux_cards;
+    uint32_t key = lv_event_get_key(e);
+
+    if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
+        lv_group_focus_obj((tgt == v->calib_btn_discard.root) ? v->calib_btn_save.root : v->calib_btn_discard.root);
+    } else if(key == LV_KEY_ENTER) {
+        finish_compass_calib(ctx, tgt == v->calib_btn_save.root);
+    } else if(key == LV_KEY_ESC) {
+        bs_compass_close_save_modal(ctx);
+    }
+}
+
+static void send_bp_function(bool enabled)
+{
+    UiRequestInfraredManualRemoveBadPixel req = { 1U, enabled ? 1U : 0U, 0U, 0U };
+    (void)ui_ipc_send_infrared_manual_remove_bad_pixel(&req);
+}
+
+static void send_bp_cursor(uint8_t direction)
+{
+    UiRequestInfraredManualRemoveBadPixel req = { 2U, 0U, direction, 0U };
+    (void)ui_ipc_send_infrared_manual_remove_bad_pixel(&req);
+}
+
+static void exec_ir_isp(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int delta)
+{
+    bs_state_t * st = &ctx->state;
+    if(cmd_id == 0U && is_step) {
+        st->ir_brightness = (uint8_t)bs_state_step_int((int)st->ir_brightness, delta, 0, 10, false);
+        UiRequestAdjustInfraredBrightness req = { (uint8_t)(st->ir_brightness * 10U) };
+        (void)ui_ipc_send_infrared_brightness(&req);
+    } else if(cmd_id == 1U && is_step) {
+        st->ir_contrast = (uint8_t)bs_state_step_int((int)st->ir_contrast, delta, 0, 10, false);
+        UiRequestAdjustInfraredContrast req = { (uint8_t)(st->ir_contrast * 10U) };
+        (void)ui_ipc_send_infrared_contrast(&req);
+    } else if(cmd_id == 2U && is_step) {
+        /* UI 0..10 步进 1；9341 协议值 = UI 值 * 10。 */
+        st->ir_enhance = (uint8_t)bs_state_step_int((int)st->ir_enhance, delta, 0, 10, false);
+        UiRequestInfraredEnhanceImage req = { (uint8_t)(st->ir_enhance * 10U) };
+        (void)ui_ipc_send_infrared_enhance_image(&req);
+    } else if(cmd_id == 3U && !is_step) {
+        st->hot_track_on = !st->hot_track_on;
+        UiRequestInfraredHotspotTrackingSwitch req = { st->hot_track_on ? 1U : 0U };
+        (void)ui_ipc_send_infrared_hotspot_tracking_switch(&req);
+    } else if(cmd_id == 4U && !is_step) {
+        (void)ui_ipc_send_get_peripheral_infrared_module_parameters();
+        bs_menu_nav_open_page(ctx, BS_PAGE_IR_BADPIXEL);
+    } else if(cmd_id == 5U && !is_step) {
+        (void)ui_ipc_send_get_peripheral_infrared_module_parameters();
+        bs_menu_nav_open_page(ctx, BS_PAGE_IR_NUC);
+    }
+}
+
+static void exec_ir_nuc(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int delta)
+{
+    bs_state_t * st = &ctx->state;
+    if(cmd_id == 0U && is_step) {
+        st->nuc_mode = bs_nuc_mode_step(st->nuc_mode, delta);
+    } else if(cmd_id == 1U && !is_step) {
+        UiRequestInfraredSdNuc req = { st->nuc_mode };
+        st->nuc_status = 0U;
+        (void)ui_ipc_send_infrared_sd_nuc(&req);
+    }
+}
+
+static void exec_ir_badpixel(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int delta)
+{
+    bs_state_t * st = &ctx->state;
+    if(cmd_id == 0U && !is_step) {
+        st->manual_bp_active = !st->manual_bp_active;
+        send_bp_function(st->manual_bp_active);
+    } else if(cmd_id == 1U && !is_step) {
+        send_bp_cursor(0U);
+    } else if(cmd_id == 2U && is_step) {
+        /* 按主控通知的 [bad_pixel_min, bad_pixel_max] 原值步进 1，直接下发协议阈值（与 zk1756 一致）。 */
+        if(st->bad_pixel_min <= st->bad_pixel_max) {
+            if(delta > 0) {
+                if(st->bad_pixel_threshold < st->bad_pixel_min) {
+                    st->bad_pixel_threshold = st->bad_pixel_min;
+                } else if(st->bad_pixel_threshold < st->bad_pixel_max) {
+                    st->bad_pixel_threshold++;
+                } else {
+                    st->bad_pixel_threshold = st->bad_pixel_max;
+                }
+            } else if(delta < 0) {
+                if(st->bad_pixel_threshold > st->bad_pixel_max) {
+                    st->bad_pixel_threshold = st->bad_pixel_max;
+                } else if(st->bad_pixel_threshold > st->bad_pixel_min) {
+                    st->bad_pixel_threshold--;
+                } else {
+                    st->bad_pixel_threshold = st->bad_pixel_min;
+                }
             }
         }
-        lv_label_set_text_fmt(m->bp_threshold.value_label, "%u",
-                              (unsigned)ctx->state.bad_pixel_threshold);
-        UiRequestInfraredSetBadPixelThreshold req = {
-            .threshold = ctx->state.bad_pixel_threshold
-        };
+        UiRequestInfraredSetBadPixelThreshold req = { st->bad_pixel_threshold };
         (void)ui_ipc_send_infrared_set_bad_pixel_threshold(&req);
-        return;
-    }
-
-    if(key != LV_KEY_ENTER) return;
-    if(idx == 0U) {
-        lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
-    } else if(idx >= 1U && idx <= 3U) {
-        UiRequestInfraredBadPixelOperate req = { .opType = (ROE_U8)(idx - 1U) };
+    } else if(cmd_id == 3U && is_step) {
+        send_bp_cursor(delta > 0 ? 4U : 3U); /* 右 / 左 */
+    } else if(cmd_id == 4U && is_step) {
+        send_bp_cursor(delta > 0 ? 1U : 2U); /* 上 / 下 */
+    } else if(cmd_id == 5U && !is_step) {
+        UiRequestInfraredManualRemoveBadPixel req = { 3U, 0U, 0U, 1U };
+        (void)ui_ipc_send_infrared_manual_remove_bad_pixel(&req);
+    } else if(cmd_id == 6U && !is_step) {
+        UiRequestInfraredBadPixelOperate req = { 1U };
         (void)ui_ipc_send_infrared_bad_pixel_operate(&req);
-    } else if(idx == 4U) {
-        hide_bad_pixel_panel(ctx);
+    } else if(cmd_id == 7U && !is_step) {
+        bs_open_modal(ctx, BS_MODAL_IR_CLEAR_BP, "dlgClearBp", "clear", "cancel", true);
     }
 }
 
-/* 热像素面板行回调（user_data=行下标：0 Clear、1 Restore、2 Save、3 Return）。
- * 前三行直接发 hot_pixel_repair opType=0/1/2，无编辑态行 */
-static void hp_panel_event_cb(lv_event_t * e)
+static void exec_compass(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int delta,
+                         bool is_lock_enter, bool is_cancel)
 {
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-    uint32_t idx = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    uint32_t key = lv_indev_get_key(lv_indev_active());
+    bs_state_t * st = &ctx->state;
+    if(cmd_id == 0U && !is_step && !is_cancel) {
+        st->compass_on = !st->compass_on;
+        UiRequestAdjustCompassSwitch req = { st->compass_on ? 1U : 0U };
+        (void)ui_ipc_send_compass_switch(&req);
+    } else if(cmd_id == 1U) {
+        if(is_lock_enter) {
+            ctx->snap_f = st->declination.committed_deg;
+        } else if(is_cancel) {
+            bs_declination_from_deg(&st->declination, ctx->snap_f, false);
+        } else if(is_step) {
+            step_declination_centideg(&st->declination, delta);
+        } else {
+            float deg = st->declination.editing_deg;
+            bs_declination_from_deg(&st->declination, deg, true);
+            UiRequestSetCompassDeclination req = { deg };
+            (void)ui_ipc_send_set_compass_declination(&req);
+        }
+    } else if(cmd_id == 2U && !is_step && !is_cancel) {
+        st->compass_calib_step = 1U;
+        st->compass_calib_pts = 0U;
+        st->compass_calib_total = 24U;
+        st->compass_calib_score = 255U;
+        st->compass_calib_auto_prompted = false;
+        UiRequestStartCompassCalibration req = { 0U, 24 };
+        (void)ui_ipc_send_start_compass_calibration(&req);
+        bs_menu_nav_open_page(ctx, BS_PAGE_COMPASS_CAL);
+    } else if(cmd_id == 3U && !is_step && !is_cancel) {
+        (void)ui_ipc_send_save_compass_config();
+        bs_dialogs_show_toast(&ctx->views.dialogs, ui_i18n_text("toastSaved"), false);
+    }
+}
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
-    if(key == LV_KEY_ESC) {
-        hide_hot_pixel_panel(ctx);
+void bs_ir_compass_exec(bs_app_ctx_t * ctx, bs_menu_page_t page, uint16_t cmd_id,
+                        bool is_step, int delta, bool is_lock_enter, bool is_cancel)
+{
+    if(ctx == NULL) return;
+    if(page == BS_PAGE_IR_ISP) exec_ir_isp(ctx, cmd_id, is_step, delta);
+    else if(page == BS_PAGE_IR_NUC) exec_ir_nuc(ctx, cmd_id, is_step, delta);
+    else if(page == BS_PAGE_IR_BADPIXEL) exec_ir_badpixel(ctx, cmd_id, is_step, delta);
+    else if(page == BS_PAGE_COMPASS) exec_compass(ctx, cmd_id, is_step, delta, is_lock_enter, is_cancel);
+}
+
+static bool bp_item_is_value(uint8_t idx)
+{
+    return (idx == 2U || idx == 3U || idx == 4U);
+}
+
+void bs_badpixel_focus_enter(bs_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    bs_state_t * st = &ctx->state;
+    bs_hud_bar_view_t * hud = &ctx->views.hud;
+    lv_obj_t * objs[BS_BP_BAR_ITEM_COUNT];
+    for(uint8_t i = 0; i < BS_BP_BAR_ITEM_COUNT; i++) {
+        objs[i] = hud->bp_items[i].root;
+    }
+    if(st->focus_row >= BS_BP_BAR_ITEM_COUNT) st->focus_row = 0U;
+    bs_drawer_set_visible(&ctx->views.drawer, false);
+    bs_sync_ui(ctx);
+    (void)ui_focus_set_list(objs, BS_BP_BAR_ITEM_COUNT, objs[st->focus_row]);
+}
+
+static void on_bp_item_key(lv_event_t * e)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_event_get_user_data(e);
+    if(ctx == NULL || lv_event_get_code(e) != LV_EVENT_KEY) return;
+    bs_state_t * st = &ctx->state;
+    if(st->page != BS_PAGE_IR_BADPIXEL) return;
+
+    uint32_t key = lv_event_get_key(e);
+    uint8_t idx = st->focus_row;
+    if(idx >= BS_BP_BAR_ITEM_COUNT) idx = 0U;
+
+    if(st->lock_edit) {
+        if(key == LV_KEY_UP) {
+            exec_ir_badpixel(ctx, idx, true, +1);
+            bs_sync_ui(ctx);
+        } else if(key == LV_KEY_DOWN) {
+            exec_ir_badpixel(ctx, idx, true, -1);
+            bs_sync_ui(ctx);
+        } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
+            st->lock_edit = false;
+            bs_sync_ui(ctx);
+        }
         return;
     }
-    if(key != LV_KEY_ENTER) return;
 
-    if(idx < 3U) {
-        UiRequestInfraredHotPixelRepair req = { .opType = (ROE_U8)idx };
-        (void)ui_ipc_send_infrared_hot_pixel_repair(&req);
-    } else {
-        hide_hot_pixel_panel(ctx);
+    if(key == LV_KEY_UP) {
+        st->focus_row = (uint8_t)bs_state_step_int((int)idx, -1, 0, (int)BS_BP_BAR_ITEM_COUNT - 1, true);
+        bs_sync_ui(ctx);
+        (void)ui_focus_obj(ctx->views.hud.bp_items[st->focus_row].root);
+    } else if(key == LV_KEY_DOWN) {
+        st->focus_row = (uint8_t)bs_state_step_int((int)idx, +1, 0, (int)BS_BP_BAR_ITEM_COUNT - 1, true);
+        bs_sync_ui(ctx);
+        (void)ui_focus_obj(ctx->views.hud.bp_items[st->focus_row].root);
+    } else if(key == LV_KEY_ENTER) {
+        if(bp_item_is_value(idx)) {
+            st->lock_edit = true;
+            bs_sync_ui(ctx);
+        } else {
+            exec_ir_badpixel(ctx, idx, false, 0);
+            bs_sync_ui(ctx);
+        }
+    } else if(key == LV_KEY_ESC) {
+        bs_menu_nav_go_back(ctx);
     }
 }
 
-/* 绑定本模块全部控件回调；user_data 统一编码"行下标/位下标/是否 Ok" */
 void bs_compass_badpixel_ctrl_bind(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-
-    lv_obj_add_event_cb(m->row_compass_calib.root, top_compass_badpixel_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(m->row_dead_pixel.root, top_compass_badpixel_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-
-    lv_obj_add_event_cb(m->compass_start.root, compass_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(m->compass_declination.root, compass_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(m->compass_return.root, compass_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)2U);
-
-    lv_obj_add_event_cb(d->compass_calib.ok_btn.root, compass_calib_dialog_btn_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(d->compass_calib.cancel_btn.root, compass_calib_dialog_btn_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-
-    for(uint32_t i = 0; i < 6U; i++) {
-        lv_obj_add_event_cb(d->declination.digits[i].box, declination_digit_event_cb,
-                            LV_EVENT_ALL, (void *)(uintptr_t)i);
+    lv_obj_add_event_cb(ctx->views.aux_cards.calib_btn_cancel.root, on_calib_btn_key, LV_EVENT_KEY, ctx);
+    lv_obj_add_event_cb(ctx->views.aux_cards.calib_btn_finish.root, on_calib_btn_key, LV_EVENT_KEY, ctx);
+    lv_obj_add_event_cb(ctx->views.aux_cards.calib_btn_discard.root, on_calib_save_btn_key, LV_EVENT_KEY, ctx);
+    lv_obj_add_event_cb(ctx->views.aux_cards.calib_btn_save.root, on_calib_save_btn_key, LV_EVENT_KEY, ctx);
+    for(uint8_t i = 0; i < BS_BP_BAR_ITEM_COUNT; i++) {
+        if(ctx->views.hud.bp_items[i].root != NULL) {
+            lv_obj_add_event_cb(ctx->views.hud.bp_items[i].root, on_bp_item_key, LV_EVENT_KEY, ctx);
+        }
     }
-    lv_obj_add_event_cb(d->declination.ok_btn.root, declination_btn_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(d->declination.cancel_btn.root, declination_btn_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-
-    lv_obj_add_event_cb(m->bad_pixel_repair_row.root, bad_pixel_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(m->hot_pixel_repair_row.root, bad_pixel_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(m->bad_pixel_menu_return.root, bad_pixel_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)2U);
-
-    lv_obj_add_event_cb(m->bp_threshold.root, bp_panel_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(m->bp_clear.root, bp_panel_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(m->bp_restore.root, bp_panel_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)2U);
-    lv_obj_add_event_cb(m->bp_save.root, bp_panel_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)3U);
-    lv_obj_add_event_cb(m->bp_return.root, bp_panel_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)4U);
-
-    lv_obj_add_event_cb(m->hp_clear.root, hp_panel_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)0U);
-    lv_obj_add_event_cb(m->hp_restore.root, hp_panel_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)1U);
-    lv_obj_add_event_cb(m->hp_save.root, hp_panel_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)2U);
-    lv_obj_add_event_cb(m->hp_return.root, hp_panel_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)3U);
 }

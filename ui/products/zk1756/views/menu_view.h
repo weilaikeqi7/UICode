@@ -207,6 +207,8 @@ void zk_menu_view_set_title(lv_obj_t * title_lbl, char * src_buf, size_t buf_sz,
 void zk_menu_view_set_top_item(zk_menu_view_t * v, zk_top_row_id_t id, const char * english_source);
 /* 待机分钟数文案：经 i18n 复数规则格式化（1 minute / n minutes） */
 void zk_menu_view_refresh_standby_minutes(const zk_menu_view_t * v, int minutes);
+/* 设置二级菜单中日期与时间两行的右侧值文本同步（供初值、每秒时钟与编辑器确认使用） */
+void zk_menu_view_set_datetime(zk_menu_view_t * v, const ui_datetime_t * dt);
 /* 任一分页窗口可见即视为顶层菜单打开（供姿态刻度避让等判断） */
 bool zk_menu_view_is_top_open(const zk_menu_view_t * v);
 

@@ -4,6 +4,7 @@
  * IPC 桥收到真实配置后会覆盖这里的出厂默认值。
  */
 #include "ui/products/zk1756/state/zk_state.h"
+#include "ui/kit/clock_timer.h"
 
 #include <string.h>
 
@@ -44,6 +45,12 @@ void zk_state_init(zk_state_t * st, const ui_app_args_t * args)
     if(st == NULL) return;
     memset(st, 0, sizeof(*st));
     if(args != NULL) st->args = *args;
+
+    if(!ui_clock_now(&st->now)) {
+        st->now.year = 2026;
+        st->now.month = 1;
+        st->now.day = 1;
+    }
 
     st->brightness = 4;
     st->contrast = 4;

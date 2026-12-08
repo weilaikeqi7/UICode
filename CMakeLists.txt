@@ -160,15 +160,16 @@ if(WIN32)
         target_compile_definitions(${PROJECT_NAME} PRIVATE UI_SIMULATOR_LANG_PATH="${PRODUCT_DIR}/lang/")
         target_compile_definitions(ui_app PRIVATE UI_SIMULATOR_LANG_PATH="${PRODUCT_DIR}/lang/")
     endif()
-    if(EXISTS "${PRODUCT_DIR}/mock_thumbs")
-        target_compile_definitions(${PROJECT_NAME} PRIVATE UI_SIMULATOR_MOCK_DIR="${PRODUCT_DIR}/mock_thumbs")
-        target_compile_definitions(ui_app PRIVATE UI_SIMULATOR_MOCK_DIR="${PRODUCT_DIR}/mock_thumbs")
-    endif()
 else()
     add_executable(${PROJECT_NAME} ${PROJECT_SOURCE_DIR}/ui/app/linux_main.c)
 endif()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE ui_app)
+if(WIN32)
+    # 主控替身桥接（ui/app/sim_host_bridge.c）用 winsock2；必须排在 ui_app 之后，
+    # 静态库单遍扫描下前置会留下 __imp_bind/__imp_recv 等未定义符号。
+    target_link_libraries(${PROJECT_NAME} PRIVATE ws2_32)
+endif()
 target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Werror=implicit-function-declaration -Werror=return-type)
 target_compile_definitions(${PROJECT_NAME} PRIVATE _DEFAULT_SOURCE)
 target_include_directories(${PROJECT_NAME}

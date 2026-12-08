@@ -1,0 +1,258 @@
+[product]
+id = "rg26c"
+title = "RG26C"
+simulator_exe = "rg26cUiAarch64V01c01Glibc.exe"
+default_port = 29341
+asset_relpath = "ui/products/rg26c"
+description = "1024x768 & 960x720(+48px硬件栏) · 3 键无 ESC · 右侧环形菜单 · 云台 PTZ · 阿语 RTL"
+
+[[resolutions]]
+id = 0
+label = "1024x768 (全屏 OSD)"
+width = 1024
+height = 768
+fb_width = 1024
+fb_height = 768
+framed = false
+
+[[resolutions]]
+id = 1
+label = "960x720 + 48px 硬件边框 (1280x720)"
+width = 960
+height = 720
+fb_width = 1280
+fb_height = 720
+framed = true
+
+[launch]
+default_language = 0
+default_first_screen = 0
+supports_playback_view = true
+default_playback_view = 1
+startup_snapshot = false
+startup_reticle_overall = false
+in_menu_widget = "check"
+
+[input]
+scheme = "three_key"
+has_esc = false
+has_close_all = false
+invert_up_down = false
+up_label = "▲ UP"
+down_label = "▼ DOWN"
+enter_label = "⏎ ENTER"
+esc_id = "remote_close_menu"
+esc_label = "关菜单"
+close_all_id = ""
+close_all_label = ""
+up_code = 0
+down_code = 1
+enter_code = 4
+key_event = 1
+
+[[languages]]
+id = 0
+code = "zh"
+label = "中文"
+rtl = false
+
+[[languages]]
+id = 1
+code = "en"
+label = "English"
+rtl = false
+
+[[languages]]
+id = 2
+code = "ru"
+label = "Русский"
+rtl = false
+
+[[languages]]
+id = 3
+code = "ar"
+label = "العربية (RTL)"
+rtl = true
+
+[capabilities]
+enabled = [
+  "power_sd",
+  "system_ui",
+  "osd_video",
+  "wireless",
+  "compass",
+  "gnss",
+  "lrf",
+  "ptz",
+  "ir_badpixel",
+  "playback",
+  "selftest_dialogs",
+]
+
+[defaults]
+version_str = "RG26C_V1.0.2_SIM"
+wifi_ssid = "RG26C_AP_9341"
+wifi_password = "12345678"
+wifi_url = "rtsp://192.168.1.1/stream"
+zoom_step = 0.5
+zoom_max = 16.0
+pseudo_color_count = 8
+selftest_count = 7
+reticle_guns = 0
+wire_counts = [26, 45, 9]
+
+[defaults.device_ability]
+cameraVideoInputCount = 1
+lowLightVideoInputCount = 1
+infraredVideoInputCount = 1
+remoteVideoInputCount = 0
+mcfVideoInputCount = 1
+mainDisplayCount = 1
+extendedDisplayCount = 1
+remoteDisplayCount = 0
+audioInputCount = 0
+audioOutputCount = 0
+usbCount = 1
+wifiCount = 1
+bleCount = 0
+sleCount = 0
+compassCount = 1
+gnssCount = 1
+rangeFinderCount = 1
+panTiltCount = 1
+
+[defaults.state]
+lang = 0
+zoom_value = 1.0
+zoom_precision = 1
+pseudo_color = 0
+pseudo_color_count = 8
+observe_mode = 0
+day_night = 0
+recognition = 0
+pip_sw = 0
+ext_disp_sw = 0
+vis_brightness = 50
+vis_contrast = 50
+vis_fog_sw = 0
+vis_fog_strength = 40
+ir_brightness = 50
+ir_contrast = 50
+disp_brightness = 50
+disp_contrast = 50
+bp_threshold = 120
+bad_pixel_thresh = 120
+bad_pixel_count = 5
+gnss_sw = 1
+gnss_sys = 0
+compass_sw = 1
+declination = 0.0
+wifi_sw = 1
+range_sw = 0
+range_freq = 0
+range_dur = 0
+ptz_h_speed = 4
+ptz_v_speed = 4
+pan = 12.0
+tilt = -4.0
+battery_percent = 85
+battery_display_mode = 1
+sd_percent = 45
+sd_avail_gb = 32.0
+ext_power = 0
+
+[geo]
+profile = "rg26c"
+
+[coverage]
+notifications = [
+  "MSG_4_NOTIFY_DEVICE_INIT_CONFIG_INFO",
+  "MSG_4_NOTIFY_RESOURCE_PATH_INFO",
+  "MSG_4_NOTIFY_KEY_EVENT_INFO",
+  "MSG_4_NOTIFY_MAIN_MENU_OPERATE",
+  "MSG_4_NOTIFY_DIALOG_BOX_DISP",
+  "MSG_4_NOTIFY_MAIN_DISPLAY_STATUS",
+  "MSG_4_NOTIFY_VIDEO_ZOOM_INFO",
+  "MSG_4_NOTIFY_OBSERVE_MODE",
+  "MSG_4_NOTIFY_CAPTURE_STATUS",
+  "MSG_4_NOTIFY_RECORD_STATUS",
+  "MSG_4_NOTIFY_DEVICE_ABILITY",
+  "MSG_4_NOTIFY_PERIPHERAL_SELF_TEST_INFO",
+  "MSG_4_NOTIFY_PERIPHERAL_REAL_TIME_INFO",
+  "MSG_4_NOTIFY_PERIPHERAL_BAT_VOL_INFO",
+  "MSG_4_NOTIFY_INFRARED_BAD_PIXEL_THRESHOLD",
+  "MSG_4_NOTIFY_INFRARED_BAD_PIXEL_NUM",
+  "MSG_4_NOTIFY_COMPASS_DATA",
+  "MSG_4_NOTIFY_MAGNETIC_DECLINATION",
+  "MSG_4_NOTIFY_COMPASS_CALIBRATION_SCORE",
+  "MSG_4_NOTIFY_GNSS_DATA",
+  "MSG_4_NOTIFY_RANGE_FINDER_STATUS",
+  "MSG_4_NOTIFY_RANGE_DATA",
+  "MSG_4_NOTIFY_RANGE_COUNT_DOWN",
+  "MSG_4_NOTIFY_PANTILT_HORIZONTAL_RUNNING_STATUS",
+  "MSG_4_NOTIFY_PANTILT_VERTICAL_RUNNING_STATUS",
+  "MSG_4_NOTIFY_PANTILT_OPERATE_INFO",
+]
+requests = [
+  "MSG_4_REQ_RES_EXIT_MENU_MODE",
+  "MSG_4_REQ_RES_EXIT_DIALOG_BOX",
+  "MSG_4_REQ_RES_SHUTDOWN",
+  "MSG_4_REQ_RES_GET_VERSION_INFO",
+  "MSG_4_REQ_RES_SET_SYSTEM_TIME",
+  "MSG_4_REQ_RES_FORMAT_DISK_PARTITION",
+  "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING",
+  "MSG_4_REQ_RES_SAVE_LANGUAGE_CONFIG",
+  "MSG_4_REQ_RES_MAIN_DISPLAY_BRIGHTNESS_ADJUST",
+  "MSG_4_REQ_RES_MAIN_DISPLAY_CONTRAST_ADJUST",
+  "MSG_4_REQ_RES_EXTEND_DISPLAY_SWITCH",
+  "MSG_4_REQ_RES_PIP_SWITCH",
+  "MSG_4_REQ_RES_VIDEO_ZOOM",
+  "MSG_4_REQ_RES_OBJECT_RECOGNITION_SWITCH",
+  "MSG_4_REQ_RES_MAIN_OBSERVE_MODE_SWITCHING",
+  "MSG_4_REQ_RES_CAMERA_DAYNIGHT_MODE_SWITCHING",
+  "MSG_4_REQ_RES_CAMERA_BRIGHTNESS_ADJUST",
+  "MSG_4_REQ_RES_CAMERA_CONTRAST_ADJUST",
+  "MSG_4_REQ_RES_CAMERA_DEHAZE_SWITCH",
+  "MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST",
+  "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING",
+  "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST",
+  "MSG_4_REQ_RES_INFRARED_CONTRAST_ADJUST",
+  "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD",
+  "MSG_4_REQ_RES_INFRARED_BAD_PIXEL_OPERATE",
+  "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST",
+  "MSG_4_REQ_RES_EXIT_PLAYBACK_MEDIA_LIST",
+  "MSG_4_REQ_RES_DEL_MEDIA_FILE",
+  "MSG_4_REQ_RES_PLAY_MEDIA_FILE",
+  "MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE",
+  "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY",
+  "MSG_4_REQ_RES_WIFI_SWITCH",
+  "MSG_4_REQ_RES_GET_WIFI_INFO",
+  "MSG_4_REQ_RES_COMPASS_SWITCH",
+  "MSG_4_REQ_RES_COMPASS_SET_MAGNETIC_DECLINATION",
+  "MSG_4_REQ_RES_COMPASS_SAVE_CONFIG",
+  "MSG_4_REQ_RES_COMPASS_START_CALIBRATION",
+  "MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION",
+  "MSG_4_REQ_RES_GNSS_SWITCH",
+  "MSG_4_REQ_RES_GNSS_POSITION_SYSTEM_SWITCHING",
+  "MSG_4_REQ_RES_RANGE_FINDER_OPERATE",
+  "MSG_4_REQ_RES_RANGE_FREQUENCY_ADJUST",
+  "MSG_4_REQ_RES_RANGE_TIME_DURATION_ADJUST",
+  "MSG_4_REQ_RES_PANTILT_MOVING_CONTROL",
+  "MSG_4_REQ_RES_PANTILT_MOVING_SPEED_ADJUST",
+]
+responses = [
+  "MSG_4_REQ_RES_GET_VERSION_INFO",
+  "MSG_4_REQ_RES_GET_WIFI_INFO",
+  "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING",
+  "MSG_4_REQ_RES_FORMAT_DISK_PARTITION",
+  "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING",
+  "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST",
+  "MSG_4_REQ_RES_DEL_MEDIA_FILE",
+  "MSG_4_REQ_RES_PLAY_MEDIA_FILE",
+  "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY",
+]
+
+[[presets]]
+id = "rg26c_unlock_all"
+label = "全能力解锁 + 打开融合 & 一级菜单"
+description = "下发全量 DeviceAbility（含云台 panTiltCount=1）、观察模式=融合并打开环形菜单"

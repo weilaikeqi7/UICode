@@ -1,21 +1,13 @@
 /*
- * bs7535 IPC 回调桥（产品层 <-> 9341 协议 SDK 的适配层）。
- *
- * 职责：把纯协议 SDK 分发来的强类型通知/响应（Wire 结构体）翻译成本产品的
- * 业务动作——写 bs_state_t、直接刷新简单视图（状态栏/菜单行/弹窗）、或转发给
- * features/ 控制器（分划板 bs_reticle_on_*、回放 bs_playback_on_*、设置
- * bs_settings_apply_*）。桥本身不做业务决策，复杂状态机都在 features 内。
- *
- * 线程模型：所有回调由分发器在 LVGL 主循环线程泵出，可直接操作 LVGL 对象。
- * 订阅方式：bs_ipc_bridge_init() 填 ui_ipc_handlers_t 按需订阅表，未填的
- * 消息号被分发器直接丢弃（零产品分支的 SDK 设计）。
+ * bs_ipc_bridge.c —— BS7535 方案A 完整 9341 IPC 通知与响应适配实现。
  */
 #include "ui/products/bs7535/ipc/bs_ipc_bridge.h"
 #include "ui/base/keypad_indev.h"
-#include "ui/base/log.h"
 #include "ui/ipc/client/client.h"
 #include "ui/ipc/dispatch/dispatcher.h"
+#include "ui/ipc/dispatch/handlers.h"
 #include "ui/kit/i18n.h"
+#include "ui/kit/popup_stack.h"
 #include "ui/products/bs7535/features/menu_nav.h"
 #include "ui/products/bs7535/features/playback_ctrl.h"
 #include "ui/products/bs7535/features/reticle_ctrl.h"
@@ -23,58 +15,57 @@
 #include <stdio.h>
 #include <string.h>
 
-/* 自检全项通过后延时 1 秒自动回主屏（给用户留出看到“全部通过”的时间） */
-static void self_test_auto_pass_cb(lv_timer_t * timer)
+static void dismiss_self_test_screen(bs_app_ctx_t * ctx)
 {
-    bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_timer_get_user_data(timer);
     if(ctx == NULL) return;
-    if(ctx->views.main_screen != NULL) {
-        lv_screen_load(ctx->views.main_screen);
-    }
     if(ctx->self_test_timer != NULL) {
         lv_timer_delete(ctx->self_test_timer);
         ctx->self_test_timer = NULL;
     }
+    ctx->state.self_test_active = false;
+    lv_obj_set_hidden(ctx->views.self_test.confirm_btn.root, true);
+    lv_obj_t * target = ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen;
+    if(lv_screen_active() != target) {
+        lv_screen_load(target);
+    }
 }
 
-/* ---- 1. 系统与导航通知 ---- */
-/* 开机初始化配置：目前只消费语言字段。msg->language 优先按协议语言 id 查
- * 已安装语言包；查不到时把该值直接当包下标兜底（兼容旧固件直接传下标）。 */
+static void self_test_auto_pass_cb(lv_timer_t * t)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_timer_get_user_data(t);
+    if(ctx == NULL) return;
+    ctx->self_test_timer = NULL;
+    dismiss_self_test_screen(ctx);
+    if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
+        (void)ui_ipc_send_exit_dialog_box();
+    }
+    bs_sync_ui(ctx);
+    lv_timer_delete(t);
+}
+
 static void on_device_init_config(void * user_ctx, const UiNotificationDeviceInitConfig * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
-    int idx = ui_i18n_find_by_lang_id((int)msg->language);
-    if(idx < 0) idx = (int)msg->language;
-    int count = ui_i18n_pack_count();
-    if(idx >= 0 && idx < count && idx != ui_i18n_current_index()) {
-        if(ui_i18n_load_index(idx) == 0) {
-            lv_label_set_text(ctx->views.menu.settings_language.label,
-                              ui_i18n_pack_lang_name(ui_i18n_current_index()));
-            ui_i18n_notify_listeners();
-        }
-    }
+    (void)ui_i18n_select_by_lang_id((int)msg->language);
+    ui_i18n_notify_listeners();
+    ctx->state.hot_track_on = (msg->hotTrackSwitch != 0U);
+    ctx->state.recognition_on = (msg->targetRecognitionSwitch != 0U);
+    bs_menu_nav_refresh(ctx);
 }
 
-/* 主控下发资源根路径（语言包/媒体等）；translate 目录非空时重扫语言包并全量重译 */
 static void on_resource_path(void * user_ctx, const ui_ipc_resource_paths_t * paths)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || paths == NULL) return;
-
     ctx->state.resources = *paths;
     if(paths->translate[0] != '\0') {
         if(ui_i18n_sync_ipc_dir(paths->translate) == 0) {
-            lv_label_set_text(ctx->views.menu.settings_language.label,
-                              ui_i18n_pack_lang_name(ui_i18n_current_index()));
             ui_i18n_notify_listeners();
         }
     }
 }
 
-/* 物理按键经主控 IPC 转发：仅 inMenu==1（菜单态）才注入 LVGL 键，
- * 非菜单态按键由主控自行处理（如拍照/录像），UI 不响应 */
 static void on_key_event(void * user_ctx, const UiNotificationKeyEventInfo * msg)
 {
     (void)user_ctx;
@@ -82,29 +73,24 @@ static void on_key_event(void * user_ctx, const UiNotificationKeyEventInfo * msg
     ui_keypad_inject_ipc_code(msg->keyCode);
 }
 
-/* 主控远程操纵菜单：action 0=关闭（option 0 模拟 ESC 逐级退，1 一键收起全部），
- * action 1=打开顶层菜单第 1 页 */
 static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOperate * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
-    if(msg->action == 0U) {
-        if(msg->option == 0U) {
-            ui_keypad_simulate_slot(3U); /* ESC */
-        } else if(msg->option == 1U) {
-            bs_menu_hide_all(ctx);
+    if(msg->action == 1U) {
+        if(ctx->state.page == BS_PAGE_LIVE) {
+            bs_menu_nav_open_page(ctx, BS_PAGE_L1);
         }
-    } else if(msg->action == 1U) {
-        bs_menu_show_top_page1(ctx);
+    } else if(msg->action == 0U) {
+        if(msg->option == 0U) {
+            ui_keypad_simulate_slot(3U); /* 注入逻辑 ESC */
+        } else {
+            bs_menu_nav_force_close_all(ctx);
+            (void)ui_ipc_send_exit_menu();
+        }
     }
 }
 
-/*
- * 主控控制弹窗显隐：dialogType 0=关闭（option 0 弹栈顶一层，1 清空整个弹窗栈），
- * 2=显示关机确认弹窗。弹窗栈清空后须回发 exit_dialog_box 请求，
- * 通知主控 UI 已退出对话框态（主控据此恢复按键路由）。
- */
 static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBoxDisplay * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
@@ -113,41 +99,47 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
 
     if(msg->dialogType == 0U) {
         if(msg->option == 0U) {
-            if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
-                lv_screen_load(ctx->views.main_screen);
+            if(ui_popup_stack_depth(stack) > 0U) {
+                if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
+                    dismiss_self_test_screen(ctx);
+                }
+                (void)ui_popup_stack_pop(stack);
+            } else if(ctx->state.self_test_active || lv_screen_active() == ctx->views.self_test.screen) {
+                dismiss_self_test_screen(ctx);
             }
-            (void)ui_popup_stack_pop(stack);
             if(ui_popup_stack_depth(stack) == 0U) {
+                ctx->state.active_modal = BS_MODAL_NONE;
                 (void)ui_ipc_send_exit_dialog_box();
             }
         } else if(msg->option == 1U) {
-            uint16_t depth = ui_popup_stack_depth(stack);
-            for(uint16_t i = 0; i < depth; i++) {
+            uint16_t d = ui_popup_stack_depth(stack);
+            for(uint16_t i = 0; i < d; i++) {
                 if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
-                    lv_screen_load(ctx->views.main_screen);
+                    dismiss_self_test_screen(ctx);
                 }
                 (void)ui_popup_stack_pop(stack);
             }
+            if(ctx->state.self_test_active || lv_screen_active() == ctx->views.self_test.screen) {
+                dismiss_self_test_screen(ctx);
+            }
+            ctx->state.active_modal = BS_MODAL_NONE;
             (void)ui_ipc_send_exit_dialog_box();
         }
+        bs_sync_ui(ctx);
+    } else if(msg->dialogType == 1U) {
+        bs_open_modal(ctx, BS_MODAL_SHUTTING_DOWN, "dlgShuttingDown", NULL, NULL, true);
     } else if(msg->dialogType == 2U) {
-        (void)ui_popup_stack_push(stack, &ctx->views.dialogs.power_off_popup);
+        bs_open_modal(ctx, BS_MODAL_POWER_OFF, "dlgPowerOff", "confirm", "cancel", true);
+    } else if(msg->dialogType == 4U) {
+        bs_open_modal(ctx, BS_MODAL_LRF_NOT_OPEN, "dlgLrfNotOpen", "confirm", NULL, false);
     }
 }
 
-/* ---- 2. 分划板与 OSD 通知 ---- */
-/* 分划板总体配置（枪数/样式数/颜色数/开关等）转交 reticle_ctrl 状态机处理 */
 static void on_reticle_overall(void * user_ctx, const UiNotificationReticleOverallInfo * msg)
 {
     bs_reticle_on_notify_overall((bs_app_ctx_t *)user_ctx, msg);
 }
 
-/*
- * 分划板叠加图更新通知：主控已把整幅分划位图渲染好，UI 只负责按
- * (display_x/y + cutting_x/y) 把裁剪窗口摆到屏幕正确位置。
- * box 是裁剪视口（尺寸=cutting_w/h），img 在 box 内反向平移 -cutting_x/y，
- * 使整图中的裁剪区域恰好落在视口内。
- */
 static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_t * update)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
@@ -157,9 +149,12 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         const ui_ipc_reticle_entry_t * e = &update->entries[i];
         if(e->item_index >= UI_MAX_DIVIDING_PLATES_NUM) continue;
 
-        lv_obj_t * box = ctx->views.status_bar.reticle_overlay_boxes[e->item_index];
-        lv_obj_t * img = ctx->views.status_bar.reticle_overlay_images[e->item_index];
+        lv_obj_t * box = ctx->views.hud.reticle_overlay_boxes[e->item_index];
+        lv_obj_t * img = ctx->views.hud.reticle_overlay_images[e->item_index];
         if(box == NULL || img == NULL) continue;
+
+        /* 协议约定 state < 0（如 -1）表示该槽位保持不变，禁止当成“显示”。 */
+        if(e->state < 0) continue;
 
         ctx->state.reticle_overlay_state[e->item_index] = (e->state != 0) ? 1U : 0U;
         if(e->state == 0) {
@@ -167,138 +162,159 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
             continue;
         }
 
-        if(!ctx->state.in_playback_page) {
-            lv_obj_set_hidden(box, false);
-        }
         lv_obj_set_size(box, e->cutting_width, e->cutting_height);
         lv_obj_set_pos(box, e->display_x + e->cutting_x, e->display_y + e->cutting_y);
         lv_obj_set_pos(img, -e->cutting_x, -e->cutting_y);
 
-        /* 主控每次写临时 bmp 文件；rename 到按槽位固定的 /run/reticleUiN.bmp
-         * 路径约定，既避免临时文件堆积，也保证 LVGL 按稳定路径重载新图 */
         char bmp_path[64];
         snprintf(bmp_path, sizeof(bmp_path), "/run/reticleUi%u.bmp", (unsigned)e->item_index);
         if(e->name[0] != '\0') {
             (void)rename(e->name, bmp_path);
         }
+        FILE * fp = fopen(bmp_path, "rb");
+        if(fp == NULL) {
+            ctx->state.reticle_overlay_state[e->item_index] = 0U;
+            lv_obj_set_hidden(box, true);
+            continue;
+        }
+        fclose(fp);
         char lv_src[80];
-        /* "A:" 为 LVGL 文件系统驱动盘符前缀，指向 POSIX 路径 */
         snprintf(lv_src, sizeof(lv_src), "A:%s", bmp_path);
         lv_image_set_src(img, lv_src);
         lv_obj_update_layout(box);
     }
+    bs_sync_ui(ctx);
 }
 
-/* OSD 总开关：all=0 时切到专用“纯净屏”（只留测距等最少元素），而非逐个隐藏控件 */
 static void on_osd_show_switch(void * user_ctx, const UiNotificationOsdShowSwitch * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
 
-    ctx->state.osd_all_on = (msg->all == 1);
-    ctx->state.osd_datetime_on = (msg->datetime == 1);
-
-    if(msg->all == 1) {
-        lv_screen_load(ctx->views.main_screen);
-    } else if(msg->all == 0) {
-        lv_screen_load(ctx->views.status_bar.osd_off_screen);
+    /* 协议规定 ROE_S8 < 0 表示保持不变，严禁把 -1 当成关 */
+    if(msg->all >= 0) {
+        ctx->state.osd_all_on = (msg->all == 1);
+        /* 自检进行中仅记录期望 OSD 状态，等自检完成后再切到主屏/纯观屏 */
+        if(!ctx->state.self_test_active) {
+            if(msg->all == 1) {
+                lv_screen_load(ctx->views.main_screen);
+            } else {
+                lv_screen_load(ctx->views.hud.osd_off_screen);
+            }
+        }
     }
-
-    if(ctx->views.status_bar.date_item != NULL) {
-        lv_obj_set_hidden(ctx->views.status_bar.date_item, !ctx->state.osd_datetime_on);
+    if(msg->datetime >= 0) {
+        ctx->state.osd_datetime_on = (msg->datetime == 1);
     }
-    if(ctx->views.status_bar.time_item != NULL) {
-        lv_obj_set_hidden(ctx->views.status_bar.time_item, !ctx->state.osd_datetime_on);
-    }
+    bs_sync_ui(ctx);
 }
 
-/* ---- 3. 视频 / 媒体 / 外设通知 ---- */
-/* 变倍通知：precision 为小数位数，同步格式化更新分划校准缩放标签（无像素比例换算） */
 static void on_video_zoom(void * user_ctx, const UiNotificationVideoZoomInfo * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
     ctx->state.zoom_value = msg->zoomValue;
     ctx->state.zoom_precision = msg->precision;
-    bs_status_bar_set_zoom(&ctx->views.status_bar, msg->zoomValue, msg->precision);
-    bs_reticle_refresh_calib_zoom(ctx);
+    bs_menu_nav_refresh(ctx);
 }
 
-/* 画面冻结通知：校枪归零时主控会冻结画面，校准界面需同步冻结提示 */
 static void on_video_freezing(void * user_ctx, const UiNotificationVideoOutputFreezing * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
     ctx->state.freeze_on = (msg->state != 0U);
-    bs_reticle_refresh_calib_freeze(ctx);
+    bs_menu_nav_refresh(ctx);
 }
 
-/* 红外伪彩（极性）模式切换：mode 合法域 0..7，同步菜单行文案与状态栏图标 */
+static void on_observe_mode(void * user_ctx, const UiNotificationObserveMode * msg)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
+    if(ctx == NULL || msg == NULL) return;
+    if(msg->mainScreenMode <= 2U) ctx->state.main_mode = msg->mainScreenMode;
+    if(msg->pipMode <= 2U) ctx->state.pip_mode = msg->pipMode;
+    bs_menu_nav_refresh(ctx);
+}
+
 static void on_infrared_pseudo_color(void * user_ctx, const UiNotificationInfraredPseudoColorMode * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
-    if(ctx == NULL || msg == NULL || msg->mode >= 8U) return;
-
+    if(ctx == NULL || msg == NULL || msg->mode >= BS_PSEUDO_COLOR_MAX) return;
     ctx->state.pseudo_color = msg->mode;
-    bs_menu_view_set_top_item(&ctx->views.menu,
-                              BS_TOP_IMAGE_MODE,
-                              bs_pseudo_color_name(msg->mode));
-    bs_status_bar_set_polarity(&ctx->views.status_bar, msg->mode);
+    bs_menu_nav_refresh(ctx);
 }
 
-/* 拍照状态：action 1=拍照中显示快门图标，其余隐藏 */
 static void on_capture_status(void * user_ctx, const UiNotificationCaptureStatus * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
-    if(ctx == NULL || msg == NULL || ctx->views.status_bar.snapshot_image == NULL) return;
-    lv_obj_set_hidden(ctx->views.status_bar.snapshot_image, msg->action != 1U);
+    if(ctx == NULL || msg == NULL) return;
+    ctx->state.capture_active = (msg->action == 1U);
+    bs_sync_ui(ctx);
 }
 
-/* 录像状态：countUpTime 为已录秒数，协议约定 <0 表示未录像（隐藏指示器） */
 static void on_record_status(void * user_ctx, const UiNotificationRecordStatus * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-    bs_status_bar_view_t * sb = &ctx->views.status_bar;
-    if(sb->record_indicator == NULL || sb->record_time_label == NULL) return;
-
-    if(msg->countUpTime < 0) {
-        lv_obj_set_hidden(sb->record_indicator, true);
-        ctx->state.recording_visible = false;
-        return;
-    }
-
-    int hours = msg->countUpTime / 3600;
-    int mins = (msg->countUpTime % 3600) / 60;
-    int secs = msg->countUpTime % 60;
-    lv_label_set_text_fmt(sb->record_time_label, "%02d:%02d:%02d", hours, mins, secs);
-    if(!ctx->state.recording_visible) {
-        lv_obj_set_hidden(sb->record_indicator, false);
-        ctx->state.recording_visible = true;
-    }
+    ctx->state.record_sec = msg->countUpTime;
+    ctx->state.recording_visible = (msg->countUpTime >= 0);
+    bs_sync_ui(ctx);
 }
 
-/* WiFi/蓝牙开关状态：同步菜单开关行勾选态与状态栏 WiFi 图标 */
+static void on_media_play_operate(void * user_ctx, const UiNotificationMediaFilePlayOperate * msg)
+{
+    (void)user_ctx;
+    if(msg == NULL) return;
+    bs_playback_on_notify_play_operate(msg->action);
+}
+
+static void on_device_ability(void * user_ctx, const UiNotificationDeviceAbility * msg)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
+    if(ctx == NULL || msg == NULL) return;
+    bs_ability_t * a = &ctx->state.ability;
+    a->received = true;
+    a->camera = msg->cameraVideoInputCount;
+    a->low_light = msg->lowLightVideoInputCount;
+    a->infrared = msg->infraredVideoInputCount;
+    a->remote_in = msg->remoteVideoInputCount;
+    a->mcf = msg->mcfVideoInputCount;
+    a->main_display = msg->mainDisplayCount;
+    a->extend_display = msg->extendedDisplayCount;
+    a->remote_display = msg->remoteDisplayCount;
+    a->audio_in = msg->audioInputCount;
+    a->audio_out = msg->audioOutputCount;
+    a->usb = msg->usbCount;
+    a->wifi = msg->wifiCount;
+    a->ble = msg->bleCount;
+    a->sle = msg->sleCount;
+    a->compass = msg->compassCount;
+    a->gnss = msg->gnssCount;
+    a->range_finder = msg->rangeFinderCount;
+    a->pan_tilt = msg->panTiltCount;
+    bs_menu_nav_refresh(ctx);
+}
+
 static void on_device_status(void * user_ctx, const UiNotificationDeviceStatus * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
-    ctx->state.wifi_on = (msg->wifi == 1U);
-    ctx->state.bluetooth_on = (msg->bluetooth == 1U);
-    bs_row_switch_set_checked(&ctx->views.menu.row_wifi, ctx->state.wifi_on);
-    bs_row_switch_set_checked(&ctx->views.menu.row_bluetooth, ctx->state.bluetooth_on);
-    bs_status_bar_set_wifi(&ctx->views.status_bar, ctx->state.wifi_on);
+    /* 协议约定 ROE_S8 < 0 为不变 */
+    if(msg->wifi >= 0) ctx->state.wifi_on = (msg->wifi == 1);
+    if(msg->bluetooth >= 0) ctx->state.bt_on = (msg->bluetooth == 1);
+    if(msg->sle >= 0) ctx->state.sle_on = (msg->sle == 1);
+    bs_menu_nav_refresh(ctx);
 }
 
-/*
- * 外设自检通知：selfItem[i] 每项 0/1/2（越界值兜底为 0），先缓存到 state
- * 以支持语言切换时重译。selfCheckState==1 表示自检流程结束：
- * 自检完成态下协议约定各项仅取 1(通过)/2(失败)，故 7 项之和 sum==7 等价全通过 ->
- * 1 秒后自动回主屏；否则弹自检结果屏 + 确认弹窗，等用户按键确认。
- */
+static void detach_self_test_popup(bs_app_ctx_t * ctx)
+{
+    ui_popup_stack_t * stack = &ctx->views.popup_stack;
+    if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
+        (void)ui_popup_stack_pop(stack);
+    } else if(ui_popup_stack_contains(stack, &ctx->views.self_test.popup)) {
+        (void)ui_popup_stack_remove(stack, &ctx->views.self_test.popup);
+    }
+}
+
 static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTestInfo * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
@@ -309,318 +325,391 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
     }
     bs_self_test_view_apply_states(&ctx->views.self_test, ctx->state.self_test_items);
 
-    if(msg->selfCheckState != 1U) return;
-
-    int sum = 0;
-    for(uint32_t i = 0; i < BS_SELF_TEST_ITEMS; i++) {
-        sum += (int)ctx->state.self_test_items[i];
+    if(ctx->self_test_timer != NULL) {
+        lv_timer_delete(ctx->self_test_timer);
+        ctx->self_test_timer = NULL;
     }
 
-    if(sum == 7) {
-        if(ctx->self_test_timer != NULL) {
-            lv_timer_delete(ctx->self_test_timer);
-            ctx->self_test_timer = NULL;
-        }
-        ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000, ctx);
-    } else {
-        lv_obj_set_hidden(ctx->views.self_test.confirm_label, false);
+    if(msg->selfCheckState != 1U) {
+        detach_self_test_popup(ctx);
+        ctx->state.self_test_active = true;
+        lv_obj_set_hidden(ctx->views.self_test.confirm_btn.root, true);
         if(lv_screen_active() != ctx->views.self_test.screen) {
             lv_screen_load(ctx->views.self_test.screen);
         }
-        (void)ui_popup_stack_push(&ctx->views.popup_stack, &ctx->views.self_test.popup);
+        bs_sync_ui(ctx);
+        return;
     }
 
-    /*
-     * 自检下标 2（第 3 项，Memory Card）：通过(1)时以 LV_OPA_100 更新状态栏 SD 图标
-     * （注意 sd_icon 未设自定义 recolor 色，沿用历史渲染逻辑）。
-     */
-    if(ctx->views.status_bar.sd_icon != NULL) {
-        lv_obj_set_style_image_recolor_opa(ctx->views.status_bar.sd_icon,
-                                           ctx->state.self_test_items[2] == 1U ? LV_OPA_100 : LV_OPA_0,
-                                           LV_PART_MAIN);
+    bool all_pass = true;
+    for(uint32_t i = 0; i < BS_SELF_TEST_ITEMS; i++) {
+        if(ctx->state.self_test_items[i] != 1U) {
+            all_pass = false;
+            break;
+        }
     }
+    if(all_pass) {
+        detach_self_test_popup(ctx);
+        ctx->state.self_test_active = true;
+        lv_obj_set_hidden(ctx->views.self_test.confirm_btn.root, true);
+        if(lv_screen_active() != ctx->views.self_test.screen) {
+            lv_screen_load(ctx->views.self_test.screen);
+        }
+        ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000U, ctx);
+    } else {
+        ctx->state.self_test_active = true;
+        lv_obj_set_hidden(ctx->views.self_test.confirm_btn.root, false);
+        if(lv_screen_active() != ctx->views.self_test.screen) {
+            lv_screen_load(ctx->views.self_test.screen);
+        }
+        if(!ui_popup_stack_contains(&ctx->views.popup_stack, &ctx->views.self_test.popup)) {
+            (void)ui_popup_stack_push(&ctx->views.popup_stack, &ctx->views.self_test.popup);
+        }
+    }
+    bs_sync_ui(ctx);
 }
 
-/* 外设实时信息：SD 剩余容量与电量百分比（充电态/电量显示模式两参本实现未消费，传 0） */
 static void on_peripheral_realtime(void * user_ctx, const UiNotificationPeripheralRealTimeInfo * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
-    if(ctx->views.status_bar.sd_label != NULL) {
-        lv_label_set_text_fmt(ctx->views.status_bar.sd_label, "%.1fG", (double)msg->sdAvailableGB);
-    }
-    bs_status_bar_set_battery(&ctx->views.status_bar, 0U, 0U, msg->batteryPercent);
+    ctx->state.sd_percent = (msg->sdPercent > 100U) ? 100U : msg->sdPercent;
+    ctx->state.ext_power = (msg->externalPower != 0U);
+    ctx->state.battery_percent = (msg->batteryPercent > 100U) ? 100U : msg->batteryPercent;
+    ctx->state.sd_avail_gb = msg->sdAvailableGB;
+    bs_sync_ui(ctx);
 }
 
-/* 坏点检测阈值范围通知：min/default/max 供坏点校准界面做步进边界 */
 static void on_bad_pixel_threshold(void * user_ctx, const UiNotificationInfraredBadPixelThreshold * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
     ctx->state.bad_pixel_min = msg->minValue;
     ctx->state.bad_pixel_threshold = msg->defaultValue;
     ctx->state.bad_pixel_max = msg->maxValue;
-    lv_label_set_text_fmt(ctx->views.menu.bp_threshold.value_label, "%u", (unsigned)msg->defaultValue);
+    bs_sync_ui(ctx);
 }
 
-/* 已标记坏点数量通知：缓存并刷新菜单行数值 */
 static void on_bad_pixel_count(void * user_ctx, const UiNotificationInfraredBadPixelCount * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
     ctx->state.bad_pixel_count = msg->badPixelCount;
-    lv_label_set_text_fmt(ctx->views.menu.bp_count.value_label, "%u", (unsigned)msg->badPixelCount);
+    bs_sync_ui(ctx);
 }
 
-/* 热像素修正值通知：缓存并刷新菜单行数值 */
 static void on_hot_pixel_correction(void * user_ctx, const UiNotificationInfraredHotPixelRepairCorrection * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
     ctx->state.hot_pixel_correction = msg->value;
-    lv_label_set_text_fmt(ctx->views.menu.hp_correction.value_label, "%u", (unsigned)msg->value);
+    bs_sync_ui(ctx);
 }
 
-/* 罗盘姿态实时数据（yaw/roll/pitch）：驱动姿态仪视图，不入 state（高频瞬态） */
 static void on_compass_data(void * user_ctx, const UiNotificationCompassData * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-    bs_attitude_update(&ctx->views.attitude, msg->yaw, msg->roll, msg->pitch);
+    ctx->state.yaw_deg = msg->yaw;
+    ctx->state.pitch_deg = msg->pitch;
+    ctx->state.roll_deg = msg->roll;
+    bs_attitude_update(&ctx->views.attitude, msg->roll, msg->pitch);
+    bs_hud_bar_sync(&ctx->views.hud, &ctx->state);
 }
 
-/* 磁偏角初始值通知：作为“已提交值”写入六位编辑模型并同步弹窗数字 */
 static void on_magnetic_declination(void * user_ctx, const UiNotificationInitialMagneticDeclination * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-
     bs_declination_from_deg(&ctx->state.declination, msg->magneticDeclination, true);
-    bs_dialogs_sync_declination_digits(&ctx->views.dialogs, &ctx->state.declination);
+    bs_menu_nav_refresh(ctx);
 }
 
-/*
- * 激光测距仪开关状态：state 0=关（隐藏读数、菜单置 OFF），1=开（显示 "----"
- * 占位读数等待首次测距）。打开时同时显示主屏与 OSD 纯净屏两处读数框。
- */
+static void on_compass_calibration_score(void * user_ctx, const UiNotificationCompassCalibrationScore * msg)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
+    if(ctx == NULL || msg == NULL) return;
+    ctx->state.compass_calib_score = msg->score;
+    ctx->state.compass_calib_total = msg->totalPoints;
+    ctx->state.compass_calib_pts = msg->calibratedPoints;
+    if(ctx->state.page == BS_PAGE_COMPASS_CAL && ctx->state.compass_calib_step == 1U &&
+       !ctx->state.compass_calib_auto_prompted && msg->totalPoints > 0U && msg->calibratedPoints >= msg->totalPoints) {
+        ctx->state.compass_calib_auto_prompted = true;
+        bs_compass_open_save_modal(ctx);
+        return;
+    }
+    bs_sync_ui(ctx);
+}
+
 static void on_range_finder_status(void * user_ctx, const UiNotificationRangeFinderStatus * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    bs_status_bar_view_t * sb = &ctx->views.status_bar;
-
-    const char * suffix = (ctx->state.distance_unit == 0U) ? "M" : "Y";
-    if(msg->state == 0U) {
-        ctx->state.rangefinder_on = false;
-        ctx->state.range_continuous_on = false;
-        bs_row_switch_set_checked(&m->lrf_switch, false);
-        bs_row_switch_set_checked(&m->lrf_continuous, false);
-        bs_menu_view_set_top_item(m, BS_TOP_LRF, "OFF");
-        lv_obj_set_hidden(sb->range_readout, true);
-        lv_obj_set_hidden(sb->osd_off_range_box, true);
-    } else if(msg->state == 1U) {
-        ctx->state.rangefinder_on = true;
-        bs_row_switch_set_checked(&m->lrf_switch, true);
-        bs_menu_view_set_top_item(m, BS_TOP_LRF, "ON");
-        lv_label_set_text_fmt(sb->range_label, "----%s", suffix);
-        lv_label_set_text_fmt(sb->osd_off_range_label, "----%s", suffix);
-        lv_obj_set_hidden(sb->range_readout, false);
-        lv_obj_set_hidden(sb->osd_off_range_box, false);
+    ctx->state.lrf_power_on = (msg->state != 0U);
+    if(!ctx->state.lrf_power_on) {
+        ctx->state.lrf_ranging_on = false;
+        ctx->state.lrf_target_count = 0U;
+        ctx->state.lrf_countdown_s = 0U;
     }
+    bs_menu_nav_refresh(ctx);
 }
 
-/* 测距结果：targetCount==0 时视图显示 "----"，单位换算（米/码）在视图内完成 */
 static void on_range_data(void * user_ctx, const UiNotificationRangeData * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-    bs_status_bar_set_range(&ctx->views.status_bar,
-                            msg->targetCount,
-                            msg->firstDistance,
-                            ctx->state.distance_unit);
+    ctx->state.lrf_target_count = msg->targetCount;
+    ctx->state.lrf_first_dist = msg->firstDistance;
+    ctx->state.lrf_last_dist = msg->lastDistance;
+    bs_sync_ui(ctx);
 }
 
-/* ---- 4. 响应适配 ---- */
-/*
- * 以下均为出站请求的响应适配器：与 ui/ipc/client 的 send API 一一对应。
- * 查询类（version/wifi/config）在这里过滤 result!=0 后交 settings_ctrl 回填；
- * 分划板/回放类直接转发给 features 控制器——它们的响应携带操作上下文
- * （pending_mark_op / pending_dist_op / save_pending 等），必须由控制器
- * 状态机结合在途操作解释成败，桥不做任何判断。
- */
-static void on_rsp_get_app_version(void * user_ctx, const ui_ipc_version_info_t * info)
+static void on_range_countdown(void * user_ctx, const UiNotificationRangeCountdown * msg)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
-    if(ctx == NULL || info == NULL || info->result != 0U) return;
-    bs_settings_show_app_version(ctx, info->version);
+    if(ctx == NULL || msg == NULL) return;
+    ctx->state.lrf_countdown_s = msg->countDown;
+    bs_sync_ui(ctx);
 }
 
-static void on_rsp_get_wifi_info(void * user_ctx, const ui_ipc_wifi_info_t * info)
+/* ---- 响应回调 ---- */
+static void on_rsp_get_app_version(void * u, const ui_ipc_version_info_t * info)
 {
-    bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
-    if(ctx == NULL || info == NULL || info->result != 0U) return;
-    bs_settings_show_wifi_info(ctx, info);
+    if(info != NULL && info->result == 0U) bs_settings_show_app_version((bs_app_ctx_t *)u, info->version);
 }
 
-static void on_rsp_get_user_common_config(void * user_ctx, const UiResponseGetUserCommonConfig * res)
+static void on_rsp_get_wifi_info(void * u, const ui_ipc_wifi_info_t * info)
 {
-    bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
-    if(ctx == NULL || res == NULL || res->result != 0U) return;
-    bs_settings_apply_user_common(ctx, res);
+    if(info != NULL && info->result == 0U) bs_settings_show_wifi_info((bs_app_ctx_t *)u, info);
 }
 
-static void on_rsp_get_user_media_config(void * user_ctx, const UiResponseGetUserMediaConfig * res)
+static void on_rsp_get_user_common(void * u, const UiResponseGetUserCommonConfig * r)
 {
-    bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
-    if(ctx == NULL || res == NULL || res->result != 0U) return;
-    bs_settings_apply_user_media(ctx, res);
+    if(r != NULL && r->result == 0U) bs_settings_apply_user_common((bs_app_ctx_t *)u, r);
 }
 
-static void on_rsp_set_reticle_common_config(void * user_ctx, const UiResponseSetReticleCommonConfig * res)
+static void on_rsp_get_user_media(void * u, const UiResponseGetUserMediaConfig * r)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_common_config(res);
+    if(r != NULL && r->result == 0U) bs_settings_apply_user_media((bs_app_ctx_t *)u, r);
 }
 
-static void on_rsp_weapon_set_reticle_style(void * user_ctx, const UiResponseWeaponSetReticleStyle * res)
+static uint8_t gain_wire_to_ui(uint8_t wire_val)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_set_style(res);
+    if(wire_val >= 100U) return 10U;
+    return (uint8_t)((wire_val + 5U) / 10U);
 }
 
-static void on_rsp_weapon_set_reticle_color(void * user_ctx, const UiResponseWeaponSetReticleColor * res)
+static void on_rsp_get_camera_para(void * u, const UiResponseGetVideoInputCameraParameters * r)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_set_color(res);
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
+    if(ctx == NULL || r == NULL || r->result != 0U) return;
+    if(r->maxExposureTimeUs > 0U && r->maxExposureTimeUs >= r->minExposureTimeUs) {
+        bs_state_t * st = &ctx->state;
+        st->min_exposure_us = r->minExposureTimeUs;
+        st->max_exposure_us = r->maxExposureTimeUs;
+        st->exposure_limits_valid = true;
+        if(st->exposure_us < st->min_exposure_us) st->exposure_us = st->min_exposure_us;
+        if(st->exposure_us > st->max_exposure_us) st->exposure_us = st->max_exposure_us;
+        bs_menu_nav_refresh(ctx);
+    }
 }
 
-static void on_rsp_weapon_set_reticle_brightness(void * user_ctx, const UiResponseWeaponSetReticleBrightness * res)
+static void on_rsp_get_camera_exposure_info(void * u, const UiResponseGetCameraExposureInfo * r)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_set_brightness(res);
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
+    if(ctx == NULL || r == NULL || r->result != 0U) return;
+    bs_state_t * st = &ctx->state;
+    st->ae_auto = (r->exposureType != 0U);
+    uint32_t exp_us = r->exposureTimeUs;
+    if(st->exposure_limits_valid && st->max_exposure_us >= st->min_exposure_us) {
+        if(exp_us < st->min_exposure_us) exp_us = st->min_exposure_us;
+        if(exp_us > st->max_exposure_us) exp_us = st->max_exposure_us;
+    }
+    st->exposure_us = exp_us;
+    if(r->ispDigitalGain <= 100U) st->isp_dgain = gain_wire_to_ui(r->ispDigitalGain);
+    if(r->sensorDigitalGain <= 100U) st->sensor_dgain = gain_wire_to_ui(r->sensorDigitalGain);
+    if(r->sensorAnalogGain <= 100U) st->sensor_again = gain_wire_to_ui(r->sensorAnalogGain);
+    bs_menu_nav_refresh(ctx);
 }
 
-static void on_rsp_weapon_save_config(void * user_ctx, const UiResponseWeaponSaveConfig * res)
+static void on_rsp_get_ir_para(void * u, const UiResponseGetVideoInputInfraredParameters * r)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_save_config(res);
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
+    if(ctx == NULL || r == NULL || r->result != 0U) return;
+    if(r->pseudoColorCount > 0U && r->pseudoColorCount <= BS_PSEUDO_COLOR_MAX) {
+        ctx->state.pseudo_color_count = r->pseudoColorCount;
+    }
 }
 
-static void on_rsp_weapon_mark_config_operate(void * user_ctx, const UiResponseWeaponMarkConfigOperate * res)
+static void on_rsp_get_ir_mod_para(void * u, const UiResponseGetPeripheralInfraredModuleParameters * r)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_mark_config_operate(res);
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
+    if(ctx == NULL || r == NULL || r->result != 0U) return;
+    ctx->state.ir_cap.manual_nuc = (r->supportsManualNuc != 0U);
+    ctx->state.ir_cap.auto_nuc = (r->supportsAutoNuc != 0U);
+    ctx->state.ir_cap.two_point_nuc = (r->supportsTwoPointNuc != 0U);
+    ctx->state.ir_cap.manual_bp = (r->supportsManualBadPixelRemoval != 0U);
+    ctx->state.ir_cap.auto_bp = (r->supportsAutoBadPixelRemoval != 0U);
+    ctx->state.ir_cap.hot_pixel = (r->supportsHotPixelRepair != 0U);
+    bs_menu_nav_refresh(ctx);
 }
 
-static void on_rsp_weapon_set_default_shoot_distance(void * user_ctx, const UiResponseWeaponSetDefaultShootDistance * res)
+static void on_rsp_get_compass_para(void * u, const UiResponseGetPeripheralCompassParameters * r)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_set_default_distance(res);
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
+    if(ctx == NULL || r == NULL || r->result != 0U) return;
+    ctx->state.compass_cap.manual_cal = (r->supportsManualCalibration != 0U);
+    ctx->state.compass_cap.cal_eval = (r->supportsCalibrationEvaluation != 0U);
+    ctx->state.compass_cap.sample_count = (r->supportsSampleCountDuringCalibration != 0U);
+    bs_menu_nav_refresh(ctx);
 }
 
-static void on_rsp_weapon_operate_shoot_distance(void * user_ctx, const UiResponseWeaponOperateShootDistance * res)
+static void on_rsp_ir_sd_nuc(void * u, const UiResponseInfraredSdNuc * r)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_operate_distance(res);
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
+    if(ctx == NULL || r == NULL) return;
+    ctx->state.nuc_status = (r->result == 0U) ? 1U : 2U;
+    bs_dialogs_show_toast(
+        &ctx->views.dialogs, ui_i18n_text(r->result == 0U ? "toastNucOk" : "toastFailed"), r->result != 0U);
+    bs_sync_ui(ctx);
 }
 
-static void on_rsp_weapon_set_shoot_position(void * user_ctx, const UiResponseWeaponSetShootPosition * res)
+static void on_rsp_ret_common(void * u, const UiResponseSetReticleCommonConfig * r)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_set_shoot_position(res);
+    (void)u;
+    (void)bs_reticle_on_rsp_common_config(r);
+}
+static void on_rsp_ret_style(void * u, const UiResponseWeaponSetReticleStyle * r)
+{
+    (void)u;
+    (void)bs_reticle_on_rsp_set_style(r);
+}
+static void on_rsp_ret_color(void * u, const UiResponseWeaponSetReticleColor * r)
+{
+    (void)u;
+    (void)bs_reticle_on_rsp_set_color(r);
+}
+static void on_rsp_ret_luma(void * u, const UiResponseWeaponSetReticleBrightness * r)
+{
+    (void)u;
+    (void)bs_reticle_on_rsp_set_brightness(r);
+}
+static void on_rsp_ret_save(void * u, const UiResponseWeaponSaveConfig * r)
+{
+    (void)u;
+    (void)bs_reticle_on_rsp_save_config(r);
+}
+static void on_rsp_ret_mark(void * u, const UiResponseWeaponMarkConfigOperate * r)
+{
+    (void)u;
+    (void)bs_reticle_on_rsp_mark_config_operate(r);
+}
+static void on_rsp_ret_def_dist(void * u, const UiResponseWeaponSetDefaultShootDistance * r)
+{
+    (void)u;
+    (void)bs_reticle_on_rsp_set_default_distance(r);
+}
+static void on_rsp_ret_op_dist(void * u, const UiResponseWeaponOperateShootDistance * r)
+{
+    (void)u;
+    (void)bs_reticle_on_rsp_operate_distance(r);
+}
+static void on_rsp_ret_pos(void * u, const UiResponseWeaponSetShootPosition * r)
+{
+    (void)u;
+    (void)bs_reticle_on_rsp_set_shoot_position(r);
+}
+static void on_rsp_ret_zero(void * u, const UiResponseWeaponSetShootZero * r)
+{
+    (void)u;
+    (void)bs_reticle_on_rsp_set_shoot_zero(r);
 }
 
-static void on_rsp_weapon_set_shoot_zero(void * user_ctx, const UiResponseWeaponSetShootZero * res)
+static void on_rsp_pb_list(void * u, const ui_ipc_media_list_t * list)
 {
-    (void)user_ctx;
-    (void)bs_reticle_on_rsp_set_shoot_zero(res);
-}
-
-static void on_rsp_get_media_list(void * user_ctx, const ui_ipc_media_list_t * list)
-{
-    (void)user_ctx;
+    (void)u;
     (void)bs_playback_on_rsp_file_list(list);
 }
-
-static void on_rsp_delete_media(void * user_ctx, const UiResponseDeleteMediaFile * res)
+static void on_rsp_pb_del(void * u, const UiResponseDeleteMediaFile * r)
 {
-    (void)user_ctx;
-    (void)bs_playback_on_rsp_delete(res);
+    (void)u;
+    (void)bs_playback_on_rsp_delete(r);
+}
+static void on_rsp_pb_play(void * u, const UiResponsePlayMediaFile * r)
+{
+    (void)u;
+    (void)bs_playback_on_rsp_play(r);
+}
+static void on_rsp_pb_stop(void * u, const UiResponseStopMediaFilePlay * r)
+{
+    (void)u;
+    (void)bs_playback_on_rsp_stop(r);
 }
 
-static void on_rsp_play_media(void * user_ctx, const UiResponsePlayMediaFile * res)
-{
-    (void)user_ctx;
-    (void)bs_playback_on_rsp_play(res);
-}
-
-static void on_rsp_stop_media_play(void * user_ctx, const UiResponseStopMediaFilePlay * res)
-{
-    (void)user_ctx;
-    (void)bs_playback_on_rsp_stop(res);
-}
-
-/*
- * 注册本产品订阅表：只填关心的通知/响应槽位，其余保持 NULL（分发器跳过）。
- * user_ctx 统一传 bs_app_ctx_t*，所有回调据此访问 state 与 views。
- */
 void bs_ipc_bridge_init(bs_app_ctx_t * ctx)
 {
     ui_ipc_handlers_t h;
     memset(&h, 0, sizeof(h));
 
-    h.notify.on_device_init_config    = on_device_init_config;
-    h.notify.on_resource_path         = on_resource_path;
-    h.notify.on_key_event             = on_key_event;
-    h.notify.on_main_menu_operate     = on_main_menu_operate;
-    h.notify.on_dialog_box_display    = on_dialog_box_display;
-    h.notify.on_reticle_overall       = on_reticle_overall;
-    h.notify.on_reticle_info_update   = on_reticle_info_update;
-    h.notify.on_osd_show_switch       = on_osd_show_switch;
-    h.notify.on_video_zoom            = on_video_zoom;
-    h.notify.on_video_freezing        = on_video_freezing;
+    h.notify.on_device_init_config = on_device_init_config;
+    h.notify.on_resource_path = on_resource_path;
+    h.notify.on_key_event = on_key_event;
+    h.notify.on_main_menu_operate = on_main_menu_operate;
+    h.notify.on_dialog_box_display = on_dialog_box_display;
+    h.notify.on_reticle_overall = on_reticle_overall;
+    h.notify.on_reticle_info_update = on_reticle_info_update;
+    h.notify.on_osd_show_switch = on_osd_show_switch;
+    h.notify.on_video_zoom = on_video_zoom;
+    h.notify.on_video_freezing = on_video_freezing;
+    h.notify.on_observe_mode = on_observe_mode;
     h.notify.on_infrared_pseudo_color = on_infrared_pseudo_color;
-    h.notify.on_capture_status        = on_capture_status;
-    h.notify.on_record_status         = on_record_status;
-    h.notify.on_device_status         = on_device_status;
-    h.notify.on_self_test             = on_self_test;
-    h.notify.on_peripheral_realtime   = on_peripheral_realtime;
-    h.notify.on_bad_pixel_threshold   = on_bad_pixel_threshold;
-    h.notify.on_bad_pixel_count       = on_bad_pixel_count;
-    h.notify.on_hot_pixel_correction  = on_hot_pixel_correction;
-    h.notify.on_compass_data          = on_compass_data;
-    h.notify.on_magnetic_declination  = on_magnetic_declination;
-    h.notify.on_range_finder_status   = on_range_finder_status;
-    h.notify.on_range_data            = on_range_data;
+    h.notify.on_capture_status = on_capture_status;
+    h.notify.on_record_status = on_record_status;
+    h.notify.on_media_play_operate = on_media_play_operate;
+    h.notify.on_device_ability = on_device_ability;
+    h.notify.on_device_status = on_device_status;
+    h.notify.on_self_test = on_self_test;
+    h.notify.on_peripheral_realtime = on_peripheral_realtime;
+    h.notify.on_bad_pixel_threshold = on_bad_pixel_threshold;
+    h.notify.on_bad_pixel_count = on_bad_pixel_count;
+    h.notify.on_hot_pixel_correction = on_hot_pixel_correction;
+    h.notify.on_compass_data = on_compass_data;
+    h.notify.on_magnetic_declination = on_magnetic_declination;
+    h.notify.on_compass_calibration_score = on_compass_calibration_score;
+    h.notify.on_range_finder_status = on_range_finder_status;
+    h.notify.on_range_data = on_range_data;
+    h.notify.on_range_countdown = on_range_countdown;
 
-    h.response.on_get_app_version                   = on_rsp_get_app_version;
-    h.response.on_get_wifi_info                     = on_rsp_get_wifi_info;
-    h.response.on_get_user_common_config            = on_rsp_get_user_common_config;
-    h.response.on_get_user_media_config             = on_rsp_get_user_media_config;
-    h.response.on_set_reticle_common_config         = on_rsp_set_reticle_common_config;
-    h.response.on_weapon_set_reticle_style          = on_rsp_weapon_set_reticle_style;
-    h.response.on_weapon_set_reticle_color          = on_rsp_weapon_set_reticle_color;
-    h.response.on_weapon_set_reticle_brightness     = on_rsp_weapon_set_reticle_brightness;
-    h.response.on_weapon_save_config                = on_rsp_weapon_save_config;
-    h.response.on_weapon_mark_config_operate        = on_rsp_weapon_mark_config_operate;
-    h.response.on_weapon_set_default_shoot_distance = on_rsp_weapon_set_default_shoot_distance;
-    h.response.on_weapon_operate_shoot_distance     = on_rsp_weapon_operate_shoot_distance;
-    h.response.on_weapon_set_shoot_position         = on_rsp_weapon_set_shoot_position;
-    h.response.on_weapon_set_shoot_zero             = on_rsp_weapon_set_shoot_zero;
-    h.response.on_get_media_list                    = on_rsp_get_media_list;
-    h.response.on_delete_media                      = on_rsp_delete_media;
-    h.response.on_play_media                        = on_rsp_play_media;
-    h.response.on_stop_media_play                   = on_rsp_stop_media_play;
+    h.response.on_get_app_version = on_rsp_get_app_version;
+    h.response.on_get_wifi_info = on_rsp_get_wifi_info;
+    h.response.on_get_user_common_config = on_rsp_get_user_common;
+    h.response.on_get_user_media_config = on_rsp_get_user_media;
+    h.response.on_get_camera_para = on_rsp_get_camera_para;
+    h.response.on_get_camera_exposure_info = on_rsp_get_camera_exposure_info;
+    h.response.on_get_infrared_para = on_rsp_get_ir_para;
+    h.response.on_get_infrared_module_para = on_rsp_get_ir_mod_para;
+    h.response.on_get_compass_para = on_rsp_get_compass_para;
+    h.response.on_infrared_sd_nuc = on_rsp_ir_sd_nuc;
+
+    h.response.on_set_reticle_common_config = on_rsp_ret_common;
+    h.response.on_weapon_set_reticle_style = on_rsp_ret_style;
+    h.response.on_weapon_set_reticle_color = on_rsp_ret_color;
+    h.response.on_weapon_set_reticle_brightness = on_rsp_ret_luma;
+    h.response.on_weapon_save_config = on_rsp_ret_save;
+    h.response.on_weapon_mark_config_operate = on_rsp_ret_mark;
+    h.response.on_weapon_set_default_shoot_distance = on_rsp_ret_def_dist;
+    h.response.on_weapon_operate_shoot_distance = on_rsp_ret_op_dist;
+    h.response.on_weapon_set_shoot_position = on_rsp_ret_pos;
+    h.response.on_weapon_set_shoot_zero = on_rsp_ret_zero;
+
+    h.response.on_get_media_list = on_rsp_pb_list;
+    h.response.on_delete_media = on_rsp_pb_del;
+    h.response.on_play_media = on_rsp_pb_play;
+    h.response.on_stop_media_play = on_rsp_pb_stop;
 
     ui_ipc_register_handlers(&h, ctx);
 }
 
-/* 注销订阅并清理桥内定时器，防止退出后回调访问已销毁视图 */
 void bs_ipc_bridge_deinit(bs_app_ctx_t * ctx)
 {
     if(ctx != NULL && ctx->self_test_timer != NULL) {

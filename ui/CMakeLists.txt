@@ -9,6 +9,7 @@ function(ui_read_source_manifest MANIFEST_FILE BASE_DIR OUT_VAR)
     if(NOT EXISTS "${MANIFEST_FILE}")
         message(FATAL_ERROR "Source manifest not found: ${MANIFEST_FILE}")
     endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MANIFEST_FILE}")
     file(READ "${MANIFEST_FILE}" _RAW)
     string(REPLACE "\r\n" "\n" _RAW "${_RAW}")
     string(REPLACE "\n" ";" _LINES "${_RAW}")
@@ -33,7 +34,10 @@ if(NOT WIN32)
                             "${CMAKE_CURRENT_SOURCE_DIR}"
                             UI_PLATFORM_SOURCES)
 else()
-    set(UI_PLATFORM_SOURCES "")
+    # 模拟器：主控替身 TCP 桥接与几何导出（ARM 目标不编译）。
+    ui_read_source_manifest("${CMAKE_CURRENT_SOURCE_DIR}/sources/platform_sim.txt"
+                            "${CMAKE_CURRENT_SOURCE_DIR}"
+                            UI_PLATFORM_SOURCES)
 endif()
 
 ui_read_source_manifest("${PRODUCT_DIR}/sources.txt"

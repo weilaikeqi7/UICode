@@ -35,9 +35,9 @@ rg_app_ctx_t * rg_app_ctx(void)
 
 /* RG26C 3 键布局：slot 0=ENTER, slot 1=UP, slot 2=DOWN（无物理 ESC） */
 static const ui_keypad_key_t k_rg_keys[] = {
-    { .slot = 0U, .key = LV_KEY_ENTER, .sim_label = "ENTER" },
-    { .slot = 1U, .key = LV_KEY_UP,    .sim_label = "UP" },
-    { .slot = 2U, .key = LV_KEY_DOWN,  .sim_label = "DOWN" },
+    { .slot = 0U, .key = LV_KEY_ENTER },
+    { .slot = 1U, .key = LV_KEY_UP },
+    { .slot = 2U, .key = LV_KEY_DOWN },
 };
 
 /* IPC 按键码 0..4 -> slot：0=UP(1), 1=DOWN(2), 4=ENTER(0) */
@@ -102,7 +102,17 @@ static ROE_S32 rg_product_init(const ui_app_args_t * args)
     const char * explicit_lang = (args != NULL) ? args->lang_path : NULL;
     if(ui_i18n_init(rg_i18n_get_catalog(), explicit_lang, RG_DEFAULT_LANG_PATH) == 0) {
         int req_id = (args != NULL) ? args->language_index : 0;
-        (void)ui_i18n_select_by_lang_id(req_id);
+        int idx = ui_i18n_find_by_lang_id(req_id);
+        int count = ui_i18n_pack_count();
+        /* 启动参数指定的语言 id 不在已安装语言包内时回退到第 0 个包 */
+        if(idx < 0 || (count > 0 && idx >= count)) {
+            idx = 0;
+        }
+        if(ui_i18n_load_index(idx) == 0) {
+            int active = ui_i18n_current_index();
+            int pack_id = ui_i18n_pack_lang_id(active);
+            s_ctx.state.lang_idx = (pack_id >= 0) ? (uint8_t)pack_id : (uint8_t)active;
+        }
     }
 
     rg_ipc_bridge_init(&s_ctx);

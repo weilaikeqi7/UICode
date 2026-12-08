@@ -19,7 +19,7 @@
 #define UI_IPC_VALIDATOR_CAT_(a, b) a##b
 #define UI_IPC_VALIDATOR_CAT(a, b)  UI_IPC_VALIDATOR_CAT_(a, b)
 
-/* 93 条请求描述表：指定初始化器 [ID]= 保证表项与枚举严格对应，
+/* 94 条请求描述表：指定初始化器 [ID]= 保证表项与枚举严格对应，
  * 清单重排也不会错位；sizeof(payload_t) 在编译期锁定载荷尺寸。 */
 static const ui_ipc_req_desc_t s_req_table[UI_IPC_REQ_ID_COUNT] = {
 #define UI_REQ(snake, pascal, msg_type, flags, payload_t)                          \
@@ -89,7 +89,11 @@ ROE_S32 ui_ipc_request(ui_ipc_req_id_t id, const void * payload)
     if(desc == NULL) return ROE_FAILURE;
 
     if(desc->kind == UI_IPC_REQ_EMPTY) {
-        return ui_ipc_send_raw(desc->msg_type, NULL, 0U, NULL, 0U);
+        ROE_S32 ret = ui_ipc_send_raw(desc->msg_type, NULL, 0U, NULL, 0U);
+        if(ret == ROE_SUCCESS) {
+            UI_LOG_INFO("[IPC][SEND] %s(0x%lx) sent", desc->name, (unsigned long)desc->msg_type);
+        }
+        return ret;
     }
     if(desc->kind == UI_IPC_REQ_FIXED) {
         if(payload == NULL) return ROE_FAILURE;
@@ -97,13 +101,17 @@ ROE_S32 ui_ipc_request(ui_ipc_req_id_t id, const void * payload)
             UI_LOG_WARN("[IPC][SEND] validation rejected %s", desc->name);
             return ROE_FAILURE;
         }
-        return ui_ipc_send_raw(desc->msg_type, payload, desc->payload_size, NULL, 0U);
+        ROE_S32 ret = ui_ipc_send_raw(desc->msg_type, payload, desc->payload_size, NULL, 0U);
+        if(ret == ROE_SUCCESS) {
+            UI_LOG_INFO("[IPC][SEND] %s(0x%lx) sent", desc->name, (unsigned long)desc->msg_type);
+        }
+        return ret;
     }
     /* 变长请求必须走具名函数 */
     return ROE_FAILURE;
 }
 
-/* 第二次展开清单：生成 91 条具名发送函数体（薄封装，全部收敛到
+/* 第二次展开清单：生成 92 条具名发送函数体（薄封装，全部收敛到
  * ui_ipc_request，校验/组帧逻辑单点维护）；VAR 在此为空展开。 */
 #define UI_REQ(snake, pascal, msg_type, flags, payload_t)             \
     ROE_S32 ui_ipc_send_##snake(const payload_t * req)                \
@@ -127,7 +135,11 @@ static ROE_S32 send_media_filename(ROE_SL msg_type, const char * filename)
 {
     if(filename == NULL) return ROE_FAILURE;
     const char * strings[1] = {filename};
-    return ui_ipc_send_raw(msg_type, NULL, 0U, strings, 1U);
+    ROE_S32 ret = ui_ipc_send_raw(msg_type, NULL, 0U, strings, 1U);
+    if(ret == ROE_SUCCESS) {
+        UI_LOG_INFO("[IPC][SEND] 0x%lx sent file:%s", (unsigned long)msg_type, filename);
+    }
+    return ret;
 }
 
 ROE_S32 ui_ipc_send_delete_media_file(const char * filename)

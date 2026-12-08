@@ -1,7 +1,9 @@
 /*
- * zk1756 模拟器桩接口：向宿主 sim_main 提供 ui_sim_hooks_t 钩子
- * （启动注入合成 IPC 帧 / mock 回放数据 / 按键脚本结束后的不变量日志）。
- * 真机宿主不调用这些钩子，本模块对产品业务零侵入。
+ * zk_sim.h —— Windows 模拟器产品钩子（ZK1756）
+ *
+ * 向 ui/app 装配层提供 ui_sim_hooks_t：仅暴露 state_json 供 Python
+ * 9341 主控替身查询产品业务状态（菜单页号、回放、弹窗、亮度等）。
+ * 真机入口不会触发此钩子。
  */
 #ifndef ZK1756_SIM_H
 #define ZK1756_SIM_H

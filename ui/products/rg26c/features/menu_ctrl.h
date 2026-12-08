@@ -22,6 +22,8 @@ void rg_menu_ctrl_bind(rg_app_ctx_t * ctx);
 void rg_menu_open_top(rg_app_ctx_t * ctx);
 /* 关闭全部菜单层级；send_exit_req=true 时向主控发退出菜单请求（恢复硬件按键图标模式） */
 void rg_menu_close_all(rg_app_ctx_t * ctx, bool send_exit_req);
+/* 响应主控 MAIN_MENU_OPERATE(action=0, option=0) 逐级退出一层菜单/回放；最顶层则关闭并回发 EXIT_MENU_MODE */
+void rg_menu_go_back_one_level(rg_app_ctx_t * ctx);
 /* 从 L2 返回 L1 并聚焦 domain 对应槽位；domain 决定可见光/红外域是否重新过滤 */
 void rg_menu_return_to_top(rg_app_ctx_t * ctx, rg_menu_domain_t domain);
 
@@ -38,8 +40,11 @@ void rg_menu_on_restore_factory_rsp(rg_app_ctx_t * ctx, uint8_t result);
 void rg_menu_on_format_disk_rsp(rg_app_ctx_t * ctx, uint8_t result);
 void rg_menu_on_pseudocolor_rsp(rg_app_ctx_t * ctx, uint8_t result);
 void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBoxDisplay * dlg);
+/* 外设能力变化后重建顶层域与图标；若菜单已打开则恢复当前 L1/L2 图标高亮与焦点 */
+void rg_menu_on_device_ability(rg_app_ctx_t * ctx);
 /* 退出自检屏回到主屏（确认键或定时器超时触发），并清理自检弹窗层位 */
 void rg_menu_exit_self_test(rg_app_ctx_t * ctx);
+void rg_menu_sync_dialog_focus(rg_app_ctx_t * ctx);
 
 #ifdef __cplusplus
 }

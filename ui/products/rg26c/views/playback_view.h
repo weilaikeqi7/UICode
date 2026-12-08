@@ -73,6 +73,11 @@ typedef struct {
     rg_pb_btn_t btn_page;
     rg_pb_btn_t btn_next;
 
+    lv_obj_t *  delete_dialog;
+    lv_obj_t *  delete_text;
+    lv_obj_t *  delete_ok;
+    lv_obj_t *  delete_cancel;
+
     /* 2. 视频播放屏（video_screen / video_page，对应原工程 ui_Video_playback_root） */
     lv_obj_t * video_screen;
     lv_obj_t * video_page;
@@ -92,6 +97,8 @@ void rg_playback_view_update_pager(rg_playback_view_t * v, const ui_media_browse
 void rg_playback_view_set_items(rg_playback_view_t * v,
                                 const rg_pb_view_item_t * items,
                                 uint16_t count);
+void rg_playback_view_show_delete_dialog(rg_playback_view_t * v, const char * filename);
+void rg_playback_view_hide_delete_dialog(rg_playback_view_t * v);
 
 /* 焦点槽位→LVGL 对象映射：0=全部 1..5=步进框 6=搜索 7/8=模式
  * 9..9+cnt-1=条目，其后=返回/上一页/下一页；v/st 为 NULL 返回 NULL，槽位越界兜底返回 btn_all.root */

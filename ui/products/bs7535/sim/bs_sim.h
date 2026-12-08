@@ -1,7 +1,5 @@
 /*
- * bs7535 模拟器桩接口：向宿主 sim_main 提供 ui_sim_hooks_t 钩子
- * （启动注入合成 IPC 帧 / mock 回放数据 / 按键脚本结束后的不变量日志）。
- * 真机宿主不调用这些钩子，本模块对产品业务零侵入。
+ * bs_sim.h —— BS7535 模拟器状态导出钩子（仅模拟器桥接 OP_STATE_DUMP 使用）。
  */
 #ifndef BS7535_SIM_H
 #define BS7535_SIM_H

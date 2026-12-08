@@ -82,6 +82,8 @@ static void init_range_plate(rg_range_plate_t * p, lv_obj_t * parent, int32_t y,
     lv_obj_set_hidden(p->root, true);
 
     p->title_label = lv_label_create(p->root);
+    lv_obj_set_width(p->title_label, lv_pct(100));
+    lv_label_set_long_mode(p->title_label, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_font(p->title_label, rg_fonts()->misans_semibold_16, 0);
     lv_obj_set_style_text_color(p->title_label, lv_color_hex(RG_COLOR_TEXT2), 0);
     lv_label_set_text(p->title_label, ui_i18n_tr(title_zh));
@@ -151,10 +153,11 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_obj_set_size(v->time_box, RG_TIME_W, RG_TIME_H);
     lv_obj_align(v->time_box, LV_ALIGN_TOP_LEFT, RG_TIME_X, RG_TIME_Y);
     style_hud_box(v->time_box, RG_COLOR_BORDER1);
-    lv_obj_set_style_pad_left(v->time_box, 10, 0);
 
     v->time_label = lv_label_create(v->time_box);
-    lv_obj_align(v->time_label, LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_set_width(v->time_label, RG_TIME_W - 12);
+    lv_obj_set_style_text_align(v->time_label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(v->time_label);
     lv_obj_set_style_text_font(v->time_label, rg_fonts()->inter_regular_20, 0);
     lv_obj_set_style_text_color(v->time_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     rg_osd_set_datetime(v, &st->now);
@@ -365,8 +368,9 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     lv_obj_set_size(v->roll_label, RG_ROLL_LABEL_W, RG_ROLL_LABEL_H);
     lv_obj_align_to(v->roll_label, v->roll_clip_box, LV_ALIGN_OUT_BOTTOM_LEFT, 0, RG_ROLL_LABEL_GAP_Y);
     style_hud_box(v->roll_label, RG_COLOR_BORDER2);
-    lv_obj_set_style_pad_hor(v->roll_label, 15, 0);
-    lv_obj_set_style_pad_ver(v->roll_label, 4, 0);
+    lv_obj_set_style_pad_hor(v->roll_label, 6, 0);
+    lv_obj_set_style_pad_ver(v->roll_label, 5, 0);
+    lv_obj_set_style_text_align(v->roll_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(v->roll_label, rg_fonts()->inter_medium_18, 0);
     lv_obj_set_style_text_color(v->roll_label, lv_color_hex(RG_COLOR_TEXT2), 0);
     lv_label_set_text(v->roll_label, "R 0°");
@@ -419,10 +423,11 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
 
     v->pitch_label = lv_label_create(v->main_page);
     lv_obj_set_size(v->pitch_label, RG_PITCH_LABEL_W, RG_PITCH_LABEL_H);
-    lv_obj_align_to(v->pitch_label, v->pitch_clip_box, LV_ALIGN_OUT_BOTTOM_MID, 0, RG_PITCH_LABEL_GAP_Y);
+    lv_obj_align_to(v->pitch_label, v->pitch_clip_box, LV_ALIGN_OUT_BOTTOM_RIGHT, 0, RG_PITCH_LABEL_GAP_Y);
     style_hud_box(v->pitch_label, RG_COLOR_BORDER2);
-    lv_obj_set_style_pad_hor(v->pitch_label, 15, 0);
-    lv_obj_set_style_pad_ver(v->pitch_label, 4, 0);
+    lv_obj_set_style_pad_hor(v->pitch_label, 6, 0);
+    lv_obj_set_style_pad_ver(v->pitch_label, 5, 0);
+    lv_obj_set_style_text_align(v->pitch_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(v->pitch_label, rg_fonts()->inter_medium_18, 0);
     lv_obj_set_style_text_color(v->pitch_label, lv_color_hex(RG_COLOR_TEXT2), 0);
     lv_label_set_text(v->pitch_label, "P 0°");
@@ -435,46 +440,70 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
 
     /* ---- 7. 底部自身 GNSS 定位坐标栏 ---- */
     v->local_coord_box = rg_panel_create(v->main_page);
-    lv_obj_set_size(v->local_coord_box, RG_LOCAL_COORD_W, RG_LOCAL_COORD_H);
+    lv_obj_set_size(v->local_coord_box, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_min_width(v->local_coord_box, RG_LOCAL_COORD_W, 0);
     lv_obj_align(v->local_coord_box, LV_ALIGN_BOTTOM_MID, 0, RG_LOCAL_COORD_Y);
+    lv_obj_set_flex_flow(v->local_coord_box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(v->local_coord_box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_hor(v->local_coord_box, 14, 0);
+    lv_obj_set_style_pad_ver(v->local_coord_box, 8, 0);
+    lv_obj_set_style_pad_row(v->local_coord_box, 4, 0);
     style_hud_box(v->local_coord_box, RG_COLOR_BORDER1);
     lv_obj_set_hidden(v->local_coord_box, true);
 
-    v->lc_lon_label = lv_label_create(v->local_coord_box);
-    lv_obj_set_pos(v->lc_lon_label, 10, 10);
+    lv_obj_t * row1 = rg_panel_create(v->local_coord_box);
+    lv_obj_set_flex_flow(row1, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row1, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row1, 16, 0);
+
+    v->lc_lon_label = lv_label_create(row1);
+    lv_obj_set_style_min_width(v->lc_lon_label, 145, 0);
+    lv_obj_set_style_base_dir(v->lc_lon_label, LV_BASE_DIR_LTR, 0);
     lv_obj_set_style_text_font(v->lc_lon_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->lc_lon_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_obj_set_style_text_letter_space(v->lc_lon_label, 2, 0);
     lv_label_set_text(v->lc_lon_label, "");
 
-    v->lc_gauss_y_label = lv_label_create(v->local_coord_box);
-    lv_obj_set_pos(v->lc_gauss_y_label, 170, 10);
+    v->lc_gauss_y_label = lv_label_create(row1);
+    lv_obj_set_style_min_width(v->lc_gauss_y_label, 145, 0);
+    lv_obj_set_style_base_dir(v->lc_gauss_y_label, LV_BASE_DIR_LTR, 0);
     lv_obj_set_style_text_font(v->lc_gauss_y_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->lc_gauss_y_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_obj_set_style_text_letter_space(v->lc_gauss_y_label, 2, 0);
     lv_label_set_text(v->lc_gauss_y_label, "");
 
-    v->lc_alt_title_label = lv_label_create(v->local_coord_box);
-    lv_obj_set_pos(v->lc_alt_title_label, 340, 10);
+    lv_obj_t * alt_group = rg_panel_create(row1);
+    lv_obj_set_flex_flow(alt_group, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(alt_group, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(alt_group, 2, 0);
+
+    v->lc_alt_title_label = lv_label_create(alt_group);
     lv_obj_set_style_text_font(v->lc_alt_title_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->lc_alt_title_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_label_set_text(v->lc_alt_title_label, ui_i18n_tr("海拔"));
 
-    v->lc_alt_val_label = lv_label_create(v->local_coord_box);
-    lv_obj_set_pos(v->lc_alt_val_label, 375, 10);
+    v->lc_alt_val_label = lv_label_create(alt_group);
+    lv_obj_set_style_base_dir(v->lc_alt_val_label, LV_BASE_DIR_LTR, 0);
     lv_obj_set_style_text_font(v->lc_alt_val_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->lc_alt_val_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_label_set_text(v->lc_alt_val_label, ":0.0m");
 
-    v->lc_lat_label = lv_label_create(v->local_coord_box);
-    lv_obj_set_pos(v->lc_lat_label, 10, 32);
+    lv_obj_t * row2 = rg_panel_create(v->local_coord_box);
+    lv_obj_set_flex_flow(row2, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row2, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row2, 16, 0);
+
+    v->lc_lat_label = lv_label_create(row2);
+    lv_obj_set_style_min_width(v->lc_lat_label, 145, 0);
+    lv_obj_set_style_base_dir(v->lc_lat_label, LV_BASE_DIR_LTR, 0);
     lv_obj_set_style_text_font(v->lc_lat_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->lc_lat_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_obj_set_style_text_letter_space(v->lc_lat_label, 2, 0);
     lv_label_set_text(v->lc_lat_label, "");
 
-    v->lc_gauss_x_label = lv_label_create(v->local_coord_box);
-    lv_obj_set_pos(v->lc_gauss_x_label, 170, 32);
+    v->lc_gauss_x_label = lv_label_create(row2);
+    lv_obj_set_style_min_width(v->lc_gauss_x_label, 145, 0);
+    lv_obj_set_style_base_dir(v->lc_gauss_x_label, LV_BASE_DIR_LTR, 0);
     lv_obj_set_style_text_font(v->lc_gauss_x_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->lc_gauss_x_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_obj_set_style_text_letter_space(v->lc_gauss_x_label, 2, 0);
@@ -508,15 +537,36 @@ void rg_osd_view_deinit(rg_osd_view_t * v)
     memset(v, 0, sizeof(*v));
 }
 
-/* 语言切换后重译固定中文标题；数值/坐标/方位缩写与语言无关，无需刷新 */
+/* 语言切换后重译固定中文标题并同步阿拉伯语 RTL 文本方向；数值/坐标/方位缩写与语言无关 */
 void rg_osd_view_relocalize(rg_osd_view_t * v)
 {
     if(v == NULL) return;
-    if(v->plate1.title_label != NULL) lv_label_set_text(v->plate1.title_label, ui_i18n_tr("首目标距离"));
-    if(v->plate1.alt_title_label != NULL) lv_label_set_text(v->plate1.alt_title_label, ui_i18n_tr("海拔"));
-    if(v->plate2.title_label != NULL) lv_label_set_text(v->plate2.title_label, ui_i18n_tr("末目标距离"));
-    if(v->plate2.alt_title_label != NULL) lv_label_set_text(v->plate2.alt_title_label, ui_i18n_tr("海拔"));
-    if(v->lc_alt_title_label != NULL) lv_label_set_text(v->lc_alt_title_label, ui_i18n_tr("海拔"));
+    bool rtl = ui_i18n_is_rtl();
+    lv_base_dir_t dir = rtl ? LV_BASE_DIR_RTL : LV_BASE_DIR_LTR;
+    lv_text_align_t align = rtl ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT;
+
+    if(v->plate1.title_label != NULL) {
+        lv_obj_set_style_base_dir(v->plate1.title_label, dir, 0);
+        lv_obj_set_style_text_align(v->plate1.title_label, align, 0);
+        lv_label_set_text(v->plate1.title_label, ui_i18n_tr("首目标距离"));
+    }
+    if(v->plate1.alt_title_label != NULL) {
+        lv_obj_set_style_base_dir(v->plate1.alt_title_label, dir, 0);
+        lv_label_set_text(v->plate1.alt_title_label, ui_i18n_tr("海拔"));
+    }
+    if(v->plate2.title_label != NULL) {
+        lv_obj_set_style_base_dir(v->plate2.title_label, dir, 0);
+        lv_obj_set_style_text_align(v->plate2.title_label, align, 0);
+        lv_label_set_text(v->plate2.title_label, ui_i18n_tr("末目标距离"));
+    }
+    if(v->plate2.alt_title_label != NULL) {
+        lv_obj_set_style_base_dir(v->plate2.alt_title_label, dir, 0);
+        lv_label_set_text(v->plate2.alt_title_label, ui_i18n_tr("海拔"));
+    }
+    if(v->lc_alt_title_label != NULL) {
+        lv_obj_set_style_base_dir(v->lc_alt_title_label, dir, 0);
+        lv_label_set_text(v->lc_alt_title_label, ui_i18n_tr("海拔"));
+    }
 }
 
 void rg_osd_set_datetime(rg_osd_view_t * v, const ui_datetime_t * dt)

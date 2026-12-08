@@ -125,7 +125,7 @@ lv_group_t * ui_keypad_get_group(void)
 }
 
 /* 注入一次槽号按键：只置标志，实际按下/释放由读回调完成。
- * 仅 UI 主线程调用（模拟器按钮点击、--keys 脚本、IPC 事件派发后）。 */
+ * 仅 UI 主线程调用（IPC 事件派发后，如 on_main_menu_operate 关闭或 keyCode 映射）。 */
 void ui_keypad_simulate_slot(uint8_t slot)
 {
     if(s_config == NULL) return;

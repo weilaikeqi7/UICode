@@ -114,8 +114,8 @@ void zk_self_test_view_init(zk_self_test_view_t * v)
     /* 默认隐藏：自检结束且存在异常项时才由 bridge 置显并压入弹窗栈 */
     lv_obj_set_hidden(v->confirm_label, true);
 
-    /* 组装弹窗描述符：焦点组只含 Confirm，压栈后按键直达确认行 */
-    v->popup.root = v->screen;
+    /* 组装弹窗描述符：root 仅指向 confirm_label，防止弹栈隐藏整张自检屏 */
+    v->popup.root = v->confirm_label;
     v->popup.group = lv_group_create();
     if(v->popup.group != NULL) {
         lv_group_add_obj(v->popup.group, v->confirm_label);

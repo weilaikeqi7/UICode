@@ -643,6 +643,86 @@
       ],
       "label": "Make 全部 6 个：全部清理",
       "problemMatcher": []
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/cmake_ssh_build.ps1",
+        "-Product",
+        "bs7535",
+        "-BuildType",
+        "Release"
+      ],
+      "label": "CMake SSH 编译：bs7535 (Ubuntu my-ubuntu, Release)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/cmake_ssh_build.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}"
+      ],
+      "label": "CMake SSH 编译：当前产品 (Ubuntu my-ubuntu, 可选产品/类型)",
+      "group": "build",
+      "problemMatcher": {
+        "base": "$gcc",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ]
+      }
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/cmake_ssh_build.ps1",
+        "-Product",
+        "${input:product}",
+        "-BuildType",
+        "${input:buildType}",
+        "-CleanOnly"
+      ],
+      "label": "CMake SSH 清理：当前产品 (Ubuntu my-ubuntu)",
+      "problemMatcher": []
+    },
+    {
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/cmake_ssh_build.ps1",
+        "-SyncSysrootOnly"
+      ],
+      "label": "CMake SSH 同步 Sysroot 头文件 (Ubuntu my-ubuntu -> clangd)",
+      "problemMatcher": []
     }
   ]
 }

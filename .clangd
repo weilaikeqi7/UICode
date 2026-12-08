@@ -35,12 +35,15 @@ CompileFlags:
     - -nostdlibinc
     - -D__aarch64__
     - -D__linux__
+    - -isystemcmake-build/arm/sdk-headers/gcc/include-fixed
+    - -isystemcmake-build/arm/sdk-headers/sysroot/include
     - -isystemE:/Hi3519DV500/sdk-headers/gcc/include-fixed
     - -isystemE:/Hi3519DV500/sdk-headers/sysroot/include
     - -isystemE:/hi3519-dv500/sdk-headers/gcc/include-fixed
     - -isystemE:/hi3519-dv500/sdk-headers/sysroot/include
   Remove:
     - -mcpu=cortex-a55
+    - -fno-aggressive-loop-optimizations
 
 ---
 # 4) X-Macro 清单 request_list.h 不是独立翻译单元：三个展开宏由包含方

@@ -140,8 +140,17 @@ void zk_settings_apply_user_common(zk_app_ctx_t * ctx, const UiResponseGetUserCo
     zk_menu_view_refresh_standby_minutes(m, ctx->state.standby_min);
 }
 
-/* get_user_media_config 响应回填：麦克风与 RAV（后坐力预录）开关勾选态 */
+/* get_user_media_config / set_user_media_config 响应回填：麦克风与 RAV（后坐力预录）开关勾选态 */
 void zk_settings_apply_user_media(zk_app_ctx_t * ctx, const UiResponseGetUserMediaConfig * cfg)
+{
+    if(ctx == NULL || cfg == NULL) return;
+    ctx->state.mic_on = (cfg->micSwitch != 0U);
+    ctx->state.rav_on = (cfg->recoilPreRecordSwitch != 0U);
+    zk_row_switch_set_checked(&ctx->views.menu.row_mic, ctx->state.mic_on);
+    zk_row_switch_set_checked(&ctx->views.menu.row_rav, ctx->state.rav_on);
+}
+
+void zk_settings_apply_set_user_media(zk_app_ctx_t * ctx, const UiResponseSetUserMediaConfig * cfg)
 {
     if(ctx == NULL || cfg == NULL) return;
     ctx->state.mic_on = (cfg->micSwitch != 0U);
@@ -152,8 +161,7 @@ void zk_settings_apply_user_media(zk_app_ctx_t * ctx, const UiResponseGetUserMed
 
 /* ---- 1. 顶层 Mic / RAV / Standby / Setting ---- */
 /* Mic/RAV 两行共用回调（user_data 0=Mic 1=RAV）：不做本地乐观翻转，
- * ENTER 只发 set_user_media_config 请求（注：当前桥仅订阅 on_get_user_media_config，
- * 未订阅 on_set_user_media_config） */
+ * ENTER 只发 set_user_media_config 请求，由桥的 on_set_user_media_config 回刷勾选态 */
 static void top_mic_rav_event_cb(lv_event_t * e)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();
@@ -175,7 +183,7 @@ static void top_mic_rav_event_cb(lv_event_t * e)
         lv_obj_set_state(row, LV_STATE_USER_1, false);
         zk_menu_hide_top(ctx);
     } else if(key == LV_KEY_ENTER) {
-        /* 不做本地乐观翻转，只发 set_user_media_config 请求（桥当前未订阅 on_set_user_media_config） */
+        /* 不做本地乐观翻转，只发 set_user_media_config 请求，等待 on_set_user_media_config 回刷 */
         if(is_rav) {
             bool cur = zk_row_switch_is_checked(&m->row_rav);
             send_media_cfg_partial(cur ? 0 : 1, -1);
@@ -564,6 +572,7 @@ static void date_editor_event_cb(lv_event_t * e)
         send_system_time(&ctx->state.edit_dt);
         ctx->state.now = ctx->state.edit_dt;
         zk_status_bar_set_datetime(&ctx->views.status_bar, &ctx->state.now, ctx->state.osd_datetime_on);
+        zk_menu_view_set_datetime(&ctx->views.menu, &ctx->state.now);
         hide_date_editor(ctx);
     } else {
         lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
@@ -608,6 +617,7 @@ static void time_editor_event_cb(lv_event_t * e)
         send_system_time(&ctx->state.edit_dt);
         ctx->state.now = ctx->state.edit_dt;
         zk_status_bar_set_datetime(&ctx->views.status_bar, &ctx->state.now, ctx->state.osd_datetime_on);
+        zk_menu_view_set_datetime(&ctx->views.menu, &ctx->state.now);
         hide_time_editor(ctx);
     } else {
         lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
@@ -670,15 +680,17 @@ static void info_ok_btn_cb(lv_event_t * e)
 }
 
 /*
- * 关机确认（由主控 dialog_box_display 通知弹出，走 popup_stack 而非
- * 菜单焦点链）：OK 发 shutdown；无论确认/取消都弹栈，栈空时回发
- * exit_dialog_box 通知主控恢复按键路由。
+ * 外置弹窗按键回调（由主控 dialog_box_display 通知弹出，走 popup_stack）：
+ * SHUTTING_DOWN 拒绝按键关闭；POWER_OFF 按 OK 发 shutdown；
+ * LRF_NOT_OPEN 与 POWER_OFF 关闭时均清状态、弹栈并在栈空时回发 exit_dialog_box。
  */
 static void power_off_btn_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
     zk_app_ctx_t * ctx = zk_app_ctx();
     if(ctx == NULL) return;
+    if(ctx->state.active_ext_dialog == (uint8_t)ZK_EXT_DLG_SHUTTING_DOWN) return;
+
     bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     lv_group_t * grp = ctx->views.dialogs.power_off_popup.group;
     uint32_t key = lv_indev_get_key(lv_indev_active());
@@ -688,9 +700,11 @@ static void power_off_btn_cb(lv_event_t * e)
     } else if(key == LV_KEY_DOWN) {
         if(grp != NULL) lv_group_focus_prev(grp);
     } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
-        if(key == LV_KEY_ENTER && is_ok) {
+        if(ctx->state.active_ext_dialog == (uint8_t)ZK_EXT_DLG_POWER_OFF &&
+           key == LV_KEY_ENTER && is_ok) {
             (void)ui_ipc_send_shutdown();
         }
+        ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
         (void)ui_popup_stack_pop(&ctx->views.popup_stack);
         if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
             (void)ui_ipc_send_exit_dialog_box();
@@ -698,7 +712,7 @@ static void power_off_btn_cb(lv_event_t * e)
     }
 }
 
-/* 自检异常结果确认：任意确认键弹栈回主屏，栈空同样回发 exit_dialog_box */
+/* 自检异常结果确认：任意确认键删定时器并弹栈回主屏，栈空同样回发 exit_dialog_box */
 static void self_test_confirm_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
@@ -706,11 +720,18 @@ static void self_test_confirm_cb(lv_event_t * e)
     if(ctx == NULL) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
     if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
+        if(ctx->self_test_timer != NULL) {
+            lv_timer_delete(ctx->self_test_timer);
+            ctx->self_test_timer = NULL;
+        }
         (void)ui_popup_stack_pop(&ctx->views.popup_stack);
         if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
             (void)ui_ipc_send_exit_dialog_box();
         }
-        lv_screen_load(ctx->views.main_screen);
+        lv_obj_t * target = ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.status_bar.osd_off_screen;
+        if(target != NULL && lv_screen_active() != target) {
+            lv_screen_load(target);
+        }
     }
 }
 

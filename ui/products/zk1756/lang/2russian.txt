@@ -10,7 +10,6 @@
 [meta]
 langId   = 2
 language = Русский
-langType = Русский
 
 # 通用操作与状态 / Common Actions & States
 [common]
@@ -257,6 +256,7 @@ saveChangesQuestion       = Обнаружены изменения, сохра�
 powerOffQuestion          = Устройство выключено?
 pixelRepairInstruction    = При выполнении ремонта горячих пикселей закройте крышку объектива
 formatQuestion            = Подтвердите форматирование SD-карты?
+deleteFileQuestion        = Подтвердите удаление этого файла?
 deviceName                = Имя устройства
 videoUrl                  = URL видео
 appVersion                = Версия

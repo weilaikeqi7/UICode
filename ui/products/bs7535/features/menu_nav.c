@@ -1,306 +1,313 @@
 /*
- * bs7535 菜单导航实现（结构见 menu_nav.h）。
- * 顶层 21 行 = 3 窗口 x 7 行；UP/DOWN 在预处理阶段拦截做全 21 行环形
- * 导航（跨窗口自动翻页），编辑态（USER_1）行不拦截，把 UP/DOWN 留给
- * 行自己的业务回调（切值）。各 show/hide_*_submenu 成对维护容器显隐、
- * 焦点链与发起行的编辑高亮。
+ * menu_nav.c —— BS7535 方案A 单抽屉导航与 4 键状态机实现。
  */
+#include "ui/products/bs7535/features/bs_features.h"
+#include "ui/products/bs7535/features/capture_ctrl.h"
 #include "ui/products/bs7535/features/menu_nav.h"
 #include "ui/ipc/client/client.h"
 #include "ui/kit/focus_mgr.h"
+#include "ui/kit/popup_stack.h"
+#include "ui/products/bs7535/features/menu_schema.h"
+#include "ui/products/bs7535/features/playback_ctrl.h"
 #include "ui/products/bs7535/features/reticle_ctrl.h"
 
-static void show_top_window_only(bs_menu_view_t * m, uint8_t page_idx)
+static bs_page_model_t s_cur_model;
+
+void bs_sync_ui(bs_app_ctx_t * ctx)
 {
-    for(uint8_t i = 0; i < 3U; i++) {
-        if(m->l1_windows[i] != NULL) {
-            lv_obj_set_hidden(m->l1_windows[i], i != page_idx);
+    if(ctx == NULL) return;
+    bs_views_sync_all(&ctx->views, &ctx->state, ctx->dist_digits, ctx->dist_active_digit);
+}
+
+void bs_menu_nav_refresh(bs_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    bs_state_t * st = &ctx->state;
+
+    if(st->page == BS_PAGE_LIVE || st->page == BS_PAGE_PLAYBACK ||
+       st->page == BS_PAGE_PLAYBACK_FULL || st->page == BS_PAGE_COMPASS_CAL ||
+       st->page == BS_PAGE_CAPTURE || st->page == BS_PAGE_IR_BADPIXEL) {
+        bs_drawer_set_visible(&ctx->views.drawer, false);
+        bs_sync_ui(ctx);
+        return;
+    }
+
+    bs_menu_build_page_model(st, st->page, &s_cur_model);
+    if(s_cur_model.item_count == 0U) {
+        st->focus_row = 0U;
+    } else if(st->focus_row >= s_cur_model.item_count) {
+        st->focus_row = (uint8_t)(s_cur_model.item_count - 1U);
+    }
+
+    bs_drawer_set_visible(&ctx->views.drawer, true);
+    bs_drawer_set_header(&ctx->views.drawer, s_cur_model.icon,
+                         s_cur_model.title, s_cur_model.tag);
+
+    for(uint8_t i = 0; i < s_cur_model.item_count; i++) {
+        const bs_drawer_item_t * it = &s_cur_model.items[i];
+        bool focused = (i == st->focus_row);
+        bs_drawer_config_row(&ctx->views.drawer, i, it->kind, it->icon,
+                             it->label, it->value, it->sw_checked,
+                             focused, st->lock_edit);
+    }
+    bs_drawer_set_visible_rows(&ctx->views.drawer, s_cur_model.item_count, st->focus_row);
+
+    if(st->aux_card == BS_AUX_NONE || st->aux_card == BS_AUX_NUC_STATUS || st->aux_card == BS_AUX_DEVICE_INFO) {
+        lv_obj_t * objs[BS_DRAWER_MAX_ROWS];
+        for(uint8_t i = 0; i < s_cur_model.item_count; i++) {
+            objs[i] = ctx->views.drawer.rows[i].root;
+        }
+        lv_obj_t * target = (s_cur_model.item_count > 0U) ? objs[st->focus_row] : NULL;
+        (void)ui_focus_set_list(objs, s_cur_model.item_count, target);
+    }
+
+    bs_sync_ui(ctx);
+}
+
+void bs_menu_nav_focus_aux(bs_app_ctx_t * ctx, bs_aux_card_kind_t kind)
+{
+    if(ctx == NULL) return;
+    ctx->state.aux_card = kind;
+    if(kind == BS_AUX_COMPASS_CAL) {
+        lv_obj_t * btns[2] = {
+            ctx->views.aux_cards.calib_btn_cancel.root,
+            ctx->views.aux_cards.calib_btn_finish.root,
+        };
+        (void)ui_focus_set_list(btns, 2U, btns[1]);
+    } else {
+        lv_obj_t * target = NULL;
+        if(kind == BS_AUX_DIST_EDITOR) target = ctx->views.aux_cards.dist_card;
+        if(target != NULL) {
+            (void)ui_focus_set_list(&target, 1U, target);
         }
     }
+    bs_sync_ui(ctx);
 }
 
-void bs_menu_focus_top_page(bs_app_ctx_t * ctx, uint8_t page_idx, lv_obj_t * focus_target)
+void bs_menu_nav_open_page(bs_app_ctx_t * ctx, bs_menu_page_t page)
 {
-    if(ctx == NULL || page_idx >= 3U) return;
-    bs_menu_view_t * m = &ctx->views.menu;
+    if(ctx == NULL) return;
+    bs_state_t * st = &ctx->state;
 
-    show_top_window_only(m, page_idx);
+    /* 下钻前记录「当前页」的焦点行，供日后 ESC 返回本页时恢复。
+     * 无论是进入子页还是返回父页都会经过这里：进入子页时当前页即父页，
+     * 正好记下要恢复的行；返回父页时当前页是子页，记录子页行亦无副作用。 */
+    st->return_focus[st->page] = st->focus_row;
 
-    uint32_t start = (uint32_t)page_idx * BS_MENU_TOP_ROWS_PER_PAGE;
-    lv_obj_t * page_objs[BS_MENU_TOP_ROWS_PER_PAGE];
-    uint32_t count = 0;
-    for(uint32_t i = 0; i < BS_MENU_TOP_ROWS_PER_PAGE && (start + i) < BS_TOP_COUNT; i++) {
-        if(m->top_roots[start + i] != NULL) {
-            page_objs[count++] = m->top_roots[start + i];
-        }
+    if(page == BS_PAGE_PLAYBACK) {
+        st->lock_edit = false;
+        st->aux_card = BS_AUX_NONE;
+        bs_drawer_set_visible(&ctx->views.drawer, false);
+        bs_playback_enter(ctx);
+        return;
     }
-    lv_obj_t * target = (focus_target != NULL) ? focus_target : (count > 0U ? page_objs[0] : NULL);
-    (void)ui_focus_set_list(page_objs, count, target);
-    bs_menu_relayout(ctx);
+
+    st->lock_edit = false;
+    bs_menu_page_t prev_page = st->page;
+    st->page = page;
+    st->focus_row = 0U;
+
+    if(page == BS_PAGE_RETICLE_L2 &&
+       prev_page != BS_PAGE_RETICLE_L2 &&
+       prev_page != BS_PAGE_RETICLE_DIST &&
+       prev_page != BS_PAGE_RETICLE_CALIB) {
+        bs_reticle_enter_session(&st->reticle);
+    }
+
+    /* 页面配套右侧/居中辅助卡状态联动 */
+    if(page == BS_PAGE_IR_NUC) {
+        st->aux_card = BS_AUX_NUC_STATUS;
+    } else if(page == BS_PAGE_WIRELESS) {
+        st->aux_card = BS_AUX_DEVICE_INFO;
+        (void)ui_ipc_send_get_app_version();
+        (void)ui_ipc_send_get_wifi_info();
+    } else if(page == BS_PAGE_DATETIME) {
+        st->edit_dt = st->now;
+        st->aux_card = BS_AUX_NONE;
+    } else if(page == BS_PAGE_COMPASS_CAL) {
+        bs_drawer_set_visible(&ctx->views.drawer, false);
+        bs_menu_nav_focus_aux(ctx, BS_AUX_COMPASS_CAL);
+        return;
+    } else if(page == BS_PAGE_CAPTURE) {
+        /* 05 拍照与录像：无抽屉，操作项在底栏；焦点交给底栏两项。 */
+        bs_capture_focus_enter(ctx);
+        return;
+    } else if(page == BS_PAGE_IR_BADPIXEL) {
+        /* 手动去坏点：隐藏抽屉与底栏既有状态，8 项紧凑铺满底栏。 */
+        st->aux_card = BS_AUX_NONE;
+        bs_badpixel_focus_enter(ctx);
+        return;
+    } else {
+        st->aux_card = BS_AUX_NONE;
+    }
+
+    bs_menu_nav_refresh(ctx);
 }
 
-/*
- * 顶层导航预处理（LV_EVENT_PREPROCESS，先于各行的业务 KEY 回调）：
- * 全产品统一导航方向约定：LV_KEY_UP = 下一项/下标 +1，LV_KEY_DOWN = 上一项/下标 -1。
- * 非编辑态 UP/DOWN 在此计算全 21 行环形目标，跨窗口时切换窗口并重建焦点链，
- * 然后 stop_processing 阻止事件继续传给行回调；
- * 编辑态行直接放行，由行回调把 UP/DOWN 解释为切值。
- */
-static void top_nav_preprocess_cb(lv_event_t * e)
-{
-    if(lv_event_get_code(e) != LV_EVENT_KEY) return;
-    bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL) return;
-
-    lv_obj_t * row = lv_event_get_current_target(e);
-    if(row == NULL || lv_obj_has_state(row, LV_STATE_USER_1)) return;
-
-    uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key != LV_KEY_UP && key != LV_KEY_DOWN) return;
-
-    int32_t row_idx = (int32_t)(intptr_t)lv_event_get_user_data(e);
-    if(row_idx < 0 || row_idx >= (int32_t)BS_TOP_COUNT) return;
-
-    int32_t target_idx = (key == LV_KEY_UP) ? (row_idx + 1) : (row_idx - 1);
-    if(target_idx < 0) target_idx = (int32_t)BS_TOP_COUNT - 1;
-    if(target_idx >= (int32_t)BS_TOP_COUNT) target_idx = 0;
-
-    uint8_t target_page = (uint8_t)(target_idx / BS_MENU_TOP_ROWS_PER_PAGE);
-    bs_menu_focus_top_page(ctx, target_page, ctx->views.menu.top_roots[target_idx]);
-    lv_event_stop_processing(e);
-}
-
-void bs_menu_nav_bind_top(bs_app_ctx_t * ctx)
+void bs_menu_nav_go_back(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    for(uint32_t i = 0; i < BS_TOP_COUNT; i++) {
-        if(m->top_roots[i] != NULL) {
-            lv_obj_add_event_cb(m->top_roots[i],
-                                top_nav_preprocess_cb,
-                                LV_EVENT_KEY | LV_EVENT_PREPROCESS,
-                                (void *)(intptr_t)i);
-        }
+    bs_state_t * st = &ctx->state;
+
+    if(st->page == BS_PAGE_LIVE) return;
+
+    if(st->page == BS_PAGE_RETICLE_CALIB) {
+        UiRequestWeaponSetShootPosition req = { 0, (ROE_U8)(st->reticle.cur_gun + 1U),
+                                                (ROE_U8)(st->reticle.active_dist_tag + 1U), -1 };
+        (void)ui_ipc_send_weapon_set_shoot_position(&req);
+        st->lock_edit = false;
+        st->page = BS_PAGE_RETICLE_DIST;
+        st->reticle.dist_stage2_actions = true;
+        st->focus_row = st->return_focus[BS_PAGE_RETICLE_DIST];
+        bs_menu_nav_refresh(ctx);
+        return;
+    }
+
+    if(st->page == BS_PAGE_RETICLE_DIST && st->reticle.dist_stage2_actions) {
+        st->reticle.dist_stage2_actions = false;
+        st->focus_row = st->reticle.dist_list_focus;
+        bs_menu_nav_refresh(ctx);
+        return;
+    }
+
+    if(st->page == BS_PAGE_RETICLE_L2 && st->reticle.dirty) {
+        bs_open_modal(ctx, BS_MODAL_RETICLE_EXIT_DIRTY, "dlgRetDirty", "save", "cancel", false);
+        return;
+    }
+
+    if(st->page == BS_PAGE_IR_BADPIXEL) {
+        UiRequestInfraredManualRemoveBadPixel req = { 1U, 0U, 0U, 0U };
+        (void)ui_ipc_send_infrared_manual_remove_bad_pixel(&req);
+        st->manual_bp_active = false;
+    }
+
+    if(st->page == BS_PAGE_RETICLE_L2) {
+        bs_reticle_clear_session(&st->reticle);
+    }
+
+    bs_menu_build_page_model(st, st->page, &s_cur_model);
+    bs_menu_page_t next = s_cur_model.parent_page;
+    st->lock_edit = false;
+    st->aux_card = BS_AUX_NONE;
+
+    if(next == BS_PAGE_LIVE) {
+        st->page = BS_PAGE_LIVE;
+        ui_focus_clear();
+        bs_menu_nav_refresh(ctx);
+        (void)ui_ipc_send_exit_menu();
+    } else {
+        bs_menu_nav_open_page(ctx, next);
+        /* 恢复进入子页前父页所在的焦点行（refresh 会按行数钳制，防越界）。 */
+        st->focus_row = st->return_focus[next];
+        bs_menu_nav_refresh(ctx);
     }
 }
 
-void bs_menu_show_top_page1(bs_app_ctx_t * ctx)
+void bs_menu_nav_force_close_all(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
-    bs_menu_focus_top_page(ctx, 0U, ctx->views.menu.top_roots[0]);
-}
+    bs_state_t * st = &ctx->state;
 
-/* 关闭顶层菜单：清空焦点并通知主控退出菜单态（ESC 逐级退出的终点） */
-void bs_menu_hide_top(bs_app_ctx_t * ctx)
-{
-    if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    for(int i = 0; i < 3; i++) {
-        if(m->l1_windows[i] != NULL) lv_obj_set_hidden(m->l1_windows[i], true);
+    if(st->page == BS_PAGE_RETICLE_CALIB) {
+        UiRequestWeaponSetShootPosition req = { 0, (ROE_U8)(st->reticle.cur_gun + 1U),
+                                                (ROE_U8)(st->reticle.active_dist_tag + 1U), -1 };
+        (void)ui_ipc_send_weapon_set_shoot_position(&req);
     }
-    ui_focus_clear();
-    (void)ui_ipc_send_exit_menu();
-    bs_menu_relayout(ctx);
-}
-
-void bs_menu_show_lrf_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->lrf_container, false);
-    lv_obj_t * objs[] = {
-        m->lrf_switch.root, m->lrf_single.root, m->lrf_continuous.root,
-        m->lrf_unit.root,   m->lrf_return.root,
-    };
-    (void)ui_focus_set_list(objs, 5U, objs[0]);
-    bs_menu_relayout(ctx);
-}
-
-void bs_menu_hide_lrf_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->lrf_container, true);
-    lv_obj_set_state(m->row_lrf.root, LV_STATE_USER_1, false);
-    bs_menu_focus_top_page(ctx, 0U, m->row_lrf.root);
-}
-
-void bs_menu_show_image_mode_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->image_mode_box, false);
-    lv_obj_t * objs[9];
-    for(int i = 0; i < 9; i++) objs[i] = m->image_mode_rows[i].root;
-    uint8_t mode = (ctx->state.pseudo_color < 8U) ? ctx->state.pseudo_color : 0U;
-    (void)ui_focus_set_list(objs, 9U, objs[mode]);
-    bs_menu_relayout(ctx);
-}
-
-void bs_menu_hide_image_mode_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->image_mode_box, true);
-    lv_obj_set_state(m->row_image_mode.root, LV_STATE_USER_1, false);
-    bs_menu_focus_top_page(ctx, 0U, m->row_image_mode.root);
-}
-
-void bs_menu_show_standby_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->standby_box, false);
-    lv_obj_t * objs[] = {
-        m->standby_switch.root, m->standby_time.root, m->standby_return.root
-    };
-    (void)ui_focus_set_list(objs, 3U, objs[0]);
-    bs_menu_relayout(ctx);
-}
-
-void bs_menu_hide_standby_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->standby_box, true);
-    lv_obj_set_state(m->row_standby.root, LV_STATE_USER_1, false);
-    bs_menu_focus_top_page(ctx, 2U, m->row_standby.root);
-}
-
-void bs_menu_show_compass_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->compass_calib_box, false);
-    lv_obj_t * objs[] = {
-        m->compass_start.root, m->compass_declination.root, m->compass_return.root
-    };
-    (void)ui_focus_set_list(objs, 3U, objs[0]);
-    bs_menu_relayout(ctx);
-}
-
-void bs_menu_hide_compass_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->compass_calib_box, true);
-    lv_obj_set_state(m->row_compass_calib.root, LV_STATE_USER_1, false);
-    bs_menu_focus_top_page(ctx, 2U, m->row_compass_calib.root);
-}
-
-void bs_menu_show_bad_pixel_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->bad_pixel_menu_box, false);
-    lv_obj_t * objs[] = {
-        m->bad_pixel_repair_row.root, m->hot_pixel_repair_row.root, m->bad_pixel_menu_return.root
-    };
-    (void)ui_focus_set_list(objs, 3U, objs[0]);
-    bs_menu_relayout(ctx);
-}
-
-void bs_menu_hide_bad_pixel_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->bad_pixel_menu_box, true);
-    lv_obj_set_hidden(m->bad_pixel_panel, true);
-    lv_obj_set_hidden(m->hot_pixel_panel, true);
-    lv_obj_set_state(m->bad_pixel_repair_row.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->hot_pixel_repair_row.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->row_dead_pixel.root, LV_STATE_USER_1, false);
-    bs_menu_focus_top_page(ctx, 2U, m->row_dead_pixel.root);
-}
-
-void bs_menu_show_settings_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->settings_container, false);
-    lv_obj_t * objs[] = {
-        m->settings_date.root,          m->settings_time.root,
-        m->settings_language.root,      m->settings_factory_reset.root,
-        m->settings_format_sd.root,     m->settings_system_info.root,
-    };
-    (void)ui_focus_set_list(objs, 6U, objs[0]);
-    bs_menu_relayout(ctx);
-}
-
-void bs_menu_hide_settings_submenu(bs_app_ctx_t * ctx)
-{
-    bs_menu_view_t * m = &ctx->views.menu;
-    lv_obj_set_hidden(m->settings_container, true);
-    lv_obj_set_state(m->row_setting.root, LV_STATE_USER_1, false);
-    bs_menu_focus_top_page(ctx, 2U, m->row_setting.root);
-}
-
-/*
- * 一键收起全部菜单/子菜单/弹窗（主控远程关菜单等场景）。
- * 除批量隐藏与清编辑态外，还须收尾两类“进行中”的业务：
- * 罗盘校准发停止请求（saveFlag=0 不保存），磁偏角编辑器回滚草稿到
- * committed_deg——强制关闭不能把半途状态留给下一次打开。
- */
-void bs_menu_hide_all(bs_app_ctx_t * ctx)
-{
-    if(ctx == NULL) return;
-    bs_menu_view_t * m = &ctx->views.menu;
-    bs_dialogs_view_t * d = &ctx->views.dialogs;
-
-    /* 若罗盘校准处于进行中/待确认态，强制收起菜单时同步发 StopCompassCalibration 并复位 step */
-    if(ctx->state.compass_calib_step == 1U || ctx->state.compass_calib_step == 2U) {
-        UiRequestStopCompassCalibration req = { .saveFlag = 0U };
+    if(st->page == BS_PAGE_COMPASS_CAL) {
+        UiRequestStopCompassCalibration req = { 0U };
         (void)ui_ipc_send_stop_compass_calibration(&req);
-        ctx->state.compass_calib_step = 0U;
+        st->compass_calib_step = 0U;
+        st->compass_calib_auto_prompted = false;
+    }
+    if(st->page == BS_PAGE_IR_BADPIXEL) {
+        UiRequestInfraredManualRemoveBadPixel req = { 1U, 0U, 0U, 0U };
+        (void)ui_ipc_send_infrared_manual_remove_bad_pixel(&req);
+        st->manual_bp_active = false;
+    }
+    if(st->in_fullscreen_play) {
+        (void)ui_ipc_send_stop_media_file_play();
+    }
+    if(st->in_playback_page) {
+        bs_playback_exit(ctx, false);
     }
 
-    /* 若磁偏角编辑器尚未保存被强制收起，仅本地回滚草稿到 committed_deg，不回发 IPC */
-    if(!lv_obj_is_hidden(d->declination.root)) {
-        bs_declination_from_deg(&ctx->state.declination,
-                                ctx->state.declination.committed_deg,
-                                false);
-        bs_dialogs_sync_declination_digits(d, &ctx->state.declination);
+    /* 仅收起菜单内部弹窗；外置弹窗（开机自检、关机确认）归 DIALOG_BOX_DISP 状态机管理，
+     * 防止 60s 超时先发 MAIN_MENU_OPERATE(0,1) 抢先清空弹窗栈导致自检屏残留且按钮消失。 */
+    if(ui_popup_stack_contains(&ctx->views.popup_stack, &ctx->views.aux_cards.calib_save_popup)) {
+        (void)ui_popup_stack_remove(&ctx->views.popup_stack, &ctx->views.aux_cards.calib_save_popup);
     }
-
-    for(int i = 0; i < 3; i++) {
-        if(m->l1_windows[i] != NULL) lv_obj_set_hidden(m->l1_windows[i], true);
+    if(st->active_modal != BS_MODAL_NONE && !bs_modal_is_external(st->active_modal)) {
+        bs_close_modal(ctx);
     }
-    for(uint32_t i = 0; i < BS_TOP_COUNT; i++) {
-        if(m->top_roots[i] != NULL) lv_obj_set_state(m->top_roots[i], LV_STATE_USER_1, false);
-    }
-
-    lv_obj_set_hidden(m->lrf_container, true);
-    lv_obj_set_state(m->lrf_unit.root, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(m->image_mode_box, true);
-    lv_obj_set_hidden(m->standby_box, true);
-    lv_obj_set_state(m->standby_time.root, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(m->compass_calib_box, true);
-    lv_obj_set_state(m->compass_start.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->compass_declination.root, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(m->bad_pixel_menu_box, true);
-    lv_obj_set_hidden(m->bad_pixel_panel, true);
-    lv_obj_set_hidden(m->hot_pixel_panel, true);
-    lv_obj_set_state(m->bad_pixel_repair_row.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->hot_pixel_repair_row.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->bp_threshold.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->bp_clear.root, LV_STATE_USER_1, false);
-
-    lv_obj_set_hidden(m->settings_container, true);
-    lv_obj_set_state(m->settings_date.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->settings_time.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->settings_language.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->settings_factory_reset.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->settings_system_info.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(m->settings_format_sd.root, LV_STATE_USER_1, false);
-
-    lv_obj_set_hidden(d->compass_calib.root, true);
-    lv_obj_set_hidden(d->declination.root, true);
-    for(int i = 0; i < 6; i++) {
-        bs_num_cell_set_editing(&d->declination.digits[i], false);
-    }
-    lv_obj_set_hidden(d->date_editor.root, true);
-    lv_obj_set_state(d->date_editor.year.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(d->date_editor.month.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(d->date_editor.day.root, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(d->time_editor.root, true);
-    lv_obj_set_state(d->time_editor.hour.root, LV_STATE_USER_1, false);
-    lv_obj_set_state(d->time_editor.minute.root, LV_STATE_USER_1, false);
-    lv_obj_set_hidden(d->factory_reset.root, true);
-    lv_obj_set_hidden(d->info.root, true);
-    lv_obj_set_hidden(d->format_sd.root, true);
-
-    bs_reticle_force_close_all(ctx);
-
+    bs_reticle_clear_session(&st->reticle);
+    st->reticle.dist_stage2_actions = false;
+    st->reticle.dist_list_focus = 0U;
+    st->lock_edit = false;
+    st->aux_card = BS_AUX_NONE;
+    st->page = BS_PAGE_LIVE;
+    ctx->dist_editor_open = false;
     ui_focus_clear();
-    (void)ui_ipc_send_exit_menu();
-    bs_menu_relayout(ctx);
+    bs_menu_nav_refresh(ctx);
+}
+
+static void on_drawer_row_key(lv_event_t * e)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)lv_event_get_user_data(e);
+    if(ctx == NULL || lv_event_get_code(e) != LV_EVENT_KEY) return;
+    bs_state_t * st = &ctx->state;
+    if(st->page == BS_PAGE_LIVE || s_cur_model.item_count == 0U) return;
+
+    uint32_t key = lv_event_get_key(e);
+    uint8_t idx = st->focus_row;
+    if(idx >= s_cur_model.item_count) idx = 0U;
+    const bs_drawer_item_t * item = &s_cur_model.items[idx];
+
+    if(st->lock_edit) {
+        if(key == LV_KEY_UP) {
+            bs_menu_dispatch_step(ctx, st->page, item->cmd_id, +1);
+            bs_menu_nav_refresh(ctx);
+        } else if(key == LV_KEY_DOWN) {
+            bs_menu_dispatch_step(ctx, st->page, item->cmd_id, -1);
+            bs_menu_nav_refresh(ctx);
+        } else if(key == LV_KEY_ENTER) {
+            st->lock_edit = false;
+            (void)bs_menu_dispatch_enter(ctx, st->page, item->cmd_id, item->kind, false);
+            bs_menu_nav_refresh(ctx);
+        } else if(key == LV_KEY_ESC) {
+            bs_menu_dispatch_cancel_lock(ctx, st->page, item->cmd_id);
+            st->lock_edit = false;
+            bs_menu_nav_refresh(ctx);
+        }
+        return;
+    }
+
+    if(key == LV_KEY_UP) {
+        st->focus_row = (uint8_t)bs_state_step_int((int)idx, -1, 0, (int)s_cur_model.item_count - 1, true);
+        bs_menu_nav_refresh(ctx);
+    } else if(key == LV_KEY_DOWN) {
+        st->focus_row = (uint8_t)bs_state_step_int((int)idx, +1, 0, (int)s_cur_model.item_count - 1, true);
+        bs_menu_nav_refresh(ctx);
+    } else if(key == LV_KEY_ENTER) {
+        if(item->kind == BS_ROW_INFO) {
+            return;
+        }
+        if(item->kind == BS_ROW_VALUE) {
+            st->lock_edit = true;
+            (void)bs_menu_dispatch_enter(ctx, st->page, item->cmd_id, item->kind, true);
+            bs_menu_nav_refresh(ctx);
+        } else {
+            (void)bs_menu_dispatch_enter(ctx, st->page, item->cmd_id, item->kind, false);
+            bs_menu_nav_refresh(ctx);
+        }
+    } else if(key == LV_KEY_ESC) {
+        bs_menu_nav_go_back(ctx);
+    }
+}
+
+void bs_menu_nav_bind(bs_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    for(uint8_t i = 0; i < BS_DRAWER_MAX_ROWS; i++) {
+        lv_obj_add_event_cb(ctx->views.drawer.rows[i].root, on_drawer_row_key, LV_EVENT_KEY, ctx);
+    }
 }

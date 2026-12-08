@@ -1,13 +1,5 @@
 /*
- * self_test_view.h —— BS7535 开机外设自检结果屏。
- *
- * 呈现内容：独立透明屏上的居中面板，7 项外设（可见光/红外/SD/WiFi/测距/
- *           罗盘/卫星定位）逐行显示名称与自检状态，底部 Confirm 确认行。
- * 交互关系：IPC 自检通知经 ipc/bs_ipc_bridge.c 调 apply_states 刷新；
- *           自检结束且有异常项时 bridge 显示 Confirm 并把 popup 压入
- *           popup_stack，确认按键由 settings_ctrl 的事件回调处理。
- * 生命周期：bs_views_init 创建（self_pass_index==1 时开机即加载本屏）；
- *           bs_views_deinit 删除独立屏与焦点组。
+ * self_test_view.h —— BS7535 方案A 开机自检视图 (A00，仅展示 6 项 [0..5]，无 GNSS)。
  */
 #ifndef BS7535_SELF_TEST_VIEW_H
 #define BS7535_SELF_TEST_VIEW_H
@@ -15,6 +7,7 @@
 #include "lvgl/lvgl.h"
 #include "ui/kit/popup_stack.h"
 #include "ui/products/bs7535/state/bs_state.h"
+#include "ui/products/bs7535/views/components.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,21 +17,15 @@ typedef struct {
     lv_obj_t *      screen;
     lv_obj_t *      panel;
     lv_obj_t *      title;
-    lv_obj_t *      items_box;
-    lv_obj_t *      rows[BS_SELF_TEST_ITEMS];
     lv_obj_t *      name_labels[BS_SELF_TEST_ITEMS];
-    lv_obj_t *      state_labels[BS_SELF_TEST_ITEMS];
-    lv_obj_t *      confirm_label;
-    /* 弹窗描述符：供 popup_stack 压栈/弹栈，焦点组内仅 Confirm 一个对象；
-     * popup.root 绑定独立 screen，弹栈后调用方需显式 lv_screen_load(main_screen) 切回主屏 */
+    bs_pill_t       status_pills[BS_SELF_TEST_ITEMS];
+    bs_button_t     confirm_btn;
     ui_popup_desc_t popup;
 } bs_self_test_view_t;
 
 void bs_self_test_view_init(bs_self_test_view_t * v);
 void bs_self_test_view_deinit(bs_self_test_view_t * v);
-/* 刷新 7 项状态文字与颜色：0 进行中 / 1 正常 / 2 异常（红色），越界兜底 0 */
 void bs_self_test_view_apply_states(bs_self_test_view_t * v, const uint8_t states[BS_SELF_TEST_ITEMS]);
-/* 语言切换重译：名称/标题/Confirm 重翻，状态从 st->self_test_items 恢复 */
 void bs_self_test_view_relocalize(bs_self_test_view_t * v, const bs_state_t * st);
 
 #ifdef __cplusplus

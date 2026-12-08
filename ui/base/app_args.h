@@ -34,13 +34,7 @@ typedef struct {
     const char *            images_path;      /* 运行期图片目录覆盖（借用指针，须为不带 "A:" 盘符的原生路径），NULL=编译期默认 */
     const char *            lang_path;        /* 运行期语言包目录覆盖（借用指针），NULL=默认 */
     ui_playback_view_mode_t playback_view;    /* 回放视图模式：0=表格 1=缩略图 */
-    bool                    sim_mock;         /* 模拟器：注入假回放数据 */
-    bool                    sim_ipc_selftest; /* 模拟器：注入全量 IPC 自检帧 */
-    bool                    sim_ipc_menu;     /* 模拟器：IPC 自检并打开主菜单 */
-    bool                    sim_no_gnss;      /* 模拟器：无 GNSS 外设变体 */
-    bool                    sim_no_compass;   /* 模拟器：无罗盘外设变体 */
-    bool                    sim_auto_exit;    /* 模拟器：脚本/自检完成后自动退出 */
-    const char *            sim_keys_script;  /* 模拟器：--keys 序列（借用指针），如 "2,2,0" */
+    int                     sim_host_port;    /* 模拟器：主控替身 TCP 桥接端口（0=关闭，--host-port 设置） */
 } ui_app_args_t;
 
 /* Linux 运行时跨线程共享上下文：quit 由主/rx/signal/UI 线程并发原子读写，

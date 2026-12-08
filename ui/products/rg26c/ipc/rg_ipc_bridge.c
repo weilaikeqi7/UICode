@@ -36,20 +36,41 @@ static void on_device_init_config(void * user_ctx, const UiNotificationDeviceIni
 
     ctx->state.gnss_sys_idx = msg->satelliteSystem & 3U;
     ctx->state.detect_sw_idx = (msg->targetRecognitionSwitch != 0U) ? 0U : 1U;
-    if(msg->language <= 3U && msg->language != ctx->state.lang_idx) {
-        ctx->state.lang_idx = msg->language;
-        if(ui_i18n_select_by_lang_id((int)msg->language) >= 0) {
+    int idx = ui_i18n_find_by_lang_id((int)msg->language);
+    if(idx < 0) idx = (int)msg->language;
+    int count = ui_i18n_pack_count();
+    bool lang_changed = false;
+    if(idx >= 0 && idx < count && idx != ui_i18n_current_index()) {
+        if(ui_i18n_load_index(idx) == 0) {
+            int active = ui_i18n_current_index();
+            int pack_id = ui_i18n_pack_lang_id(active);
+            ctx->state.lang_idx = (pack_id >= 0) ? (uint8_t)pack_id : (uint8_t)active;
             ui_i18n_notify_listeners();
+            lang_changed = true;
         }
+    }
+    if(!lang_changed &&
+       (ctx->state.current_menu_state == RG_MENU_GNSS ||
+        ctx->state.current_menu_state == RG_MENU_IMAGE_MODE)) {
+        rg_menu_view_populate_submenu(&ctx->views.menu, &ctx->state, ctx->state.current_menu_state);
     }
 }
 
-/* 业务端下发相册/缩略图目录（可能带 "A:" 盘符），落库供回放拼路径 */
+/* 业务端下发相册/缩略图/翻译目录（可能带 "A:" 盘符）：
+ * 落库相册缩略图路径，translate 目录非空时重扫语言包并全量重译 */
 static void on_resource_path(void * user_ctx, const ui_ipc_resource_paths_t * paths)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
     if(ctx == NULL || paths == NULL) return;
     rg_state_set_thumbnail_dir(&ctx->state, paths->album, paths->thumbnail);
+    if(paths->translate[0] != '\0') {
+        if(ui_i18n_sync_ipc_dir(paths->translate) == 0) {
+            int active = ui_i18n_current_index();
+            int pack_id = ui_i18n_pack_lang_id(active);
+            ctx->state.lang_idx = (pack_id >= 0) ? (uint8_t)pack_id : (uint8_t)active;
+            ui_i18n_notify_listeners();
+        }
+    }
 }
 
 /* 物理按键通知：inMenu=1 时把协议键码转成 LVGL 键值注入输入设备
@@ -74,8 +95,12 @@ static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOp
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
 
-    if(msg->action == 0U && msg->option == 1U) {
-        rg_menu_close_all(ctx, true);
+    if(msg->action == 0U) {
+        if(msg->option == 0U) {
+            rg_menu_go_back_one_level(ctx);
+        } else if(msg->option == 1U) {
+            rg_menu_close_all(ctx, true);
+        }
     } else if(msg->action == 1U) {
         rg_menu_open_top(ctx);
     }
@@ -117,6 +142,9 @@ static void on_observe_mode(void * user_ctx, const UiNotificationObserveMode * m
     if(ctx == NULL || msg == NULL) return;
     ctx->state.fusion_mode_idx = msg->mainScreenMode % 3U;
     rg_osd_set_observe_mode(&ctx->views.osd, ctx->state.fusion_mode_idx);
+    if(ctx->state.current_menu_state == RG_MENU_IMAGE_MODE) {
+        rg_menu_view_populate_submenu(&ctx->views.menu, &ctx->state, RG_MENU_IMAGE_MODE);
+    }
 }
 
 static void on_capture_status(void * user_ctx, const UiNotificationCaptureStatus * msg)
@@ -146,8 +174,7 @@ static void on_device_ability(void * user_ctx, const UiNotificationDeviceAbility
     ctx->state.has_compass = (msg->compassCount == 1U);
     ctx->state.has_pantilt = (msg->panTiltCount == 1U);
 
-    rg_state_rebuild_top_domains(&ctx->state);
-    rg_menu_view_rebuild_top_icons(&ctx->views.menu, &ctx->state);
+    rg_menu_on_device_ability(ctx);
 }
 
 /* 自检进度通知：selfCheckState==0 表示仍在自检，只刷 7 项标签就返回；
@@ -168,9 +195,12 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
 
     rg_osd_set_sd_state(&ctx->views.osd, ctx->state.self_test_items[2] == 1U); /* 下标 2=存储卡 */
 
-    int sum = 0;
+    bool all_pass = true;
     for(uint32_t i = 0; i < RG_SELF_TEST_ITEMS; i++) {
-        sum += (int)ctx->state.self_test_items[i];
+        if(ctx->state.self_test_items[i] != 1U) {
+            all_pass = false;
+            break;
+        }
     }
 
     if(ctx->self_test_timer != NULL) {
@@ -178,16 +208,25 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
         ctx->self_test_timer = NULL;
     }
 
-    if(sum == 7) {
-        ctx->self_test_timer = lv_timer_create(self_test_timer_cb, 1000U, ctx);
-    } else {
-        lv_obj_set_hidden(ctx->views.self_test.confirm_box, false);
-        lv_group_t * grp = ui_keypad_get_group();
-        if(grp != NULL) {
-            lv_group_remove_all_objs(grp);
-            lv_group_add_obj(grp, ctx->views.self_test.confirm_box);
-            lv_group_focus_obj(ctx->views.self_test.confirm_box);
+    if(all_pass) {
+        bool on_selftest = ((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) != 0U) ||
+                           (ctx->views.self_test.screen != NULL &&
+                            lv_screen_active() == ctx->views.self_test.screen);
+        if(ctx->views.self_test.confirm_box != NULL) {
+            lv_obj_set_hidden(ctx->views.self_test.confirm_box, true);
         }
+        if(on_selftest) {
+            ctx->state.dialog_layer_mask |= RG_DLG_LAYER_SELFTEST;
+            ctx->self_test_timer = lv_timer_create(self_test_timer_cb, 1000U, ctx);
+        }
+    } else {
+        ctx->state.dialog_layer_mask |= RG_DLG_LAYER_SELFTEST;
+        if(ctx->views.self_test.screen != NULL &&
+           lv_screen_active() != ctx->views.self_test.screen) {
+            lv_screen_load(ctx->views.self_test.screen);
+        }
+        lv_obj_set_hidden(ctx->views.self_test.confirm_box, false);
+        rg_menu_sync_dialog_focus(ctx);
         ctx->self_test_timer = lv_timer_create(self_test_timer_cb, 60000U, ctx);
     }
 }
