@@ -175,6 +175,84 @@ class DeviceTwin:
             return p.start_selftest_sim()
         return False, "selftest plugin disabled"
 
+    def apply_camera_exposure(
+        self,
+        ae_auto: int = 1,
+        exposure_us: int = 10000,
+        min_exposure_us: int = 100,
+        max_exposure_us: int = 33000,
+        isp_dgain: int = 20,
+        sensor_dgain: int = 20,
+        sensor_again: int = 20,
+    ) -> dict[str, Any]:
+        ae = 1 if int(ae_auto) != 0 else 0
+        min_u = max(0, int(min_exposure_us))
+        max_u = max(1, int(max_exposure_us))
+        if max_u < min_u:
+            min_u, max_u = max_u, min_u
+        exp_u = max(0, int(exposure_us))
+        isp_g = max(0, min(100, int(isp_dgain)))
+        sdg = max(0, min(100, int(sensor_dgain)))
+        sag = max(0, min(100, int(sensor_again)))
+
+        self.state["ae_auto"] = ae
+        self.state["exposure_time_type"] = ae
+        self.state["isp_dgain_type"] = ae
+        self.state["sensor_dgain_type"] = ae
+        self.state["sensor_again_type"] = ae
+        self.state["exposure_us"] = exp_u
+        self.state["min_exposure_us"] = min_u
+        self.state["max_exposure_us"] = max_u
+        self.state["isp_dgain"] = isp_g
+        self.state["sensor_dgain"] = sdg
+        self.state["sensor_again"] = sag
+
+        pushed = False
+        if self.sim is not None and getattr(self.sim, "sock", True) is not None:
+            res_u8 = int(self.result_code) & 0xFF
+            self.send_response_struct(
+                "MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA",
+                "UiResponseGetVideoInputCameraParameters",
+                {
+                    "result": res_u8,
+                    "minExposureTimeUs": min_u,
+                    "maxExposureTimeUs": max_u,
+                },
+            )
+            self.send_response_struct(
+                "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO",
+                "UiResponseGetCameraExposureInfo",
+                {
+                    "result": res_u8,
+                    "exposureType": ae,
+                    "exposureTimeType": ae,
+                    "ispDigitalGainType": ae,
+                    "sensorDigitalGainType": ae,
+                    "sensorAnalogGainType": ae,
+                    "exposureTimeUs": exp_u,
+                    "ispDigitalGain": isp_g,
+                    "sensorDigitalGain": sdg,
+                    "sensorAnalogGain": sag,
+                },
+            )
+            pushed = True
+        else:
+            self._emit(
+                "INFO",
+                "已更新孪生体曝光参数 type=%d exp=%dus [%d..%d] gain=%d/%d/%d（未连接，进页自动应答时生效）"
+                % (ae, exp_u, min_u, max_u, isp_g, sdg, sag),
+            )
+        return {
+            "pushed": pushed,
+            "ae_auto": ae,
+            "exposure_us": exp_u,
+            "min_exposure_us": min_u,
+            "max_exposure_us": max_u,
+            "isp_dgain": isp_g,
+            "sensor_dgain": sdg,
+            "sensor_again": sag,
+        }
+
     def _start_capture_sim(self):
         p = self.plugins.get("playback")
         if p:

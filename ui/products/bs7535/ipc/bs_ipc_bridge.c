@@ -493,12 +493,43 @@ static void on_rsp_get_user_media(void * u, const UiResponseGetUserMediaConfig *
     if(r != NULL && r->result == 0U) bs_settings_apply_user_media((bs_app_ctx_t *)u, r);
 }
 
+static uint8_t gain_wire_to_ui(uint8_t wire_val)
+{
+    if(wire_val >= 100U) return 10U;
+    return (uint8_t)((wire_val + 5U) / 10U);
+}
+
 static void on_rsp_get_camera_para(void * u, const UiResponseGetVideoInputCameraParameters * r)
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
     if(ctx == NULL || r == NULL || r->result != 0U) return;
-    ctx->state.min_exposure_us = r->minExposureTimeUs;
-    ctx->state.max_exposure_us = r->maxExposureTimeUs;
+    if(r->maxExposureTimeUs > 0U && r->maxExposureTimeUs >= r->minExposureTimeUs) {
+        bs_state_t * st = &ctx->state;
+        st->min_exposure_us = r->minExposureTimeUs;
+        st->max_exposure_us = r->maxExposureTimeUs;
+        st->exposure_limits_valid = true;
+        if(st->exposure_us < st->min_exposure_us) st->exposure_us = st->min_exposure_us;
+        if(st->exposure_us > st->max_exposure_us) st->exposure_us = st->max_exposure_us;
+        bs_menu_nav_refresh(ctx);
+    }
+}
+
+static void on_rsp_get_camera_exposure_info(void * u, const UiResponseGetCameraExposureInfo * r)
+{
+    bs_app_ctx_t * ctx = (bs_app_ctx_t *)u;
+    if(ctx == NULL || r == NULL || r->result != 0U) return;
+    bs_state_t * st = &ctx->state;
+    st->ae_auto = (r->exposureType != 0U);
+    uint32_t exp_us = r->exposureTimeUs;
+    if(st->exposure_limits_valid && st->max_exposure_us >= st->min_exposure_us) {
+        if(exp_us < st->min_exposure_us) exp_us = st->min_exposure_us;
+        if(exp_us > st->max_exposure_us) exp_us = st->max_exposure_us;
+    }
+    st->exposure_us = exp_us;
+    if(r->ispDigitalGain <= 100U) st->isp_dgain = gain_wire_to_ui(r->ispDigitalGain);
+    if(r->sensorDigitalGain <= 100U) st->sensor_dgain = gain_wire_to_ui(r->sensorDigitalGain);
+    if(r->sensorAnalogGain <= 100U) st->sensor_again = gain_wire_to_ui(r->sensorAnalogGain);
+    bs_menu_nav_refresh(ctx);
 }
 
 static void on_rsp_get_ir_para(void * u, const UiResponseGetVideoInputInfraredParameters * r)
@@ -654,6 +685,7 @@ void bs_ipc_bridge_init(bs_app_ctx_t * ctx)
     h.response.on_get_user_common_config = on_rsp_get_user_common;
     h.response.on_get_user_media_config = on_rsp_get_user_media;
     h.response.on_get_camera_para = on_rsp_get_camera_para;
+    h.response.on_get_camera_exposure_info = on_rsp_get_camera_exposure_info;
     h.response.on_get_infrared_para = on_rsp_get_ir_para;
     h.response.on_get_infrared_module_para = on_rsp_get_ir_mod_para;
     h.response.on_get_compass_para = on_rsp_get_compass_para;

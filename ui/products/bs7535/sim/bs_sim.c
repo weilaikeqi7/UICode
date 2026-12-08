@@ -51,7 +51,9 @@ static const char * state_json(char * buf, size_t cap)
         "\"pb_page_rows\":%u,\"pb_filter_open\":%d,\"pb_selected\":%u,"
         "\"popup_depth\":%u,\"active_modal\":%u,\"low_bat_visible\":%d,"
         "\"self_test_active\":%d,\"focused\":%d,"
-        "\"lang_id\":%d,\"lang_pack_count\":%d,\"ability_mask\":%u}",
+        "\"lang_id\":%d,\"lang_pack_count\":%d,\"ability_mask\":%u,"
+        "\"ae_auto\":%d,\"exposure_us\":%u,\"min_exposure_us\":%u,\"max_exposure_us\":%u,"
+        "\"isp_dgain\":%u,\"sensor_dgain\":%u,\"sensor_again\":%u}",
         (unsigned)st->page, drawer_vis, (unsigned)st->focus_row,
         (unsigned)ctx->views.drawer.visible_count, (int)st->lock_edit, (unsigned)st->aux_card,
         roll_hidden, pitch_hidden, (ret_any_vis == 0) ? 1 : 0,
@@ -67,7 +69,10 @@ static const char * state_json(char * buf, size_t cap)
         (unsigned)st->playback.paging.page_rows, (int)st->pb_filter_open, (unsigned)st->playback_selected,
         (unsigned)ui_popup_stack_depth(&ctx->views.popup_stack), (unsigned)st->active_modal, low_bat_vis,
         (int)st->self_test_active, focused,
-        ui_i18n_current_lang_id(), ui_i18n_pack_count(), (unsigned)ability_mask);
+        ui_i18n_current_lang_id(), ui_i18n_pack_count(), (unsigned)ability_mask,
+        (int)st->ae_auto, (unsigned)st->exposure_us,
+        (unsigned)st->min_exposure_us, (unsigned)st->max_exposure_us,
+        (unsigned)st->isp_dgain, (unsigned)st->sensor_dgain, (unsigned)st->sensor_again);
 
     return (n < 0) ? NULL : buf;
 }

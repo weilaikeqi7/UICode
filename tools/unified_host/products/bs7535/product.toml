@@ -84,7 +84,7 @@ zoom_max = 8.0
 pseudo_color_count = 15
 selftest_count = 6
 reticle_guns = 20
-wire_counts = [28, 72, 23]
+wire_counts = [28, 73, 24]
 
 [defaults.device_ability]
 cameraVideoInputCount = 1
@@ -140,6 +140,9 @@ ae_auto = 1
 exposure_us = 10000
 min_exposure_us = 100
 max_exposure_us = 33000
+isp_dgain = 20
+sensor_dgain = 20
+sensor_again = 20
 pseudo_color = 0
 pseudo_color_count = 15
 ir_brightness = 50
@@ -234,6 +237,7 @@ requests = [
   "MSG_4_REQ_RES_CAMERA_DEHAZE_SWITCH",
   "MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST",
   "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST",
+  "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO",
   "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA",
   "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING",
   "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST",
@@ -284,6 +288,7 @@ responses = [
   "MSG_4_REQ_RES_CAPTURE_MEDIA_FILE",
   "MSG_4_REQ_RES_RECORD_MEDIA_FILE",
   "MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA",
+  "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO",
   "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA",
   "MSG_4_REQ_RES_GET_PERIPHERAL_INFRARED_MODULE_PARA",
   "MSG_4_REQ_RES_GET_PERIPHERAL_COMPASS_PARA",

@@ -134,7 +134,7 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             snprintf(out->tag, sizeof(out->tag), st->lock_edit ? "L3 · LOCK" : "L3");
 
             add_row(out, 0, BS_ICON_GEAR, BS_ROW_TOGGLE, ui_i18n_text("aeSwitch"), "", st->ae_auto);
-            snprintf(vbuf, sizeof(vbuf), "%.1f ms", (double)st->exposure_us / 1000.0);
+            snprintf(vbuf, sizeof(vbuf), "%u ms", (unsigned)(st->exposure_us / 1000U));
             add_row(out, 1, BS_ICON_CLOCK, BS_ROW_VALUE, ui_i18n_text("expTime"), vbuf, false);
             snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->isp_dgain);
             add_row(out, 2, BS_ICON_SUN, BS_ROW_VALUE, ui_i18n_text("ispDgain"), vbuf, false);

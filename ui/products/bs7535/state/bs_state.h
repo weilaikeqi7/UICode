@@ -226,6 +226,7 @@ typedef struct {
     bool     fog_on;
     uint8_t  fog_intensity;  /* UI 0..10（协议值 = UI*10） */
     bool     ae_auto;
+    bool     exposure_limits_valid;
     uint32_t exposure_us;
     uint32_t min_exposure_us;
     uint32_t max_exposure_us;
@@ -337,6 +338,7 @@ bs_reticle_gun_t * bs_reticle_cur_gun(bs_reticle_state_t * r);
 const bs_reticle_gun_t * bs_reticle_cur_gun_const(const bs_reticle_state_t * r);
 bs_reticle_dist_t * bs_reticle_find_dist(bs_reticle_gun_t * gun, uint8_t tag_idx);
 int bs_state_step_int(int cur, int delta, int min_v, int max_v, bool wrap);
+uint32_t bs_state_step_exposure_us(uint32_t cur_us, int delta, uint32_t min_us, uint32_t max_us);
 const char * bs_pseudo_color_key(uint8_t mode);
 const char * bs_nuc_mode_key(uint8_t mode);
 uint8_t bs_nuc_mode_step(uint8_t mode, int delta);

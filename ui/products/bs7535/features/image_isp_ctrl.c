@@ -132,6 +132,7 @@ static void exec_vis_isp(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int 
     } else if(cmd_id == 6U && !is_step) {
         bs_menu_nav_open_page(ctx, BS_PAGE_VIS_EXP);
         (void)ui_ipc_send_get_video_input_camera_parameters();
+        (void)ui_ipc_send_get_camera_exposure_info();
     }
 }
 
@@ -141,12 +142,12 @@ static void exec_vis_exp(bs_state_t * st, uint16_t cmd_id, bool is_step, int del
         st->ae_auto = !st->ae_auto;
         send_exposure(st);
     } else if(cmd_id == 1U && is_step) {
-        int32_t min_u = (int32_t)st->min_exposure_us;
-        int32_t max_u = (int32_t)(st->max_exposure_us > (uint32_t)min_u ? st->max_exposure_us : 33000U);
-        int32_t step = (max_u - min_u) / 20;
-        if(step < 100) step = 100;
+        uint32_t min_u = st->min_exposure_us;
+        uint32_t max_u = (st->max_exposure_us > 0U && st->max_exposure_us >= min_u)
+                             ? st->max_exposure_us
+                             : 33000U;
         st->ae_auto = false;
-        st->exposure_us = (uint32_t)bs_state_step_int((int)st->exposure_us, delta * step, min_u, max_u, false);
+        st->exposure_us = bs_state_step_exposure_us(st->exposure_us, delta, min_u, max_u);
         send_exposure(st);
     } else if(cmd_id == 2U && is_step) {
         st->ae_auto = false;

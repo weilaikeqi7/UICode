@@ -9,10 +9,10 @@
  * wire_requests.h / wire_responses.h、request_list.h、validator.c、handlers.h、dispatcher.c。
  */
 /*
- * 9341 协议 93 条出站请求单一真源清单（X-Macro，故意不设 include guard）。
+ * 9341 协议 94 条出站请求单一真源清单（X-Macro，故意不设 include guard）。
  *
  *   UI_REQ(snake_name, PascalName, msgType, flags, PayloadType)  // 60 条定长载荷
- *   UI_REQ_EMPTY(snake_name, PascalName, msgType)                // 31 条无载荷
+ *   UI_REQ_EMPTY(snake_name, PascalName, msgType)                // 32 条无载荷
  *   UI_REQ_VAR(snake_name, PascalName, msgType)                  //  2 条变长文件名
  */
 
@@ -88,6 +88,7 @@ UI_REQ(freeze_video_input, FreezeVideoInput, MSG_4_REQ_RES_VIDEO_OUTPUT_FREEZE, 
 UI_REQ_EMPTY(get_video_output_parameters, GetVideoOutputParameters, MSG_4_REQ_RES_GET_VIDEO_OUTPUT_PARA)
 UI_REQ_EMPTY(get_video_input_parameters, GetVideoInputParameters, MSG_4_REQ_RES_GET_VIDEO_INPUT_PARA)
 UI_REQ_EMPTY(get_video_input_camera_parameters, GetVideoInputCameraParameters, MSG_4_REQ_RES_GET_VIDEO_INPUT_CAMERA_PARA)
+UI_REQ_EMPTY(get_camera_exposure_info, GetCameraExposureInfo, MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO)
 UI_REQ_EMPTY(get_video_input_low_light_parameters, GetVideoInputLowLightParameters, MSG_4_REQ_RES_GET_VIDEO_INPUT_LOW_LIGHT_PARA)
 UI_REQ_EMPTY(get_video_input_infrared_parameters, GetVideoInputInfraredParameters, MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA)
 UI_REQ_EMPTY(get_video_input_remote_parameters, GetVideoInputRemoteParameters, MSG_4_REQ_RES_GET_VIDEO_INPUT_REMOTE_PARA)

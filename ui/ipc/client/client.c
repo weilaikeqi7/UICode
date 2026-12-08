@@ -19,7 +19,7 @@
 #define UI_IPC_VALIDATOR_CAT_(a, b) a##b
 #define UI_IPC_VALIDATOR_CAT(a, b)  UI_IPC_VALIDATOR_CAT_(a, b)
 
-/* 93 条请求描述表：指定初始化器 [ID]= 保证表项与枚举严格对应，
+/* 94 条请求描述表：指定初始化器 [ID]= 保证表项与枚举严格对应，
  * 清单重排也不会错位；sizeof(payload_t) 在编译期锁定载荷尺寸。 */
 static const ui_ipc_req_desc_t s_req_table[UI_IPC_REQ_ID_COUNT] = {
 #define UI_REQ(snake, pascal, msg_type, flags, payload_t)                          \
@@ -111,7 +111,7 @@ ROE_S32 ui_ipc_request(ui_ipc_req_id_t id, const void * payload)
     return ROE_FAILURE;
 }
 
-/* 第二次展开清单：生成 91 条具名发送函数体（薄封装，全部收敛到
+/* 第二次展开清单：生成 92 条具名发送函数体（薄封装，全部收敛到
  * ui_ipc_request，校验/组帧逻辑单点维护）；VAR 在此为空展开。 */
 #define UI_REQ(snake, pascal, msg_type, flags, payload_t)             \
     ROE_S32 ui_ipc_send_##snake(const payload_t * req)                \

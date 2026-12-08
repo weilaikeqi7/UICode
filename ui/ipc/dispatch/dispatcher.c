@@ -357,6 +357,7 @@ static ROE_S32 dispatch_response(ROE_SL msg_type, const ROE_U8 * data, ROE_SIZE 
     DISPATCH_RESP_U8(MSG_4_REQ_RES_CAMERA_DEHAZE_SWITCH, UiResponseAdjustFogSwitch, on_fog_switch)
     DISPATCH_RESP_U8(MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST, UiResponseAdjustFogIntensity, on_fog_intensity)
     DISPATCH_RESP_U8(MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST, UiResponseAdjustCameraExposure, on_camera_exposure)
+    DISPATCH_RESP_U8(MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO, UiResponseGetCameraExposureInfo, on_get_camera_exposure_info)
     DISPATCH_RESP_U8(MSG_4_REQ_RES_GET_VIDEO_INPUT_LOW_LIGHT_PARA, UiResponseGetVideoInputLowLightParameters, on_get_low_light_para)
     DISPATCH_RESP_U8(MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA, UiResponseGetVideoInputInfraredParameters, on_get_infrared_para)
     DISPATCH_RESP_U8(MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING, UiResponseAdjustInfraredPseudoColor, on_infrared_pseudo_color)

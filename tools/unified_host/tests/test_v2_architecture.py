@@ -72,7 +72,7 @@ class TestV2Architecture(unittest.TestCase):
         )
         self.assertEqual(res.returncode, 0, msg=res.stdout + "\n" + res.stderr)
         self.assertEqual(len(registry_data.NOTIFY_STRUCT_TO_MSG), 40)
-        self.assertEqual(len(registry_data.REQ_TO_RESPONSE_STRUCT), 93)
+        self.assertEqual(len(registry_data.REQ_TO_RESPONSE_STRUCT), 94)
         self.assertGreaterEqual(len(registry_data.STRUCTS), 190)
 
     def test_wifi_password_redacted_in_logs_and_trace(self):
@@ -297,6 +297,86 @@ class TestV2Architecture(unittest.TestCase):
             transport.stop(graceful=True)
             srv.close()
             t.join(timeout=2.0)
+
+    def test_camera_exposure_info_wire_and_twin(self):
+        msg_id = link.find_msg("MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO", exact=True)
+        self.assertEqual(msg_id, 0x03040109)
+
+        fields = {
+            "result": 0,
+            "exposureType": 0,
+            "exposureTimeType": 1,
+            "ispDigitalGainType": 0,
+            "sensorDigitalGainType": 1,
+            "sensorAnalogGainType": 0,
+            "exposureTimeUs": 125000,
+            "ispDigitalGain": 40,
+            "sensorDigitalGain": 60,
+            "sensorAnalogGain": 80,
+        }
+        raw = link.pack_struct("UiResponseGetCameraExposureInfo", fields, header=True)
+        self.assertEqual(len(raw), 31)
+        self.assertEqual(raw[18:], struct.pack("<BBBBBBIBBB", 0, 0, 1, 0, 1, 0, 125000, 40, 60, 80))
+
+        unpacked, end_pos = link.unpack_struct("UiResponseGetCameraExposureInfo", raw, has_header=True)
+        self.assertEqual(end_pos, 31)
+        self.assertEqual(unpacked, fields)
+
+        sim = _MemorySim()
+        twin = DeviceTwin("bs7535", sim=sim, stdout_log=False)
+
+        adj_msg = link.find_msg("MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST", exact=True)
+        manual_req = link.pack_struct("UiRequestAdjustCameraExposure", {
+            "exposureType": 0,
+            "exposureTimeUs": 7000,
+            "manualIspDigitalGain": 40,
+            "manualSensorDigitalGain": 60,
+            "manualSensorAnalogGain": 80,
+        }, header=False)
+        twin.handle_tx_frame(adj_msg, link.ipc_frame(adj_msg, manual_req))
+
+        twin.handle_tx_frame(msg_id, link.ipc_frame(msg_id, b""))
+        kind, pushed_fields, pushed_msg = sim.pushed[-1]
+        self.assertEqual(kind, "struct:UiResponseGetCameraExposureInfo")
+        self.assertEqual(pushed_msg, msg_id)
+        self.assertEqual(pushed_fields, {
+            "result": 0,
+            "exposureType": 0,
+            "exposureTimeType": 0,
+            "ispDigitalGainType": 0,
+            "sensorDigitalGainType": 0,
+            "sensorAnalogGainType": 0,
+            "exposureTimeUs": 7000,
+            "ispDigitalGain": 40,
+            "sensorDigitalGain": 60,
+            "sensorAnalogGain": 80,
+        })
+
+        auto_req = link.pack_struct("UiRequestAdjustCameraExposure", {
+            "exposureType": 1,
+            "exposureTimeUs": 0xFFFFFFFF,
+            "manualIspDigitalGain": 0xFF,
+            "manualSensorDigitalGain": 0xFF,
+            "manualSensorAnalogGain": 0xFF,
+        }, header=False)
+        twin.handle_tx_frame(adj_msg, link.ipc_frame(adj_msg, auto_req))
+
+        twin.handle_tx_frame(msg_id, link.ipc_frame(msg_id, b""))
+        kind, pushed_fields, pushed_msg = sim.pushed[-1]
+        self.assertEqual(kind, "struct:UiResponseGetCameraExposureInfo")
+        self.assertEqual(pushed_msg, msg_id)
+        self.assertEqual(pushed_fields, {
+            "result": 0,
+            "exposureType": 1,
+            "exposureTimeType": 1,
+            "ispDigitalGainType": 1,
+            "sensorDigitalGainType": 1,
+            "sensorAnalogGainType": 1,
+            "exposureTimeUs": 7000,
+            "ispDigitalGain": 40,
+            "sensorDigitalGain": 60,
+            "sensorAnalogGain": 80,
+        })
 
 
 if __name__ == "__main__":

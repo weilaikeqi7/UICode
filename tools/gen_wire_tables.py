@@ -5,7 +5,7 @@ Parsed sources (read-only single source of truth):
   ui/ipc/protocol/protocol.h                 -> MSG + ordered notify/req enums
   ui/ipc/protocol/wire_*.h                   -> STRUCTS (name, source, fields)
   ui/ipc/protocol/protocol_static_asserts.h  -> STRUCT_SIZES (compile-time sizeof)
-  ui/ipc/client/request_list.h               -> REQUESTS (93 outbound requests)
+  ui/ipc/client/request_list.h               -> REQUESTS (94 outbound requests)
 
 Output: tools/unified_host/core/registry_data.py
 Usage:

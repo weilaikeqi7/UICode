@@ -22,7 +22,7 @@ from .schema import coerce_value, control_map, initial_values, load_schema, reso
 
 _ALLOWED_MODEL_METHODS = {
     "reset_media_library", "clear_media_library", "reset_reticle_profiles",
-    "start_selftest_sim", "send_initial_mock_snapshot", "tick_simulations",
+    "start_selftest_sim", "apply_camera_exposure", "send_initial_mock_snapshot", "tick_simulations",
     "send_reticle_overall", "send_reticle_update", "send_notify", "send_resource_paths",
     "send_response_struct", "send_raw_response", "send_key", "poll_and_handle",
     "drain_and_handle", "handle_tx_frame",
@@ -277,6 +277,22 @@ class ProductAdapter:
                 values[cid] = items[index]
         self.values.update(values)
         self.emit("controls", {"values": json_safe(values)})
+
+    def _sync_camera_exposure_controls(self):
+        st = self.model.state
+        mapping = (
+            ("cam_ae_auto", "ae_auto"),
+            ("cam_exposure_us", "exposure_us"),
+            ("cam_min_exposure_us", "min_exposure_us"),
+            ("cam_max_exposure_us", "max_exposure_us"),
+            ("cam_isp_dgain", "isp_dgain"),
+            ("cam_sensor_dgain", "sensor_dgain"),
+            ("cam_sensor_again", "sensor_again"),
+        )
+        values = {cid: int(st[key]) for cid, key in mapping if cid in self.controls and key in st}
+        if values:
+            self.values.update(values)
+            self.emit("controls", {"values": json_safe(values)})
 
     def _sync_policies(self):
         if self.model is None:
@@ -724,6 +740,8 @@ class ProductAdapter:
                 result = getattr(self.model, method)(*step.get("args", []), **step.get("kwargs", {}))
                 if method == "start_selftest_sim":
                     self._sync_selftest_controls()
+                elif method == "apply_camera_exposure":
+                    self._sync_camera_exposure_controls()
                 results.append({"op": op, "result": json_safe(result)})
             elif op == "resource_paths":
                 path_params = {key: value for key, value in step.items() if key != "op"}

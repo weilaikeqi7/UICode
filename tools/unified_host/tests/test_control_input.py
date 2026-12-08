@@ -271,6 +271,86 @@ class EntryCoercionTests(unittest.TestCase):
         self.assertTrue({"grp_osd_switch", "grp_wireless_status", "grp_reticle", "grp_record"}.issubset(zk_gids))
         self.assertTrue({"grp_observe_mode", "grp_lrf_countdown", "grp_ext_battery"}.isdisjoint(zk_gids))
 
+    def test_bs7535_camera_exposure_card_gating_and_sync(self):
+        from unified_host.product_adapter import ProductAdapter
+        from unified_host.schema import build_schema
+        from unified_host.widgets.sections import SectionCard
+
+        bs_schema = build_schema("bs7535")
+        bs_groups = {g["id"]: g for t in bs_schema["left_tabs"] for g in t.get("groups", [])}
+        self.assertIn("grp_camera_exposure", bs_groups)
+        for peer in ("rg26c", "zk1756"):
+            peer_groups = {g["id"] for t in build_schema(peer)["left_tabs"] for g in t.get("groups", [])}
+            self.assertNotIn("grp_camera_exposure", peer_groups)
+
+        exp_group = bs_groups["grp_camera_exposure"]
+        app = _app()
+        bindings = {}
+        card = SectionCard(
+            exp_group["label"],
+            exp_group["controls"],
+            lambda _cid: None, lambda _cid, _val: None,
+            bindings, columns=2,
+            description=exp_group.get("description", ""),
+        )
+        card.resize(460, 480)
+        card.show()
+        app.processEvents()
+        y_input = bindings["cam_exposure_us"].widget.mapTo(card, QPoint(0, 0)).y()
+        y_primary = bindings["apply_camera_exposure"].widget.mapTo(card, QPoint(0, 0)).y()
+        y_preset = bindings["preset_exp_segmented"].widget.mapTo(card, QPoint(0, 0)).y()
+        self.assertLess(y_input, y_primary)
+        self.assertLess(y_primary, y_preset)
+        card.close()
+
+        adapter = ProductAdapter("bs7535", emit=lambda _k, _p: None)
+        try:
+            res_dis = adapter.execute_action("preset_exp_segmented")
+            self.assertTrue(res_dis["ok"])
+            self.assertFalse(res_dis["results"][0]["result"]["pushed"])
+            self.assertEqual(adapter.model.state["ae_auto"], 0)
+            self.assertEqual(adapter.model.state["exposure_us"], 7000)
+            self.assertEqual(adapter.model.state["min_exposure_us"], 2000)
+            self.assertEqual(adapter.model.state["max_exposure_us"], 250000)
+            self.assertEqual(adapter.model.state["isp_dgain"], 40)
+            self.assertEqual(adapter.model.state["sensor_dgain"], 60)
+            self.assertEqual(adapter.model.state["sensor_again"], 80)
+            self.assertEqual(adapter.values["cam_exposure_us"], 7000)
+            self.assertEqual(adapter.values["cam_max_exposure_us"], 250000)
+            self.assertEqual(adapter.values["cam_isp_dgain"], 40)
+
+            class _FakeSim:
+                sock = None
+
+                def __init__(self):
+                    self.pushed = []
+
+                def push_struct(self, name, values=None, msg_type=None, strict=True, clamp_bounds=False):
+                    self.pushed.append((name, dict(values or {}), msg_type))
+                    return True, ""
+
+            sim = _FakeSim()
+            sim.sock = object()
+            adapter.sim = sim
+            adapter.model.attach(sim)
+            adapter.set_control("cam_ae_auto", "0")
+            adapter.set_control("cam_exposure_us", "150000")
+            adapter.set_control("cam_min_exposure_us", "5000")
+            adapter.set_control("cam_max_exposure_us", "300000")
+            res_conn = adapter.execute_action("apply_camera_exposure")
+            self.assertTrue(res_conn["results"][0]["result"]["pushed"])
+            self.assertEqual(len(sim.pushed), 2)
+            self.assertEqual(sim.pushed[0][0], "UiResponseGetVideoInputCameraParameters")
+            self.assertEqual(sim.pushed[0][1]["minExposureTimeUs"], 5000)
+            self.assertEqual(sim.pushed[0][1]["maxExposureTimeUs"], 300000)
+            self.assertEqual(sim.pushed[1][0], "UiResponseGetCameraExposureInfo")
+            self.assertEqual(sim.pushed[1][1]["exposureType"], 0)
+            self.assertEqual(sim.pushed[1][1]["exposureTimeUs"], 150000)
+        finally:
+            adapter.sim = None
+            adapter.model.attach(None)
+            adapter.close()
+
 
 if __name__ == "__main__":
     unittest.main()

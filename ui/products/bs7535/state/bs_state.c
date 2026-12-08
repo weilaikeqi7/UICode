@@ -195,6 +195,41 @@ int bs_state_step_int(int cur, int delta, int min_v, int max_v, bool wrap)
     return next;
 }
 
+uint32_t bs_state_step_exposure_us(uint32_t cur_us, int delta, uint32_t min_us, uint32_t max_us)
+{
+    if(max_us < min_us) {
+        uint32_t tmp = min_us;
+        min_us = max_us;
+        max_us = tmp;
+    }
+    if(cur_us < min_us) cur_us = min_us;
+    if(cur_us > max_us) cur_us = max_us;
+    if(delta == 0) return cur_us;
+
+    int steps = (delta > 0) ? delta : -delta;
+    bool inc = (delta > 0);
+    for(int i = 0; i < steps; i++) {
+        uint32_t cur_ms = cur_us / 1000U;
+        int64_t next_ms;
+        if(inc) {
+            uint32_t step_ms = (cur_ms < 10U) ? 1U : ((cur_ms < 100U) ? 10U : 100U);
+            next_ms = (int64_t)cur_ms + (int64_t)step_ms;
+            if(cur_ms < 100U && next_ms > 100) next_ms = 100;
+        } else {
+            uint32_t step_ms = (cur_ms <= 10U) ? 1U : ((cur_ms <= 100U) ? 10U : 100U);
+            next_ms = (int64_t)cur_ms - (int64_t)step_ms;
+            if(cur_ms > 100U && next_ms < 100) next_ms = 100;
+            else if(cur_ms > 10U && next_ms < 10) next_ms = 10;
+            if(next_ms < 0) next_ms = 0;
+        }
+        uint64_t next_us = (uint64_t)next_ms * 1000ULL;
+        if(next_us < (uint64_t)min_us) next_us = (uint64_t)min_us;
+        if(next_us > (uint64_t)max_us) next_us = (uint64_t)max_us;
+        cur_us = (uint32_t)next_us;
+    }
+    return cur_us;
+}
+
 const char * bs_pseudo_color_key(uint8_t mode)
 {
     static const char * const k_keys[BS_PSEUDO_COLOR_MAX] = {

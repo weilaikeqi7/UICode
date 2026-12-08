@@ -12,7 +12,7 @@ class OsdVideoCapability(CapabilityPlugin):
     title = "OSD 与视频图像"
     tab_id = "tab_power_osd"
     tab_label = "电源/显示"
-    keywords = "OSD 日期 时间 变倍 zoom 伪彩 观察模式 融合 冻结 昼夜 目标识别"
+    keywords = "OSD 日期 时间 变倍 zoom 伪彩 观察模式 融合 冻结 昼夜 目标识别 曝光 增益 7.2.10"
     handled_requests = (
         "MSG_4_REQ_RES_MAIN_OBSERVE_MODE_SWITCHING",
         "MSG_4_REQ_RES_PIP_OBSERVE_MODE_SWITCHING",
@@ -32,6 +32,7 @@ class OsdVideoCapability(CapabilityPlugin):
         "MSG_4_REQ_RES_CAMERA_DEHAZE_SWITCH",
         "MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST",
         "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST",
+        "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO",
         "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA",
         "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING",
         "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST",
@@ -50,7 +51,10 @@ class OsdVideoCapability(CapabilityPlugin):
             ("cam_mode", 0), ("day_night", 0), ("cam_bri", 50), ("vis_brightness", 50),
             ("cam_con", 50), ("vis_contrast", 50), ("cam_sat", 50), ("cam_hue", 50),
             ("fog_sw", 0), ("vis_fog_sw", 0), ("fog_str", 40), ("vis_fog_strength", 40),
-            ("ae_auto", 1), ("exposure_us", 10000), ("min_exposure_us", 100),
+            ("ae_auto", 1), ("exposure_time_type", 1),
+            ("isp_dgain_type", 1), ("sensor_dgain_type", 1), ("sensor_again_type", 1),
+            ("isp_dgain", 20), ("sensor_dgain", 20), ("sensor_again", 20),
+            ("exposure_us", 10000), ("min_exposure_us", 100),
             ("max_exposure_us", 33000), ("pseudo_color", 0),
             ("pseudo_color_count", defaults.get("pseudo_color_count", 8)),
             ("ir_brightness", 50), ("ir_contrast", 50), ("ir_enhance", 5),
@@ -127,8 +131,27 @@ class OsdVideoCapability(CapabilityPlugin):
             st["vis_fog_strength"] = st["fog_str"]
             return "透雾强度=%s" % st["fog_str"]
         if msg_name == "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST":
-            st["ae_auto"] = int(fields.get("exposureType", fields.get("autoExposure", 1)))
-            st["exposure_us"] = int(fields.get("exposureTimeUs", st["exposure_us"]))
+            exp_t = int(fields.get("exposureType", fields.get("autoExposure", 1)))
+            st["ae_auto"] = exp_t
+            if exp_t == 1:
+                st["exposure_time_type"] = 1
+                st["isp_dgain_type"] = 1
+                st["sensor_dgain_type"] = 1
+                st["sensor_again_type"] = 1
+            else:
+                exp_us = int(fields.get("exposureTimeUs", st["exposure_us"]))
+                if exp_us != 0xFFFFFFFF:
+                    st["exposure_us"] = exp_us
+                    st["exposure_time_type"] = 0
+                for fname, state_k, type_k in (
+                    ("manualIspDigitalGain", "isp_dgain", "isp_dgain_type"),
+                    ("manualSensorDigitalGain", "sensor_dgain", "sensor_dgain_type"),
+                    ("manualSensorAnalogGain", "sensor_again", "sensor_again_type"),
+                ):
+                    g_val = int(fields.get(fname, 0xFF))
+                    if g_val <= 100:
+                        st[state_k] = g_val
+                        st[type_k] = 0
             return "可见光曝光 type=%d exp=%dus" % (st["ae_auto"], st["exposure_us"])
         if msg_name == "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING":
             if self.twin.result_code == 0:
@@ -163,6 +186,20 @@ class OsdVideoCapability(CapabilityPlugin):
                 "maxExposureTimeUs": int(st["max_exposure_us"]),
             })
             return True
+        if msg_name == "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO":
+            self.twin.send_response_struct(msg_name, "UiResponseGetCameraExposureInfo", {
+                "result": res_u8,
+                "exposureType": int(st["ae_auto"]),
+                "exposureTimeType": int(st["exposure_time_type"]),
+                "ispDigitalGainType": int(st["isp_dgain_type"]),
+                "sensorDigitalGainType": int(st["sensor_dgain_type"]),
+                "sensorAnalogGainType": int(st["sensor_again_type"]),
+                "exposureTimeUs": int(st["exposure_us"]),
+                "ispDigitalGain": int(st["isp_dgain"]),
+                "sensorDigitalGain": int(st["sensor_dgain"]),
+                "sensorAnalogGain": int(st["sensor_again"]),
+            })
+            return True
         if msg_name == "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA":
             self.twin.send_response_struct(msg_name, "UiResponseGetVideoInputInfraredParameters", {
                 "result": res_u8,
@@ -194,6 +231,7 @@ class OsdVideoCapability(CapabilityPlugin):
         z_def = float(st.get("zoom_value", 1.0))
         pc_cnt = int(defaults_sec.get("pseudo_color_count", 15) or 15)
         cov_notifs = set((self.manifest.get("coverage") or {}).get("notifications") or ())
+        cov_reqs = set((self.manifest.get("coverage") or {}).get("requests") or ())
         kw = self.keywords
         groups: list[dict[str, Any]] = []
 
@@ -289,6 +327,110 @@ class OsdVideoCapability(CapabilityPlugin):
                          action=[{"op": "notify", "struct": "UiNotificationInfraredPseudoColorMode", "values": {"mode": 1}}]),
                     ctrl("pseudo_iron", "button", "铁红 (2)", role="preset", keywords=kw_pc,
                          action=[{"op": "notify", "struct": "UiNotificationInfraredPseudoColorMode", "values": {"mode": 2}}]),
+                ],
+            })
+
+        if "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO" in cov_reqs or self.twin.manifest_id == "bs7535":
+            kw_exp = kw + " 曝光 增益 曝光时间 AE 步进 7.2.10 0x03040109 exposure gain min max"
+            groups.append({
+                "id": "grp_camera_exposure",
+                "label": "7.2.10 可见光曝光参数与上下限 (0x03040109)",
+                "description": "更新孪生体曝光状态并立即回传 7.2.1(上下限) + 7.2.10(当前曝光与增益)；后续进入「可见光图像 → 曝光与增益」菜单自动应答也会返回这里设置的值",
+                "tab_id": self.tab_id,
+                "tab_label": self.tab_label,
+                "keywords": kw_exp,
+                "controls": [
+                    ctrl(
+                        "cam_ae_auto", "select", "曝光模式", default=int(st.get("ae_auto", 1)),
+                        options=[{"value": 0, "label": "0: 手动"}, {"value": 1, "label": "1: 自动"}],
+                        keywords=kw_exp,
+                    ),
+                    ctrl(
+                        "cam_exposure_us", "entry", "当前曝光 (us)",
+                        default=int(st.get("exposure_us", 10000)), min=0, max=10000000,
+                        keywords=kw_exp, note="微秒；UI 显示整数 ms (exposure_us / 1000)",
+                    ),
+                    ctrl(
+                        "cam_min_exposure_us", "entry", "最小曝光 (us)",
+                        default=int(st.get("min_exposure_us", 100)), min=0, max=10000000,
+                        keywords=kw_exp, note="7.2.1 minExposureTimeUs；<1000us 显示 0 ms",
+                    ),
+                    ctrl(
+                        "cam_max_exposure_us", "entry", "最大曝光 (us)",
+                        default=int(st.get("max_exposure_us", 33000)), min=1, max=10000000,
+                        keywords=kw_exp, note="7.2.1 maxExposureTimeUs；≥100000us 可测 100ms 步进",
+                    ),
+                    ctrl(
+                        "cam_isp_dgain", "spin", "ISP 数字增益 (0~100)",
+                        default=int(st.get("isp_dgain", 20)), min=0, max=100, step=10,
+                        keywords=kw_exp, note="协议 0~100，UI 映射 0~10",
+                    ),
+                    ctrl(
+                        "cam_sensor_dgain", "spin", "Sensor 数字增益 (0~100)",
+                        default=int(st.get("sensor_dgain", 20)), min=0, max=100, step=10,
+                        keywords=kw_exp, note="协议 0~100，UI 映射 0~10",
+                    ),
+                    ctrl(
+                        "cam_sensor_again", "spin", "Sensor 模拟增益 (0~100)",
+                        default=int(st.get("sensor_again", 20)), min=0, max=100, step=10,
+                        keywords=kw_exp, note="协议 0~100，UI 映射 0~10",
+                    ),
+                    ctrl(
+                        "apply_camera_exposure", "button", "按上方参数应用并同步曝光与上下限",
+                        role="primary", keywords=kw_exp,
+                        action=[{
+                            "op": "model",
+                            "method": "apply_camera_exposure",
+                            "kwargs": {
+                                "ae_auto": {"control": "cam_ae_auto"},
+                                "exposure_us": {"control": "cam_exposure_us"},
+                                "min_exposure_us": {"control": "cam_min_exposure_us"},
+                                "max_exposure_us": {"control": "cam_max_exposure_us"},
+                                "isp_dgain": {"control": "cam_isp_dgain"},
+                                "sensor_dgain": {"control": "cam_sensor_dgain"},
+                                "sensor_again": {"control": "cam_sensor_again"},
+                            },
+                        }],
+                    ),
+                    ctrl(
+                        "preset_exp_segmented", "button", "分段步进 · 7ms (2~250ms · 增益4/6/8)",
+                        role="preset", keywords=kw_exp,
+                        action=[{
+                            "op": "model",
+                            "method": "apply_camera_exposure",
+                            "kwargs": {
+                                "ae_auto": 0, "exposure_us": 7000,
+                                "min_exposure_us": 2000, "max_exposure_us": 250000,
+                                "isp_dgain": 40, "sensor_dgain": 60, "sensor_again": 80,
+                            },
+                        }],
+                    ),
+                    ctrl(
+                        "preset_exp_subms", "button", "亚毫秒下限 · 2ms (0.1~33ms · 增益2/2/2)",
+                        role="preset", keywords=kw_exp,
+                        action=[{
+                            "op": "model",
+                            "method": "apply_camera_exposure",
+                            "kwargs": {
+                                "ae_auto": 1, "exposure_us": 2000,
+                                "min_exposure_us": 100, "max_exposure_us": 33000,
+                                "isp_dgain": 20, "sensor_dgain": 20, "sensor_again": 20,
+                            },
+                        }],
+                    ),
+                    ctrl(
+                        "preset_exp_high", "button", "长曝光上限 · 120ms (10~500ms · 手动)",
+                        role="preset", keywords=kw_exp,
+                        action=[{
+                            "op": "model",
+                            "method": "apply_camera_exposure",
+                            "kwargs": {
+                                "ae_auto": 0, "exposure_us": 120000,
+                                "min_exposure_us": 10000, "max_exposure_us": 500000,
+                                "isp_dgain": 30, "sensor_dgain": 50, "sensor_again": 70,
+                            },
+                        }],
+                    ),
                 ],
             })
 

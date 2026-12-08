@@ -375,6 +375,21 @@ typedef struct {
     ROE_U8             result;
 } UiResponseAdjustCameraExposure;
 
+/* 7.2.10 可见光当前曝光信息获取 */
+typedef struct {
+    UiIpcMessageHeader header;
+    ROE_U8             result;
+    ROE_U8             exposureType;          /* 0手动 1自动 */
+    ROE_U8             exposureTimeType;      /* 0手动 1自动 */
+    ROE_U8             ispDigitalGainType;    /* 0手动 1自动 */
+    ROE_U8             sensorDigitalGainType; /* 0手动 1自动 */
+    ROE_U8             sensorAnalogGainType;  /* 0手动 1自动 */
+    ROE_U32            exposureTimeUs;        /* 单位：微秒 */
+    ROE_U8             ispDigitalGain;        /* 0-100 */
+    ROE_U8             sensorDigitalGain;     /* 0-100 */
+    ROE_U8             sensorAnalogGain;      /* 0-100 */
+} UiResponseGetCameraExposureInfo;
+
 /* 7.3.1 低照度设备参数获取 */
 typedef struct {
     UiIpcMessageHeader header;

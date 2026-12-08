@@ -47,7 +47,7 @@ class PacketCrafterTab(QScrollArea):
         c_lay = QVBoxLayout(craft_card)
         c_lay.setContentsMargins(10, 8, 10, 10)
         c_lay.setSpacing(8)
-        title = QLabel("任意 9341 协议帧构建器 (C 头文件单源派生 · 40 通知 / 93 响应)", craft_card)
+        title = QLabel("任意 9341 协议帧构建器 (C 头文件单源派生 · 40 通知 / 94 响应)", craft_card)
         title.setObjectName("CardTitle")
         c_lay.addWidget(title)
 

@@ -5,7 +5,7 @@
  * 规定的每条报文字节数固化为静态断言，让这类错误在编译期爆炸而非
  * 运行时错位解析。下方魔数全部来自 9341 协议文档，不得"顺手修正"。
  *
- * 覆盖范围：18B 帧头、40 条通知、62 条有载荷请求、93 条响应；
+ * 覆盖范围：18B 帧头、40 条通知、62 条有载荷请求、94 条响应；
  * 变长结构体（柔性数组结尾）只断言其定长头尺寸。
  * 由 codec/validator.c 与单测包含校验，任何构建路径都会触发检查。
  */
@@ -145,7 +145,7 @@ UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetReticleStyle) == 3, "WeaponSetReti
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetShootPosition) == 4, "WeaponSetShootPosition size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetShootZero) == 4, "WeaponSetShootZero size drift");
 
-/* 93 条响应载荷 */
+/* 94 条响应载荷 */
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustBluetoothSwitch) == 19, "Resp AdjustBluetoothSwitch size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraBrightness) == 19, "Resp AdjustCameraBrightness size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraContrast) == 19, "Resp AdjustCameraContrast size drift");
@@ -181,6 +181,7 @@ UI_IPC_STATIC_ASSERT(sizeof(UiResponseFormatDisk) == 19, "Resp FormatDisk size d
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseFreezeVideoInput) == 19, "Resp FreezeVideoInput size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetAppVersion) == 20, "Resp GetAppVersion size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetAudioParameters) == 19, "Resp GetAudioParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetCameraExposureInfo) == 31, "Resp GetCameraExposureInfo size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetMediaFileList) == 24, "Resp GetMediaFileList size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralCameraModuleParameters) == 19, "Resp GetPeripheralCameraModuleParameters size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralCompassParameters) == 22, "Resp GetPeripheralCompassParameters size drift");

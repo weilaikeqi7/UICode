@@ -129,6 +129,7 @@ static void bs_product_on_ipc_ready(void)
     (void)ui_ipc_send_get_user_common_config();
     (void)ui_ipc_send_get_user_media_config();
     (void)ui_ipc_send_get_video_input_camera_parameters();
+    (void)ui_ipc_send_get_camera_exposure_info();
     (void)ui_ipc_send_get_video_input_infrared_parameters();
     (void)ui_ipc_send_get_peripheral_infrared_module_parameters();
     (void)ui_ipc_send_get_peripheral_compass_parameters();

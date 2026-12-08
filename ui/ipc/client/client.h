@@ -1,7 +1,7 @@
 /*
  * 【客户端层｜出站请求 API】出站链路起点：
  *   业务调用 ui_ipc_send_xxx -> [可选业务校验] -> codec 组帧 -> transport 发送。
- * 93 条请求由 request_list.h（X-Macro 单一真源）四处展开生成：
+ * 94 条请求由 request_list.h（X-Macro 单一真源）四处展开生成：
  *   client.h 枚举与函数声明、client.c 描述表与函数体，
  * 四处永远一致；新增请求-响应需同步改动：protocol.h、protocol_static_asserts.h、
  * wire_requests.h / wire_responses.h、request_list.h、validator.c、handlers.h、dispatcher.c。
@@ -60,7 +60,7 @@ typedef struct {
     ui_ipc_req_validator_fn_t validator;
 } ui_ipc_req_desc_t;
 
-/* 统一生成 91 条强类型发送函数（全部 const 指针或 void） */
+/* 统一生成 92 条强类型发送函数（全部 const 指针或 void） */
 #define UI_REQ(snake, pascal, msg_type, flags, payload_t) \
     ROE_S32 ui_ipc_send_##snake(const payload_t * req);
 #define UI_REQ_EMPTY(snake, pascal, msg_type) \
