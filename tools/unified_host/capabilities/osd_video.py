@@ -33,6 +33,7 @@ class OsdVideoCapability(CapabilityPlugin):
         "MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST",
         "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST",
         "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO",
+        "MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST",
         "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA",
         "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING",
         "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST",
@@ -51,6 +52,7 @@ class OsdVideoCapability(CapabilityPlugin):
             ("cam_mode", 0), ("day_night", 0), ("cam_bri", 50), ("vis_brightness", 50),
             ("cam_con", 50), ("vis_contrast", 50), ("cam_sat", 50), ("cam_hue", 50),
             ("fog_sw", 0), ("vis_fog_sw", 0), ("fog_str", 40), ("vis_fog_strength", 40),
+            ("vis_enhance_type", 1), ("vis_enhance_strength", 50),
             ("ae_auto", 1), ("exposure_time_type", 1),
             ("isp_dgain_type", 1), ("sensor_dgain_type", 1), ("sensor_again_type", 1),
             ("isp_dgain", 20), ("sensor_dgain", 20), ("sensor_again", 20),
@@ -132,6 +134,11 @@ class OsdVideoCapability(CapabilityPlugin):
             st["fog_str"] = int(fields.get("intensity", 50))
             st["vis_fog_strength"] = st["fog_str"]
             return "透雾强度=%s" % st["fog_str"]
+        if msg_name == "MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST":
+            st["vis_enhance_type"] = int(fields.get("enhanceType", 1))
+            if st["vis_enhance_type"] == 0:
+                st["vis_enhance_strength"] = int(fields.get("strength", st["vis_enhance_strength"]))
+            return "可见光图像增强 type=%d str=%d" % (st["vis_enhance_type"], st["vis_enhance_strength"])
         if msg_name == "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST":
             exp_t = int(fields.get("exposureType", fields.get("autoExposure", 1)))
             st["ae_auto"] = exp_t

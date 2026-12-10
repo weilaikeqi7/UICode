@@ -690,11 +690,31 @@ def run(env):
     env.press_key(DOWN)   # row 2: 透雾开关 (toggle)
     env.press_key(DOWN)   # row 3: 透雾强度
     _check_0_10_row(4, "MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST", "intensity", "fog_intensity")
-    env.press_key(DOWN)   # row 4: 饱和度
+    env.press_key(DOWN)   # row 4: 图像增强（默认自动）
+    env.state_is("drawer_rows", 8, "Vis ISP starts with 8 rows when image enhance is auto")
+    env.check("Vis image enhance defaults to '自动'", "自动" in _visible_texts(env), _visible_texts(env))
+    env.press_key(ENTER)  # LOCK 图像增强
+    env.press_key(UP)     # 自动 -> 手动
+    env.press_key(ENTER)  # UNLOCK
+    enh_man_reqs = _requests(env.drain(0.25), "MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST")
+    env.check("Switching image enhance to manual sends enhanceType=0 strength=50",
+              enh_man_reqs and enh_man_reqs[-1] == {"enhanceType": 0, "strength": 50}, enh_man_reqs)
+    env.state_is("drawer_rows", 9, "Manual image enhance expands strength sub-row (9 rows)")
+    env.press_key(DOWN)   # row 5: 增强强度 (默认 5 -> 50)
+    _check_0_10_row(5, "MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST", "strength", "vis_enhance_strength")
+    env.press_key(UP)     # row 4: 图像增强
+    env.press_key(ENTER)
+    env.press_key(DOWN)   # 手动 -> 自动
+    env.press_key(ENTER)
+    enh_auto_reqs = _requests(env.drain(0.25), "MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST")
+    env.check("Switching image enhance back to auto sends enhanceType=1 and collapses sub-row",
+              enh_auto_reqs and enh_auto_reqs[-1].get("enhanceType") == 1, enh_auto_reqs)
+    env.state_is("drawer_rows", 8, "Auto image enhance collapses strength sub-row (8 rows)")
+    env.press_key(DOWN)   # row 5: 饱和度
     _check_0_10_row(5, "MSG_4_REQ_RES_CAMERA_SATURATION_ADJUST", "saturation", "vis_saturation")
-    env.press_key(DOWN)   # row 5: 色调
+    env.press_key(DOWN)   # row 6: 色调
     _check_0_10_row(5, "MSG_4_REQ_RES_CAMERA_HUE_ADJUST", "hue", "vis_hue")
-    env.press_key(DOWN)   # row 6: 曝光设置
+    env.press_key(DOWN)   # row 7: 曝光设置
     env.press_key(ENTER)
     env.state_is("page", 5, "Opened Visible Exposure page A25")
     env.drain(0.2)
@@ -807,8 +827,8 @@ def run(env):
     })
     _open_l1_row(env, 1)
     env.state_is("page", 4, "Opened Visible ISP page for 7.2.10 test")
-    for _ in range(6):
-        env.press_key(DOWN)  # row 6: 曝光与增益
+    for _ in range(7):
+        env.press_key(DOWN)  # row 7: 曝光与增益
     env.press_key(ENTER)
     env.state_is("page", 5, "Entered Visible Exposure page A25 (total auto)")
     exp_enter = env.drain(0.3)

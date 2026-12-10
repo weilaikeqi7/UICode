@@ -236,6 +236,12 @@ typedef struct {
     ROE_U8  manualSensorAnalogGain;
 } UiRequestAdjustCameraExposure;
 
+/* 7.2.11 可见光图像增强调节 */
+typedef struct {
+    ROE_U8 enhanceType; /* 0手动 1自动 */
+    ROE_U8 strength;    /* 0-100，手动时有效 */
+} UiRequestAdjustCameraImageEnhance;
+
 /* 7.4.2 红外伪彩模式切换 */
 typedef struct {
     ROE_U8 mode; /* 0-14，HM-TM36 共 15 色；名称以厂商映射表为准 */

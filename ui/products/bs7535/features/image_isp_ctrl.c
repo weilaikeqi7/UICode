@@ -132,6 +132,21 @@ static void exec_vis_isp(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, int 
     } else if(cmd_id == 6U && !is_step) {
         bs_menu_nav_open_page(ctx, BS_PAGE_VIS_EXP);
         (void)ui_ipc_send_get_camera_exposure_info();
+    } else if(cmd_id == 7U && is_step) {
+        st->vis_enhance_auto = !st->vis_enhance_auto;
+        UiRequestAdjustCameraImageEnhance req = {
+            st->vis_enhance_auto ? 1U : 0U,
+            (uint8_t)(st->vis_enhance_strength * 10U),
+        };
+        (void)ui_ipc_send_camera_image_enhance(&req);
+    } else if(cmd_id == 8U && is_step) {
+        st->vis_enhance_auto = false;
+        st->vis_enhance_strength = (uint8_t)bs_state_step_int((int)st->vis_enhance_strength, delta, 0, 10, false);
+        UiRequestAdjustCameraImageEnhance req = {
+            0U,
+            (uint8_t)(st->vis_enhance_strength * 10U),
+        };
+        (void)ui_ipc_send_camera_image_enhance(&req);
     }
 }
 

@@ -225,6 +225,8 @@ typedef struct {
     uint8_t  vis_hue;        /* UI 0..10（协议值 = UI*10） */
     bool     fog_on;
     uint8_t  fog_intensity;  /* UI 0..10（协议值 = UI*10） */
+    bool     vis_enhance_auto;     /* 7.2.11：默认 true(自动) */
+    uint8_t  vis_enhance_strength; /* UI 0..10（默认 5，协议值 = UI*10 即 0..100） */
     bool     ae_auto;
     bool     exp_time_auto;
     bool     isp_dgain_auto;

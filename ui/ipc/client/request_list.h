@@ -9,9 +9,9 @@
  * wire_requests.h / wire_responses.h、request_list.h、validator.c、handlers.h、dispatcher.c。
  */
 /*
- * 9341 协议 94 条出站请求单一真源清单（X-Macro，故意不设 include guard）。
+ * 9341 协议 95 条出站请求单一真源清单（X-Macro，故意不设 include guard）。
  *
- *   UI_REQ(snake_name, PascalName, msgType, flags, PayloadType)  // 60 条定长载荷
+ *   UI_REQ(snake_name, PascalName, msgType, flags, PayloadType)  // 61 条定长载荷
  *   UI_REQ_EMPTY(snake_name, PascalName, msgType)                // 32 条无载荷
  *   UI_REQ_VAR(snake_name, PascalName, msgType)                  //  2 条变长文件名
  */
@@ -82,6 +82,7 @@ UI_REQ(infrared_scenario_mode, InfraredScenarioMode, MSG_4_REQ_RES_INFRARED_SCEN
 UI_REQ(infrared_enhance_image, InfraredEnhanceImage, MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST, 0, UiRequestInfraredEnhanceImage)
 UI_REQ(camera_saturation, CameraSaturation, MSG_4_REQ_RES_CAMERA_SATURATION_ADJUST, 0, UiRequestAdjustCameraSaturation)
 UI_REQ(camera_hue, CameraHue, MSG_4_REQ_RES_CAMERA_HUE_ADJUST, 0, UiRequestAdjustCameraHue)
+UI_REQ(camera_image_enhance, CameraImageEnhance, MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST, 0, UiRequestAdjustCameraImageEnhance)
 UI_REQ(freeze_video_input, FreezeVideoInput, MSG_4_REQ_RES_VIDEO_OUTPUT_FREEZE, 0, UiRequestFreezeVideoInput)
 
 /* ---- 查询与带业务校验操作 ---- */

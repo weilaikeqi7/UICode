@@ -129,6 +129,12 @@ void bs_menu_build_page_model(const bs_state_t * st, bs_menu_page_t page, bs_pag
             add_row(out, 2, BS_ICON_EYE, BS_ROW_TOGGLE, ui_i18n_text("fogSwitch"), "", st->fog_on);
             snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->fog_intensity);
             add_row(out, 3, BS_ICON_CONTRAST, BS_ROW_VALUE, ui_i18n_text("fogIntensity"), vbuf, false);
+            add_row(out, 7, BS_ICON_CONTRAST, BS_ROW_VALUE, ui_i18n_text("visEnhance"),
+                    ui_i18n_text(st->vis_enhance_auto ? "auto" : "manual"), false);
+            if(!st->vis_enhance_auto) {
+                snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->vis_enhance_strength);
+                add_sub_row(out, 8, BS_ROW_VALUE, ui_i18n_text("visEnhanceStrength"), vbuf, false);
+            }
             snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->vis_saturation);
             add_row(out, 4, BS_ICON_PALETTE, BS_ROW_VALUE, ui_i18n_text("saturation"), vbuf, false);
             snprintf(vbuf, sizeof(vbuf), "%u", (unsigned)st->vis_hue);

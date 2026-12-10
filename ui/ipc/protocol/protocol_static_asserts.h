@@ -5,7 +5,7 @@
  * 规定的每条报文字节数固化为静态断言，让这类错误在编译期爆炸而非
  * 运行时错位解析。下方魔数全部来自 9341 协议文档，不得"顺手修正"。
  *
- * 覆盖范围：18B 帧头、40 条通知、62 条有载荷请求、94 条响应；
+ * 覆盖范围：18B 帧头、40 条通知、63 条有载荷请求、95 条响应；
  * 变长结构体（柔性数组结尾）只断言其定长头尺寸。
  * 由 codec/validator.c 与单测包含校验，任何构建路径都会触发检查。
  */
@@ -81,12 +81,13 @@ UI_IPC_STATIC_ASSERT(sizeof(UiNotificationVideoOutputMirrorFlip) == 20, "VideoOu
 UI_IPC_STATIC_ASSERT(sizeof(UiNotificationVideoOutputRotating) == 20, "VideoOutputRotating size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiNotificationVideoZoomInfo) == 23, "VideoZoomInfo size drift");
 
-/* 62 条有载荷请求（含 2 条变长定长头及修正后的 1B PlayAdjacentMediaFile） */
+/* 63 条有载荷请求（含 2 条变长定长头及修正后的 1B PlayAdjacentMediaFile） */
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustBluetoothSwitch) == 1, "AdjustBluetoothSwitch size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraBrightness) == 1, "AdjustCameraBrightness size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraContrast) == 1, "AdjustCameraContrast size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraExposure) == 8, "AdjustCameraExposure size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraHue) == 1, "AdjustCameraHue size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraImageEnhance) == 2, "AdjustCameraImageEnhance size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCameraSaturation) == 1, "AdjustCameraSaturation size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCompassSwitch) == 1, "AdjustCompassSwitch size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestAdjustCoordinateSystem) == 1, "AdjustCoordinateSystem size drift");
@@ -145,12 +146,13 @@ UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetReticleStyle) == 3, "WeaponSetReti
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetShootPosition) == 4, "WeaponSetShootPosition size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiRequestWeaponSetShootZero) == 4, "WeaponSetShootZero size drift");
 
-/* 94 条响应载荷 */
+/* 95 条响应载荷 */
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustBluetoothSwitch) == 19, "Resp AdjustBluetoothSwitch size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraBrightness) == 19, "Resp AdjustCameraBrightness size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraContrast) == 19, "Resp AdjustCameraContrast size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraExposure) == 19, "Resp AdjustCameraExposure size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraHue) == 19, "Resp AdjustCameraHue size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraImageEnhance) == 19, "Resp AdjustCameraImageEnhance size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCameraSaturation) == 19, "Resp AdjustCameraSaturation size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCompassSwitch) == 19, "Resp AdjustCompassSwitch size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseAdjustCoordinateSystem) == 19, "Resp AdjustCoordinateSystem size drift");

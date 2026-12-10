@@ -84,6 +84,8 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     st->vis_saturation = 5U;
     st->vis_hue = 5U;
     st->fog_intensity = 4U;
+    st->vis_enhance_auto = true;
+    st->vis_enhance_strength = 5U;
     st->ae_auto = true;
     st->exp_time_auto = true;
     st->isp_dgain_auto = true;

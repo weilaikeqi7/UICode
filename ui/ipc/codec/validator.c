@@ -149,6 +149,7 @@ static ROE_SIZE response_min_size(ROE_SL msg_type, int * known)
     case MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST: return sizeof(UiResponseAdjustFogIntensity);
     case MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST: return sizeof(UiResponseAdjustCameraExposure);
     case MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO: return sizeof(UiResponseGetCameraExposureInfo);
+    case MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST: return sizeof(UiResponseAdjustCameraImageEnhance);
     case MSG_4_REQ_RES_GET_VIDEO_INPUT_LOW_LIGHT_PARA: return sizeof(UiResponseGetVideoInputLowLightParameters);
     case MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA: return sizeof(UiResponseGetVideoInputInfraredParameters);
     case MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING: return sizeof(UiResponseAdjustInfraredPseudoColor);

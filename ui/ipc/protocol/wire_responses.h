@@ -392,6 +392,12 @@ typedef struct {
     ROE_U8             sensorAnalogGain;      /* 0-100 */
 } UiResponseGetCameraExposureInfo;
 
+/* 7.2.11 可见光图像增强调节 */
+typedef struct {
+    UiIpcMessageHeader header;
+    ROE_U8             result;
+} UiResponseAdjustCameraImageEnhance;
+
 /* 7.3.1 低照度设备参数获取 */
 typedef struct {
     UiIpcMessageHeader header;

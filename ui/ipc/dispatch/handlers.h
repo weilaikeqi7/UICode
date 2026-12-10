@@ -23,7 +23,7 @@ extern "C" {
 
 /*
  * 统一强类型按需订阅表：
- *   - 涵盖 9341 协议全部 40 条通知与全部 94 条响应。
+ *   - 涵盖 9341 协议全部 40 条通知与全部 95 条响应。
  *   - 产品在启动时零初始化本结构体，仅填充本产品用到的回调槽位；
  *     未订阅的槽位（NULL）在收到消息时安全静默跳过，零业务侵入。
  */
@@ -136,6 +136,7 @@ typedef struct {
         void (*on_fog_intensity)(void * ctx, const UiResponseAdjustFogIntensity * res);
         void (*on_camera_exposure)(void * ctx, const UiResponseAdjustCameraExposure * res);
         void (*on_get_camera_exposure_info)(void * ctx, const UiResponseGetCameraExposureInfo * res);
+        void (*on_camera_image_enhance)(void * ctx, const UiResponseAdjustCameraImageEnhance * res);
         void (*on_get_low_light_para)(void * ctx, const UiResponseGetVideoInputLowLightParameters * res);
         void (*on_get_infrared_para)(void * ctx, const UiResponseGetVideoInputInfraredParameters * res);
         void (*on_infrared_pseudo_color)(void * ctx, const UiResponseAdjustInfraredPseudoColor * res);

@@ -84,7 +84,7 @@ zoom_max = 8.0
 pseudo_color_count = 15
 selftest_count = 6
 reticle_guns = 20
-wire_counts = [28, 73, 24]
+wire_counts = [28, 74, 24]
 
 [defaults.device_ability]
 cameraVideoInputCount = 1
@@ -136,6 +136,8 @@ cam_sat = 50
 cam_hue = 50
 fog_sw = 0
 fog_str = 40
+vis_enhance_type = 1
+vis_enhance_strength = 50
 ae_auto = 1
 exposure_us = 10000
 min_exposure_us = 100
@@ -238,6 +240,7 @@ requests = [
   "MSG_4_REQ_RES_CAMERA_DEHAZE_STRENGTH_ADJUST",
   "MSG_4_REQ_RES_CAMERA_EXPOSURE_ADJUST",
   "MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO",
+  "MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST",
   "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA",
   "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING",
   "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST",

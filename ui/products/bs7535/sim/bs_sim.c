@@ -53,6 +53,7 @@ static const char * state_json(char * buf, size_t cap)
         "\"self_test_active\":%d,\"focused\":%d,"
         "\"lang_id\":%d,\"lang_pack_count\":%d,\"ability_mask\":%u,"
         "\"ae_auto\":%d,\"exp_time_auto\":%d,\"isp_dgain_auto\":%d,"
+        "\"vis_enhance_auto\":%d,\"vis_enhance_strength\":%u,"
         "\"sensor_dgain_auto\":%d,\"sensor_again_auto\":%d,"
         "\"exposure_us\":%u,\"min_exposure_us\":%u,\"max_exposure_us\":%u,"
         "\"isp_dgain\":%u,\"sensor_dgain\":%u,\"sensor_again\":%u}",
@@ -73,6 +74,7 @@ static const char * state_json(char * buf, size_t cap)
         (int)st->self_test_active, focused,
         ui_i18n_current_lang_id(), ui_i18n_pack_count(), (unsigned)ability_mask,
         (int)st->ae_auto, (int)st->exp_time_auto, (int)st->isp_dgain_auto,
+        (int)st->vis_enhance_auto, (unsigned)st->vis_enhance_strength,
         (int)st->sensor_dgain_auto, (int)st->sensor_again_auto,
         (unsigned)st->exposure_us,
         (unsigned)st->min_exposure_us, (unsigned)st->max_exposure_us,

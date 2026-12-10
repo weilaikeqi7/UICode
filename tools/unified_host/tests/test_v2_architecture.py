@@ -72,7 +72,7 @@ class TestV2Architecture(unittest.TestCase):
         )
         self.assertEqual(res.returncode, 0, msg=res.stdout + "\n" + res.stderr)
         self.assertEqual(len(registry_data.NOTIFY_STRUCT_TO_MSG), 40)
-        self.assertEqual(len(registry_data.REQ_TO_RESPONSE_STRUCT), 94)
+        self.assertEqual(len(registry_data.REQ_TO_RESPONSE_STRUCT), 95)
         self.assertGreaterEqual(len(registry_data.STRUCTS), 190)
 
     def test_wifi_password_redacted_in_logs_and_trace(self):
@@ -414,6 +414,39 @@ class TestV2Architecture(unittest.TestCase):
             "sensorDigitalGain": 60,
             "sensorAnalogGain": 50,
         })
+
+    def test_camera_image_enhance_wire_and_twin(self):
+        msg_id = link.find_msg("MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST", exact=True)
+        self.assertEqual(msg_id, 0x0304010A)
+
+        req_raw = link.pack_struct("UiRequestAdjustCameraImageEnhance", {
+            "enhanceType": 0,
+            "strength": 50,
+        }, header=False)
+        self.assertEqual(len(req_raw), 2)
+        self.assertEqual(req_raw, struct.pack("<BB", 0, 50))
+        req_unpacked, req_end = link.unpack_struct("UiRequestAdjustCameraImageEnhance", req_raw, has_header=False)
+        self.assertEqual(req_end, 2)
+        self.assertEqual(req_unpacked, {"enhanceType": 0, "strength": 50})
+
+        rsp_raw = link.pack_struct("UiResponseAdjustCameraImageEnhance", {"result": 0}, header=True)
+        self.assertEqual(len(rsp_raw), 19)
+
+        sim = _MemorySim()
+        twin = DeviceTwin("bs7535", sim=sim, stdout_log=False)
+        twin.handle_tx_frame(msg_id, link.ipc_frame(msg_id, req_raw))
+        self.assertEqual(twin.state["vis_enhance_type"], 0)
+        self.assertEqual(twin.state["vis_enhance_strength"], 50)
+        self.assertEqual(sim.pushed[-1][0], "struct:UiResponseAdjustCameraImageEnhance")
+        self.assertEqual(sim.pushed[-1][2], msg_id)
+
+        auto_raw = link.pack_struct("UiRequestAdjustCameraImageEnhance", {
+            "enhanceType": 1,
+            "strength": 80,
+        }, header=False)
+        twin.handle_tx_frame(msg_id, link.ipc_frame(msg_id, auto_raw))
+        self.assertEqual(twin.state["vis_enhance_type"], 1)
+        self.assertEqual(twin.state["vis_enhance_strength"], 50)
 
 
 if __name__ == "__main__":
