@@ -8,6 +8,9 @@
 
 #include <string.h>
 
+/* 自检页展示项在协议 7 项中的下标：红外/存储卡/WIFI/测距/罗盘 */
+const uint8_t zk_self_test_visible_idx[ZK_SELF_TEST_VISIBLE_ITEMS] = { 1U, 2U, 3U, 4U, 5U };
+
 /*
  * 角度 -> 六位逐位编辑表示（符号 + 百十个位 + 两位小数）。
  * update_committed=true 表示这是“已生效值”（初始化/保存成功），同时更新

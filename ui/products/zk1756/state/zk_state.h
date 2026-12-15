@@ -30,6 +30,8 @@ extern "C" {
 #define ZK_RETICLE_STYLE_MAX      255U
 #define ZK_RETICLE_COLOR_MAX      255U
 #define ZK_SELF_TEST_ITEMS        UI_IPC_SELF_TEST_ITEM_NUM
+/* 自检页展示项数：隐藏可见光(0)与卫星定位(6)，只展示协议下标 1..5 */
+#define ZK_SELF_TEST_VISIBLE_ITEMS 5U
 
 /* 单个距离档的校枪归零偏移：abs=绝对坐标偏移，rel=相对默认档的偏移（像素） */
 typedef struct {
@@ -174,6 +176,8 @@ typedef enum {
     ZK_EXT_DLG_LRF_NOT_OPEN  = 4,
 } zk_ext_dialog_t;
 
+/* 自检页展示项在协议 7 项中的下标：红外/存储卡/WIFI/测距/罗盘 */
+extern const uint8_t zk_self_test_visible_idx[ZK_SELF_TEST_VISIBLE_ITEMS];
 /* 初始化 state 为出厂默认值（IPC 配置到达前的兜底显示），并拷贝启动参数 */
 void zk_state_init(zk_state_t * st, const ui_app_args_t * args);
 /* 角度 -> 六位逐位编辑表示；update_committed=true 同时刷新“已提交值”基准 */

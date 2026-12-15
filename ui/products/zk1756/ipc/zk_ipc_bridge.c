@@ -352,8 +352,9 @@ static void on_device_status(void * user_ctx, const UiNotificationDeviceStatus *
 /*
  * 外设自检通知：selfItem[i] 每项 0/1/2（越界值兜底为 0），先缓存到 state
  * 以支持语言切换时重译。selfCheckState==1 表示自检流程结束：
- * 自检完成态下协议约定各项仅取 1(通过)/2(失败)，故 7 项之和 sum==7 等价全通过 ->
- * 1 秒后自动回主屏；否则弹自检结果屏 + 确认弹窗，等用户按键确认。
+ * 自检完成态下协议约定各项仅取 1(通过)/2(失败)。页面只展示 5 项
+ * （红外/存储卡/WIFI/测距/罗盘），仅这 5 项全为 1 时视为全通过 -> 1 秒后自动回主屏；
+ * 可见光与卫星定位仅缓存、不展示也不参与判定；否则弹自检结果屏 + 确认弹窗。
  */
 static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTestInfo * msg)
 {
@@ -373,8 +374,8 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
     }
 
     bool all_pass = true;
-    for(uint32_t i = 0; i < ZK_SELF_TEST_ITEMS; i++) {
-        if(ctx->state.self_test_items[i] != 1U) {
+    for(uint32_t i = 0; i < ZK_SELF_TEST_VISIBLE_ITEMS; i++) {
+        if(ctx->state.self_test_items[zk_self_test_visible_idx[i]] != 1U) {
             all_pass = false;
             break;
         }

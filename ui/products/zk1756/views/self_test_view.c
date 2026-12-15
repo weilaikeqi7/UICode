@@ -1,7 +1,7 @@
 /*
  * self_test_view.c —— ZK1756 开机自检结果屏的 LVGL 构建/刷新实现。
  *
- * 界面构建：透明独立屏 + 居中 flex 纵排面板（标题 / 7 行结果 / Confirm）。
+ * 界面构建：透明独立屏 + 居中 flex 纵排面板（标题 / 5 行结果 / Confirm）。
  * 状态刷新：bridge 的自检通知 → apply_states；本文件不读 IPC、不发 IPC。
  * 词条约定：k_self_names/k_self_states 存英文源串，兼作 i18n 查表 key，
  *           relocalize 时以源串重译并按 state 恢复结果。
@@ -16,25 +16,21 @@
 
 #include <string.h>
 
-/* 7 项外设图标，与 k_self_names 按下标一一对应 */
-static const char * const k_self_icons[ZK_SELF_TEST_ITEMS] = {
-    IMAGES_PATH "selfItem1.png",
+/* 5 项外设图标，与 k_self_names 按下标一一对应（沿用协议 7 项中的原图标） */
+static const char * const k_self_icons[ZK_SELF_TEST_VISIBLE_ITEMS] = {
     IMAGES_PATH "selfItem2.png",
     IMAGES_PATH "selfItem3.png",
     IMAGES_PATH "selfItem4.png",
     IMAGES_PATH "selfItem5.png",
     IMAGES_PATH "selfItem6.png",
-    IMAGES_PATH "selfItem7.png",
 };
 
-static const char * const k_self_names[ZK_SELF_TEST_ITEMS] = {
-    "Visible Light",
+static const char * const k_self_names[ZK_SELF_TEST_VISIBLE_ITEMS] = {
     "Infrared",
     "Memory Card",
     "WIFI",
     "Range Finder",
     "Electronic Compass",
-    "Satellite Positioning",
 };
 
 /* 状态文案（英文源串=i18n key）：下标即协议状态值 0/1/2 */
@@ -81,7 +77,7 @@ void zk_self_test_view_init(zk_self_test_view_t * v)
     lv_obj_set_style_pad_all(v->items_box, ZK_SELF_ITEM_PAD, 0);
     lv_obj_set_style_pad_row(v->items_box, ZK_SELF_ITEM_GAP, 0);
 
-    for(uint32_t i = 0; i < ZK_SELF_TEST_ITEMS; i++) {
+    for(uint32_t i = 0; i < ZK_SELF_TEST_VISIBLE_ITEMS; i++) {
         v->rows[i] = zk_panel_create(v->items_box);
         lv_obj_set_size(v->rows[i], lv_pct(100), ZK_SELF_ITEM_H);
 
@@ -143,8 +139,8 @@ void zk_self_test_view_deinit(zk_self_test_view_t * v)
 void zk_self_test_view_apply_states(zk_self_test_view_t * v, const uint8_t states[ZK_SELF_TEST_ITEMS])
 {
     if(v == NULL || states == NULL) return;
-    for(uint32_t i = 0; i < ZK_SELF_TEST_ITEMS; i++) {
-        uint8_t st = states[i] < 3U ? states[i] : 0U;
+    for(uint32_t i = 0; i < ZK_SELF_TEST_VISIBLE_ITEMS; i++) {
+        uint8_t st = states[zk_self_test_visible_idx[i]] < 3U ? states[zk_self_test_visible_idx[i]] : 0U;
         if(v->state_labels[i] == NULL) continue;
         lv_label_set_text(v->state_labels[i], ui_i18n_tr_literal(k_self_states[st]));
         lv_obj_set_style_text_color(v->state_labels[i],
@@ -161,7 +157,7 @@ void zk_self_test_view_relocalize(zk_self_test_view_t * v, const zk_state_t * st
     if(v->title != NULL) {
         lv_label_set_text(v->title, ui_i18n_tr_literal("Information"));
     }
-    for(uint32_t i = 0; i < ZK_SELF_TEST_ITEMS; i++) {
+    for(uint32_t i = 0; i < ZK_SELF_TEST_VISIBLE_ITEMS; i++) {
         if(v->name_labels[i] != NULL) {
             lv_label_set_text(v->name_labels[i], ui_i18n_tr_literal(k_self_names[i]));
         }

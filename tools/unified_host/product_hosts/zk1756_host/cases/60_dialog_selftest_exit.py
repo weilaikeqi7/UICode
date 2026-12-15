@@ -11,6 +11,9 @@ UP = 0     # ZK1756: UP(0) 向下 (+1)
 DOWN = 1   # DOWN(1) 向上 (-1)
 ENTER = 4
 
+SELFTEST_VISIBLE_NAMES = ["Infrared", "Memory Card", "WIFI", "Range Finder", "Electronic Compass"]
+SELFTEST_HIDDEN_NAMES = ["Visible Light", "Satellite Positioning"]
+
 
 def _screen_kind(env):
     dump = env.sim.geo()
@@ -22,6 +25,21 @@ def _screen_kind(env):
 def _visible_texts(dump):
     _, flat, _ = geo.load(dump)
     return [n.text for n in flat if not n.hidden and n.cls == "label" and n.text]
+
+
+def _selftest_rows(dump):
+    """返回自检面板各行 (名称标签文本, 状态标签文本)，按路径顺序。"""
+    _, flat, _ = geo.load(dump)
+    rows = {}
+    for n in flat:
+        parts = n.path.split("/")
+        if len(parts) == 5 and parts[:3] == ["screen", "0", "1"] and n.cls == "label":
+            rows.setdefault(parts[3], {})[parts[4]] = n.text
+    out = []
+    for key in sorted(rows, key=lambda s: int(s)):
+        item = rows[key]
+        out.append((item.get("1", ""), item.get("2", "")))
+    return out
 
 
 def _take_reqs(env, settle=0.25):
@@ -72,13 +90,61 @@ def run(env):
     env.check("all-pass auto exit sends EXIT_DIALOG_BOX",
               "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
 
-    # 3. 边界 [2,2,2,1,0,0,0] sum==7 但非全正常：判异常入栈并停留自检屏
+    # 3. 自检页只展示 5 项（红外/存储卡/WIFI/测距/罗盘），可见光与卫星定位不显示；
+    #    边界 [2,2,2,1,0,0,0] 非全正常：判异常入栈并停留自检屏
     env.notify("UiNotificationPeripheralSelfTestInfo", {
         "selfCheckState": 1, "selfItem": [2, 2, 2, 1, 0, 0, 0], "reserved": 0,
     })
     env.state_is("popup_depth", 1, label="boundary [2,2,2,1,0,0,0] pushes popup")
-    sk, _ = _screen_kind(env)
+    sk, dump = _screen_kind(env)
     env.check("boundary abnormal shows self_test screen", sk == "self_test", sk)
+    rows = _selftest_rows(dump)
+    env.check("selftest shows exactly 5 items in order",
+              [r[0] for r in rows] == SELFTEST_VISIBLE_NAMES, rows)
+    env.check("selftest maps states of protocol items 1..5",
+              [r[1] for r in rows] == ["Abnormal", "Abnormal", "Normal",
+                                       "Self-check in progress", "Self-check in progress"], rows)
+    visible = _visible_texts(dump)
+    env.check("selftest hides removed items",
+              not any(name in visible for name in SELFTEST_HIDDEN_NAMES), visible)
+
+    # 3a. 语言切到中文：重译后仍是 5 行且不出现被移除项
+    _switch_lang(env, 0)
+    env.audit("selftest_zh", fail_on_warn=True)
+    _, zh_dump = _screen_kind(env)
+    zh_rows = _selftest_rows(zh_dump)
+    zh_visible = _visible_texts(zh_dump)
+    env.check("selftest zh keeps 5 rows", len(zh_rows) == 5, zh_rows)
+    env.check("selftest zh hides removed items",
+              not any(name in zh_visible for name in SELFTEST_HIDDEN_NAMES), zh_visible)
+    _switch_lang(env, 1)
+
+    # 3b. 仅隐藏项卫星定位异常：展示 5 项全通过 -> 不弹 Confirm，1s 后自动退回首屏
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [1, 1, 1, 1, 1, 1, 2], "reserved": 0,
+    })
+    env.state_is("popup_depth", 0, label="hidden satellite fail detaches selftest popup")
+    time.sleep(1.25)
+    env.sim.ping()
+    sk, _ = _screen_kind(env)
+    env.check("hidden satellite fail treated as all-pass", sk == "osd", sk)
+    msgs, _ = _take_reqs(env)
+    env.check("hidden satellite fail auto exit sends EXIT_DIALOG_BOX",
+              "MSG_4_REQ_RES_EXIT_DIALOG_BOX" in msgs, msgs)
+
+    # 3c. 仅隐藏项可见光异常：同样不弹 Confirm、不切自检屏
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [2, 1, 1, 1, 1, 1, 1], "reserved": 0,
+    })
+    env.state_is("popup_depth", 0, label="hidden visible-light fail does not push popup")
+    sk, _ = _screen_kind(env)
+    env.check("hidden visible-light fail stays on osd", sk == "osd", sk)
+
+    # 3d. 重新下发边界异常，验证 Confirm 按键退出路径不变
+    env.notify("UiNotificationPeripheralSelfTestInfo", {
+        "selfCheckState": 1, "selfItem": [2, 2, 2, 1, 0, 0, 0], "reserved": 0,
+    })
+    env.state_is("popup_depth", 1, label="boundary selftest re-pushed")
     env.press_key(ENTER)
     env.state_is("popup_depth", 0, label="boundary selftest dismissed by ENTER")
     sk, _ = _screen_kind(env)
@@ -115,7 +181,9 @@ def run(env):
         "selfCheckState": 1, "selfItem": [1, 1, 2, 1, 2, 2, 2], "reserved": 0,
     })
     sk, dump = _screen_kind(env)
-    env.check("selftest re-entry screen visible", sk == "self_test" and len(_visible_texts(dump)) >= 7, sk)
+    env.check("selftest re-entry screen visible",
+              sk == "self_test" and [r[0] for r in _selftest_rows(dump)] == SELFTEST_VISIBLE_NAMES,
+              _selftest_rows(dump))
     env.notify("UiNotificationMainMenuOperate", {"action": 0, "option": 1})
     env.press_key(ENTER)
     env.state_is("popup_depth", 0, label="selftest confirm works after menu close")
