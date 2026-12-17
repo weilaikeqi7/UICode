@@ -30,6 +30,8 @@ typedef enum {
 void zk_playback_ctrl_bind(zk_app_ctx_t * ctx);
 void zk_playback_enter(zk_app_ctx_t * ctx);
 void zk_playback_leave(zk_app_ctx_t * ctx);
+/* 播放条 -> 回放列表（不退出回放页）：恢复列表屏并把焦点还给选中文件行 */
+void zk_playback_return_to_list(zk_app_ctx_t * ctx);
 
 ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view);
 ROE_S32 zk_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res);

@@ -237,12 +237,8 @@ static ROE_S32 dispatch_notification(ROE_SL msg_type, const ROE_U8 * data, ROE_S
     case MSG_4_NOTIFY_RETICLE_INFO_UPDATING: {
         ui_ipc_reticle_update_t update;
         if(ui_ipc_decode_reticle_update((const UiNotificationReticleInfoUpdate *)data, &update) != ROE_SUCCESS) {
-            UI_LOG_WARN("[IPC][NTF] MSG_4_NOTIFY_RETICLE_INFO_UPDATING(0x%lx) decode failed",
-                        (unsigned long)msg_type);
             return ROE_FAILURE;
         }
-        UI_LOG_INFO("[IPC][NTF] MSG_4_NOTIFY_RETICLE_INFO_UPDATING(0x%lx) count:%u",
-                    (unsigned long)msg_type, (unsigned)update.count);
         if(s_has_handlers && s_handlers.notify.on_reticle_info_update != NULL) {
             s_handlers.notify.on_reticle_info_update(s_user_ctx, &update);
         }

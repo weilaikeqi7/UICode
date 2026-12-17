@@ -475,12 +475,6 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
     }
     case MSG_4_NOTIFY_RETICLE_INFO_UPDATING: {
         ROE_S32 rc = validate_reticle_items(raw_data->data, actual_len);
-        if(rc != ROE_SUCCESS) {
-            const UiNotificationReticleInfoUpdate * upd =
-                (const UiNotificationReticleInfoUpdate *)raw_data->data;
-            UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:reticle_items actual:%u count:%d",
-                        (unsigned long)msgType, (unsigned)actual_len, (int)upd->reticleCount);
-        }
         return rc;
     }
     default:

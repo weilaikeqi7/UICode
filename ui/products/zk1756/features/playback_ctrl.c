@@ -184,6 +184,33 @@ void zk_playback_leave(zk_app_ctx_t * ctx)
     zk_menu_focus_top_page(ctx, 2U, ctx->views.menu.row_playback.root);
 }
 
+/* 停止播放后从播放条退回回放列表（不退出回放页面）：切回列表屏，
+ * 焦点落回 restore_row 记录的文件行；行越界退回 0 行，空列表退回 All 按钮。
+ * 仅在回放页有效且当前确在播放条时动作，其它情况忽略。 */
+void zk_playback_return_to_list(zk_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    zk_playback_view_t * pv = &ctx->views.playback;
+    ui_media_browser_state_t * pb = &ctx->state.playback;
+    if(!ctx->state.in_playback_page || !ctx->state.playback_page_active ||
+       pv->playbar_screen == NULL || lv_screen_active() != pv->playbar_screen) {
+        return;
+    }
+
+    lv_screen_load(pv->screen);
+    lv_obj_t * target = NULL;
+    if(pb->restore_row < pv->active_count) {
+        target = zk_playback_view_item_obj(pv, pb->restore_row);
+    }
+    if(target == NULL && pv->active_count > 0U) {
+        target = zk_playback_view_item_obj(pv, 0U);
+    }
+    if(target == NULL) {
+        target = pv->btn_all.root;
+    }
+    zk_playback_view_rebuild_focus(pv, target);
+}
+
 /* ---- 1. 顶层 Playback 入口与回放列表页交互 ---- */
 static void top_playback_event_cb(lv_event_t * e)
 {
@@ -635,27 +662,6 @@ ROE_S32 zk_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res)
         UI_LOG_WARN("[PLAYBACK] stop failed result:%u", (unsigned)res->result);
         return ROE_FAILURE;
     }
-    if(!ctx->state.in_playback_page ||
-       !ctx->state.playback_page_active ||
-       ctx->views.playback.playbar_screen == NULL ||
-       lv_screen_active() != ctx->views.playback.playbar_screen) {
-        return ROE_SUCCESS;
-    }
-
-    zk_playback_view_t * pv = &ctx->views.playback;
-    ui_media_browser_state_t * pb = &ctx->state.playback;
-
-    lv_screen_load(pv->screen);
-    lv_obj_t * target = NULL;
-    if(pb->restore_row < pv->active_count) {
-        target = zk_playback_view_item_obj(pv, pb->restore_row);
-    }
-    if(target == NULL && pv->active_count > 0U) {
-        target = zk_playback_view_item_obj(pv, 0U);
-    }
-    if(target == NULL) {
-        target = pv->btn_all.root;
-    }
-    zk_playback_view_rebuild_focus(pv, target);
+    zk_playback_return_to_list(ctx);
     return ROE_SUCCESS;
 }

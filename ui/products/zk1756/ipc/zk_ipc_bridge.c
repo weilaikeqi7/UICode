@@ -237,6 +237,12 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         if(e->name[0] != '\0') {
             (void)rename(e->name, bmp_path);
         }
+        /* 主控临时文件尚未就绪/无权限时跳过设置，避免 LVGL 解码器刷打开失败日志 */
+        FILE * bmp_fp = fopen(bmp_path, "rb");
+        if(bmp_fp == NULL) {
+            continue;
+        }
+        fclose(bmp_fp);
         char lv_src[80];
         /* "A:" 为 LVGL 文件系统驱动盘符前缀，指向 POSIX 路径 */
         snprintf(lv_src, sizeof(lv_src), "A:%s", bmp_path);
@@ -254,8 +260,24 @@ static void on_osd_show_switch(void * user_ctx, const UiNotificationOsdShowSwitc
     ctx->state.osd_all_on = (msg->all == 1);
     ctx->state.osd_datetime_on = (msg->datetime == 1);
 
+    /* 主控在停止播放时会先发 OSD all=1（恢复预览 HUD）、再发 MEDIA_FILE_PLAY_OPERATE(0)。
+     * 停止播放的预期落点是回放列表（与 BS7535 exit_fullscreen_to_grid 一致），
+     * 不是退出回放页：播放条收到 all=1 时先退回列表并重建焦点；OSD(0)（开始播放）
+     * 只切纯观屏，不能把列表误退。 */
+    zk_playback_view_t * pv = &ctx->views.playback;
+    bool in_playback = ctx->state.in_playback_page ||
+                       ctx->state.playback_page_active ||
+                       (pv->screen != NULL && lv_screen_active() == pv->screen) ||
+                       (pv->playbar_screen != NULL && lv_screen_active() == pv->playbar_screen);
+    bool on_playbar = pv->playbar_screen != NULL && lv_screen_active() == pv->playbar_screen;
+
     if(msg->all == 1) {
-        lv_screen_load(ctx->views.main_screen);
+        /* 播放结束：播放条退回回放列表；已在列表或主屏则保持不动 */
+        if(on_playbar) {
+            zk_playback_return_to_list(ctx);
+        } else if(!in_playback) {
+            lv_screen_load(ctx->views.main_screen);
+        }
     } else if(msg->all == 0) {
         lv_screen_load(ctx->views.status_bar.osd_off_screen);
     }
@@ -265,6 +287,21 @@ static void on_osd_show_switch(void * user_ctx, const UiNotificationOsdShowSwitc
     }
     if(ctx->views.status_bar.time_item != NULL) {
         lv_obj_set_hidden(ctx->views.status_bar.time_item, !ctx->state.osd_datetime_on);
+    }
+}
+
+/* 媒体播放操作通知（主控 playMedia/stopPlay 时下发）：与 BS7535 一致，
+ * action=0 表示主控已停止播放，若 UI 还停在播放条就退回回放列表并重建焦点
+ * （不退出回放页）；已在列表或主屏时忽略。 */
+static void on_media_play_operate(void * user_ctx, const UiNotificationMediaFilePlayOperate * msg)
+{
+    zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
+    if(ctx == NULL || msg == NULL || msg->action != 0U) return;
+
+    zk_playback_view_t * pv = &ctx->views.playback;
+    if(ctx->state.in_playback_page && ctx->state.playback_page_active &&
+       pv->playbar_screen != NULL && lv_screen_active() == pv->playbar_screen) {
+        zk_playback_return_to_list(ctx);
     }
 }
 
@@ -667,6 +704,7 @@ void zk_ipc_bridge_init(zk_app_ctx_t * ctx)
     h.notify.on_infrared_pseudo_color = on_infrared_pseudo_color;
     h.notify.on_capture_status        = on_capture_status;
     h.notify.on_record_status         = on_record_status;
+    h.notify.on_media_play_operate    = on_media_play_operate;
     h.notify.on_device_status         = on_device_status;
     h.notify.on_self_test             = on_self_test;
     h.notify.on_peripheral_realtime   = on_peripheral_realtime;

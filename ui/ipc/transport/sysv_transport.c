@@ -151,6 +151,7 @@ static int is_high_freq_notify(ROE_SL msg_type)
     case MSG_4_NOTIFY_RECORD_STATUS:
     case MSG_4_NOTIFY_PANTILT_HORIZONTAL_ANGLE:
     case MSG_4_NOTIFY_PANTILT_VERTICAL_ANGLE:
+    case MSG_4_NOTIFY_RETICLE_INFO_UPDATING:
         return 1;
     default:
         return 0;
