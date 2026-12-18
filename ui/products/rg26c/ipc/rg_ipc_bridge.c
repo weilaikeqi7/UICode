@@ -148,7 +148,14 @@ static void on_observe_mode(void * user_ctx, const UiNotificationObserveMode * m
         return;
     }
     ctx->state.fusion_mode_idx = msg->mainScreenMode;
+    /* pipMode: 0=开 1=关，更新画中画电源状态（影响顶层域过滤逻辑） */
+    ctx->state.pip_power_idx = (msg->pipMode == 0U) ? 0U : 1U;
     rg_osd_set_observe_mode(&ctx->views.osd, ctx->state.fusion_mode_idx);
+    /* 融合模式/画中画切换会影响可见光/红外参数域的可见性，需重建顶层域表与菜单图标。
+     * 复用能力变更的收口逻辑：L1 打开时同步焦点组与高亮，防止视觉顺序与焦点组顺序脱节；
+     * L2 打开期间只同步图标高亮，不得重建 L1 焦点组——本通知是模式切换请求的异步回包，
+     * 到达时用户仍停留在 L2 调值，重建会夺走 L2 行焦点，后续按键被误当成 L1 导航 */
+    rg_menu_on_device_ability(ctx);
     if(ctx->state.current_menu_state == RG_MENU_IMAGE_MODE) {
         rg_menu_view_populate_submenu(&ctx->views.menu, &ctx->state, RG_MENU_IMAGE_MODE);
     }

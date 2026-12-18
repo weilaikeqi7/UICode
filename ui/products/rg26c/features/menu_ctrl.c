@@ -70,10 +70,23 @@ void bind_top_focus_group(rg_app_ctx_t * ctx, uint8_t target_slot, bool from_ima
 {
     lv_group_t * grp = ui_keypad_get_group();
     if(grp == NULL) return;
-    lv_group_remove_all_objs(grp);
 
     rg_state_t * st = &ctx->state;
     rg_menu_view_t * mv = &ctx->views.menu;
+
+    /* 目标槽越界或所在域已被过滤（不可聚焦）时顺延到下一个可聚焦槽：
+     * lv_group_add_obj 会自动聚焦组内首个对象，若 top_current_slot 仍停在
+     * 被过滤槽，焦点与状态会脱节，ENTER 还会误入已隐藏的域 */
+    if(target_slot >= st->top_icon_count) target_slot = 0U;
+    for(uint8_t n = 0; n < st->top_icon_count; n++) {
+        uint8_t cand = (uint8_t)((target_slot + n) % st->top_icon_count);
+        if(!is_domain_skipped_in_top(st, st->top_domains[cand], from_image_mode_ret)) {
+            target_slot = cand;
+            break;
+        }
+    }
+
+    lv_group_remove_all_objs(grp);
 
     for(uint8_t i = 0; i < st->top_icon_count; i++) {
         rg_menu_view_set_top_icon_hot(mv, st, i, i == target_slot);
@@ -86,7 +99,7 @@ void bind_top_focus_group(rg_app_ctx_t * ctx, uint8_t target_slot, bool from_ima
     if(target_slot < st->top_icon_count && mv->top_icons[target_slot] != NULL) {
         lv_group_focus_obj(mv->top_icons[target_slot]);
         lv_label_set_text(mv->tooltip_label,
-                          ui_i18n_tr(rg_menu_domain_title_zh(st->top_domains[target_slot])));
+                          ui_i18n_text(rg_menu_domain_title_key(st->top_domains[target_slot])));
         lv_obj_set_hidden(mv->tooltip_box, false);
     }
 }
@@ -345,7 +358,7 @@ static void top_icon_event_cb(lv_event_t * e)
         if(slot < st->top_icon_count && st->current_menu_state == RG_MENU_NONE) {
             rg_menu_view_set_top_icon_hot(mv, st, slot, true);
             lv_label_set_text(mv->tooltip_label,
-                              ui_i18n_tr(rg_menu_domain_title_zh(st->top_domains[slot])));
+                              ui_i18n_text(rg_menu_domain_title_key(st->top_domains[slot])));
             lv_obj_set_hidden(mv->tooltip_box, false);
         }
         return;
@@ -481,14 +494,16 @@ static void badpixel_row_event_cb(lv_event_t * e)
 }
 
 /* ---- 3. 确认/信息弹窗（window_box，对应原工程 ui_window）控制 ---- */
-/* 弹窗按钮焦点组：只显示存在的按钮；init_idx 决定初始焦点（无确定键时落取消） */
+/* 弹窗按钮焦点组：只显示存在的按钮；init_idx 决定初始焦点（无确定键时落取消）。
+ * 按钮归属 window_popup.group（弹窗独立组，popup_stack push 时整体切给 indev），
+ * 不可加入 keypad 组——同一对象只能属一个组，误入 keypad 组会让弹窗组变空、按键全部失效。 */
 void bind_window_focus(rg_app_ctx_t * ctx, bool show_ok, bool show_cancel, uint8_t init_idx)
 {
-    lv_group_t * grp = ui_keypad_get_group();
+    rg_menu_view_t * mv = &ctx->views.menu;
+    lv_group_t * grp = mv->window_popup.group;
     if(grp == NULL) return;
     lv_group_remove_all_objs(grp);
 
-    rg_menu_view_t * mv = &ctx->views.menu;
     if(show_ok) lv_group_add_obj(grp, mv->window_ok);
     if(show_cancel) lv_group_add_obj(grp, mv->window_cancel);
 
@@ -504,6 +519,7 @@ void bind_window_focus(rg_app_ctx_t * ctx, bool show_ok, bool show_cancel, uint8
 static void close_window_to_submenu(rg_app_ctx_t * ctx)
 {
     ctx->state.hint_mode = RG_HINT_NONE;
+    (void)ui_popup_stack_remove(&ctx->views.popup_stack, &ctx->views.menu.window_popup);
     rg_menu_view_hide_window(&ctx->views.menu);
     ctx->state.submenu_item_state = RG_ITEM_NAV_STATE;
     bind_submenu_focus(ctx, false);
@@ -517,6 +533,9 @@ void open_window_dialog(rg_app_ctx_t * ctx, rg_hint_mode_t mode, const char * te
     ctx->state.hint_mode = mode;
     rg_menu_view_show_window(&ctx->views.menu, text, show_ok, show_cancel, offset_x);
     bind_window_focus(ctx, show_ok, show_cancel, show_ok ? 0U : 1U);
+    rg_menu_view_t * mv = &ctx->views.menu;
+    mv->window_popup.default_focus = show_ok ? mv->window_ok : mv->window_cancel;
+    (void)ui_popup_stack_push(&ctx->views.popup_stack, &ctx->views.menu.window_popup);
 }
 
 /* 弹窗按钮按键：UP/DOWN 在确定/取消间切换；ENTER 按 hint_mode 分派：
@@ -550,10 +569,10 @@ static void window_btn_event_cb(lv_event_t * e)
         if(btn_idx == 0U) {
             char msg[512];
             snprintf(msg, sizeof(msg), "%s\n%s\n%s\n%s",
-                     ui_i18n_tr("请先将设备水平旋转360度"),
-                     ui_i18n_tr("再将设备抬头45°旋转360度"),
-                     ui_i18n_tr("最后将设备低头45°旋转360度"),
-                     ui_i18n_tr("校准中"));
+                     ui_i18n_text("tipCalibrationOperate1"),
+                     ui_i18n_text("tipCalibrationOperate2"),
+                     ui_i18n_text("tipCalibrationOperate3"),
+                     ui_i18n_text("tipCalibrating"));
             UiRequestStartCompassCalibration req = { .method = 0U, .number = -1 };
             (void)ui_ipc_send_start_compass_calibration(&req);
             open_window_dialog(ctx, RG_HINT_COMPASS_CALIB_RUN, msg, false, true, RG_HINT_CALIB_OFFSET_X);
@@ -586,6 +605,7 @@ static void window_btn_event_cb(lv_event_t * e)
     case RG_HINT_FACTORY_RESET_ASK:
         if(btn_idx == 0U) {
             st->hint_mode = RG_HINT_FACTORY_RESET_RUN;
+            (void)ui_popup_stack_remove(&ctx->views.popup_stack, &mv->window_popup);
             lv_obj_set_hidden(mv->window_cancel, true);
             lv_group_remove_all_objs(ui_keypad_get_group());
             (void)ui_ipc_send_restore_factory();
@@ -597,7 +617,8 @@ static void window_btn_event_cb(lv_event_t * e)
     case RG_HINT_FORMAT_SD_ASK:
         if(btn_idx == 0U) {
             st->hint_mode = RG_HINT_FORMAT_SD_RUN;
-            rg_menu_view_show_window(mv, ui_i18n_tr("正在格式化，请勿进行任何操作"),
+            (void)ui_popup_stack_remove(&ctx->views.popup_stack, &mv->window_popup);
+            rg_menu_view_show_window(mv, ui_i18n_text("warningFormatting"),
                                      false, false, RG_HINT_OFFSET_X);
             lv_group_remove_all_objs(ui_keypad_get_group());
             (void)ui_ipc_send_format_disk();
@@ -1052,16 +1073,16 @@ static void submenu_row_event_cb(lv_event_t * e)
                 open_badpixel_l3(ctx);
             } else if(st->current_menu_state == RG_MENU_COMPASS && st->submenu_index == 1U) { /* 1: 校正 */
                 open_window_dialog(ctx, RG_HINT_COMPASS_CALIB_ASK,
-                                   ui_i18n_tr("确定进行电子罗盘校准？"), true, true, RG_HINT_OFFSET_X);
+                                   ui_i18n_text("confirmCalibrationCompass"), true, true, RG_HINT_OFFSET_X);
             } else if(st->current_menu_state == RG_MENU_COMPASS && st->submenu_index == 4U) { /* 4: 保存 */
                 open_window_dialog(ctx, RG_HINT_COMPASS_SAVE,
-                                   ui_i18n_tr("确定保存结果？"), true, true, RG_HINT_OFFSET_X);
+                                   ui_i18n_text("saveCalibrationQuestion"), true, true, RG_HINT_OFFSET_X);
             } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 1U) { /* 1: 恢复出厂设置 */
                 open_window_dialog(ctx, RG_HINT_FACTORY_RESET_ASK,
-                                   ui_i18n_tr("确定恢复出厂设置？"), true, true, RG_HINT_OFFSET_X);
+                                   ui_i18n_text("confirmRestoreFactory"), true, true, RG_HINT_OFFSET_X);
             } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 2U) { /* 2: 格式化 */
                 open_window_dialog(ctx, RG_HINT_FORMAT_SD_ASK,
-                                   ui_i18n_tr("确定格式化SD卡？"), true, true, RG_HINT_OFFSET_X);
+                                   ui_i18n_text("confirmFormat"), true, true, RG_HINT_OFFSET_X);
             } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 3U) { /* 3: 日期时间设置 */
                 open_date_editor(ctx);
             } else if(st->current_menu_state == RG_MENU_SETTINGS && st->submenu_index == 5U) { /* 5: WIFI信息显示 */

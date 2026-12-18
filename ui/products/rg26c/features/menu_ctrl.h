@@ -19,6 +19,10 @@ extern "C" {
 /* 一次性挂接全部菜单相关 LVGL 事件回调（视图创建完成后调用） */
 void rg_menu_ctrl_bind(rg_app_ctx_t * ctx);
 
+/* 重建 L1 焦点组：被过滤域图标仍显示但不可聚焦（不入组），
+ * 焦点落到 target_slot 并刷新环形窗口位置与左侧名称提示框。 */
+void bind_top_focus_group(rg_app_ctx_t * ctx, uint8_t target_slot, bool from_image_mode_ret);
+
 void rg_menu_open_top(rg_app_ctx_t * ctx);
 /* 关闭全部菜单层级；send_exit_req=true 时向主控发退出菜单请求（恢复硬件按键图标模式） */
 void rg_menu_close_all(rg_app_ctx_t * ctx, bool send_exit_req);
