@@ -415,7 +415,7 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
             lv_obj_set_hidden(ctx->views.self_test.confirm_label, true);
         }
         if(on_selftest) {
-            ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000, ctx);
+            ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000, ctx); lv_timer_set_repeat_count(ctx->self_test_timer, 1);
         }
     } else {
         lv_obj_set_hidden(ctx->views.self_test.confirm_label, false);

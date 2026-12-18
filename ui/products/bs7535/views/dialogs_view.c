@@ -16,6 +16,7 @@ static void toast_hide_cb(lv_timer_t * t)
     if(v != NULL && v->toast_box != NULL) {
         lv_obj_set_hidden(v->toast_box, true);
     }
+    lv_timer_pause(t); /* 一次性语义：隐藏后停表，下次 show_toast 再 reset+resume */
 }
 
 void bs_dialogs_view_init(bs_dialogs_view_t * v)

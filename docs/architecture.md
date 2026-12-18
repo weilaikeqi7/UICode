@@ -1,6 +1,6 @@
 # 多产品嵌入式 UI 工程架构说明（`zk1756` / `bs7535` / `rg26c`）
 
-本工程采用 **C11 + LVGL 9.6 + FreeType** 构建，支持 **`zk1756`**（1024×768）、**`bs7535`**（1280×1024）与 **`rg26c`**（1024×768 全屏 / 960×720@1280×720 带硬件按键边条）三款产品。三款产品共享同一套 **9341 IPC 协议**、基础平台抽象与公共 UI 工具包，各产品界面与业务逻辑在 `ui/products/<product>/` 下平级完全独立。
+本工程采用 **C11（以 gnu11 方言编译，使用 usleep 等 POSIX/GNU 扩展）+ LVGL 9.6 + FreeType** 构建，支持 **`zk1756`**（1024×768）、**`bs7535`**（1280×1024）与 **`rg26c`**（1024×768 全屏 / 960×720@1280×720 带硬件按键边条）三款产品。三款产品共享同一套 **9341 IPC 协议**、基础平台抽象与公共 UI 工具包，各产品界面与业务逻辑在 `ui/products/<product>/` 下平级完全独立。
 
 ---
 
@@ -39,7 +39,8 @@ tools/                          # 构建脚本与 UnifiedBSHost 源码
 ui/
 ├── sources/
 │   ├── common.txt               # 跨平台共享源码清单（CMake 与 GNU Make 共读单一真源）
-│   └── platform_linux.txt       # Linux/ARM 真机附加源码清单
+│   ├── platform_linux.txt       # Linux/ARM 真机附加源码清单
+│   └── platform_sim.txt         # Windows/SDL2 模拟器附加源码清单（主控替身 TCP 桥接、几何导出）
 ├── base/                        # Layer 1: 基础类型、参数、日志、图片路径、逻辑按键驱动
 ├── ipc/                         # Layer 2: 纯协议 9341 IPC SDK
 │   ├── protocol/                # 消息号、18B 帧头、40 条通知 / 93 条请求 / 93 条响应 Wire 结构体

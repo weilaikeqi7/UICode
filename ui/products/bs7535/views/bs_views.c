@@ -48,6 +48,9 @@ void bs_views_init(bs_views_t * views, const bs_state_t * st)
 void bs_views_deinit(bs_views_t * views)
 {
     if(views == NULL) return;
+    /* 先切到临时空屏，避免删除当前活动屏后留下悬空 act_scr */
+    lv_obj_t * tmp_scr = lv_obj_create(NULL);
+    lv_screen_load(tmp_scr);
 
 #if defined(_WIN32) || defined(_WIN64)
     bs_video_underlay_deinit();

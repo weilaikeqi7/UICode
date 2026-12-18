@@ -41,7 +41,7 @@ static void self_test_auto_pass_cb(lv_timer_t * t)
         (void)ui_ipc_send_exit_dialog_box();
     }
     bs_sync_ui(ctx);
-    lv_timer_delete(t);
+
 }
 
 static void on_device_init_config(void * user_ctx, const UiNotificationDeviceInitConfig * msg)
@@ -353,7 +353,7 @@ static void on_self_test(void * user_ctx, const UiNotificationPeripheralSelfTest
         if(lv_screen_active() != ctx->views.self_test.screen) {
             lv_screen_load(ctx->views.self_test.screen);
         }
-        ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000U, ctx);
+        ctx->self_test_timer = lv_timer_create(self_test_auto_pass_cb, 1000U, ctx); lv_timer_set_repeat_count(ctx->self_test_timer, 1);
     } else {
         ctx->state.self_test_active = true;
         lv_obj_set_hidden(ctx->views.self_test.confirm_btn.root, false);

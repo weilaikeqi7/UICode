@@ -124,9 +124,16 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     st->shutdown_sec = 0;
     st->battery_display_mode = 1U;
     st->record_sec = -1;
+#if defined(_WIN32) || defined(_WIN64)
+    /* 仅模拟器填演示值；真机在首帧外设通知前显示 0（未知），避免误导用户 */
     st->battery_percent = 86U;
     st->sd_percent = 62U;
     st->sd_avail_gb = 30.1f;
+#else
+    st->battery_percent = 0U;
+    st->sd_percent = 0U;
+    st->sd_avail_gb = 0.0f;
+#endif
 
     /* 默认日期时间 */
     st->now.year = 2026;

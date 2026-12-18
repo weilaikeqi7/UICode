@@ -1467,7 +1467,10 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
         restore_dialog_or_underlying_focus(ctx);
     } else if(dlg->dialogType == 0U && dlg->option == 1U) {
         lv_obj_set_hidden(mv->dialog_box, true);
-        lv_obj_set_hidden(mv->hint_box, true);
+        /* hint_box 亦用于菜单内本地提示：仅当其承载主控外部提示时才隐藏 */
+        if((st->dialog_layer_mask & (RG_DLG_LAYER_RANGE_TIP | RG_DLG_LAYER_SHUTTING_DOWN)) != 0U) {
+            lv_obj_set_hidden(mv->hint_box, true);
+        }
         if((st->dialog_layer_mask & RG_DLG_LAYER_SELFTEST) != 0U ||
            lv_screen_active() == ctx->views.self_test.screen ||
            ctx->self_test_timer != NULL) {
