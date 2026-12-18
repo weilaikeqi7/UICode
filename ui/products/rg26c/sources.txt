@@ -11,6 +11,7 @@ views/menu_view.c
 views/playback_view.c
 views/rg_views.c
 features/menu_ctrl.c
+features/menu_dialog_ctrl.c
 features/playback_ctrl.c
 ipc/rg_ipc_bridge.c
 sim/rg_sim.c
