@@ -17,6 +17,7 @@ kit/font_loader.c
 kit/i18n.c
 kit/focus_mgr.c
 kit/popup_stack.c
+kit/ext_dialog.c
 kit/clock_timer.c
 kit/media_browser/media_paging.c
 kit/media_browser/thumb_loader.c

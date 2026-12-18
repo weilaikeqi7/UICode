@@ -14,6 +14,7 @@
 #include "ui/base/keypad_indev.h"
 #include "ui/base/log.h"
 #include "ui/ipc/client/client.h"
+#include "ui/kit/ext_dialog.h"
 #include "ui/ipc/dispatch/dispatcher.h"
 #include "ui/kit/i18n.h"
 #include "ui/products/zk1756/features/menu_nav.h"
@@ -150,20 +151,17 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
         bool self_test = ui_popup_stack_contains(stack, &ctx->views.self_test.popup) ||
                          lv_screen_active() == ctx->views.self_test.screen ||
                          ctx->self_test_timer != NULL;
-        if(ext) {
+        ui_ext_dialog_close_plan_t plan = ui_ext_dialog_plan_close(ext, self_test, msg->option);
+        if(plan.close_ext) {
             (void)ui_popup_stack_remove(stack, &ctx->views.dialogs.power_off_popup);
             ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
         }
-        if(self_test && (msg->option == UI_DIALOG_CLOSE_ALL || !ext)) {
+        if(plan.close_self_test) {
             (void)ui_popup_stack_remove(stack, &ctx->views.self_test.popup);
             dismiss_self_test_screen(ctx);
         }
-        if(msg->option > 1U) {
-            UI_LOG_WARN("[ZK][DLG] unknown close option:%u", (unsigned)msg->option);
-        }
-        if((ext || self_test) && !ui_popup_stack_contains(stack, &ctx->views.dialogs.power_off_popup)) {
-            (void)ui_ipc_send_exit_dialog_box();
-        }
+        if(plan.bad_option) UI_LOG_WARN("[ZK][DLG] unknown close option:%u", (unsigned)msg->option);
+        if(plan.send_exit) (void)ui_ipc_send_exit_dialog_box();
     } else if(msg->dialogType == UI_DIALOG_TYPE_SHUTTING_DOWN || msg->dialogType == UI_DIALOG_TYPE_POWER_OFF || msg->dialogType == UI_DIALOG_TYPE_LRF_NOT_OPEN) {
         zk_ext_dialog_t kind = (zk_ext_dialog_t)msg->dialogType;
         ctx->state.active_ext_dialog = (uint8_t)kind;
