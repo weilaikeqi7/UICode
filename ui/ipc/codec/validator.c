@@ -14,29 +14,6 @@
 
 #include <stdio.h>
 
-static void format_hex_preview(const ROE_U8 * bytes, ROE_SIZE len,
-                               ROE_SIZE max_bytes, char * out, size_t out_size)
-{
-    if(out == NULL || out_size == 0U) return;
-    out[0] = '\0';
-    if(bytes == NULL || len == 0U) return;
-
-    ROE_SIZE limit = len < max_bytes ? len : max_bytes;
-    size_t pos = 0U;
-    for(ROE_SIZE i = 0; i < limit; i++) {
-        int written = snprintf(out + pos, out_size - pos,
-                               i == 0U ? "%02x" : " %02x",
-                               (unsigned)bytes[i]);
-        if(written < 0 || (size_t)written >= out_size - pos) {
-            pos = out_size - 1U;
-            break;
-        }
-        pos += (size_t)written;
-    }
-    if(len > limit && pos + 4U < out_size) {
-        (void)snprintf(out + pos, out_size - pos, " ...");
-    }
-}
 
 typedef struct {
     ROE_SL first_type;
@@ -357,7 +334,7 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
     if(raw_data->dataLength < 0 || (ROE_SIZE)raw_data->dataLength != actual_len ||
        actual_len > sizeof(raw_data->data) || actual_len < sizeof(UiIpcMessageHeader)) {
         char hex_buf[220];
-        format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+        ui_log_format_hex(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
         UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:dataLength bytes:%u dataLen:%d actual:%u minHdr:%u data:[%s]",
                     (unsigned long)msgType,
                     (unsigned)received_bytes,
@@ -393,7 +370,7 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
                             : notify_min_size(msgType, &known);
     if(!known) {
         char hex_buf[220];
-        format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+        ui_log_format_hex(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
         UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:unknown_msg_type actual:%u data:[%s]",
                     (unsigned long)msgType,
                     (unsigned)actual_len,
@@ -402,7 +379,7 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
     }
     if(actual_len < min_size) {
         char hex_buf[220];
-        format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+        ui_log_format_hex(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
         UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:too_short actual:%u min:%u data:[%s]",
                     (unsigned long)msgType,
                     (unsigned)actual_len,
@@ -467,7 +444,7 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
                                                       sizeof(UiNotificationResourcePathInfo), 4U);
         if(rc != ROE_SUCCESS) {
             char hex_buf[220];
-            format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+            ui_log_format_hex(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
             UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:resource_paths actual:%u data:[%s]",
                         (unsigned long)msgType, (unsigned)actual_len, hex_buf);
         }
@@ -480,7 +457,7 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
     default:
         if(actual_len != min_size) {
             char hex_buf[220];
-            format_hex_preview(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
+            ui_log_format_hex(raw_data->data, actual_len, 64U, hex_buf, sizeof(hex_buf));
             UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:size_mismatch actual:%u expect:%u data:[%s]",
                         (unsigned long)msgType,
                         (unsigned)actual_len,

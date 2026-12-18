@@ -37,6 +37,13 @@ void ui_log_write(ui_log_level_t level, const char * file, int line, const char 
 #define UI_LOG_USER(fmt, ...) \
     ui_log_write(UI_LOG_LEVEL_USER, __FILE__, __LINE__, __func__, fmt, ##__VA_ARGS__)
 
+#include <stddef.h>
+
+/* 把字节流格式化为 "aa bb cc ..." 十六进制预览（最多 max_bytes 字节，超出附 " ..."）。
+ * 线程安全（纯函数），out 总以 NUL 结尾。供 IPC 各层诊断日志共用。 */
+void ui_log_format_hex(const unsigned char * bytes, size_t len, size_t max_bytes,
+                       char * out, size_t out_size);
+
 #ifdef __cplusplus
 }
 #endif

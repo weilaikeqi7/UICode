@@ -15,30 +15,6 @@
 #include <stdio.h>
 #include <string.h>
 
-/* 格式化负载十六进制预览（供入站消息诊断日志使用）。 */
-static void format_payload_hex(const ROE_U8 * payload, ROE_SIZE payload_len,
-                               ROE_SIZE max_bytes, char * out, size_t out_size)
-{
-    if(out == NULL || out_size == 0U) return;
-    out[0] = '\0';
-    if(payload == NULL || payload_len == 0U) return;
-
-    ROE_SIZE limit = payload_len < max_bytes ? payload_len : max_bytes;
-    size_t pos = 0U;
-    for(ROE_SIZE i = 0; i < limit; i++) {
-        int written = snprintf(out + pos, out_size - pos,
-                               i == 0U ? "%02x" : " %02x",
-                               (unsigned)payload[i]);
-        if(written < 0 || (size_t)written >= out_size - pos) {
-            pos = out_size - 1U;
-            break;
-        }
-        pos += (size_t)written;
-    }
-    if(payload_len > limit && pos + 4U < out_size) {
-        (void)snprintf(out + pos, out_size - pos, " ...");
-    }
-}
 
 /* 记录入站通知的关键字段（固定负载优先打印可读字段，其余统一打负载 hex）。 */
 static void log_dispatched_notification(ROE_SL msg_type, const char * name,
@@ -131,7 +107,7 @@ static void log_dispatched_notification(ROE_SL msg_type, const char * name,
         return;
     default: {
         char hex_buf[192];
-        format_payload_hex(payload, payload_len, 48U, hex_buf, sizeof(hex_buf));
+        ui_log_format_hex(payload, payload_len, 48U, hex_buf, sizeof(hex_buf));
         UI_LOG_INFO("[IPC][NTF] %s(0x%lx) payloadLen:%u payload:[%s]",
                     name, (unsigned long)msg_type, (unsigned)payload_len, hex_buf);
         return;
@@ -148,7 +124,7 @@ static void log_dispatched_response_u8(ROE_SL msg_type, const char * name,
                                : 0U;
     const ROE_U8 * payload = data + sizeof(UiIpcMessageHeader);
     char hex_buf[192];
-    format_payload_hex(payload, payload_len, 48U, hex_buf, sizeof(hex_buf));
+    ui_log_format_hex(payload, payload_len, 48U, hex_buf, sizeof(hex_buf));
 
     if(result != 0U) {
         UI_LOG_WARN("[IPC][RSP] %s(0x%lx) failed result:%u payloadLen:%u payload:[%s]",

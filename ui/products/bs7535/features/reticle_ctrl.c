@@ -44,10 +44,12 @@ void bs_reticle_enter_session(bs_reticle_state_t * r)
     b->manual_luma = r->manual_luma;
     b->ballistic = r->ballistic;
     b->cur_gun = r->cur_gun;
-    if(r->cur_gun < BS_RETICLE_GUN_COUNT) {
-        b->guns[r->cur_gun] = r->guns[r->cur_gun];
-        b->gun_known_mask = (uint32_t)(1UL << r->cur_gun);
+    /* 进入会话即快照全部枪，避免会话中主控推送改写未访问枪后基线失真 */
+    for(uint8_t g = 0; g < BS_RETICLE_GUN_COUNT; g++) {
+        b->guns[g] = r->guns[g];
     }
+    b->gun_known_mask = (uint32_t)((1UL << BS_RETICLE_GUN_COUNT) - 1UL);
+    b->gun_dist_known_mask = b->gun_known_mask;
     r->dirty = false;
 }
 

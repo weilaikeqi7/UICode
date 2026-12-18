@@ -4,8 +4,11 @@
  * 功能语义以真实 rg26a 主控与 9341 协议为准；本文件只描述行顺序、稳定 cmd_id 与显示值。
  */
 #include "ui/products/bs7535/features/menu_schema.h"
+#include "ui/base/log.h"
 #include "ui/products/bs7535/features/capture_ctrl.h"
+#include "ui/base/log.h"
 #include "ui/kit/i18n.h"
+#include "ui/base/log.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -13,7 +16,11 @@
 static void add_row(bs_page_model_t * m, uint16_t id, bs_icon_id_t icon, bs_row_kind_t kind,
                     const char * label, const char * val, bool sw)
 {
-    if(m == NULL || m->item_count >= BS_DRAWER_MAX_ROWS) return;
+    if(m == NULL) return;
+    if(m->item_count >= BS_DRAWER_MAX_ROWS) {
+        UI_LOG_WARN("[BS][MENU] row dropped (max %u): %s", (unsigned)BS_DRAWER_MAX_ROWS, label ? label : "");
+        return;
+    }
     bs_drawer_item_t * r = &m->items[m->item_count++];
     r->cmd_id = id;
     r->icon = icon;

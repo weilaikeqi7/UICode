@@ -3,6 +3,7 @@
  */
 #include "ui/products/bs7535/ipc/bs_ipc_bridge.h"
 #include "ui/base/keypad_indev.h"
+#include "ui/base/log.h"
 #include "ui/ipc/client/client.h"
 #include "ui/ipc/dispatch/dispatcher.h"
 #include "ui/ipc/dispatch/handlers.h"
@@ -69,7 +70,11 @@ static void on_resource_path(void * user_ctx, const ui_ipc_resource_paths_t * pa
 static void on_key_event(void * user_ctx, const UiNotificationKeyEventInfo * msg)
 {
     (void)user_ctx;
-    if(msg == NULL || msg->inMenu != 1U) return;
+    if(msg == NULL) return;
+    if(msg->inMenu != 1U) {
+        UI_LOG_INFO("[BS][KEY] ignored key:%u inMenu:%u", (unsigned)msg->keyCode, (unsigned)msg->inMenu);
+        return;
+    }
     ui_keypad_inject_ipc_code(msg->keyCode);
 }
 
@@ -98,31 +103,24 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
     ui_popup_stack_t * stack = &ctx->views.popup_stack;
 
     if(msg->dialogType == 0U) {
-        if(msg->option == 0U) {
-            if(ui_popup_stack_depth(stack) > 0U) {
-                if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
-                    dismiss_self_test_screen(ctx);
-                }
-                (void)ui_popup_stack_pop(stack);
-            } else if(ctx->state.self_test_active || lv_screen_active() == ctx->views.self_test.screen) {
-                dismiss_self_test_screen(ctx);
-            }
-            if(ui_popup_stack_depth(stack) == 0U) {
-                ctx->state.active_modal = BS_MODAL_NONE;
-                (void)ui_ipc_send_exit_dialog_box();
-            }
-        } else if(msg->option == 1U) {
-            uint16_t d = ui_popup_stack_depth(stack);
-            for(uint16_t i = 0; i < d; i++) {
-                if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
-                    dismiss_self_test_screen(ctx);
-                }
-                (void)ui_popup_stack_pop(stack);
-            }
-            if(ctx->state.self_test_active || lv_screen_active() == ctx->views.self_test.screen) {
-                dismiss_self_test_screen(ctx);
-            }
+        /* 主控只关闭它打开的外部层（外部模态 / 自检），菜单内本地确认框保持不动。
+         * option 0 关一层（外部模态优先于自检），option 1 关全部外部层。 */
+        bool ext_modal = bs_modal_is_external(ctx->state.active_modal);
+        bool self_test = ui_popup_stack_contains(stack, &ctx->views.self_test.popup) ||
+                         ctx->state.self_test_active ||
+                         lv_screen_active() == ctx->views.self_test.screen;
+        if(ext_modal) {
             ctx->state.active_modal = BS_MODAL_NONE;
+            bs_dialogs_close_modal(&ctx->views.dialogs, stack);
+        }
+        if(self_test && (msg->option == 1U || !ext_modal)) {
+            (void)ui_popup_stack_remove(stack, &ctx->views.self_test.popup);
+            dismiss_self_test_screen(ctx);
+        }
+        if(msg->option != 0U && msg->option != 1U) {
+            UI_LOG_WARN("[BS][DLG] unknown close option:%u", (unsigned)msg->option);
+        }
+        if((ext_modal || self_test) && !bs_modal_is_external(ctx->state.active_modal)) {
             (void)ui_ipc_send_exit_dialog_box();
         }
         bs_sync_ui(ctx);

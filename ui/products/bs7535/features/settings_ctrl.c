@@ -2,6 +2,7 @@
  * settings_ctrl.c —— A20/A22/A23/A24 系统设置、日期时间、无线、媒体配置与统一弹窗。
  * 普通编辑使用 saveFlag=0 实时预览；只有明确“保存”行使用 saveFlag=1。
  */
+#include "ui/base/log.h"
 #include "ui/ipc/client/client.h"
 #include "ui/kit/focus_mgr.h"
 #include "ui/kit/i18n.h"
@@ -57,6 +58,18 @@ void bs_open_modal(bs_app_ctx_t * ctx, bs_modal_kind_t kind, const char * msg_ke
                    const char * confirm_key, const char * cancel_key, bool danger)
 {
     if(ctx == NULL) return;
+    /* 共用同一模态实例：外部弹窗抢占时先正式关闭当前本地弹窗，避免文案/确认动作/
+     * EXIT_DIALOG_BOX 判定三者错位；本地弹窗不得覆盖正在显示的外部弹窗。 */
+    bs_modal_kind_t cur = ctx->state.active_modal;
+    if(cur != BS_MODAL_NONE && cur != kind) {
+        if(bs_modal_is_external(kind) && !bs_modal_is_external(cur)) {
+            ctx->state.active_modal = BS_MODAL_NONE;
+            bs_dialogs_close_modal(&ctx->views.dialogs, &ctx->views.popup_stack);
+        } else if(!bs_modal_is_external(kind) && bs_modal_is_external(cur)) {
+            UI_LOG_WARN("[BS][MODAL] local modal %d suppressed by external %d", (int)kind, (int)cur);
+            return;
+        }
+    }
     ctx->state.active_modal = kind;
     bs_dialogs_show_modal(&ctx->views.dialogs, &ctx->views.popup_stack,
                           msg_key != NULL ? ui_i18n_text(msg_key) : "",

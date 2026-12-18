@@ -53,9 +53,10 @@ static void fill_filter_with_now(ui_media_filter_t * f)
 static void send_media_query(rg_app_ctx_t * ctx, uint32_t start_index)
 {
     if(ctx == NULL) return;
+    if(!ui_media_request_begin(&ctx->state.playback)) return; /* 已有请求在途：丢弃连按 */
     UiRequestGetMediaFileList req;
     ui_media_build_list_request(&ctx->state.playback, start_index, &req);
-    (void)ui_ipc_send_get_media_file_list(&req);
+    if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) ui_media_request_abort(&ctx->state.playback);
 }
 
 /* 重建回放焦点组（所有导航态切换的唯一入口）：

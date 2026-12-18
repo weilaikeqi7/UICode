@@ -62,3 +62,25 @@ void ui_log_write(ui_log_level_t level, const char * file, int line, const char 
     fflush(stdout);
     pthread_mutex_unlock(&s_log_mutex);
 }
+
+void ui_log_format_hex(const unsigned char * bytes, size_t len, size_t max_bytes,
+                       char * out, size_t out_size)
+{
+    if(out == NULL || out_size == 0U) return;
+    out[0] = '\0';
+    if(bytes == NULL || len == 0U) return;
+
+    size_t limit = len < max_bytes ? len : max_bytes;
+    size_t pos = 0U;
+    for(size_t i = 0; i < limit; i++) {
+        int written = snprintf(out + pos, out_size - pos, i == 0U ? "%02x" : " %02x", (unsigned)bytes[i]);
+        if(written < 0 || (size_t)written >= out_size - pos) {
+            pos = out_size - 1U;
+            break;
+        }
+        pos += (size_t)written;
+    }
+    if(len > limit && pos + 4U < out_size) {
+        (void)snprintf(out + pos, out_size - pos, " ...");
+    }
+}

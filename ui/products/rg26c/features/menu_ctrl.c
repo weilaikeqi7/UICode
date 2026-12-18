@@ -368,8 +368,8 @@ static void top_icon_event_cb(lv_event_t * e)
     if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
         int dir = (key == LV_KEY_DOWN) ? 1 : -1;
         int next = ((int)st->top_current_slot + dir + count) % count;
-        if(is_domain_skipped_in_top(st, st->top_domains[next], false)) {
-            /* 被过滤域最多一个（可见光/红外互斥），再跳一步即可越过 */
+        /* 循环跳过被过滤域，最多 count 次，防止全部被过滤时死循环 */
+        for(int guard = 0; guard < count && is_domain_skipped_in_top(st, st->top_domains[next], false); guard++) {
             next = (next + dir + count) % count;
         }
         st->top_current_slot = (uint8_t)next;

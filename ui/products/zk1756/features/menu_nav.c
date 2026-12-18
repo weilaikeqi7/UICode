@@ -129,7 +129,7 @@ void zk_menu_show_image_mode_submenu(zk_app_ctx_t * ctx)
     lv_obj_set_hidden(m->image_mode_box, false);
     lv_obj_t * objs[9];
     for(int i = 0; i < 9; i++) objs[i] = m->image_mode_rows[i].root;
-    uint8_t mode = (ctx->state.pseudo_color < 8U) ? ctx->state.pseudo_color : 0U;
+    uint8_t mode = (ctx->state.pseudo_color < (uint8_t)(sizeof(m->image_mode_rows) / sizeof(m->image_mode_rows[0]))) ? ctx->state.pseudo_color : 0U;
     (void)ui_focus_set_list(objs, 9U, objs[mode]);
     zk_menu_relayout(ctx);
 }

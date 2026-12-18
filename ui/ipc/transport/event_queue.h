@@ -37,6 +37,8 @@ void ui_ipc_event_queue_stop(void);
 /* 入队（生产者：rx 线程/模拟器注入线程）。满时阻塞等 not_full；
  * stopped 后返回 ROE_FAILURE（生产者据此退出循环）。event 按值拷贝。 */
 ROE_S32 ui_ipc_event_queue_push(const ui_ipc_event_t * event);
+/* 非阻塞入队：队列满时丢弃最旧一条再入队（用于高频周期通知）。队列已 stop 返回失败。 */
+ROE_S32 ui_ipc_event_queue_push_drop_oldest(const ui_ipc_event_t * event);
 /* 非阻塞出队（消费者：UI 线程）。空队列立即返回 ROE_FAILURE，绝不等待——
  * UI 线程的阻塞休眠统一放在 wait，避免两处睡眠难以唤醒。 */
 ROE_S32 ui_ipc_event_queue_pop(ui_ipc_event_t * event);

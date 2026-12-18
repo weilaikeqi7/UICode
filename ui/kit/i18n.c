@@ -80,6 +80,13 @@ static uint32_t fnv1a_hash(const char * s)
 }
 
 /* 截断安全的字符串拷贝：永不溢出，保证 NUL 结尾；src==NULL 视作空串。 */
+/* 把截断长度 n 回退到 UTF-8 字符边界（不切断多字节序列，避免 FreeType 显示方框）。 */
+static size_t utf8_safe_len(const char * s, size_t n)
+{
+    while(n > 0U && (((unsigned char)s[n]) & 0xC0U) == 0x80U) n--;
+    return n;
+}
+
 static void str_copy(char * dst, size_t cap, const char * src)
 {
     if(dst == NULL || cap == 0U) return;
@@ -88,7 +95,7 @@ static void str_copy(char * dst, size_t cap, const char * src)
         return;
     }
     size_t n = strlen(src);
-    if(n >= cap) n = cap - 1U;
+    if(n >= cap) n = utf8_safe_len(src, cap - 1U);
     if(n > 0U) memcpy(dst, src, n);
     dst[n] = '\0';
 }
@@ -206,6 +213,16 @@ static void unescape_value(const char * src, char * dst, size_t cap)
             dst[out++] = src[i];
         }
     }
+    /* 若因容量截断（未读完源串），回退到 UTF-8 字符边界，不留半个多字节字符 */
+    if(out > 0U && out + 1U >= cap) {
+        size_t back = out;
+        while(back > 0U && (((unsigned char)dst[back - 1U]) & 0xC0U) == 0x80U) back--;
+        if(back > 0U && (((unsigned char)dst[back - 1U]) & 0x80U) != 0U) {
+            unsigned char lead = (unsigned char)dst[back - 1U];
+            size_t need = (lead >= 0xF0U) ? 4U : (lead >= 0xE0U) ? 3U : (lead >= 0xC0U) ? 2U : 1U;
+            if(out - (back - 1U) < need) out = back - 1U;
+        }
+    }
     dst[out] = '\0';
 }
 
@@ -233,6 +250,9 @@ static bool read_file_bytes(const char * lv_path, char ** out_buf, size_t * out_
         }
         if(got == 0U) break;
         total += got;
+    }
+    if(total >= I18N_FILE_MAX) {
+        UI_LOG_WARN("[I18N] language file truncated at %u bytes: %s", (unsigned)I18N_FILE_MAX, lv_path);
     }
     lv_fs_close(&f);
     buf[total] = '\0';
@@ -292,6 +312,7 @@ static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pac
     }
 
     int has_any_kv = 0;
+    int explicit_plural = -1;
     while(*p != '\0') {
         char * line = p;
         char * nl = strchr(p, '\n');
@@ -327,6 +348,13 @@ static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pac
             str_copy(out_pack->lang_name, sizeof(out_pack->lang_name), val);
         } else if(strcmp(k, "langType") == 0) {
             str_copy(out_pack->pack_name, sizeof(out_pack->pack_name), val);
+        } else if(strcmp(k, "pluralRule") == 0) {
+            /* 显式复数规则优先于名称嗅探：en / slavic / arabic / other */
+            if(strcmp(val, "en") == 0) explicit_plural = (int)UI_I18N_PLURAL_EN;
+            else if(strcmp(val, "slavic") == 0) explicit_plural = (int)UI_I18N_PLURAL_SLAVIC;
+            else if(strcmp(val, "arabic") == 0) explicit_plural = (int)UI_I18N_PLURAL_ARABIC;
+            else if(strcmp(val, "other") == 0) explicit_plural = (int)UI_I18N_PLURAL_OTHER;
+            else UI_LOG_WARN("[I18N] unknown pluralRule '%s' in %s", val, filename);
         }
     }
 
@@ -348,6 +376,7 @@ static int parse_pack_meta(const char * lv_path, const char * filename, i18n_pac
     } else {
         out_pack->plural_rule = infer_plural_rule(out_pack->lang_id, explicit_name);
     }
+    if(explicit_plural >= 0) out_pack->plural_rule = (ui_i18n_plural_rule_t)explicit_plural;
     return 0;
 }
 

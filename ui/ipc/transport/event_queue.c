@@ -53,8 +53,13 @@ static void ensure_cond_clock_locked(void)
     pthread_condattr_t attr;
     if(pthread_condattr_init(&attr) == 0) {
         if(pthread_condattr_setclock(&attr, CLOCK_MONOTONIC) == 0 &&
-           pthread_cond_init(&s_queue.not_empty, &attr) == 0) {
-            s_queue.use_monotonic = 1;
+           pthread_cond_destroy(&s_queue.not_empty) == 0) {
+            /* 先销毁静态初始化的 cond 再按 MONOTONIC 重建，避免对已初始化对象重复 init */
+            if(pthread_cond_init(&s_queue.not_empty, &attr) == 0) {
+                s_queue.use_monotonic = 1;
+            } else {
+                (void)pthread_cond_init(&s_queue.not_empty, NULL);
+            }
         }
         pthread_condattr_destroy(&attr);
     }
@@ -116,6 +121,29 @@ ROE_S32 ui_ipc_event_queue_push(const ui_ipc_event_t * event)
 }
 
 /* 非阻塞出队（UI 线程）：空则立即失败，绝不在此睡眠（见 wait）。 */
+/* 非阻塞入队（生产者线程，高频周期通知专用）：满时覆盖最旧一条，
+ * 保证 rx 线程永不因 UI 卡顿而阻塞；stopped 时返回失败。 */
+ROE_S32 ui_ipc_event_queue_push_drop_oldest(const ui_ipc_event_t * event)
+{
+    if(event == NULL) return ROE_FAILURE;
+
+    pthread_mutex_lock(&s_queue.mutex);
+    if(s_queue.stopped) {
+        pthread_mutex_unlock(&s_queue.mutex);
+        return ROE_FAILURE;
+    }
+    if(s_queue.count == UI_IPC_EVENT_QUEUE_CAPACITY) {
+        s_queue.read_index = (s_queue.read_index + 1U) % UI_IPC_EVENT_QUEUE_CAPACITY;
+        s_queue.count--;
+    }
+    memcpy(&s_queue.items[s_queue.write_index], event, sizeof(*event));
+    s_queue.write_index = (s_queue.write_index + 1U) % UI_IPC_EVENT_QUEUE_CAPACITY;
+    s_queue.count++;
+    pthread_cond_signal(&s_queue.not_empty);
+    pthread_mutex_unlock(&s_queue.mutex);
+    return ROE_SUCCESS;
+}
+
 ROE_S32 ui_ipc_event_queue_pop(ui_ipc_event_t * event)
 {
     if(event == NULL) return ROE_FAILURE;

@@ -144,36 +144,24 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
     ui_popup_stack_t * stack = &ctx->views.popup_stack;
 
     if(msg->dialogType == 0U) {
-        if(msg->option == 0U) {
-            if(ui_popup_stack_depth(stack) > 0U) {
-                ui_popup_desc_t * top = ui_popup_stack_top(stack);
-                if(top == &ctx->views.self_test.popup) {
-                    dismiss_self_test_screen(ctx);
-                } else if(top == &ctx->views.dialogs.power_off_popup) {
-                    ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
-                }
-                (void)ui_popup_stack_pop(stack);
-            } else if(lv_screen_active() == ctx->views.self_test.screen ||
-                      ctx->self_test_timer != NULL) {
-                dismiss_self_test_screen(ctx);
-            }
-            if(ui_popup_stack_depth(stack) == 0U) {
-                ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
-                (void)ui_ipc_send_exit_dialog_box();
-            }
-        } else if(msg->option == 1U) {
-            uint16_t depth = ui_popup_stack_depth(stack);
-            for(uint16_t i = 0; i < depth; i++) {
-                if(ui_popup_stack_top(stack) == &ctx->views.self_test.popup) {
-                    dismiss_self_test_screen(ctx);
-                }
-                (void)ui_popup_stack_pop(stack);
-            }
-            if(lv_screen_active() == ctx->views.self_test.screen ||
-               ctx->self_test_timer != NULL) {
-                dismiss_self_test_screen(ctx);
-            }
+        /* 只关闭主控打开的外部层（power_off_popup / 自检），本地确认框保持不动。
+         * option 0 关一层（外部弹窗优先），option 1 关全部外部层。 */
+        bool ext = ui_popup_stack_contains(stack, &ctx->views.dialogs.power_off_popup);
+        bool self_test = ui_popup_stack_contains(stack, &ctx->views.self_test.popup) ||
+                         lv_screen_active() == ctx->views.self_test.screen ||
+                         ctx->self_test_timer != NULL;
+        if(ext) {
+            (void)ui_popup_stack_remove(stack, &ctx->views.dialogs.power_off_popup);
             ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
+        }
+        if(self_test && (msg->option == 1U || !ext)) {
+            (void)ui_popup_stack_remove(stack, &ctx->views.self_test.popup);
+            dismiss_self_test_screen(ctx);
+        }
+        if(msg->option > 1U) {
+            UI_LOG_WARN("[ZK][DLG] unknown close option:%u", (unsigned)msg->option);
+        }
+        if((ext || self_test) && !ui_popup_stack_contains(stack, &ctx->views.dialogs.power_off_popup)) {
             (void)ui_ipc_send_exit_dialog_box();
         }
     } else if(msg->dialogType == 1U || msg->dialogType == 2U || msg->dialogType == 4U) {

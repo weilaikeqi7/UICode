@@ -35,10 +35,11 @@ static void fill_filter_with_now(ui_media_filter_t * f)
 static void request_page(bs_app_ctx_t * ctx, uint32_t start_index, ui_media_req_kind_t kind)
 {
     if(ctx == NULL) return;
+    if(!ui_media_request_begin(&ctx->state.playback)) return; /* 已有请求在途：丢弃连按 */
     ctx->state.playback.pending_req = kind;
     UiRequestGetMediaFileList req;
     ui_media_build_list_request(&ctx->state.playback, start_index, &req);
-    (void)ui_ipc_send_get_media_file_list(&req);
+    if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) ui_media_request_abort(&ctx->state.playback);
 }
 
 static void rebuild_pb_focus(bs_app_ctx_t * ctx, lv_obj_t * preferred)
@@ -53,10 +54,11 @@ static void rebuild_pb_focus(bs_app_ctx_t * ctx, lv_obj_t * preferred)
     }
 
     if(st->pb_filter_open) {
-        (void)ui_focus_set_list(pv->filter_rows, 8U, pv->filter_rows[st->pb_filter_focus]);
+        (void)ui_focus_set_list(pv->filter_rows, 8U, pv->filter_rows[st->pb_filter_focus < 8U ? st->pb_filter_focus : 0U]);
         return;
     }
 
+    _Static_assert(3 + BS_PB_PAGE_SIZE_VAL + 2 <= 16, "objs[16] too small for page size");
     lv_obj_t * objs[16];
     uint32_t n = 0U;
     objs[n++] = pv->btn_filter.root;

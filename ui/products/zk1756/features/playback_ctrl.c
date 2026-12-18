@@ -96,6 +96,7 @@ static void send_list_query(zk_app_ctx_t * ctx,
                             uint32_t start_index)
 {
     ui_media_browser_state_t * pb = &ctx->state.playback;
+    if(!ui_media_request_begin(pb)) return; /* 已有请求在途：丢弃连按 */
     pb->filter_enabled = filter_enabled;
     pb->pending_req = req_kind;
     ctx->state.playback_pending_focus = (uint8_t)focus_target;
@@ -105,7 +106,7 @@ static void send_list_query(zk_app_ctx_t * ctx,
 
     UiRequestGetMediaFileList req;
     ui_media_build_list_request(pb, start_index, &req);
-    (void)ui_ipc_send_get_media_file_list(&req);
+    if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) ui_media_request_abort(pb);
 }
 
 /* 进入回放页：筛选条件预填当前时间（仅作 Search 编辑起点，filter_enabled=false
@@ -116,7 +117,7 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     ui_media_browser_state_t * pb = &ctx->state.playback;
 
     ui_datetime_t now;
-    (void)ui_clock_now(&now);
+    if(!ui_clock_now(&now)) { memset(&now, 0, sizeof(now)); now.year = 2025; now.month = 1; now.day = 1; } /* 时钟不可用：回退固定起点 */
     pb->filter.year = (int16_t)now.year;
     pb->filter.month = (int8_t)now.month;
     pb->filter.day = (int8_t)now.day;
@@ -140,8 +141,9 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     zk_playback_view_update_pager(pv, pb);
 
     UiRequestGetMediaFileList req;
+    pb->req_in_flight = true; pb->req_sent_tick = lv_tick_get();
     ui_media_build_list_request(pb, 0U, &req);
-    (void)ui_ipc_send_get_media_file_list(&req);
+    if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) ui_media_request_abort(pb);
 
     /* 隐藏分划板叠加层 */
     for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {

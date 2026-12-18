@@ -9,6 +9,27 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "lvgl/lvgl.h"
+
+bool ui_media_request_begin(ui_media_browser_state_t * st)
+{
+    if(st == NULL) return false;
+    if(st->req_in_flight && lv_tick_elaps(st->req_sent_tick) < UI_MEDIA_REQ_TIMEOUT_MS) {
+        return false;
+    }
+    st->req_in_flight = true;
+    st->req_sent_tick = lv_tick_get();
+    return true;
+}
+
+void ui_media_request_abort(ui_media_browser_state_t * st)
+{
+    if(st == NULL) return;
+    st->req_in_flight = false;
+    st->pending_req = UI_MEDIA_REQ_INITIAL;
+    st->req_in_flight = false;
+}
+
 /* 当月天数：month 非法（含 0=不限）时按 31 处理，供筛选「日」字段做上限夹取。 */
 int8_t ui_media_days_in_month(int16_t year, int8_t month)
 {
@@ -112,6 +133,7 @@ void ui_media_apply_page_response(ui_media_browser_state_t * st,
     }
 
     st->pending_req = UI_MEDIA_REQ_INITIAL;
+    st->req_in_flight = false;
 
     if(total_files == 0U) {
         st->paging.page = 0U;

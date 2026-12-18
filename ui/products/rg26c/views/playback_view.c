@@ -12,6 +12,7 @@
  */
 #include "ui/products/rg26c/views/playback_view.h"
 #include "ui/base/image_path.h"
+#include "ui/ipc/protocol/protocol.h"
 #include "ui/kit/i18n.h"
 #include "ui/products/rg26c/resources/font_table.h"
 #include "ui/products/rg26c/views/layout_metrics.h"
@@ -456,7 +457,9 @@ void rg_playback_view_hide_delete_dialog(rg_playback_view_t * v)
 uint8_t rg_playback_view_focus_count(const rg_state_t * st)
 {
     if(st == NULL) return 12U;
-    return (uint8_t)(9U + st->playback.paging.item_count + 3U);
+    uint32_t items = st->playback.paging.item_count;
+    if(items > UI_MAX_MEDIA_FILE_NUM_ONE_PAGE) items = UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
+    return (uint8_t)(9U + items + 3U);
 }
 
 /* 槽位→对象查表（与 playback_ctrl 的 NAV 分派顺序严格一致）：

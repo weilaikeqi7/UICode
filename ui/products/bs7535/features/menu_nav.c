@@ -92,7 +92,7 @@ void bs_menu_nav_open_page(bs_app_ctx_t * ctx, bs_menu_page_t page)
     /* 下钻前记录「当前页」的焦点行，供日后 ESC 返回本页时恢复。
      * 无论是进入子页还是返回父页都会经过这里：进入子页时当前页即父页，
      * 正好记下要恢复的行；返回父页时当前页是子页，记录子页行亦无副作用。 */
-    st->return_focus[st->page] = st->focus_row;
+    if((size_t)st->page < (sizeof(st->return_focus) / sizeof(st->return_focus[0]))) st->return_focus[st->page] = st->focus_row;
 
     if(page == BS_PAGE_PLAYBACK) {
         st->lock_edit = false;
@@ -198,7 +198,7 @@ void bs_menu_nav_go_back(bs_app_ctx_t * ctx)
     } else {
         bs_menu_nav_open_page(ctx, next);
         /* 恢复进入子页前父页所在的焦点行（refresh 会按行数钳制，防越界）。 */
-        st->focus_row = st->return_focus[next];
+        st->focus_row = ((size_t)next < (sizeof(st->return_focus) / sizeof(st->return_focus[0]))) ? st->return_focus[next] : 0U;
         bs_menu_nav_refresh(ctx);
     }
 }

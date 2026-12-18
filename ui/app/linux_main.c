@@ -15,12 +15,16 @@
 #include "lvgl/lvgl.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <getopt.h>
 #include <limits.h>
+#include <linux/fb.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
 /* 严格十进制整数解析：拒绝空串、尾随垃圾字符、溢出 long 或超出 int 范围，
  * 失败返回 -1 且不写 out_val。真机参数错误直接退出，避免带着错误配置运行。 */
@@ -63,6 +67,26 @@ static void print_usage(const ui_product_descriptor_t * desc)
  * 注：lv_linux_fbdev_set_file() 当前不返回打开失败状态。 */
 static int init_linux_fbdev(void)
 {
+    /* lv_linux_fbdev_set_file() 不回报打开失败：先自行探测设备与像素格式，
+     * 避免静默黑屏或 16bpp 板卡上 ARGB8888 花屏。 */
+    int fd = open("/dev/fb0", O_RDWR);
+    if(fd < 0) {
+        UI_LOG_ERROR("[APP][DISPLAY] open /dev/fb0 failed errno:%d", errno);
+        return -1;
+    }
+    struct fb_var_screeninfo vinfo;
+    if(ioctl(fd, FBIOGET_VSCREENINFO, &vinfo) != 0) {
+        UI_LOG_ERROR("[APP][DISPLAY] FBIOGET_VSCREENINFO failed errno:%d", errno);
+        close(fd);
+        return -1;
+    }
+    close(fd);
+    if(vinfo.bits_per_pixel != 32U) {
+        UI_LOG_ERROR("[APP][DISPLAY] unsupported fb bpp:%u (expect 32 for ARGB8888)",
+                     (unsigned)vinfo.bits_per_pixel);
+        return -1;
+    }
+
     lv_display_t * disp = lv_linux_fbdev_create();
     if(disp == NULL) {
         UI_LOG_ERROR("[APP][DISPLAY] failed to create /dev/fb0 display");
@@ -161,6 +185,18 @@ int main(int argc, char * argv[])
             print_usage(desc);
             return 1;
         }
+    }
+
+    /* 参数范围校验：SysV key 必须为正，画布尺寸限定在 1..4096。 */
+    if(args.send_key <= 0 || args.recv_key <= 0 || args.send_key == args.recv_key) {
+        UI_LOG_ERROR("[APP][ARGS] invalid queue keys send:%d recv:%d", args.send_key, args.recv_key);
+        print_usage(desc);
+        return 1;
+    }
+    if(args.canvas_w <= 0 || args.canvas_w > 4096 || args.canvas_h <= 0 || args.canvas_h > 4096) {
+        UI_LOG_ERROR("[APP][ARGS] invalid canvas %dx%d", args.canvas_w, args.canvas_h);
+        print_usage(desc);
+        return 1;
     }
 
     /* 必须在创建任何线程之前屏蔽这三个信号：pthread 新线程继承本线程掩码，

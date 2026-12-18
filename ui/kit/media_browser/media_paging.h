@@ -85,7 +85,16 @@ typedef struct {
     ui_media_req_kind_t pending_req;    /* 已发出未消费的请求类型；响应到达后复位 INITIAL */
     bool                filter_enabled; /* false 时忽略 filter 的日期部分，仅按类型查全部 */
     uint16_t            restore_row;    /* 产品用：退出全屏播放后恢复的页内选中行 */
+    bool                req_in_flight;  /* 列表请求已发出、响应未到 */
+    uint32_t            req_sent_tick;  /* 发出时刻（lv_tick），用于超时复位 */
 } ui_media_browser_state_t;
+
+#define UI_MEDIA_REQ_TIMEOUT_MS 3000U
+
+/* 发列表请求前调用：已有请求在途且未超时返回 false（调用方应放弃本次请求，防连按乱序）；
+ * 否则登记在途并返回 true。发送失败时调用方须调 ui_media_request_abort 复位。 */
+bool ui_media_request_begin(ui_media_browser_state_t * st);
+void ui_media_request_abort(ui_media_browser_state_t * st);
 
 /* 闰年天数计算（同步供日期设置编辑器复用）。 */
 int8_t ui_media_days_in_month(int16_t year, int8_t month);

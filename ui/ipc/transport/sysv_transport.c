@@ -19,30 +19,6 @@
 #include <sys/msg.h>
 #include <unistd.h>
 
-/* 把原始字节流格式化为十六进制预览，超出 max_bytes 时附带 "..." 提示。 */
-static void format_hex_preview(const ROE_U8 * bytes, ROE_SIZE len,
-                               ROE_SIZE max_bytes, char * out, size_t out_size)
-{
-    if(out == NULL || out_size == 0U) return;
-    out[0] = '\0';
-    if(bytes == NULL || len == 0U) return;
-
-    ROE_SIZE limit = len < max_bytes ? len : max_bytes;
-    size_t pos = 0U;
-    for(ROE_SIZE i = 0; i < limit; i++) {
-        int written = snprintf(out + pos, out_size - pos,
-                               i == 0U ? "%02x" : " %02x",
-                               (unsigned)bytes[i]);
-        if(written < 0 || (size_t)written >= out_size - pos) {
-            pos = out_size - 1U;
-            break;
-        }
-        pos += (size_t)written;
-    }
-    if(len > limit && pos + 4U < out_size) {
-        (void)snprintf(out + pos, out_size - pos, " ...");
-    }
-}
 
 /* tx 实现（UI 线程同步调用）：UiIpcMessageBuffer 布局即 SysV msgbuf
  * （首成员 msgType 为 mtype），message_bytes 只算 mtext。
@@ -168,7 +144,7 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
         ssize_t received = msgrcv(runtime->recv_msg_queue_id,
                                   &message,
                                   sizeof(message.msgData),
-                                  -MSG_4_REQ_RES_BUTT,
+                                  0, /* 严格 FIFO：合法性过滤交给 validator，避免高频通知饿死响应 */
                                   MSG_NOERROR | IPC_NOWAIT);
         if(received < 0) {
             if(errno == ENOMSG) {
@@ -189,7 +165,7 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
          * 细粒度校验（版本/类型/逐消息长度）留给 UI 线程的 validator。 */
         if((ROE_SIZE)received < sizeof(ROE_S32) || (ROE_SIZE)received > sizeof(UiIpcRawData)) {
             char hex_buf[128];
-            format_hex_preview(message.msgData, (ROE_SIZE)received, 32U, hex_buf, sizeof(hex_buf));
+            ui_log_format_hex(message.msgData, (ROE_SIZE)received, 32U, hex_buf, sizeof(hex_buf));
             UI_LOG_WARN("[IPC][DROP] raw frame out of bounds type:0x%lx(%ld) bytes:%ld raw:[%s]",
                         (unsigned long)message.msgType, (long)message.msgType, (long)received,
                         hex_buf);
@@ -197,6 +173,11 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
         }
 
         ui_ipc_event_t event;
+        if((ROE_SIZE)received == sizeof(message.msgData)) {
+            /* MSG_NOERROR 下等于上限即可能被截断：单独告警便于定位双端协议不一致 */
+            UI_LOG_WARN("[IPC][RECV] frame may be truncated type:0x%lx bytes:%ld",
+                        (unsigned long)message.msgType, (long)received);
+        }
         event.msg_type = message.msgType;
         event.received_bytes = (ROE_SIZE)received;
         memcpy(&event.raw_data, message.msgData, (ROE_SIZE)received);
@@ -220,7 +201,7 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
                 }
             } else {
                 char hex_buf[220];
-                format_hex_preview(event.raw_data.data, data_bytes, 64U, hex_buf, sizeof(hex_buf));
+                ui_log_format_hex(event.raw_data.data, data_bytes, 64U, hex_buf, sizeof(hex_buf));
                 if(data_bytes >= sizeof(UiIpcMessageHeader)) {
                     const UiIpcMessageHeader * hdr = (const UiIpcMessageHeader *)event.raw_data.data;
                     UI_LOG_INFO("[IPC][RX_RAW] type:0x%lx bytes:%u dataLen:%d ver:%u concrete:0x%02x data:[%s]",
@@ -240,8 +221,12 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
             }
         }
 
-        /* push 失败只可能是队列已 stop（满会阻塞而非失败）：随全局退出 */
-        if(ui_ipc_event_queue_push(&event) != ROE_SUCCESS) {
+        /* 高频通知满则丢最旧，绝不阻塞 rx 线程；其余消息保持背压。
+         * push 失败只可能是队列已 stop：随全局退出 */
+        ROE_S32 push_rc = is_high_freq_notify(event.msg_type)
+                              ? ui_ipc_event_queue_push_drop_oldest(&event)
+                              : ui_ipc_event_queue_push(&event);
+        if(push_rc != ROE_SUCCESS) {
             UI_LOG_WARN("[IPC][RECV] event queue stopped while pushing type:0x%lx",
                         (unsigned long)event.msg_type);
             break;

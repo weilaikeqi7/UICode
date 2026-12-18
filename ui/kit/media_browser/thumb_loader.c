@@ -13,6 +13,25 @@
 #include <string.h>
 
 #define UI_THUMB_WORKBUF_SIZE 4096U /* TJPGD 工作缓冲：官方建议 >=3KB，取 4KB 兼顾 Huffman 表较大的 JPEG */
+#define UI_THUMB_MAX_BYTES    (2U * 1024U * 1024U) /* 单张解码后像素上限 2MB（≈836x836 RGB888） */
+
+/* 选 TJPGD 缩放档 0..3（1/1..1/8）：在保证缩放后仍不小于目标框（COVER 不糊）的前提下取最大档；
+ * 目标未知（<=0）时只按内存上限降档。 */
+static uint8_t pick_jpeg_scale(uint32_t w, uint32_t h, int32_t dst_w, int32_t dst_h)
+{
+    uint8_t s = 0U;
+    while(s < 3U) {
+        uint32_t nw = (w + (1U << (s + 1U)) - 1U) >> (s + 1U);
+        uint32_t nh = (h + (1U << (s + 1U)) - 1U) >> (s + 1U);
+        bool fits_target = dst_w > 0 && dst_h > 0 && nw >= (uint32_t)dst_w && nh >= (uint32_t)dst_h;
+        uint32_t cw = (w + (1U << s) - 1U) >> s;
+        uint32_t ch = (h + (1U << s) - 1U) >> s;
+        bool over_mem = (uint64_t)cw * ch * 3U > UI_THUMB_MAX_BYTES;
+        if(!fits_target && !over_mem) break;
+        s++;
+    }
+    return s;
+}
 
 typedef struct {
     lv_fs_file_t file;
@@ -232,9 +251,10 @@ static int jpeg_output_cb(JDEC * jd, void * bitmap, JRECT * rect)
     return 1;
 }
 
-/* 整图解码 JPEG 到 ctx->buffer（RGB888，原尺寸不缩放，scale=0）。
+/* 解码 JPEG 到 ctx->buffer（RGB888），按目标框尺寸选 TJPGD 缩放档，避免整图原尺寸常驻内存。
  * 成功时 buffer 所有权交调用方；失败时内部已释放，ctx->buffer 保证为 NULL。 */
-static bool decode_jpeg_rgb888(const char * lv_path, jpeg_decode_ctx_t * ctx)
+static bool decode_jpeg_rgb888(const char * lv_path, jpeg_decode_ctx_t * ctx,
+                               int32_t dst_w, int32_t dst_h)
 {
     memset(ctx, 0, sizeof(*ctx));
     if(lv_fs_open(&ctx->file, lv_path, LV_FS_MODE_RD) != LV_FS_RES_OK) return false;
@@ -251,13 +271,18 @@ static bool decode_jpeg_rgb888(const char * lv_path, jpeg_decode_ctx_t * ctx)
     bool ok = false;
     JRESULT rc = jd_prepare(jd, jpeg_input_cb, work, UI_THUMB_WORKBUF_SIZE, ctx);
     if(rc == JDR_OK) {
-        ctx->width = jd->width;
-        ctx->height = jd->height;
-        uint32_t bytes = ctx->width * ctx->height * 3U;
-        if(bytes > 0U && ctx->width <= 4096U && ctx->height <= 4096U) { /* 尺寸上限：4096*4096*3=48MB，防损坏文件报超大宽高导致巨额分配/乘法溢出 */
+        uint8_t scale = (jd->width <= 8192U && jd->height <= 8192U)
+                            ? pick_jpeg_scale(jd->width, jd->height, dst_w, dst_h) : 3U;
+        ctx->width = ((uint32_t)jd->width + (1U << scale) - 1U) >> scale;
+        ctx->height = ((uint32_t)jd->height + (1U << scale) - 1U) >> scale;
+        uint64_t bytes64 = (uint64_t)ctx->width * ctx->height * 3U;
+        uint32_t bytes = (uint32_t)bytes64;
+        if(bytes64 == 0U || bytes64 > UI_THUMB_MAX_BYTES) {
+            UI_LOG_WARN("[THUMB] image too large %ux%u path:%s", (unsigned)jd->width, (unsigned)jd->height, lv_path);
+        } else {
             ctx->buffer = (uint8_t *)lv_malloc(bytes);
             if(ctx->buffer != NULL) {
-                rc = jd_decomp(jd, jpeg_output_cb, 0); /* scale=0：1:1 整图解码，缩放交给 LVGL 控件 COVER */
+                rc = jd_decomp(jd, jpeg_output_cb, scale); /* 输出回调坐标即缩放后坐标系 */
                 if(rc == JDR_OK) {
                     ok = true;
                 } else {
@@ -304,7 +329,8 @@ bool ui_thumb_load_to_image(lv_obj_t * img_obj, ui_thumb_image_t * slot, const c
     ui_thumb_release(img_obj, slot);
 
     jpeg_decode_ctx_t ctx;
-    if(!decode_jpeg_rgb888(lv_path, &ctx)) return false;
+    lv_obj_update_layout(img_obj);
+    if(!decode_jpeg_rgb888(lv_path, &ctx, lv_obj_get_width(img_obj), lv_obj_get_height(img_obj))) return false;
 
     slot->pixels = ctx.buffer;
     slot->dsc.header.magic = LV_IMAGE_HEADER_MAGIC; /* LVGL9 坑：运行时构造的 dsc 必须填 magic，否则 set_src 拒收 */

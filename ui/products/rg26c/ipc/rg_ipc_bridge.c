@@ -9,6 +9,7 @@
  */
 #include "ui/products/rg26c/ipc/rg_ipc_bridge.h"
 #include "ui/base/keypad_indev.h"
+#include "ui/base/log.h"
 #include "ui/ipc/dispatch/dispatcher.h"
 #include "ui/kit/i18n.h"
 #include "ui/products/rg26c/features/menu_ctrl.h"
@@ -126,21 +127,27 @@ static void on_video_zoom(void * user_ctx, const UiNotificationVideoZoomInfo * m
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
 
+    /* 精度来自协议字段：钳到 0..2，防异常值生成超长文本撑坏布局 */
+    uint8_t precision = (msg->precision > 2U) ? 2U : msg->precision;
     ctx->state.zoom_value = msg->zoomValue;
-    ctx->state.zoom_precision = msg->precision;
-    rg_osd_set_zoom(&ctx->views.osd, msg->zoomValue, msg->precision);
+    ctx->state.zoom_precision = precision;
+    rg_osd_set_zoom(&ctx->views.osd, msg->zoomValue, precision);
     if(ctx->state.current_menu_state == RG_MENU_DISPLAY) {
         lv_label_set_text_fmt(ctx->views.menu.submenu_rows[2].value_label,
-                              "x%.*f", (int)msg->precision, (double)msg->zoomValue);
+                              "x%.*f", (int)precision, (double)msg->zoomValue);
     }
 }
 
-/* 观察模式通知：%3 防御越界（0/1/2 三模式循环） */
+/* 观察模式通知：仅接受 0/1/2，非法值忽略并告警（不取模，避免静默显示错误模式） */
 static void on_observe_mode(void * user_ctx, const UiNotificationObserveMode * msg)
 {
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-    ctx->state.fusion_mode_idx = msg->mainScreenMode % 3U;
+    if(msg->mainScreenMode > 2U) {
+        UI_LOG_WARN("[RG][IPC] invalid mainScreenMode:%u ignored", (unsigned)msg->mainScreenMode);
+        return;
+    }
+    ctx->state.fusion_mode_idx = msg->mainScreenMode;
     rg_osd_set_observe_mode(&ctx->views.osd, ctx->state.fusion_mode_idx);
     if(ctx->state.current_menu_state == RG_MENU_IMAGE_MODE) {
         rg_menu_view_populate_submenu(&ctx->views.menu, &ctx->state, RG_MENU_IMAGE_MODE);
