@@ -9,6 +9,7 @@
 #ifndef RG26C_VIEWS_RG_VIEWS_H
 #define RG26C_VIEWS_RG_VIEWS_H
 
+#include "ui/kit/popup_stack.h"
 #include "ui/products/rg26c/views/frame_bar_view.h"
 #include "ui/products/rg26c/views/menu_view.h"
 #include "ui/products/rg26c/views/osd_view.h"
@@ -25,6 +26,7 @@ typedef struct {
     rg_self_test_view_t self_test;
     rg_menu_view_t      menu;
     rg_playback_view_t  playback;
+    ui_popup_stack_t    popup_stack;
 } rg_views_t;
 
 /* 初始化全部视图并加载首屏：st 非 const 因自检启动时需置位 st->dialog_layer_mask；

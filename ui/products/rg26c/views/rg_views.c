@@ -3,6 +3,8 @@
  */
 #include "ui/products/rg26c/views/rg_views.h"
 #include "ui/products/rg26c/views/theme_tokens.h"
+#include "ui/kit/popup_stack.h"
+#include "ui/base/keypad_indev.h"
 
 #include <string.h>
 
@@ -13,6 +15,8 @@ void rg_views_init(rg_views_t * views, rg_state_t * st)
 {
     if(views == NULL || st == NULL) return;
     memset(views, 0, sizeof(*views));
+
+    ui_popup_stack_init(&views->popup_stack, ui_keypad_get_indev());
 
     rg_self_test_view_init(&views->self_test, st);
     rg_osd_view_init(&views->osd, st);
@@ -41,6 +45,8 @@ void rg_views_init(rg_views_t * views, rg_state_t * st)
 void rg_views_deinit(rg_views_t * views)
 {
     if(views == NULL) return;
+    ui_popup_stack_pop_all(&views->popup_stack);
+    ui_popup_stack_deinit(&views->popup_stack);
     rg_frame_bar_view_deinit(&views->frame_bar);
     rg_menu_view_deinit(&views->menu);
     rg_playback_view_deinit(&views->playback);

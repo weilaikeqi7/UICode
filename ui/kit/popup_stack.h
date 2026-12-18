@@ -50,6 +50,7 @@ typedef struct {
     lv_obj_t *        prev_focused; /* push 时刻该组的焦点对象，pop 时回焦 */
     bool              prev_editing; /* push 时刻该组的编辑态（如数值编辑中），pop 时还原 */
     ui_popup_desc_t * popup;
+    bool              froze_prev;   /* 该层是否曾冻结过下层组（push 时 popup->group!=NULL 且切换了组）；pop/remove 时仅冻结过才解冻 */
 } ui_popup_layer_t;
 
 typedef struct {

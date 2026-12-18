@@ -10,6 +10,7 @@
 #define RG26C_VIEWS_MENU_VIEW_H
 
 #include "lvgl/lvgl.h"
+#include "ui/kit/popup_stack.h"
 #include "ui/products/rg26c/state/rg_state.h"
 #include "ui/products/rg26c/views/components.h"
 
@@ -58,11 +59,16 @@ typedef struct {
     lv_obj_t * dialog_text;
     lv_obj_t * dialog_ok;
     lv_obj_t * dialog_cancel;
+    ui_popup_desc_t dialog_popup;  /* 关机/测距/关机中 弹窗的 popup 描述符 */
 
     /* 7. 全局顶部轻提示条（lv_layer_top() 上的 hint_box，对应原工程 ui_Hint） */
     lv_obj_t * hint_box;
     lv_obj_t * hint_icon;
     lv_obj_t * hint_label;
+    ui_popup_desc_t hint_popup;    /* 测距提示/关机中提示 的 popup 描述符 */
+
+    /* 8. 菜单内确认/信息弹窗（window_box，对应原工程 ui_window） */
+    ui_popup_desc_t window_popup;  /* 校准/恢复出厂/格式化/WiFi/版本 等弹窗的 popup 描述符 */
 } rg_menu_view_t;
 
 void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_t * st);
@@ -73,6 +79,8 @@ void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st);
 /* 功能域 → 中文标题 / 常态(*-1.png) / 高亮(*-2.png) 图标查表。
  * 中文标题同时是 i18n 源语言键，经 ui_i18n_tr 翻译成当前语言。 */
 const char * rg_menu_domain_title_zh(rg_menu_domain_t domain);
+/* 功能域 → 稳定 i18n key（直接用于 ui_i18n_text） */
+const char * rg_menu_domain_title_key(rg_menu_domain_t domain);
 const char * rg_menu_domain_icon_normal(rg_menu_domain_t domain);
 const char * rg_menu_domain_icon_focused(rg_menu_domain_t domain);
 

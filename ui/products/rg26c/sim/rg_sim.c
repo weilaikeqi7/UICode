@@ -58,7 +58,10 @@ static const char * state_json(char * buf, size_t cap)
         }
     }
 
-    lv_group_t * grp = ui_keypad_get_group();
+    /* 当前 indev 关联的组可能被 popup_stack 切换过（dialog_popup.group 等），
+     * 必须用 lv_indev_get_group 取当前组，而非固定的 keypad 组 s_group。 */
+    lv_indev_t * indev = ui_keypad_get_indev();
+    lv_group_t * grp = indev ? lv_indev_get_group(indev) : NULL;
     lv_obj_t * focused = grp ? lv_group_get_focused(grp) : NULL;
     lv_obj_t * menu = ctx->views.menu.menu_box;
     int menu_hidden = (menu != NULL) ? (int)lv_obj_is_hidden(menu) : 1;
