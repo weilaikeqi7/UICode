@@ -19,6 +19,25 @@ void bs_sync_ui(bs_app_ctx_t * ctx)
     bs_views_sync_all(&ctx->views, &ctx->state, ctx->dist_digits, ctx->dist_active_digit);
 }
 
+static bool s_sync_pending;
+
+static void deferred_sync_cb(void * user_data)
+{
+    s_sync_pending = false;
+    bs_sync_ui((bs_app_ctx_t *)user_data);
+}
+
+/* 高频通知合并刷新：同一 UI tick 内多次调用只触发一次整屏同步（下一轮 LVGL 定时器处理时执行） */
+void bs_sync_ui_deferred(bs_app_ctx_t * ctx)
+{
+    if(ctx == NULL || s_sync_pending) return;
+    if(lv_async_call(deferred_sync_cb, ctx) == LV_RESULT_OK) {
+        s_sync_pending = true;
+    } else {
+        bs_sync_ui(ctx);
+    }
+}
+
 void bs_menu_nav_refresh(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;

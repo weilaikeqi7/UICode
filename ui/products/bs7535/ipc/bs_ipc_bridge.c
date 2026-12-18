@@ -246,7 +246,7 @@ static void on_record_status(void * user_ctx, const UiNotificationRecordStatus *
     if(ctx == NULL || msg == NULL) return;
     ctx->state.record_sec = msg->countUpTime;
     ctx->state.recording_visible = (msg->countUpTime >= 0);
-    bs_sync_ui(ctx);
+    bs_sync_ui_deferred(ctx);
 }
 
 static void on_media_play_operate(void * user_ctx, const UiNotificationMediaFilePlayOperate * msg)
@@ -366,7 +366,7 @@ static void on_peripheral_realtime(void * user_ctx, const UiNotificationPeripher
     ctx->state.ext_power = (msg->externalPower != 0U);
     ctx->state.battery_percent = (msg->batteryPercent > 100U) ? 100U : msg->batteryPercent;
     ctx->state.sd_avail_gb = msg->sdAvailableGB;
-    bs_sync_ui(ctx);
+    bs_sync_ui_deferred(ctx);
 }
 
 static void on_bad_pixel_threshold(void * user_ctx, const UiNotificationInfraredBadPixelThreshold * msg)
@@ -376,7 +376,7 @@ static void on_bad_pixel_threshold(void * user_ctx, const UiNotificationInfrared
     ctx->state.bad_pixel_min = msg->minValue;
     ctx->state.bad_pixel_threshold = msg->defaultValue;
     ctx->state.bad_pixel_max = msg->maxValue;
-    bs_sync_ui(ctx);
+    bs_sync_ui_deferred(ctx);
 }
 
 static void on_bad_pixel_count(void * user_ctx, const UiNotificationInfraredBadPixelCount * msg)
@@ -384,7 +384,7 @@ static void on_bad_pixel_count(void * user_ctx, const UiNotificationInfraredBadP
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
     ctx->state.bad_pixel_count = msg->badPixelCount;
-    bs_sync_ui(ctx);
+    bs_sync_ui_deferred(ctx);
 }
 
 static void on_hot_pixel_correction(void * user_ctx, const UiNotificationInfraredHotPixelRepairCorrection * msg)
@@ -392,7 +392,7 @@ static void on_hot_pixel_correction(void * user_ctx, const UiNotificationInfrare
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
     ctx->state.hot_pixel_correction = msg->value;
-    bs_sync_ui(ctx);
+    bs_sync_ui_deferred(ctx);
 }
 
 static void on_compass_data(void * user_ctx, const UiNotificationCompassData * msg)
@@ -427,7 +427,7 @@ static void on_compass_calibration_score(void * user_ctx, const UiNotificationCo
         bs_compass_open_save_modal(ctx);
         return;
     }
-    bs_sync_ui(ctx);
+    bs_sync_ui_deferred(ctx);
 }
 
 static void on_range_finder_status(void * user_ctx, const UiNotificationRangeFinderStatus * msg)
@@ -450,7 +450,7 @@ static void on_range_data(void * user_ctx, const UiNotificationRangeData * msg)
     ctx->state.lrf_target_count = msg->targetCount;
     ctx->state.lrf_first_dist = msg->firstDistance;
     ctx->state.lrf_last_dist = msg->lastDistance;
-    bs_sync_ui(ctx);
+    bs_sync_ui_deferred(ctx);
 }
 
 static void on_range_countdown(void * user_ctx, const UiNotificationRangeCountdown * msg)
@@ -458,7 +458,7 @@ static void on_range_countdown(void * user_ctx, const UiNotificationRangeCountdo
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
     ctx->state.lrf_countdown_s = msg->countDown;
-    bs_sync_ui(ctx);
+    bs_sync_ui_deferred(ctx);
 }
 
 /* ---- 响应回调 ---- */

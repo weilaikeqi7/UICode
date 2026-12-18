@@ -38,6 +38,8 @@ bs_app_ctx_t * bs_app_ctx(void);
 
 /* 公共视图同步 + 弹框/Toast 辅助 */
 void bs_sync_ui(bs_app_ctx_t * ctx);
+/* 合并刷新：高频周期通知使用，同一 tick 内多次只同步一次 */
+void bs_sync_ui_deferred(bs_app_ctx_t * ctx);
 /* 按优先级（自检 > OSD 开关）统一决定并加载当前屏，所有切屏路径唯一入口 */
 void bs_screen_apply(bs_app_ctx_t * ctx);
 /* 逻辑按键槽位：与 keypad_indev 映射一致 */
