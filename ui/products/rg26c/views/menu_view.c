@@ -9,6 +9,7 @@
 #include "ui/products/rg26c/views/menu_view.h"
 #include "ui/base/image_path.h"
 #include "ui/kit/i18n.h"
+#include "ui/kit/popup_stack.h"
 #include "ui/products/rg26c/resources/font_table.h"
 #include "ui/products/rg26c/views/layout_metrics.h"
 #include "ui/products/rg26c/views/theme_tokens.h"
@@ -31,6 +32,25 @@ const char * rg_menu_domain_title_zh(rg_menu_domain_t domain)
     case RG_MENU_DISPLAY:      return "显示";
     case RG_MENU_PANTILT:      return "云台";
     case RG_MENU_RETURN:       return "返回";
+    default:                   return "";
+    }
+}
+
+const char * rg_menu_domain_title_key(rg_menu_domain_t domain)
+{
+    switch(domain) {
+    case RG_MENU_IMAGE_MODE:   return "imageMode";
+    case RG_MENU_VISIBLE_PAR:  return "imageParaVisible";
+    case RG_MENU_INFRARED_PAR: return "imageParaInfrared";
+    case RG_MENU_GNSS:         return "gnss";
+    case RG_MENU_COMPASS:      return "compass";
+    case RG_MENU_SETTINGS:     return "setup";
+    case RG_MENU_PSEUDOCOLOR:  return "pseudoColor";
+    case RG_MENU_PLAYBACK:     return "playBack";
+    case RG_MENU_RANGEFINDER:  return "rangefinder";
+    case RG_MENU_DISPLAY:      return "display";
+    case RG_MENU_PANTILT:      return "panTilt";
+    case RG_MENU_RETURN:       return "exit";
     default:                   return "";
     }
 }
@@ -243,8 +263,17 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_style_pad_ver(v->window_text, 16, 0);
     lv_label_set_text(v->window_text, "");
 
-    v->window_ok = create_window_btn(v->window_box, ui_i18n_tr("确定"));
-    v->window_cancel = create_window_btn(v->window_box, ui_i18n_tr("取消"));
+    v->window_ok = create_window_btn(v->window_box, ui_i18n_text("confirm"));
+    v->window_cancel = create_window_btn(v->window_box, ui_i18n_text("cancel"));
+
+    /* window_popup: 校准/恢复出厂/格式化/WiFi/版本 等弹窗的 popup 描述符 */
+    v->window_popup.root = v->window_box;
+    v->window_popup.group = lv_group_create();
+    if(v->window_popup.group != NULL) {
+        lv_group_add_obj(v->window_popup.group, v->window_ok);
+        lv_group_add_obj(v->window_popup.group, v->window_cancel);
+    }
+    v->window_popup.default_focus = v->window_cancel;
 
     /* ---- 5. 日期时间设置弹窗（date_box，对应原工程 ui_Setdate） ---- */
     v->date_box = rg_panel_create(main_page);
@@ -285,8 +314,8 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_flex_align(date_btn_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(date_btn_row, 20, 0);
 
-    v->date_ok = create_date_btn(date_btn_row, ui_i18n_tr("确定"));
-    v->date_cancel = create_date_btn(date_btn_row, ui_i18n_tr("取消"));
+    v->date_ok = create_date_btn(date_btn_row, ui_i18n_text("confirm"));
+    v->date_cancel = create_date_btn(date_btn_row, ui_i18n_text("cancel"));
 
     /* ---- 6. 全局关机确认弹窗 (lv_layer_top()) ---- */
     v->dialog_box = rg_panel_create(lv_layer_top());
@@ -310,10 +339,19 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_style_text_color(v->dialog_text, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_obj_set_style_pad_hor(v->dialog_text, 28, 0);
     lv_obj_set_style_pad_ver(v->dialog_text, 16, 0);
-    lv_label_set_text(v->dialog_text, ui_i18n_tr("确定关机？"));
+    lv_label_set_text(v->dialog_text, ui_i18n_text("confirmShutDown"));
 
-    v->dialog_ok = create_window_btn(v->dialog_box, ui_i18n_tr("确定"));
-    v->dialog_cancel = create_window_btn(v->dialog_box, ui_i18n_tr("取消"));
+    v->dialog_ok = create_window_btn(v->dialog_box, ui_i18n_text("confirm"));
+    v->dialog_cancel = create_window_btn(v->dialog_box, ui_i18n_text("cancel"));
+
+    /* dialog_popup: 关机/测距/关机中 弹窗的 popup 描述符 */
+    v->dialog_popup.root = v->dialog_box;
+    v->dialog_popup.group = lv_group_create();
+    if(v->dialog_popup.group != NULL) {
+        lv_group_add_obj(v->dialog_popup.group, v->dialog_ok);
+        lv_group_add_obj(v->dialog_popup.group, v->dialog_cancel);
+    }
+    v->dialog_popup.default_focus = v->dialog_cancel;
 
     /* ---- 7. 全局顶部轻提示条 (lv_layer_top()) ---- */
     v->hint_box = rg_panel_create(lv_layer_top());
@@ -342,6 +380,11 @@ void rg_menu_view_init(rg_menu_view_t * v, lv_obj_t * main_page, const rg_state_
     lv_obj_set_style_text_color(v->hint_label, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_label_set_text(v->hint_label, "");
 
+    /* hint_popup: 测距提示/关机中提示 的 popup 描述符（无交互按钮） */
+    v->hint_popup.root = v->hint_box;
+    v->hint_popup.group = NULL;
+    v->hint_popup.default_focus = NULL;
+
     rg_menu_view_rebuild_top_icons(v, st);
 }
 
@@ -351,6 +394,9 @@ void rg_menu_view_deinit(rg_menu_view_t * v)
     if(v == NULL) return;
     if(v->dialog_box != NULL) lv_obj_delete(v->dialog_box);
     if(v->hint_box != NULL) lv_obj_delete(v->hint_box);
+    if(v->dialog_popup.group != NULL) lv_group_delete(v->dialog_popup.group);
+    if(v->hint_popup.group != NULL) lv_group_delete(v->hint_popup.group);
+    if(v->window_popup.group != NULL) lv_group_delete(v->window_popup.group);
     memset(v, 0, sizeof(*v));
 }
 
@@ -423,7 +469,7 @@ static void setup_submenu_row(rg_menu_view_t * v,
                               uint8_t idx,
                               const char * icon_src,
                               bool transparent_icon,
-                              const char * name_zh,
+                               const char * name_key,
                               const char * val_str,
                               bool show_arrows)
 {
@@ -433,7 +479,7 @@ static void setup_submenu_row(rg_menu_view_t * v,
     rg_mc_row_configure(r,
                         icon_src,
                         transparent_icon,
-                        (name_zh && name_zh[0] != '\0') ? ui_i18n_tr(name_zh) : "",
+                         (name_key && name_key[0] != '\0') ? ui_i18n_text(name_key) : "",
                         val_str,
                         show_arrows);
     if(r->value_label != NULL) {
@@ -455,137 +501,137 @@ void rg_menu_view_populate_submenu(rg_menu_view_t * v, const rg_state_t * st, rg
     for(uint32_t i = 0; i < RG_MAX_SUBMENU_ROWS; i++) {
         lv_obj_set_hidden(v->submenu_rows[i].root, true);
     }
-    lv_label_set_text(v->submenu_title_label, ui_i18n_tr(rg_menu_domain_title_zh(domain)));
+    lv_label_set_text(v->submenu_title_label, ui_i18n_text(rg_menu_domain_title_key(domain)));
 
     char buf1[32];
     char buf2[32];
-    static const char * const k_on_off[2] = { "开", "关" };
-    static const char * const k_day_night[2] = { "白天", "黑夜" };
-    static const char * const k_fusion[3] = { "可见光", "红外", "融合" };
+    static const char * const k_on_off[2] = { "on", "off" };
+    static const char * const k_day_night[2] = { "daytime", "night" };
+    static const char * const k_fusion[3] = { "visible", "infrared", "fusion" };
     static const char * const k_gnss_sys[4] = { "BD", "GPS", "GLONASS", "GNSS" };
     static const char * const k_pseudos[8] = {
-        "白热", "黑热", "铁红", "沙漠黄", "绿热", "红热", "凸显", "勾边"
+        "pseudoColor1", "pseudoColor2", "pseudoColor3", "pseudoColor4", "pseudoColor5", "pseudoColor6", "pseudoColor7", "pseudoColor8"
     };
-    static const char * const k_rf_freq[2] = { "单次", "1HZ" };
-    static const char * const k_rf_dur[5] = { "单次", "10", "30", "60", "一直" };
-    static const char * const k_ptz_act[2] = { "停止", "开始" };
+    static const char * const k_rf_freq[2] = { "once", "continuous" };
+    static const char * const k_rf_dur[5] = { "once", "10", "30", "60", "always" };
+    static const char * const k_ptz_act[2] = { "stop", "start" };
 
     switch(domain) {
     case RG_MENU_IMAGE_MODE:
-        setup_submenu_row(v, 0, IMAGES_PATH "imagemodeitem1.png", false, "日夜切换",
-                          ui_i18n_tr(k_day_night[st->day_night_idx & 1U]), true);
-        setup_submenu_row(v, 1, IMAGES_PATH "imagemodeitem2.png", false, "模式切换",
-                          ui_i18n_tr(k_fusion[st->fusion_mode_idx % 3U]), true);
-        setup_submenu_row(v, 2, IMAGES_PATH "imagemodeitem3.png", false, "目标识别",
-                          ui_i18n_tr(k_on_off[st->detect_sw_idx & 1U]), true);
-        setup_submenu_row(v, 3, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 0, IMAGES_PATH "imagemodeitem1.png", false, "dayNightSwitch",
+                          ui_i18n_text(k_day_night[st->day_night_idx & 1U]), true);
+        setup_submenu_row(v, 1, IMAGES_PATH "imagemodeitem2.png", false, "modeSwitch",
+                          ui_i18n_text(k_fusion[st->fusion_mode_idx % 3U]), true);
+        setup_submenu_row(v, 2, IMAGES_PATH "imagemodeitem3.png", false, "targetRecognition",
+                          ui_i18n_text(k_on_off[st->detect_sw_idx & 1U]), true);
+        setup_submenu_row(v, 3, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
 
     case RG_MENU_VISIBLE_PAR:
         snprintf(buf1, sizeof(buf1), "%d", st->vis_brightness);
-        setup_submenu_row(v, 0, IMAGES_PATH "imagemodeiritem2.png", false, "亮度", buf1, true);
+        setup_submenu_row(v, 0, IMAGES_PATH "imagemodeiritem2.png", false, "luma", buf1, true);
         snprintf(buf1, sizeof(buf1), "%d", st->vis_contrast);
-        setup_submenu_row(v, 1, IMAGES_PATH "imagemodeiritem3.png", false, "对比度", buf1, true);
-        setup_submenu_row(v, 2, IMAGES_PATH "imagemodeiritem4.png", false, "透雾开关",
-                          ui_i18n_tr(k_on_off[st->vis_fog_sw_idx & 1U]), true);
+        setup_submenu_row(v, 1, IMAGES_PATH "imagemodeiritem3.png", false, "contrast", buf1, true);
+        setup_submenu_row(v, 2, IMAGES_PATH "imagemodeiritem4.png", false, "dehazeSwitch",
+                          ui_i18n_text(k_on_off[st->vis_fog_sw_idx & 1U]), true);
         snprintf(buf1, sizeof(buf1), "%d", st->vis_fog_strength);
-        setup_submenu_row(v, 3, IMAGES_PATH "imagemodeiritem4.png", false, "透雾强度", buf1, true);
-        setup_submenu_row(v, 4, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 3, IMAGES_PATH "imagemodeiritem4.png", false, "dehazeStrength", buf1, true);
+        setup_submenu_row(v, 4, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
 
     case RG_MENU_INFRARED_PAR:
         snprintf(buf1, sizeof(buf1), "%d", st->ir_brightness);
-        setup_submenu_row(v, 0, IMAGES_PATH "imagemodeiritem2.png", false, "亮度", buf1, true);
+        setup_submenu_row(v, 0, IMAGES_PATH "imagemodeiritem2.png", false, "luma", buf1, true);
         snprintf(buf1, sizeof(buf1), "%d", st->ir_contrast);
-        setup_submenu_row(v, 1, IMAGES_PATH "imagemodeiritem3.png", false, "对比度", buf1, true);
-        setup_submenu_row(v, 2, IMAGES_PATH "imagemodeiritem5.png", false, "坏点清除", "", false);
-        setup_submenu_row(v, 3, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 1, IMAGES_PATH "imagemodeiritem3.png", false, "contrast", buf1, true);
+        setup_submenu_row(v, 2, IMAGES_PATH "imagemodeiritem5.png", false, "badPixelRemoval", "", false);
+        setup_submenu_row(v, 3, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
 
     case RG_MENU_GNSS:
-        setup_submenu_row(v, 0, IMAGES_PATH "modegpsitem2.png", false, "开关",
-                          ui_i18n_tr(k_on_off[st->gnss_power_idx & 1U]), true);
-        setup_submenu_row(v, 1, IMAGES_PATH "modegpsitem3.png", false, "定位系统",
+        setup_submenu_row(v, 0, IMAGES_PATH "modegpsitem2.png", false, "switch",
+                          ui_i18n_text(k_on_off[st->gnss_power_idx & 1U]), true);
+        setup_submenu_row(v, 1, IMAGES_PATH "modegpsitem3.png", false, "positionSystem",
                           k_gnss_sys[st->gnss_sys_idx & 3U], true);
-        setup_submenu_row(v, 2, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 2, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
 
     case RG_MENU_COMPASS:
         /* 磁偏角拆两行显示：row2 整数段、row3 小数段；
          * row3 用透明图标占位保持与上行对齐 */
         rg_state_format_declination(st->declination_total, buf1, sizeof(buf1), buf2, sizeof(buf2));
-        setup_submenu_row(v, 0, IMAGES_PATH "modecompassitem1.png", false, "开关",
-                          ui_i18n_tr(k_on_off[st->compass_power_idx & 1U]), true);
-        setup_submenu_row(v, 1, IMAGES_PATH "modecompassitem2.png", false, "校正", "", false);
-        setup_submenu_row(v, 2, IMAGES_PATH "modecompassitem3.png", false, "磁偏角补偿", buf1, true);
+        setup_submenu_row(v, 0, IMAGES_PATH "modecompassitem1.png", false, "switch",
+                          ui_i18n_text(k_on_off[st->compass_power_idx & 1U]), true);
+        setup_submenu_row(v, 1, IMAGES_PATH "modecompassitem2.png", false, "calibration", "", false);
+        setup_submenu_row(v, 2, IMAGES_PATH "modecompassitem3.png", false, "magneticDeclination", buf1, true);
         setup_submenu_row(v, 3, IMAGES_PATH "modecompassitem3.png", true, "", buf2, true);
-        setup_submenu_row(v, 4, IMAGES_PATH "modecompassitem4.png", false, "保存", "", false);
-        setup_submenu_row(v, 5, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 4, IMAGES_PATH "modecompassitem4.png", false, "save", "", false);
+        setup_submenu_row(v, 5, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
 
     case RG_MENU_SETTINGS: {
         const char * lang_name = ui_i18n_pack_lang_name(ui_i18n_current_index());
-        setup_submenu_row(v, 0, IMAGES_PATH "modesetitem1.png", false, "语言",
+        setup_submenu_row(v, 0, IMAGES_PATH "modesetitem1.png", false, "languageMenu",
                           (lang_name != NULL) ? lang_name : "", true);
-        setup_submenu_row(v, 1, IMAGES_PATH "modesetitem2.png", false, "恢复出厂设置", "", false);
-        setup_submenu_row(v, 2, IMAGES_PATH "modesetitem3.png", false, "格式化", "", false);
-        setup_submenu_row(v, 3, IMAGES_PATH "modesetitem4.png", false, "日期时间设置", "", false);
-        setup_submenu_row(v, 4, IMAGES_PATH "modesetitem5.png", false, "WIFI开关",
-                          ui_i18n_tr(k_on_off[st->wifi_sw_idx & 1U]), true);
-        setup_submenu_row(v, 5, IMAGES_PATH "modesetitem6.png", false, "WIFI信息显示", "", false);
-        setup_submenu_row(v, 6, IMAGES_PATH "modesetitem7.png", false, "版本", "", false);
-        setup_submenu_row(v, 7, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 1, IMAGES_PATH "modesetitem2.png", false, "restoreFactorySetting", "", false);
+        setup_submenu_row(v, 2, IMAGES_PATH "modesetitem3.png", false, "formatDisk", "", false);
+        setup_submenu_row(v, 3, IMAGES_PATH "modesetitem4.png", false, "dateTimeSetting", "", false);
+        setup_submenu_row(v, 4, IMAGES_PATH "modesetitem5.png", false, "wifiSwitch",
+                          ui_i18n_text(k_on_off[st->wifi_sw_idx & 1U]), true);
+        setup_submenu_row(v, 5, IMAGES_PATH "modesetitem6.png", false, "wifiInfoDisplay", "", false);
+        setup_submenu_row(v, 6, IMAGES_PATH "modesetitem7.png", false, "version", "", false);
+        setup_submenu_row(v, 7, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
     }
 
     case RG_MENU_PSEUDOCOLOR:
-        setup_submenu_row(v, 0, IMAGES_PATH "modepseudoitem2.png", false, "类型",
-                          ui_i18n_tr(k_pseudos[st->pseudo_idx & 7U]), true);
-        setup_submenu_row(v, 1, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 0, IMAGES_PATH "modepseudoitem2.png", false, "type",
+                          ui_i18n_text(k_pseudos[st->pseudo_idx & 7U]), true);
+        setup_submenu_row(v, 1, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
 
     case RG_MENU_RANGEFINDER: {
-        const char * freq_t = (st->range_freq_idx == 0U) ? ui_i18n_tr(k_rf_freq[0]) : k_rf_freq[1];
+        const char * freq_t = (st->range_freq_idx == 0U) ? ui_i18n_text(k_rf_freq[0]) : k_rf_freq[1];
         const char * dur_raw = k_rf_dur[st->range_dur_idx % 5U];
         const char * dur_t = (st->range_dur_idx == 0U || st->range_dur_idx == 4U)
-                                 ? ui_i18n_tr(dur_raw)
+                                 ? ui_i18n_text(dur_raw)
                                  : dur_raw;
-        setup_submenu_row(v, 0, IMAGES_PATH "Rangefinderitem1.png", false, "开关",
-                          ui_i18n_tr(k_on_off[st->range_power_idx & 1U]), true);
-        setup_submenu_row(v, 1, IMAGES_PATH "Rangefinderitem2.png", false, "测距频率", freq_t, true);
-        setup_submenu_row(v, 2, IMAGES_PATH "Rangefinderitem3.png", false, "测距时长（分钟）", dur_t, true);
-        setup_submenu_row(v, 3, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 0, IMAGES_PATH "Rangefinderitem1.png", false, "switch",
+                          ui_i18n_text(k_on_off[st->range_power_idx & 1U]), true);
+        setup_submenu_row(v, 1, IMAGES_PATH "Rangefinderitem2.png", false, "rangeFrequency", freq_t, true);
+        setup_submenu_row(v, 2, IMAGES_PATH "Rangefinderitem3.png", false, "rangeDurationMin", dur_t, true);
+        setup_submenu_row(v, 3, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
     }
 
     case RG_MENU_DISPLAY:
         snprintf(buf1, sizeof(buf1), "x%.*f", (int)st->zoom_precision, (double)st->zoom_value);
-        setup_submenu_row(v, 0, IMAGES_PATH "displayitem1.png", false, "画中画",
-                          ui_i18n_tr(k_on_off[st->pip_power_idx & 1U]), true);
-        setup_submenu_row(v, 1, IMAGES_PATH "displayitem2.png", false, "扩展",
-                          ui_i18n_tr(k_on_off[st->exp_power_idx & 1U]), true);
-        setup_submenu_row(v, 2, IMAGES_PATH "imagemodeiritem1.png", false, "放大倍率", buf1, true);
+        setup_submenu_row(v, 0, IMAGES_PATH "displayitem1.png", false, "pip",
+                          ui_i18n_text(k_on_off[st->pip_power_idx & 1U]), true);
+        setup_submenu_row(v, 1, IMAGES_PATH "displayitem2.png", false, "extend",
+                          ui_i18n_text(k_on_off[st->exp_power_idx & 1U]), true);
+        setup_submenu_row(v, 2, IMAGES_PATH "imagemodeiritem1.png", false, "zoomFactor", buf1, true);
         snprintf(buf1, sizeof(buf1), "%d", st->disp_brightness);
-        setup_submenu_row(v, 3, IMAGES_PATH "imagemodeiritem2.png", false, "亮度", buf1, true);
+        setup_submenu_row(v, 3, IMAGES_PATH "imagemodeiritem2.png", false, "luma", buf1, true);
         snprintf(buf1, sizeof(buf1), "%d", st->disp_contrast);
-        setup_submenu_row(v, 4, IMAGES_PATH "imagemodeiritem3.png", false, "对比度", buf1, true);
-        setup_submenu_row(v, 5, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 4, IMAGES_PATH "imagemodeiritem3.png", false, "contrast", buf1, true);
+        setup_submenu_row(v, 5, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
 
     case RG_MENU_PANTILT:
-        setup_submenu_row(v, 0, IMAGES_PATH "holderitem1.png", false, "上",
-                          ui_i18n_tr(k_ptz_act[st->ptz_up_idx & 1U]), true);
-        setup_submenu_row(v, 1, IMAGES_PATH "holderitem2.png", false, "下",
-                          ui_i18n_tr(k_ptz_act[st->ptz_down_idx & 1U]), true);
-        setup_submenu_row(v, 2, IMAGES_PATH "holderitem3.png", false, "左",
-                          ui_i18n_tr(k_ptz_act[st->ptz_left_idx & 1U]), true);
-        setup_submenu_row(v, 3, IMAGES_PATH "holderitem4.png", false, "右",
-                          ui_i18n_tr(k_ptz_act[st->ptz_right_idx & 1U]), true);
+        setup_submenu_row(v, 0, IMAGES_PATH "holderitem1.png", false, "up",
+                          ui_i18n_text(k_ptz_act[st->ptz_up_idx & 1U]), true);
+        setup_submenu_row(v, 1, IMAGES_PATH "holderitem2.png", false, "down",
+                          ui_i18n_text(k_ptz_act[st->ptz_down_idx & 1U]), true);
+        setup_submenu_row(v, 2, IMAGES_PATH "holderitem3.png", false, "left",
+                          ui_i18n_text(k_ptz_act[st->ptz_left_idx & 1U]), true);
+        setup_submenu_row(v, 3, IMAGES_PATH "holderitem4.png", false, "right",
+                          ui_i18n_text(k_ptz_act[st->ptz_right_idx & 1U]), true);
         snprintf(buf1, sizeof(buf1), "%d", st->ptz_h_speed);
-        setup_submenu_row(v, 4, IMAGES_PATH "holderitem5.png", false, "水平速度", buf1, true);
+        setup_submenu_row(v, 4, IMAGES_PATH "holderitem5.png", false, "horizontalSpeed", buf1, true);
         snprintf(buf1, sizeof(buf1), "%d", st->ptz_v_speed);
-        setup_submenu_row(v, 5, IMAGES_PATH "holderitem6.png", false, "垂直速度", buf1, true);
-        setup_submenu_row(v, 6, IMAGES_PATH "menuitenback1.png", false, "返回", "", false);
+        setup_submenu_row(v, 5, IMAGES_PATH "holderitem6.png", false, "verticalSpeed", buf1, true);
+        setup_submenu_row(v, 6, IMAGES_PATH "menuitenback1.png", false, "exit", "", false);
         break;
 
     default:
@@ -610,12 +656,12 @@ void rg_menu_view_populate_badpixel(rg_menu_view_t * v, const rg_state_t * st)
     snprintf(cnt_buf, sizeof(cnt_buf), "%u", (unsigned)st->bp_count);
     snprintf(th_buf, sizeof(th_buf), "%u", (unsigned)st->bp_threshold);
 
-    rg_mc_row_configure(&v->badpixel_rows[0], NULL, false, ui_i18n_tr("坏点数量"), cnt_buf, false);
-    rg_mc_row_configure(&v->badpixel_rows[1], NULL, false, ui_i18n_tr("阈值"), th_buf, true);
-    rg_mc_row_configure(&v->badpixel_rows[2], NULL, false, ui_i18n_tr("清除"), "", false);
-    rg_mc_row_configure(&v->badpixel_rows[3], NULL, false, ui_i18n_tr("恢复"), "", false);
-    rg_mc_row_configure(&v->badpixel_rows[4], NULL, false, ui_i18n_tr("保存"), "", false);
-    rg_mc_row_configure(&v->badpixel_rows[5], NULL, false, ui_i18n_tr("返回"), "", false);
+    rg_mc_row_configure(&v->badpixel_rows[0], NULL, false, ui_i18n_text("badPixelCount"), cnt_buf, false);
+    rg_mc_row_configure(&v->badpixel_rows[1], NULL, false, ui_i18n_text("threshold"), th_buf, true);
+    rg_mc_row_configure(&v->badpixel_rows[2], NULL, false, ui_i18n_text("clear"), "", false);
+    rg_mc_row_configure(&v->badpixel_rows[3], NULL, false, ui_i18n_text("restore"), "", false);
+    rg_mc_row_configure(&v->badpixel_rows[4], NULL, false, ui_i18n_text("save"), "", false);
+    rg_mc_row_configure(&v->badpixel_rows[5], NULL, false, ui_i18n_text("exit"), "", false);
     if(v->badpixel_rows[0].value_label != NULL) {
         lv_obj_set_style_base_dir(v->badpixel_rows[0].value_label, LV_BASE_DIR_LTR, 0);
     }
@@ -716,7 +762,7 @@ void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
 
     if(st->top_current_slot < st->top_icon_count) {
         rg_menu_domain_t dom = st->top_domains[st->top_current_slot];
-        lv_label_set_text(v->tooltip_label, ui_i18n_tr(rg_menu_domain_title_zh(dom)));
+        lv_label_set_text(v->tooltip_label, ui_i18n_text(rg_menu_domain_title_key(dom)));
     }
     if(st->current_menu_state != RG_MENU_NONE) {
         rg_menu_view_populate_submenu(v, st, st->current_menu_state);
@@ -724,16 +770,16 @@ void rg_menu_view_relocalize(rg_menu_view_t * v, const rg_state_t * st)
     if(st->badpixel_open) {
         rg_menu_view_populate_badpixel(v, st);
     }
-    lv_label_set_text(v->window_ok, ui_i18n_tr("确定"));
-    lv_label_set_text(v->window_cancel, ui_i18n_tr("取消"));
-    lv_label_set_text(v->date_ok, ui_i18n_tr("确定"));
-    lv_label_set_text(v->date_cancel, ui_i18n_tr("取消"));
-    lv_label_set_text(v->dialog_text, ui_i18n_tr("确定关机？"));
-    lv_label_set_text(v->dialog_ok, ui_i18n_tr("确定"));
-    lv_label_set_text(v->dialog_cancel, ui_i18n_tr("取消"));
+    lv_label_set_text(v->window_ok, ui_i18n_text("confirm"));
+    lv_label_set_text(v->window_cancel, ui_i18n_text("cancel"));
+    lv_label_set_text(v->date_ok, ui_i18n_text("confirm"));
+    lv_label_set_text(v->date_cancel, ui_i18n_text("cancel"));
+    lv_label_set_text(v->dialog_text, ui_i18n_text("confirmShutDown"));
+    lv_label_set_text(v->dialog_ok, ui_i18n_text("confirm"));
+    lv_label_set_text(v->dialog_cancel, ui_i18n_text("cancel"));
     if((st->dialog_layer_mask & RG_DLG_LAYER_SHUTTING_DOWN) != 0U) {
-        lv_label_set_text(v->hint_label, ui_i18n_tr("正在关机，请勿进行任何操作"));
+        lv_label_set_text(v->hint_label, ui_i18n_text("warningShuttingDown"));
     } else if((st->dialog_layer_mask & RG_DLG_LAYER_RANGE_TIP) != 0U) {
-        lv_label_set_text(v->hint_label, ui_i18n_tr("请先打开测距机"));
+        lv_label_set_text(v->hint_label, ui_i18n_text("tipTurnOnRangefinder"));
     }
 }

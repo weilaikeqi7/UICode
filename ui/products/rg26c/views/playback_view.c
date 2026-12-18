@@ -181,7 +181,7 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     lv_obj_set_flex_align(v->filter_bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(v->filter_bar, RG_PB_FILTER_GAP, 0);
 
-    rg_pb_btn_init(&v->btn_all, v->filter_bar, ui_i18n_tr("全部"), RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
+    rg_pb_btn_init(&v->btn_all, v->filter_bar, ui_i18n_text("all"), RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
     /* 步进框统一 keep_arrow_space=true：编辑切换时过滤栏布局不跳动；
      * 分隔符用紧凑 label 文本（"-" / ":"）与 6px 占位条，避免 960 画布下挤压右侧按钮 */
     create_filter_gap(v->filter_bar, 6);
@@ -195,13 +195,13 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     create_filter_sep(v->filter_bar, ":");
     v->spins[UI_MEDIA_FIELD_MINUTE] = rg_date_spin_create(v->filter_bar, "00", RG_PB_SPIN_W, true, true);
     create_filter_gap(v->filter_bar, 6);
-    rg_pb_btn_init(&v->btn_search, v->filter_bar, ui_i18n_tr("搜索"), RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
+    rg_pb_btn_init(&v->btn_search, v->filter_bar, ui_i18n_text("search"), RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
 
     /* 右侧两模式按钮独立挂在 page 上：左侧 filter_bar 因步进框含占位箭头总高比
      * RG_PB_BTN_H 多约 14px，flex 居中后左侧按钮下移约 7px，故取 filter_y + 7 保持水平对齐 */
-    rg_pb_btn_init(&v->btn_mode_play, v->page, ui_i18n_tr("播放模式"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
+    rg_pb_btn_init(&v->btn_mode_play, v->page, ui_i18n_text("playMode"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
     lv_obj_align(v->btn_mode_play.root, LV_ALIGN_TOP_RIGHT, RG_PB_MODE_PLAY_X, filter_y + 7);
-    rg_pb_btn_init(&v->btn_mode_delete, v->page, ui_i18n_tr("删除模式"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
+    rg_pb_btn_init(&v->btn_mode_delete, v->page, ui_i18n_text("deleteMode"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
     lv_obj_align(v->btn_mode_delete.root, LV_ALIGN_TOP_RIGHT, RG_PB_MODE_DEL_X, filter_y + 7);
 
     /* 中间内容容器 */
@@ -231,7 +231,7 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
         static const int32_t k_col_w[4] = {
             RG_PB_COL_NAME_W, RG_PB_COL_SIZE_W, RG_PB_COL_DUR_W, RG_PB_COL_TIME_W
         };
-        static const char * const k_col_titles[4] = { "名称", "大小", "时长", "时间" };
+        static const char * const k_col_titles[4] = { "fileName", "fileSize", "duration", "fileTime" };
 
         lv_obj_set_size(v->list_container, RG_PB_TABLE_W, LV_SIZE_CONTENT);
         lv_obj_align(v->list_container, LV_ALIGN_TOP_MID, 0, grid_y);
@@ -247,7 +247,7 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
         for(int i = 0; i < 4; i++) {
             v->table_header_cells[i] = lv_label_create(v->table_header);
             lv_obj_set_size(v->table_header_cells[i], k_col_w[i], LV_SIZE_CONTENT);
-            lv_label_set_text(v->table_header_cells[i], ui_i18n_tr(k_col_titles[i]));
+            lv_label_set_text(v->table_header_cells[i], ui_i18n_text(k_col_titles[i]));
             lv_obj_set_style_text_align(v->table_header_cells[i], LV_TEXT_ALIGN_CENTER, 0);
             lv_obj_set_style_text_font(v->table_header_cells[i], rg_fonts()->misans_regular_14, 0);
             lv_obj_set_style_text_color(v->table_header_cells[i], lv_color_hex(RG_COLOR_TEXT1), 0);
@@ -265,11 +265,11 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     lv_obj_set_flex_align(v->pager_bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(v->pager_bar, RG_PB_PAGER_GAP, 0);
 
-    rg_pb_btn_init(&v->btn_back, v->pager_bar, ui_i18n_tr("返回"), RG_PB_BTN_BACK_W, RG_PB_BTN_H);
-    rg_pb_btn_init(&v->btn_prev, v->pager_bar, ui_i18n_tr("上一页"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
+    rg_pb_btn_init(&v->btn_back, v->pager_bar, ui_i18n_text("exit"), RG_PB_BTN_BACK_W, RG_PB_BTN_H);
+    rg_pb_btn_init(&v->btn_prev, v->pager_bar, ui_i18n_text("pageUp"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
     /* btn_page 仅为只读页码显示，不入焦点组（focus_obj_at 跳过） */
     rg_pb_btn_init(&v->btn_page, v->pager_bar, "1/1", RG_PB_BTN_SMALL_W, RG_PB_BTN_H);
-    rg_pb_btn_init(&v->btn_next, v->pager_bar, ui_i18n_tr("下一页"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
+    rg_pb_btn_init(&v->btn_next, v->pager_bar, ui_i18n_text("pageDown"), RG_PB_BTN_MODE_W, RG_PB_BTN_H);
 
     /* 删除二次确认弹窗（挂在 v->page 居中，默认隐藏） */
     v->delete_dialog = rg_panel_create(v->page);
@@ -293,10 +293,10 @@ void rg_playback_view_init(rg_playback_view_t * v, const rg_state_t * st)
     lv_obj_set_style_text_color(v->delete_text, lv_color_hex(RG_COLOR_TEXT1), 0);
     lv_obj_set_style_pad_hor(v->delete_text, 24, 0);
     lv_obj_set_style_pad_ver(v->delete_text, 16, 0);
-    lv_label_set_text(v->delete_text, ui_i18n_tr("确定删除该文件？"));
+    lv_label_set_text(v->delete_text, ui_i18n_text("deleteFileQuestion"));
 
-    v->delete_ok = create_pb_dialog_btn(v->delete_dialog, ui_i18n_tr("确定"));
-    v->delete_cancel = create_pb_dialog_btn(v->delete_dialog, ui_i18n_tr("取消"));
+    v->delete_ok = create_pb_dialog_btn(v->delete_dialog, ui_i18n_text("confirm"));
+    v->delete_cancel = create_pb_dialog_btn(v->delete_dialog, ui_i18n_text("cancel"));
 
     /* ---- 2. 视频播放屏 ---- */
     /* 全透明：视频由底层硬件直出，这里只叠底部操作提示条；
@@ -359,7 +359,7 @@ void rg_playback_view_sync_filters(rg_playback_view_t * v, const ui_media_browse
 {
     if(v == NULL || pb == NULL) return;
     char buf[16];
-    const char * all_str = ui_i18n_tr("全部");
+    const char * all_str = ui_i18n_text("all");
     for(int f = 0; f < 5; f++) {
         ui_media_filter_text(pb, (ui_media_filter_field_t)f,
                              all_str, buf, sizeof(buf));
@@ -438,9 +438,9 @@ void rg_playback_view_show_delete_dialog(rg_playback_view_t * v, const char * fi
     if(v == NULL || v->delete_dialog == NULL || v->delete_text == NULL) return;
     char buf[160];
     if(filename != NULL && filename[0] != '\0') {
-        snprintf(buf, sizeof(buf), "%s\n%s", ui_i18n_tr("确定删除该文件？"), filename);
+        snprintf(buf, sizeof(buf), "%s\n%s", ui_i18n_text("deleteFileQuestion"), filename);
     } else {
-        snprintf(buf, sizeof(buf), "%s", ui_i18n_tr("确定删除该文件？"));
+        snprintf(buf, sizeof(buf), "%s", ui_i18n_text("deleteFileQuestion"));
     }
     lv_label_set_text(v->delete_text, buf);
     lv_obj_set_hidden(v->delete_dialog, false);
@@ -505,26 +505,26 @@ void rg_playback_view_relocalize(rg_playback_view_t * v, const rg_state_t * st)
         }
     }
 
-    lv_label_set_text(v->btn_all.label, ui_i18n_tr("全部"));
-    lv_label_set_text(v->btn_search.label, ui_i18n_tr("搜索"));
-    lv_label_set_text(v->btn_mode_play.label, ui_i18n_tr("播放模式"));
-    lv_label_set_text(v->btn_mode_delete.label, ui_i18n_tr("删除模式"));
-    lv_label_set_text(v->btn_back.label, ui_i18n_tr("返回"));
-    lv_label_set_text(v->btn_prev.label, ui_i18n_tr("上一页"));
-    lv_label_set_text(v->btn_next.label, ui_i18n_tr("下一页"));
-    if(v->delete_ok != NULL) lv_label_set_text(v->delete_ok, ui_i18n_tr("确定"));
-    if(v->delete_cancel != NULL) lv_label_set_text(v->delete_cancel, ui_i18n_tr("取消"));
+    lv_label_set_text(v->btn_all.label, ui_i18n_text("all"));
+    lv_label_set_text(v->btn_search.label, ui_i18n_text("search"));
+    lv_label_set_text(v->btn_mode_play.label, ui_i18n_text("playMode"));
+    lv_label_set_text(v->btn_mode_delete.label, ui_i18n_text("deleteMode"));
+    lv_label_set_text(v->btn_back.label, ui_i18n_text("exit"));
+    lv_label_set_text(v->btn_prev.label, ui_i18n_text("pageUp"));
+    lv_label_set_text(v->btn_next.label, ui_i18n_text("pageDown"));
+    if(v->delete_ok != NULL) lv_label_set_text(v->delete_ok, ui_i18n_text("confirm"));
+    if(v->delete_cancel != NULL) lv_label_set_text(v->delete_cancel, ui_i18n_text("cancel"));
     if(st->pb_delete_confirm_open) {
         rg_playback_view_show_delete_dialog(v, st->pb_delete_target);
     } else if(v->delete_text != NULL) {
-        lv_label_set_text(v->delete_text, ui_i18n_tr("确定删除该文件？"));
+        lv_label_set_text(v->delete_text, ui_i18n_text("deleteFileQuestion"));
     }
     if(!v->is_thumb_view) {
-        static const char * const k_col_titles[4] = { "名称", "大小", "时长", "时间" };
+        static const char * const k_col_titles[4] = { "fileName", "fileSize", "duration", "fileTime" };
         for(int i = 0; i < 4; i++) {
             if(v->table_header_cells[i] != NULL) {
                 lv_obj_set_style_base_dir(v->table_header_cells[i], dir, 0);
-                lv_label_set_text(v->table_header_cells[i], ui_i18n_tr(k_col_titles[i]));
+                lv_label_set_text(v->table_header_cells[i], ui_i18n_text(k_col_titles[i]));
             }
         }
     }

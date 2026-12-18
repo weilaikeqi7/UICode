@@ -24,20 +24,20 @@ static const char * const k_self_icons[RG_SELF_TEST_ITEMS] = {
 
 /* 7 项顺序必须与协议 selfItem[7] 严格一致；下标 2（存储卡）在 on_self_test 中联动 OSD 存储卡图标 */
 static const char * const k_self_names[RG_SELF_TEST_ITEMS] = {
-    "可见光",
-    "红外",
-    "存储卡",
-    "WIFI",
-    "测距机",
-    "电子罗盘",
-    "卫星定位",
+    "visible",
+    "infrared",
+    "storageCard",
+    "WIFI",       /* 设备专有名词，四语言通用，无规范 i18n key；text() 缺失时原样返回 */
+    "rangefinder",
+    "compass",
+    "gnss",
 };
 
 /* 状态文案表：下标即协议状态值 0/1/2 */
 static const char * const k_self_states[3] = {
-    "正在自检",
-    "正常",
-    "异常",
+    "tipSelfTesting",
+    "normal",
+    "abnormal",
 };
 
 /* 建自检屏：透明底 + 居中面板；确定按钮初始隐藏，
@@ -74,7 +74,7 @@ void rg_self_test_view_init(rg_self_test_view_t * v, const rg_state_t * st)
     lv_obj_center(v->title_label);
     lv_obj_set_style_text_font(v->title_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->title_label, lv_color_hex(RG_COLOR_TEXT1), 0);
-    lv_label_set_text(v->title_label, ui_i18n_tr("信息"));
+    lv_label_set_text(v->title_label, ui_i18n_text("information"));
 
     v->items_box = rg_panel_create(v->panel);
     lv_obj_set_size(v->items_box, lv_pct(100), LV_SIZE_CONTENT);
@@ -94,13 +94,13 @@ void rg_self_test_view_init(rg_self_test_view_t * v, const rg_state_t * st)
         lv_obj_align(v->name_labels[i], LV_ALIGN_LEFT_MID, RG_SELF_ITEM_NAME_X, 0);
         lv_obj_set_style_text_font(v->name_labels[i], rg_fonts()->misans_medium_16, 0);
         lv_obj_set_style_text_color(v->name_labels[i], lv_color_hex(RG_COLOR_TEXT1), 0);
-        lv_label_set_text(v->name_labels[i], ui_i18n_tr(k_self_names[i]));
+        lv_label_set_text(v->name_labels[i], ui_i18n_text(k_self_names[i]));
 
         v->state_labels[i] = lv_label_create(v->rows[i]);
         lv_obj_align(v->state_labels[i], LV_ALIGN_RIGHT_MID, 0, 0);
         lv_obj_set_style_text_font(v->state_labels[i], rg_fonts()->misans_medium_16, 0);
         lv_obj_set_style_text_color(v->state_labels[i], lv_color_hex(RG_COLOR_TEXT1), 0);
-        lv_label_set_text(v->state_labels[i], ui_i18n_tr(k_self_states[0]));
+        lv_label_set_text(v->state_labels[i], ui_i18n_text(k_self_states[0]));
     }
 
     /* confirm_box 容器直接作为焦点目标入焦点组并挂确认键回调（而非内部 confirm_label） */
@@ -112,7 +112,7 @@ void rg_self_test_view_init(rg_self_test_view_t * v, const rg_state_t * st)
     lv_obj_center(v->confirm_label);
     lv_obj_set_style_text_font(v->confirm_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->confirm_label, lv_color_hex(RG_COLOR_TEXT2), 0);
-    lv_label_set_text(v->confirm_label, ui_i18n_tr("确定"));
+    lv_label_set_text(v->confirm_label, ui_i18n_text("confirm"));
 }
 
 void rg_self_test_view_deinit(rg_self_test_view_t * v)
@@ -132,7 +132,7 @@ void rg_self_test_view_apply_states(rg_self_test_view_t * v, const uint8_t state
     for(uint32_t i = 0; i < RG_SELF_TEST_ITEMS; i++) {
         uint8_t s = (states[i] < 3U) ? states[i] : 0U;
         if(v->state_labels[i] == NULL) continue;
-        lv_label_set_text(v->state_labels[i], ui_i18n_tr(k_self_states[s]));
+        lv_label_set_text(v->state_labels[i], ui_i18n_text(k_self_states[s]));
         lv_obj_set_style_text_color(v->state_labels[i],
                                     lv_color_hex(s == 2U ? RG_COLOR_ERROR_RED : RG_COLOR_TEXT1),
                                     0);
@@ -147,12 +147,12 @@ void rg_self_test_view_relocalize(rg_self_test_view_t * v, const rg_state_t * st
 
     if(v->title_label != NULL) {
         lv_obj_set_style_base_dir(v->title_label, dir, 0);
-        lv_label_set_text(v->title_label, ui_i18n_tr("信息"));
+        lv_label_set_text(v->title_label, ui_i18n_text("information"));
     }
     for(uint32_t i = 0; i < RG_SELF_TEST_ITEMS; i++) {
         if(v->name_labels[i] != NULL) {
             lv_obj_set_style_base_dir(v->name_labels[i], dir, 0);
-            lv_label_set_text(v->name_labels[i], ui_i18n_tr(k_self_names[i]));
+            lv_label_set_text(v->name_labels[i], ui_i18n_text(k_self_names[i]));
         }
         if(v->state_labels[i] != NULL) {
             lv_obj_set_style_base_dir(v->state_labels[i], dir, 0);
@@ -163,6 +163,6 @@ void rg_self_test_view_relocalize(rg_self_test_view_t * v, const rg_state_t * st
     }
     if(v->confirm_label != NULL) {
         lv_obj_set_style_base_dir(v->confirm_label, dir, 0);
-        lv_label_set_text(v->confirm_label, ui_i18n_tr("确定"));
+        lv_label_set_text(v->confirm_label, ui_i18n_text("confirm"));
     }
 }

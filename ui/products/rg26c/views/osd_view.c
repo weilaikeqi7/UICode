@@ -86,7 +86,7 @@ static void init_range_plate(rg_range_plate_t * p, lv_obj_t * parent, int32_t y,
     lv_label_set_long_mode(p->title_label, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_style_text_font(p->title_label, rg_fonts()->misans_semibold_16, 0);
     lv_obj_set_style_text_color(p->title_label, lv_color_hex(RG_COLOR_TEXT2), 0);
-    lv_label_set_text(p->title_label, ui_i18n_tr(title_zh));
+    lv_label_set_text(p->title_label, ui_i18n_text(title_zh));
 
     p->dist_label = lv_label_create(p->root);
     lv_obj_set_style_text_font(p->dist_label, rg_fonts()->misans_semibold_16, 0);
@@ -98,7 +98,7 @@ static void init_range_plate(rg_range_plate_t * p, lv_obj_t * parent, int32_t y,
     p->alt_title_label = lv_label_create(p->alt_row);
     lv_obj_set_style_text_font(p->alt_title_label, rg_fonts()->misans_medium_12, 0);
     lv_obj_set_style_text_color(p->alt_title_label, lv_color_hex(RG_COLOR_TEXT1), 0);
-    lv_label_set_text(p->alt_title_label, ui_i18n_tr("海拔"));
+    lv_label_set_text(p->alt_title_label, ui_i18n_text("altitude"));
     p->alt_val_label = lv_label_create(p->alt_row);
     lv_obj_set_style_text_font(p->alt_val_label, rg_fonts()->misans_medium_12, 0);
     lv_obj_set_style_text_color(p->alt_val_label, lv_color_hex(RG_COLOR_TEXT1), 0);
@@ -435,8 +435,8 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     v->scales_inited = true; /* 标记 8 个 lv_style_t 已初始化，deinit 时才需 reset */
 
     /* ---- 6. 双目标测距结果卡 ---- */
-    init_range_plate(&v->plate1, v->main_page, RG_PLATE1_Y, "首目标距离");
-    init_range_plate(&v->plate2, v->main_page, RG_PLATE2_Y, "末目标距离");
+    init_range_plate(&v->plate1, v->main_page, RG_PLATE1_Y, "firstObjectDistance");
+    init_range_plate(&v->plate2, v->main_page, RG_PLATE2_Y, "lastObjectDistance");
 
     /* ---- 7. 底部自身 GNSS 定位坐标栏 ---- */
     v->local_coord_box = rg_panel_create(v->main_page);
@@ -480,7 +480,7 @@ void rg_osd_view_init(rg_osd_view_t * v, const rg_state_t * st)
     v->lc_alt_title_label = lv_label_create(alt_group);
     lv_obj_set_style_text_font(v->lc_alt_title_label, rg_fonts()->misans_medium_16, 0);
     lv_obj_set_style_text_color(v->lc_alt_title_label, lv_color_hex(RG_COLOR_TEXT1), 0);
-    lv_label_set_text(v->lc_alt_title_label, ui_i18n_tr("海拔"));
+    lv_label_set_text(v->lc_alt_title_label, ui_i18n_text("altitude"));
 
     v->lc_alt_val_label = lv_label_create(alt_group);
     lv_obj_set_style_base_dir(v->lc_alt_val_label, LV_BASE_DIR_LTR, 0);
@@ -548,24 +548,24 @@ void rg_osd_view_relocalize(rg_osd_view_t * v)
     if(v->plate1.title_label != NULL) {
         lv_obj_set_style_base_dir(v->plate1.title_label, dir, 0);
         lv_obj_set_style_text_align(v->plate1.title_label, align, 0);
-        lv_label_set_text(v->plate1.title_label, ui_i18n_tr("首目标距离"));
+        lv_label_set_text(v->plate1.title_label, ui_i18n_text("firstObjectDistance"));
     }
     if(v->plate1.alt_title_label != NULL) {
         lv_obj_set_style_base_dir(v->plate1.alt_title_label, dir, 0);
-        lv_label_set_text(v->plate1.alt_title_label, ui_i18n_tr("海拔"));
+        lv_label_set_text(v->plate1.alt_title_label, ui_i18n_text("altitude"));
     }
     if(v->plate2.title_label != NULL) {
         lv_obj_set_style_base_dir(v->plate2.title_label, dir, 0);
         lv_obj_set_style_text_align(v->plate2.title_label, align, 0);
-        lv_label_set_text(v->plate2.title_label, ui_i18n_tr("末目标距离"));
+        lv_label_set_text(v->plate2.title_label, ui_i18n_text("lastObjectDistance"));
     }
     if(v->plate2.alt_title_label != NULL) {
         lv_obj_set_style_base_dir(v->plate2.alt_title_label, dir, 0);
-        lv_label_set_text(v->plate2.alt_title_label, ui_i18n_tr("海拔"));
+        lv_label_set_text(v->plate2.alt_title_label, ui_i18n_text("altitude"));
     }
     if(v->lc_alt_title_label != NULL) {
         lv_obj_set_style_base_dir(v->lc_alt_title_label, dir, 0);
-        lv_label_set_text(v->lc_alt_title_label, ui_i18n_tr("海拔"));
+        lv_label_set_text(v->lc_alt_title_label, ui_i18n_text("altitude"));
     }
 }
 

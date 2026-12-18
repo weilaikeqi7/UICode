@@ -9,7 +9,7 @@
  */
 #include "ui/products/rg26c/resources/i18n_catalog.h"
 
-/* 内置中文底包（源语言 lang_id=0，116 项语义键） */
+/* 内置中文底包（源语言 lang_id=0，116 项语义键；键名与 lang 目录下各 .txt 一致） */
 static const ui_i18n_entry_kv_t k_rg_zh_entries[] = {
     /* [common] 通用操作与状态 / Common Actions & States */
     {"daytime", "白天"},
@@ -57,6 +57,7 @@ static const ui_i18n_entry_kv_t k_rg_zh_entries[] = {
     {"dayNightSwitch", "日夜切换"},
     {"targetRecognition", "目标识别"},
     {"fusionModeSwitch", "融合模式切换"},
+    {"modeSwitch", "模式切换"},
     {"zoomFactor", "放大倍率"},
     {"luma", "亮度"},
     {"contrast", "对比度"},
@@ -77,7 +78,6 @@ static const ui_i18n_entry_kv_t k_rg_zh_entries[] = {
     {"storageCard", "存储卡"},
     {"firstObjectDistance", "首目标距离"},
     {"lastObjectDistance", "末目标距离"},
-    {"modeSwitch", "模式切换"},
     {"horizontalSpeed", "水平速度"},
     {"verticalSpeed", "垂直速度"},
     {"badPixelCount", "坏点数量"},
