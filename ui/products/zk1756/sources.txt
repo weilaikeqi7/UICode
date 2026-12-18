@@ -15,6 +15,7 @@ features/video_ctrl.c
 features/settings_ctrl.c
 features/compass_badpixel_ctrl.c
 features/reticle_ctrl.c
+features/reticle_ipc.c
 features/playback_ctrl.c
 ipc/zk_ipc_bridge.c
 sim/zk_sim.c
