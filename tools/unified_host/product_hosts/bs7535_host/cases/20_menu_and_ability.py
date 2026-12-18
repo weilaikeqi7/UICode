@@ -720,6 +720,8 @@ def run(env):
     env.drain(0.2)
 
     def _check_0_100_gain_step(field_name, label):
+        # 先丢弃上一步关闭单项自动时发出的曝光请求（值即默认 20），只统计本次步进的请求
+        env.drain(0.3)
         env.press_key(ENTER)  # LOCK (默认 20)
         env.press_key(UP)     # 20 -> 21
         env.press_key(DOWN)   # 21 -> 20
