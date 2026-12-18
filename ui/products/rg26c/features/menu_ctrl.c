@@ -1436,7 +1436,7 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
     rg_state_t * st = &ctx->state;
     rg_menu_view_t * mv = &ctx->views.menu;
 
-    if(dlg->dialogType == 1U) {
+    if(dlg->dialogType == UI_DIALOG_TYPE_SHUTTING_DOWN) {
         lv_obj_set_hidden(mv->dialog_box, true);
         st->dialog_layer_mask = (uint8_t)((st->dialog_layer_mask & ~RG_DLG_LAYER_SHUTDOWN) |
                                           RG_DLG_LAYER_SHUTTING_DOWN);
@@ -1444,7 +1444,7 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
         lv_obj_align(mv->hint_box, LV_ALIGN_CENTER, 0, -100);
         lv_obj_set_hidden(mv->hint_box, false);
         restore_dialog_or_underlying_focus(ctx);
-    } else if(dlg->dialogType == 2U) {
+    } else if(dlg->dialogType == UI_DIALOG_TYPE_POWER_OFF) {
         st->dialog_layer_mask &= (uint8_t)~RG_DLG_LAYER_SHUTTING_DOWN;
         if((st->dialog_layer_mask & RG_DLG_LAYER_RANGE_TIP) == 0U) {
             lv_obj_set_hidden(mv->hint_box, true);
@@ -1456,7 +1456,7 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
         lv_obj_set_hidden(mv->dialog_box, false);
         lv_obj_move_foreground(mv->dialog_box);
         restore_dialog_or_underlying_focus(ctx);
-    } else if(dlg->dialogType == 4U) {
+    } else if(dlg->dialogType == UI_DIALOG_TYPE_LRF_NOT_OPEN) {
         st->dialog_layer_mask &= (uint8_t)~RG_DLG_LAYER_SHUTTING_DOWN;
         st->dialog_layer_mask |= RG_DLG_LAYER_RANGE_TIP;
         st->shutdown_over_range_tip = false;
@@ -1465,7 +1465,7 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
         lv_obj_set_hidden(mv->hint_box, false);
         lv_obj_move_foreground(mv->hint_box);
         restore_dialog_or_underlying_focus(ctx);
-    } else if(dlg->dialogType == 0U && dlg->option == 1U) {
+    } else if(dlg->dialogType == UI_DIALOG_TYPE_CLOSE && dlg->option == UI_DIALOG_CLOSE_ALL) {
         lv_obj_set_hidden(mv->dialog_box, true);
         /* hint_box 亦用于菜单内本地提示：仅当其承载主控外部提示时才隐藏 */
         if((st->dialog_layer_mask & (RG_DLG_LAYER_RANGE_TIP | RG_DLG_LAYER_SHUTTING_DOWN)) != 0U) {
@@ -1480,7 +1480,7 @@ void rg_menu_on_dialog_display(rg_app_ctx_t * ctx, const UiNotificationDialogBox
         st->shutdown_over_range_tip = false;
         (void)ui_ipc_send_exit_dialog_box();
         restore_focus_after_global_dlg(ctx);
-    } else if(dlg->dialogType == 0U && dlg->option == 0U) {
+    } else if(dlg->dialogType == UI_DIALOG_TYPE_CLOSE && dlg->option == UI_DIALOG_CLOSE_TOP) {
         bool had_layer = (st->dialog_layer_mask != 0U) ||
                          (ctx->views.self_test.screen != NULL &&
                           lv_screen_active() == ctx->views.self_test.screen) ||

@@ -79,12 +79,12 @@ static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOp
 {
     bs_app_ctx_t * ctx = (bs_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
-    if(msg->action == 1U) {
+    if(msg->action == UI_MENU_ACTION_OPEN) {
         if(ctx->state.page == BS_PAGE_LIVE) {
             bs_menu_nav_open_page(ctx, BS_PAGE_L1);
         }
-    } else if(msg->action == 0U) {
-        if(msg->option == 0U) {
+    } else if(msg->action == UI_MENU_ACTION_EXIT) {
+        if(msg->option == UI_MENU_EXIT_ONE_LEVEL) {
             ui_keypad_simulate_slot(BS_KEY_SLOT_ESC);
         } else {
             bs_menu_nav_force_close_all(ctx);
@@ -99,7 +99,7 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
     if(ctx == NULL || msg == NULL) return;
     ui_popup_stack_t * stack = &ctx->views.popup_stack;
 
-    if(msg->dialogType == 0U) {
+    if(msg->dialogType == UI_DIALOG_TYPE_CLOSE) {
         /* 主控只关闭它打开的外部层（外部模态 / 自检），菜单内本地确认框保持不动。
          * option 0 关一层（外部模态优先于自检），option 1 关全部外部层。 */
         bool ext_modal = bs_modal_is_external(ctx->state.active_modal);
@@ -110,7 +110,7 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
             ctx->state.active_modal = BS_MODAL_NONE;
             bs_dialogs_close_modal(&ctx->views.dialogs, stack);
         }
-        if(self_test && (msg->option == 1U || !ext_modal)) {
+        if(self_test && (msg->option == UI_DIALOG_CLOSE_ALL || !ext_modal)) {
             (void)ui_popup_stack_remove(stack, &ctx->views.self_test.popup);
             dismiss_self_test_screen(ctx);
         }
@@ -121,11 +121,11 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
             (void)ui_ipc_send_exit_dialog_box();
         }
         bs_sync_ui(ctx);
-    } else if(msg->dialogType == 1U) {
+    } else if(msg->dialogType == UI_DIALOG_TYPE_SHUTTING_DOWN) {
         bs_open_modal(ctx, BS_MODAL_SHUTTING_DOWN, "dlgShuttingDown", NULL, NULL, true);
-    } else if(msg->dialogType == 2U) {
+    } else if(msg->dialogType == UI_DIALOG_TYPE_POWER_OFF) {
         bs_open_modal(ctx, BS_MODAL_POWER_OFF, "dlgPowerOff", "confirm", "cancel", true);
-    } else if(msg->dialogType == 4U) {
+    } else if(msg->dialogType == UI_DIALOG_TYPE_LRF_NOT_OPEN) {
         bs_open_modal(ctx, BS_MODAL_LRF_NOT_OPEN, "dlgLrfNotOpen", "confirm", NULL, false);
     }
 }

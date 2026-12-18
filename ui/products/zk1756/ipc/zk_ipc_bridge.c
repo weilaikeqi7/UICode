@@ -120,13 +120,13 @@ static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOp
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
 
-    if(msg->action == 0U) {
-        if(msg->option == 0U) {
+    if(msg->action == UI_MENU_ACTION_EXIT) {
+        if(msg->option == UI_MENU_EXIT_ONE_LEVEL) {
             ui_keypad_simulate_slot(3U); /* ESC */
-        } else if(msg->option == 1U) {
+        } else if(msg->option == UI_MENU_EXIT_ALL) {
             zk_menu_hide_all(ctx);
         }
-    } else if(msg->action == 1U) {
+    } else if(msg->action == UI_MENU_ACTION_OPEN) {
         zk_menu_show_top_page1(ctx);
     }
 }
@@ -143,7 +143,7 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
     if(ctx == NULL || msg == NULL) return;
     ui_popup_stack_t * stack = &ctx->views.popup_stack;
 
-    if(msg->dialogType == 0U) {
+    if(msg->dialogType == UI_DIALOG_TYPE_CLOSE) {
         /* 只关闭主控打开的外部层（power_off_popup / 自检），本地确认框保持不动。
          * option 0 关一层（外部弹窗优先），option 1 关全部外部层。 */
         bool ext = ui_popup_stack_contains(stack, &ctx->views.dialogs.power_off_popup);
@@ -154,7 +154,7 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
             (void)ui_popup_stack_remove(stack, &ctx->views.dialogs.power_off_popup);
             ctx->state.active_ext_dialog = (uint8_t)ZK_EXT_DLG_NONE;
         }
-        if(self_test && (msg->option == 1U || !ext)) {
+        if(self_test && (msg->option == UI_DIALOG_CLOSE_ALL || !ext)) {
             (void)ui_popup_stack_remove(stack, &ctx->views.self_test.popup);
             dismiss_self_test_screen(ctx);
         }
@@ -164,7 +164,7 @@ static void on_dialog_box_display(void * user_ctx, const UiNotificationDialogBox
         if((ext || self_test) && !ui_popup_stack_contains(stack, &ctx->views.dialogs.power_off_popup)) {
             (void)ui_ipc_send_exit_dialog_box();
         }
-    } else if(msg->dialogType == 1U || msg->dialogType == 2U || msg->dialogType == 4U) {
+    } else if(msg->dialogType == UI_DIALOG_TYPE_SHUTTING_DOWN || msg->dialogType == UI_DIALOG_TYPE_POWER_OFF || msg->dialogType == UI_DIALOG_TYPE_LRF_NOT_OPEN) {
         zk_ext_dialog_t kind = (zk_ext_dialog_t)msg->dialogType;
         ctx->state.active_ext_dialog = (uint8_t)kind;
         zk_dialogs_configure_ext_dialog(&ctx->views.dialogs, kind);

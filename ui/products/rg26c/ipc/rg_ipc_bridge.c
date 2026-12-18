@@ -96,13 +96,13 @@ static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOp
     rg_app_ctx_t * ctx = (rg_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
 
-    if(msg->action == 0U) {
-        if(msg->option == 0U) {
+    if(msg->action == UI_MENU_ACTION_EXIT) {
+        if(msg->option == UI_MENU_EXIT_ONE_LEVEL) {
             rg_menu_go_back_one_level(ctx);
-        } else if(msg->option == 1U) {
+        } else if(msg->option == UI_MENU_EXIT_ALL) {
             rg_menu_close_all(ctx, true);
         }
-    } else if(msg->action == 1U) {
+    } else if(msg->action == UI_MENU_ACTION_OPEN) {
         rg_menu_open_top(ctx);
     }
 }
