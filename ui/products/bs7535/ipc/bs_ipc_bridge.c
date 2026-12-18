@@ -25,10 +25,7 @@ static void dismiss_self_test_screen(bs_app_ctx_t * ctx)
     }
     ctx->state.self_test_active = false;
     lv_obj_set_hidden(ctx->views.self_test.confirm_btn.root, true);
-    lv_obj_t * target = ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen;
-    if(lv_screen_active() != target) {
-        lv_screen_load(target);
-    }
+    bs_screen_apply(ctx);
 }
 
 static void self_test_auto_pass_cb(lv_timer_t * t)
@@ -88,7 +85,7 @@ static void on_main_menu_operate(void * user_ctx, const UiNotificationMainMenuOp
         }
     } else if(msg->action == 0U) {
         if(msg->option == 0U) {
-            ui_keypad_simulate_slot(3U); /* 注入逻辑 ESC */
+            ui_keypad_simulate_slot(BS_KEY_SLOT_ESC);
         } else {
             bs_menu_nav_force_close_all(ctx);
             (void)ui_ipc_send_exit_menu();
@@ -193,13 +190,7 @@ static void on_osd_show_switch(void * user_ctx, const UiNotificationOsdShowSwitc
     if(msg->all >= 0) {
         ctx->state.osd_all_on = (msg->all == 1);
         /* 自检进行中仅记录期望 OSD 状态，等自检完成后再切到主屏/纯观屏 */
-        if(!ctx->state.self_test_active) {
-            if(msg->all == 1) {
-                lv_screen_load(ctx->views.main_screen);
-            } else {
-                lv_screen_load(ctx->views.hud.osd_off_screen);
-            }
-        }
+        bs_screen_apply(ctx); /* 自检进行中保持自检屏，完成后自动按 OSD 状态切换 */
     }
     if(msg->datetime >= 0) {
         ctx->state.osd_datetime_on = (msg->datetime == 1);

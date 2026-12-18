@@ -54,6 +54,14 @@ static void send_common_all(const bs_state_t * st)
 
 
 
+void bs_screen_apply(bs_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return;
+    lv_obj_t * target = ctx->state.self_test_active ? ctx->views.self_test.screen
+                      : (ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen);
+    if(target != NULL && lv_screen_active() != target) lv_screen_load(target);
+}
+
 void bs_open_modal(bs_app_ctx_t * ctx, bs_modal_kind_t kind, const char * msg_key,
                    const char * confirm_key, const char * cancel_key, bool danger)
 {
@@ -205,7 +213,7 @@ static void on_self_test_confirm_key(lv_event_t * e)
     uint32_t key = lv_event_get_key(e);
     if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
         ctx->state.self_test_active = false;
-        lv_screen_load(ctx->state.osd_all_on ? ctx->views.main_screen : ctx->views.hud.osd_off_screen);
+        bs_screen_apply(ctx);
         (void)ui_popup_stack_pop(&ctx->views.popup_stack);
         if(ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
             (void)ui_ipc_send_exit_dialog_box();

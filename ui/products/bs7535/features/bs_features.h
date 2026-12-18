@@ -38,6 +38,10 @@ bs_app_ctx_t * bs_app_ctx(void);
 
 /* 公共视图同步 + 弹框/Toast 辅助 */
 void bs_sync_ui(bs_app_ctx_t * ctx);
+/* 按优先级（自检 > OSD 开关）统一决定并加载当前屏，所有切屏路径唯一入口 */
+void bs_screen_apply(bs_app_ctx_t * ctx);
+/* 逻辑按键槽位：与 keypad_indev 映射一致 */
+#define BS_KEY_SLOT_ESC 3U
 void bs_open_modal(bs_app_ctx_t * ctx, bs_modal_kind_t kind, const char * msg_key,
                    const char * confirm_key, const char * cancel_key, bool danger);
 void bs_close_modal(bs_app_ctx_t * ctx);
