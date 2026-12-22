@@ -238,7 +238,7 @@ void zk_status_bar_view_deinit(zk_status_bar_view_t * v)
     memset(v, 0, sizeof(*v));
 }
 
-/* 伪彩图标：8 个下标一一对应协议 8 种伪彩模式，越界保持原图 */
+/* 伪彩图标：9 个下标一一对应协议 9 种伪彩模式（末尾彩虹），越界保持原图 */
 void zk_status_bar_set_polarity(zk_status_bar_view_t * v, uint8_t color_mode)
 {
     static const char * const k_icons[] = {
@@ -246,6 +246,7 @@ void zk_status_bar_set_polarity(zk_status_bar_view_t * v, uint8_t color_mode)
         IMAGES_PATH "HOT-I.png", IMAGES_PATH "HOT-Y.png",
         IMAGES_PATH "HOT-G.png", IMAGES_PATH "HOT-R.png",
         IMAGES_PATH "HOT-H.png", IMAGES_PATH "HOT-O.png",
+        IMAGES_PATH "HOT-RB.png",
     };
     if(v == NULL || v->polarity_icon == NULL) return;
     if(color_mode < sizeof(k_icons) / sizeof(k_icons[0])) {

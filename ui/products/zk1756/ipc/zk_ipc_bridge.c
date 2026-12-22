@@ -314,17 +314,28 @@ static void on_video_freezing(void * user_ctx, const UiNotificationVideoOutputFr
     zk_reticle_refresh_calib_freeze(ctx);
 }
 
-/* 红外伪彩（极性）模式切换：mode 合法域 0..7，同步菜单行文案与状态栏图标 */
+/* 红外伪彩（极性）模式切换：mode 合法域 0..8，同步菜单行文案与状态栏图标 */
 static void on_infrared_pseudo_color(void * user_ctx, const UiNotificationInfraredPseudoColorMode * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
-    if(ctx == NULL || msg == NULL || msg->mode >= 8U) return;
+    if(ctx == NULL || msg == NULL || msg->mode >= ZK_PSEUDO_COLOR_MAX) return;
 
     ctx->state.pseudo_color = msg->mode;
     zk_menu_view_set_top_item(&ctx->views.menu,
                               ZK_TOP_IMAGE_MODE,
-                              zk_pseudo_color_name(msg->mode));
+                              zk_pseudo_color_key(msg->mode));
     zk_status_bar_set_polarity(&ctx->views.status_bar, msg->mode);
+}
+
+/* 红外参数响应：按主控回包 pseudoColorCount 动态限制伪彩可选数量（1..9） */
+static void on_rsp_get_ir_para(void * user_ctx, const UiResponseGetVideoInputInfraredParameters * res)
+{
+    zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
+    if(ctx == NULL || res == NULL || res->result != 0U) return;
+    if(res->pseudoColorCount >= 1U && res->pseudoColorCount <= ZK_PSEUDO_COLOR_MAX) {
+        ctx->state.pseudo_color_count = res->pseudoColorCount;
+        zk_menu_view_set_pseudo_color_count(&ctx->views.menu, ctx->state.pseudo_color_count);
+    }
 }
 
 /* 拍照状态：action 1=拍照中显示快门图标，其余隐藏 */
@@ -516,13 +527,13 @@ static void on_range_finder_status(void * user_ctx, const UiNotificationRangeFin
         ctx->state.range_continuous_on = false;
         zk_row_switch_set_checked(&m->lrf_switch, false);
         zk_row_switch_set_checked(&m->lrf_continuous, false);
-        zk_menu_view_set_top_item(m, ZK_TOP_LRF, "OFF");
+        zk_menu_view_set_top_item(m, ZK_TOP_LRF, "off");
         lv_obj_set_hidden(sb->range_readout, true);
         lv_obj_set_hidden(sb->osd_off_range_box, true);
     } else if(msg->state == 1U) {
         ctx->state.rangefinder_on = true;
         zk_row_switch_set_checked(&m->lrf_switch, true);
-        zk_menu_view_set_top_item(m, ZK_TOP_LRF, "ON");
+        zk_menu_view_set_top_item(m, ZK_TOP_LRF, "on");
         lv_label_set_text_fmt(sb->range_label, "----%s", suffix);
         lv_label_set_text_fmt(sb->osd_off_range_label, "----%s", suffix);
         lv_obj_set_hidden(sb->range_readout, false);
@@ -704,6 +715,7 @@ void zk_ipc_bridge_init(zk_app_ctx_t * ctx)
 
     h.response.on_get_app_version                   = on_rsp_get_app_version;
     h.response.on_get_wifi_info                     = on_rsp_get_wifi_info;
+    h.response.on_get_infrared_para                 = on_rsp_get_ir_para;
     h.response.on_get_user_common_config            = on_rsp_get_user_common_config;
     h.response.on_get_user_media_config             = on_rsp_get_user_media_config;
     h.response.on_set_user_media_config             = on_rsp_set_user_media_config;

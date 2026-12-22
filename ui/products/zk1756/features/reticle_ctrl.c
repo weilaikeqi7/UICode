@@ -569,8 +569,8 @@ static void reticle_dialog_btn_cb(lv_event_t * e)
     bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC) {
         close_reticle_dialog(ctx);
         return;
@@ -744,13 +744,13 @@ static void dist_editor_digit_cb(lv_event_t * e)
     } else if(key == LV_KEY_ENTER) {
         zk_num_cell_set_editing(cell, !editing);
     } else if(key == LV_KEY_UP) {
-        if(!editing) (void)ui_focus_next();
+        if(!editing) (void)ui_focus_prev();
         else {
             ctx->dist_editor_digits[idx] = (ctx->dist_editor_digits[idx] + 1) % 10;
             refresh_dist_editor_labels(ctx);
         }
     } else if(key == LV_KEY_DOWN) {
-        if(!editing) (void)ui_focus_prev();
+        if(!editing) (void)ui_focus_next();
         else {
             ctx->dist_editor_digits[idx] = (ctx->dist_editor_digits[idx] + 9) % 10;
             refresh_dist_editor_labels(ctx);
@@ -766,8 +766,8 @@ static void dist_editor_btn_cb(lv_event_t * e)
     bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    if(key == LV_KEY_UP) (void)ui_focus_next();
-    else if(key == LV_KEY_DOWN) (void)ui_focus_prev();
+    if(key == LV_KEY_UP) (void)ui_focus_prev();
+    else if(key == LV_KEY_DOWN) (void)ui_focus_next();
     else if(key == LV_KEY_ESC) close_distance_editor(ctx, false);
     else if(key == LV_KEY_ENTER) close_distance_editor(ctx, is_ok);
 }
@@ -866,7 +866,7 @@ static void top_reticle_ballistic_cb(lv_event_t * e)
 
     if(code == LV_EVENT_FOCUSED) {
         zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src),
-                               is_ballistic ? "Ballistic" : "Reticle");
+                               is_ballistic ? "ballistic" : "reticlePara");
         return;
     }
     if(code != LV_EVENT_KEY) return;
@@ -897,9 +897,9 @@ static void top_reticle_ballistic_cb(lv_event_t * e)
 
 /*
  * L2 导航（非编辑态 UP/DOWN）：焦点链按“固定行 -> 第0页距离 -> 第1页距离…”
- * 顺序排列，UP=沿链前进(focus_next)、DOWN=后退。到达页边界时翻页并落到
- * 新页首/末行；链尾（末页末行）UP 回绕到第 0 页首个固定行，链首 DOWN
- * 回绕到末页末行，形成环形导航。ESC 走关闭流程（可能弹保存确认）。
+ * 顺序排列，UP=沿链后退(focus_prev)、DOWN=沿链前进(focus_next)。到达页边界时
+ * 翻页并落到新页首/末行；链尾（末页末行）DOWN 回绕到第 0 页首个固定行，链首
+ * UP 回绕到末页末行，形成环形导航。ESC 走关闭流程（可能弹保存确认）。
  */
 static void handle_l2_nav(zk_app_ctx_t * ctx, uint32_t key)
 {
@@ -925,19 +925,19 @@ static void handle_l2_nav(zk_app_ctx_t * ctx, uint32_t key)
         calc_dist_page_range((uint8_t)(pages - 1U), cnt, &lstart, &lshow);
         lv_obj_t * last_page_last = (lshow > 0U) ? m->reticle_dist_rows[lstart + lshow - 1U].root : NULL;
 
-        if(key == LV_KEY_UP && last_page_last != NULL && focused == last_page_last) {
+        if(key == LV_KEY_DOWN && last_page_last != NULL && focused == last_page_last) {
             ctx->state.reticle.dist_page = 0U;
             rebuild_l2_focus(ctx);
             (void)ui_focus_obj(m->reticle_visible.root);
             return;
         }
-        if(key == LV_KEY_DOWN && focused == m->reticle_visible.root && last_page_last != NULL) {
+        if(key == LV_KEY_UP && focused == m->reticle_visible.root && last_page_last != NULL) {
             ctx->state.reticle.dist_page = (uint8_t)(pages - 1U);
             rebuild_l2_focus(ctx);
             (void)ui_focus_obj(last_page_last);
             return;
         }
-        if(key == LV_KEY_UP && last_it != NULL && focused == last_it &&
+        if(key == LV_KEY_DOWN && last_it != NULL && focused == last_it &&
            (uint8_t)(ctx->state.reticle.dist_page + 1U) < pages) {
             ctx->state.reticle.dist_page++;
             rebuild_l2_focus(ctx);
@@ -946,7 +946,7 @@ static void handle_l2_nav(zk_app_ctx_t * ctx, uint32_t key)
             if(nshow > 0U) (void)ui_focus_obj(m->reticle_dist_rows[nstart].root);
             return;
         }
-        if(key == LV_KEY_DOWN && first_it != NULL && focused == first_it &&
+        if(key == LV_KEY_UP && first_it != NULL && focused == first_it &&
            ctx->state.reticle.dist_page > 0U) {
             ctx->state.reticle.dist_page--;
             rebuild_l2_focus(ctx);
@@ -961,7 +961,7 @@ static void handle_l2_nav(zk_app_ctx_t * ctx, uint32_t key)
         }
     }
 
-    if(key == LV_KEY_UP) (void)ui_focus_next();
+    if(key == LV_KEY_DOWN) (void)ui_focus_next();
     else (void)ui_focus_prev();
 }
 
@@ -988,8 +988,8 @@ static void l2_fixed_row_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     static const char * const k_l2_titles[8] = {
-        "Display switch", "Rotary switch", "Profile",      "Reticle Style",
-        "Reticle Color",  "Reticle Reset", "Add Distance", "Save",
+        "displaySwitch", "rotarySwitch", "profile",      "reticleStyle",
+        "reticleColor",  "reticleReset", "addDistance", "save",
     };
     if(code == LV_EVENT_FOCUSED && idx < 8U) {
         zk_menu_view_set_title(m->reticle_title, m->reticle_title_src,
@@ -1118,7 +1118,7 @@ static void l2_dist_row_cb(lv_event_t * e)
     if(code == LV_EVENT_FOCUSED) {
         ctx->reticle_selected_idx = idx;
         zk_menu_view_set_title(m->reticle_title, m->reticle_title_src,
-                               sizeof(m->reticle_title_src), "Distance");
+                               sizeof(m->reticle_title_src), "distance");
         return;
     }
     if(code != LV_EVENT_KEY) return;
@@ -1159,7 +1159,7 @@ static void l3_distance_row_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     static const char * const k_l3_titles[4] = {
-        "Zeroing profile", "Set Primacy Distance", "Modify Distance", "Delete Distance"
+        "zeroingProfile", "primaryDistance", "modifyDistance", "deleteDistance"
     };
     if(code == LV_EVENT_FOCUSED && idx < 4U) {
         zk_menu_view_set_title(m->distance_title, m->distance_title_src,
@@ -1169,8 +1169,8 @@ static void l3_distance_row_cb(lv_event_t * e)
     if(code != LV_EVENT_KEY) return;
 
     uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC) {
         clear_reticle_edit_states(ctx);
         lv_obj_set_hidden(m->distance_container, true);
@@ -1250,7 +1250,7 @@ static void l4_calibration_row_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     static const char * const k_l4_titles[5] = {
-        "Zero Modify(X)", "Zero Modify(Y)", "Zero Clear/Reset", "Digtal Zoom", "Freeze"
+        "zeroModifyX", "zeroModifyY", "zeroClearReset", "digitalZoom", "freeze"
     };
     if(code == LV_EVENT_FOCUSED && idx < 5U) {
         zk_menu_view_set_title(m->calibration_title, m->calibration_title_src,
@@ -1276,8 +1276,8 @@ static void l4_calibration_row_cb(lv_event_t * e)
     }
 
     if(!editing) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     } else if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
         /* 精确遵守线上实测 moveDir：1=Y+/上，2=Y-/下，3=X-/左，4=X+/右 */
         if(idx == 0U) {

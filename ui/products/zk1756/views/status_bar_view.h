@@ -74,7 +74,7 @@ void zk_status_bar_view_init(zk_status_bar_view_t * v, lv_obj_t * main_screen);
 void zk_status_bar_view_deinit(zk_status_bar_view_t * v);
 
 /* 以下 set_* 均为"通知 → 视图"单向刷新接口：只改显示，不回写 state、不发 IPC */
-/* color_mode: 0..7（8 种伪彩模式，越界保持原图） */
+/* color_mode: 0..8（9 种伪彩模式，越界保持原图） */
 void zk_status_bar_set_polarity(zk_status_bar_view_t * v, uint8_t color_mode);
 /* value: 变倍数值；decimal_places: 小数位数 */
 void zk_status_bar_set_zoom(zk_status_bar_view_t * v, float value, uint8_t decimal_places);

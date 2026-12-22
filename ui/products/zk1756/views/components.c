@@ -162,7 +162,7 @@ void zk_row_switch_refresh_text(const zk_row_switch_t * row)
     if(row == NULL || row->sw == NULL || row->sw_label == NULL) return;
     bool checked = lv_obj_has_state(row->sw, LV_STATE_CHECKED);
     lv_obj_set_x(row->sw_label, checked ? ZK_SW_ON_X : ZK_SW_OFF_X);
-    lv_label_set_text(row->sw_label, ui_i18n_tr_literal(checked ? "ON" : "OFF"));
+    lv_label_set_text(row->sw_label, ui_i18n_text(checked ? "switchOn" : "switchOff"));
 }
 
 /* 用 lv_obj_set_state 直接置位而非模拟点击：不派发 VALUE_CHANGED 事件，
@@ -390,10 +390,10 @@ zk_dialog_box_t zk_dialog_box_create(lv_obj_t * parent, int32_t w, int32_t h,
     lv_obj_set_flex_flow(actions, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(actions, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
 
-    out.ok_btn = zk_row_item_create(actions, ui_i18n_tr_literal(ok_text ? ok_text : "OK"));
+    out.ok_btn = zk_row_item_create(actions, ui_i18n_text(ok_text ? ok_text : "ok"));
     style_dialog_button(&out.ok_btn);
 
-    out.cancel_btn = zk_row_item_create(actions, ui_i18n_tr_literal(cancel_text ? cancel_text : "Cancel"));
+    out.cancel_btn = zk_row_item_create(actions, ui_i18n_text(cancel_text ? cancel_text : "cancel"));
     style_dialog_button(&out.cancel_btn);
 
     lv_obj_set_hidden(out.root, true);
@@ -444,12 +444,12 @@ zk_mc_row_t zk_mc_row_create(lv_obj_t * parent, const char * name,
     return out;
 }
 
-/* 弹框文本自适应：源语言(英文)按内容自适应宽；非源语言译文普遍更长，
+/* 弹框文本自适应：入参为语义 key；源语言(英文)按内容自适应宽；非源语言译文普遍更长，
  * 强制占满父宽并换行，防止长译文溢出弹框边界 */
-void zk_apply_dialog_text(lv_obj_t * label, const char * source_text)
+void zk_apply_dialog_text(lv_obj_t * label, const char * key)
 {
     if(label == NULL) return;
-    const char * translated = ui_i18n_tr_literal(source_text ? source_text : "");
+    const char * translated = ui_i18n_text(key ? key : "");
     if(ui_i18n_is_source_lang()) {
         lv_obj_set_width(label, LV_SIZE_CONTENT);
         lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_WRAP);

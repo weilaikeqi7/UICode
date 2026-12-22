@@ -1,6 +1,6 @@
 /*
  * zk1756 菜单导航实现（结构见 menu_nav.h）。
- * 顶层 21 行 = 3 窗口 x 7 行；UP/DOWN 在预处理阶段拦截做全 21 行环形
+ * 顶层 22 行 = 3 窗口 x 8 行；UP/DOWN 在预处理阶段拦截做全 22 行环形
  * 导航（跨窗口自动翻页），编辑态（USER_1）行不拦截，把 UP/DOWN 留给
  * 行自己的业务回调（切值）。各 show/hide_*_submenu 成对维护容器显隐、
  * 焦点链与发起行的编辑高亮。
@@ -41,10 +41,10 @@ void zk_menu_focus_top_page(zk_app_ctx_t * ctx, uint8_t page_idx, lv_obj_t * foc
 
 /*
  * 顶层导航预处理（LV_EVENT_PREPROCESS，先于各行的业务 KEY 回调）：
- * 全产品统一导航方向约定：LV_KEY_UP = 下一项/下标 +1，LV_KEY_DOWN = 上一项/下标 -1。
- * 非编辑态 UP/DOWN 在此计算全 21 行环形目标，跨窗口时切换窗口并重建焦点链，
+ * 统一导航方向约定：LV_KEY_UP = 上一项/下标 -1，LV_KEY_DOWN = 下一项/下标 +1。
+ * 非编辑态 UP/DOWN 在此计算全 22 行环形目标，跨窗口时切换窗口并重建焦点链，
  * 然后 stop_processing 阻止事件继续传给行回调；
- * 编辑态行直接放行，由行回调把 UP/DOWN 解释为切值。
+ * 编辑态行直接放行，由行回调把 UP/DOWN 解释为切值（UP 加 1 / DOWN 减 1）。
  */
 static void top_nav_preprocess_cb(lv_event_t * e)
 {
@@ -61,7 +61,7 @@ static void top_nav_preprocess_cb(lv_event_t * e)
     int32_t row_idx = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if(row_idx < 0 || row_idx >= (int32_t)ZK_TOP_COUNT) return;
 
-    int32_t target_idx = (key == LV_KEY_UP) ? (row_idx + 1) : (row_idx - 1);
+    int32_t target_idx = (key == LV_KEY_UP) ? (row_idx - 1) : (row_idx + 1);
     if(target_idx < 0) target_idx = (int32_t)ZK_TOP_COUNT - 1;
     if(target_idx >= (int32_t)ZK_TOP_COUNT) target_idx = 0;
 
@@ -127,10 +127,15 @@ void zk_menu_show_image_mode_submenu(zk_app_ctx_t * ctx)
 {
     zk_menu_view_t * m = &ctx->views.menu;
     lv_obj_set_hidden(m->image_mode_box, false);
-    lv_obj_t * objs[9];
-    for(int i = 0; i < 9; i++) objs[i] = m->image_mode_rows[i].root;
-    uint8_t mode = (ctx->state.pseudo_color < (uint8_t)(sizeof(m->image_mode_rows) / sizeof(m->image_mode_rows[0]))) ? ctx->state.pseudo_color : 0U;
-    (void)ui_focus_set_list(objs, 9U, objs[mode]);
+    uint8_t count = ctx->state.pseudo_color_count;
+    if(count < 1U) count = 1U;
+    if(count > ZK_PSEUDO_COLOR_MAX) count = ZK_PSEUDO_COLOR_MAX;
+    lv_obj_t * objs[ZK_PSEUDO_COLOR_MAX + 1U];
+    for(uint32_t i = 0; i < count; i++) objs[i] = m->image_mode_rows[i].root;
+    objs[count] = m->image_mode_rows[ZK_PSEUDO_COLOR_MAX].root;
+    uint8_t mode = ctx->state.pseudo_color;
+    if(mode >= count) mode = 0U;
+    (void)ui_focus_set_list(objs, count + 1U, objs[mode]);
     zk_menu_relayout(ctx);
 }
 

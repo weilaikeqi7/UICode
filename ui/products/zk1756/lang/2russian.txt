@@ -27,7 +27,7 @@ night       = Ночь
 camera      = камера
 visible     = видимый свет
 infrared    = Инфракрасный
-all         = Все
+all         = ВСЕ
 on          = Вкл
 off         = Выкл
 start       = Начать
@@ -57,6 +57,11 @@ restore     = восстановление
 calibration = Калибровка
 clear       = Очистить
 reset       = Сбросить
+ok          = Подтвердить
+switchOn    = Вкл
+switchOff   = Выкл
+number      = Количество
+correction  = Коррекция
 
 # 一级与二级菜单项 / Primary & Secondary Menu Items
 [menu]
@@ -65,6 +70,8 @@ reticlePara               = Прицельная сетка
 display                   = Дисплей
 playBack                  = Воспроизведение
 imageMode                 = Режим изображения
+sceneSoft                 = Мягкий
+sceneSharp                = Резкий
 imagePara                 = Параметры изображения
 infraredPolarity          = Полярность
 pseudoColor               = Псевдоцветный
@@ -94,8 +101,10 @@ luma                      = Яркость
 contrast                  = Контраст
 dehaze                    = Проникновение тумана
 badPixelRemoval           = Удаление дефектных пикселей
+badPixelRepair            = Ремонт дефектных пикселей
 hotPixelRepair            = Ремонт горячих пикселей
 magneticDeclination       = Компенсация магнитного склонения
+calibrationSetting        = Настройка калибровки
 highlight                 = Яркость
 sharpness                 = Резкость
 bluetooth                 = Bluetooth
@@ -121,6 +130,7 @@ switch                    = Переключатель
 unit                      = Единица измерения
 zeroClearReset            = Очистка/сброс нуля
 zeroModifyX               = Изменение нуля(X)
+zeroModifyXTitle          = Изменение нуля X
 zeroModifyY               = Изменение нуля(Y)
 zeroingProfile            = Профиль обнуления
 languageMenu              = Язык
@@ -166,64 +176,23 @@ pseudoColor5        = Раскаленная до зелени
 pseudoColor6        = Раскаленная докрасна
 pseudoColor7        = Небо
 pseudoColor8        = Контур
+pseudoColor9        = Радуга
 
 # 回放与文件管理 / Playback & Media Management
 [playback]
-page     = страница
-pageUp   = Предыдущая
-pageDown = Следующая
-search   = поиск
-delete   = Удалить
-play     = Играть
-
-# 界面直出词条别名（兼容直接按英文文案查找） / Direct UI Literal Aliases
-[ui_literals]
-White Hot           = Белый свет
-Black Hot           = Черный свет
-Iron Red            = Железо красное
-Desert Yellow       = Пустыня желтая
-Green Hot           = Раскаленная до зелени
-Red Hot             = Раскаленная докрасна
-Highlight           = Яркость
-Outline             = Контур
-Return              = Возвращать
-Calibration         = Калибровка
-Declination         = Магнитное склонение
-Status Bar          = Строка состояния
-Storage Files       = Файлы хранилища
-Preview Mode        = Просмотр
-Delete Mode         = Удаление
-Search              = Поиск
-ALL                 = ВСЕ
-Back                = Назад
-Previous            = Пред.
-Next                = Далее
-UP                  = ВВЕРХ
-DOWN                = ВНИЗ
-ENTER               = ВВОД
-ESC                 = ВЫХОД
-Save                = Сохранить
-Cancel              = Отменить
-OK                  = ОК
-Confirm             = Подтвердить
-Information         = Информация
-Display             = Дисплей
-Calibration Setting = Настройка калибровки
-Zero Modify X       = Изменение нуля X
-Bad Pixel Repair    = Ремонт дефектных пикселей
-Hot Pixel Repair    = Ремонт горячих пикселей
-Number              = Количество
-Threshold           = Порог
-Clear               = Очистить
-Restore             = Восстановить
-Correction          = Коррекция
-File Name           = Имя файла
-File Size           = Размер файла
-Type                = Тип
-Date Created        = Дата создания
-Photo               = Фото
-Text                = Текст
-OFF                 = Выкл
+page         = страница
+pageUp       = Пред.
+pageDown     = Далее
+search       = Поиск
+delete       = Удалить
+play         = Играть
+back         = Назад
+previewMode  = Просмотр
+deleteMode   = Удаление
+storageFiles = Файлы хранилища
+fileName     = Имя файла
+fileSize     = Размер файла
+fileTime     = Дата создания
 
 # 弹窗、提示与设备信息（支持 \n 换行转义） / Dialogs, Prompts & Device Info
 [dialog]

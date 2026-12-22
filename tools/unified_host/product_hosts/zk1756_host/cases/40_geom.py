@@ -31,8 +31,8 @@ def run(env, variant):
         env.model.auto_reply = True
         env.model.reset_media_library()
         env.notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0})
-        env.press_key(DOWN)
-        env.press_key(DOWN)
+        env.press_key(UP)
+        env.press_key(UP)
         env.press_key(ENTER)
         env.model.drain_and_handle(settle=0.45)
         env.state_is("in_playback_page", 1, label="in_playback_page=1")

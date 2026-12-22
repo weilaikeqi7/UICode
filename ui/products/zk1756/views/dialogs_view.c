@@ -53,7 +53,7 @@ void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen)
 
     /* 1. PowerOff 弹框（挂在 lv_layer_top() 居中） */
     v->power_off = zk_dialog_box_create(lv_layer_top(), ZK_DLG_W, ZK_DLG_H,
-                                        "Is the device powered off?", "OK", "Cancel");
+                                        "powerOffQuestion", "ok", "cancel");
     lv_obj_center(v->power_off.root);
     v->power_off_popup.root = v->power_off.root;
     v->power_off_popup.group = lv_group_create();
@@ -66,33 +66,32 @@ void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen)
     /* 2. 主屏标准双按钮弹框 */
     v->compass_calib = zk_dialog_box_create(
         main_screen, ZK_DLG_W, ZK_DLG_H,
-        "Rotate 360° around the three \naxes(X, Y, Z) for three times each.",
-        "Start", "Cancel");
+        "tipCalibrationOperate4", "start", "cancel");
     lv_obj_set_pos(v->compass_calib.root, ZK_DLG_X, ZK_DLG_Y);
 
     v->format_sd = zk_dialog_box_create(
         main_screen, ZK_DLG_W, ZK_DLG_H,
-        "Confirm formatting the SD card?", "OK", "Cancel");
+        "formatQuestion", "ok", "cancel");
     lv_obj_set_pos(v->format_sd.root, ZK_DLG_X, ZK_DLG_Y);
 
     v->factory_reset = zk_dialog_box_create(
         main_screen, ZK_DLG_W, ZK_DLG_H,
-        "Are you sure you want to restore\nfactory settings ?", "OK", "Cancel");
+        "factoryResetQuestion", "ok", "cancel");
     lv_obj_set_pos(v->factory_reset.root, ZK_DLG_X, ZK_DLG_Y);
 
     v->save_reticle = zk_dialog_box_create(
         main_screen, ZK_DLG_W, ZK_DLG_H,
-        "Save all changes related to \ndividing lines?", "OK", "Cancel");
+        "saveReticleQuestion", "ok", "cancel");
     lv_obj_set_pos(v->save_reticle.root, ZK_DLG_X, ZK_DLG_Y);
 
     v->save_changes = zk_dialog_box_create(
         main_screen, ZK_DLG_W, ZK_DLG_H,
-        "Detected changes, do you \nwant to save them?", "OK", "Cancel");
+        "saveChangesQuestion", "ok", "cancel");
     lv_obj_set_pos(v->save_changes.root, ZK_DLG_X, ZK_DLG_Y);
 
     v->zero_action = zk_dialog_box_create(
         main_screen, ZK_DLG_W, ZK_DLG_H,
-        "Clear or Reset zero?", "Clear", "Reset");
+        "zeroClearQuestion", "clear", "reset");
     lv_obj_center(v->zero_action.root);
 
     /* 3. 系统信息框（430x210 单按钮） */
@@ -117,7 +116,7 @@ void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen)
     lv_obj_t * info_actions = zk_panel_create(v->info.root);
     lv_obj_set_size(info_actions, lv_pct(100), lv_pct(25));
     lv_obj_set_flex_flow(info_actions, LV_FLEX_FLOW_ROW);
-    v->info.ok_btn = zk_row_item_create(info_actions, ui_i18n_tr_literal("Confirm"));
+    v->info.ok_btn = zk_row_item_create(info_actions, ui_i18n_text("confirm"));
     style_action_btn(&v->info.ok_btn, 100);
 
     /* 4. 日期编辑器 */
@@ -127,7 +126,7 @@ void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen)
     v->date_editor.year = zk_row_item1_create(v->date_editor.root, "2026", false);
     v->date_editor.month = zk_row_item1_create(v->date_editor.root, "01", false);
     v->date_editor.day = zk_row_item1_create(v->date_editor.root, "01", false);
-    v->date_editor.confirm = zk_row_item_create(v->date_editor.root, ui_i18n_tr_literal("Confirm"));
+    v->date_editor.confirm = zk_row_item_create(v->date_editor.root, ui_i18n_text("confirm"));
 
     /* 5. 时间编辑器 */
     v->time_editor.root = zk_menu_box_create(main_screen, ZK_MENU_L2_STD_W);
@@ -135,7 +134,7 @@ void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen)
     lv_obj_set_hidden(v->time_editor.root, true);
     v->time_editor.hour = zk_row_item1_create(v->time_editor.root, "00", false);
     v->time_editor.minute = zk_row_item1_create(v->time_editor.root, "00", false);
-    v->time_editor.confirm = zk_row_item_create(v->time_editor.root, ui_i18n_tr_literal("Confirm"));
+    v->time_editor.confirm = zk_row_item_create(v->time_editor.root, ui_i18n_text("confirm"));
 
     /* 6. 磁偏角 6 位数字编辑器（360x133） */
     v->declination.root = zk_panel_create(main_screen);
@@ -161,9 +160,9 @@ void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen)
     lv_obj_t * decl_actions = zk_panel_create(v->declination.root);
     lv_obj_set_size(decl_actions, lv_pct(100), lv_pct(35));
     lv_obj_set_flex_flow(decl_actions, LV_FLEX_FLOW_ROW);
-    v->declination.ok_btn = zk_row_item_create(decl_actions, ui_i18n_tr_literal("Save"));
+    v->declination.ok_btn = zk_row_item_create(decl_actions, ui_i18n_text("save"));
     style_action_btn(&v->declination.ok_btn, 50);
-    v->declination.cancel_btn = zk_row_item_create(decl_actions, ui_i18n_tr_literal("Cancel"));
+    v->declination.cancel_btn = zk_row_item_create(decl_actions, ui_i18n_text("cancel"));
     style_action_btn(&v->declination.cancel_btn, 50);
 
     /* 7. 分划板距离 4 位数字编辑器（306x133） */
@@ -183,9 +182,9 @@ void zk_dialogs_view_init(zk_dialogs_view_t * v, lv_obj_t * main_screen)
     lv_obj_t * dist_actions = zk_panel_create(v->distance_editor.root);
     lv_obj_set_size(dist_actions, lv_pct(100), lv_pct(35));
     lv_obj_set_flex_flow(dist_actions, LV_FLEX_FLOW_ROW);
-    v->distance_editor.ok_btn = zk_row_item_create(dist_actions, ui_i18n_tr_literal("OK"));
+    v->distance_editor.ok_btn = zk_row_item_create(dist_actions, ui_i18n_text("ok"));
     style_action_btn(&v->distance_editor.ok_btn, 50);
-    v->distance_editor.cancel_btn = zk_row_item_create(dist_actions, ui_i18n_tr_literal("Cancel"));
+    v->distance_editor.cancel_btn = zk_row_item_create(dist_actions, ui_i18n_text("cancel"));
     style_action_btn(&v->distance_editor.cancel_btn, 50);
 }
 
@@ -210,10 +209,10 @@ void zk_dialogs_refresh_info_text(zk_dialogs_view_t * v, const zk_state_t * st)
     if(v == NULL || st == NULL || v->info.text_label == NULL) return;
     if(st->info_has_wifi) {
         lv_label_set_text_fmt(v->info.text_label, "%s : %s\n%s : %s\n%s : %s\n%s : %s",
-                              ui_i18n_tr("Device name"), st->info_ssid,
-                              ui_i18n_tr("Password"), st->info_password,
-                              ui_i18n_tr("Video URL"), st->info_video_url,
-                              ui_i18n_tr("Version"), st->info_version);
+                              ui_i18n_text("deviceName"), st->info_ssid,
+                              ui_i18n_text("password"), st->info_password,
+                              ui_i18n_text("videoUrl"), st->info_video_url,
+                              ui_i18n_text("appVersion"), st->info_version);
     } else {
         lv_label_set_text(v->info.text_label, st->info_version);
     }
@@ -259,8 +258,7 @@ void zk_dialogs_configure_ext_dialog(zk_dialogs_view_t * v, zk_ext_dialog_t kind
         lv_obj_set_style_text_font(v->power_off.text_label, zk_fonts()->medium_15, 0);
         lv_obj_set_width(v->power_off.text_label, lv_pct(100));
         lv_label_set_long_mode(v->power_off.text_label, LV_LABEL_LONG_MODE_WRAP);
-        lv_label_set_text(v->power_off.text_label,
-                          ui_i18n_tr_literal("Shutting down, do not perform any operations!!!"));
+        lv_label_set_text(v->power_off.text_label, ui_i18n_text("warningShuttingDown"));
         if(v->power_off_popup.group != NULL) lv_group_remove_all_objs(v->power_off_popup.group);
         v->power_off_popup.default_focus = NULL;
     } else if(kind == ZK_EXT_DLG_LRF_NOT_OPEN) {
@@ -268,11 +266,10 @@ void zk_dialogs_configure_ext_dialog(zk_dialogs_view_t * v, zk_ext_dialog_t kind
         lv_obj_set_style_text_font(v->power_off.text_label, zk_fonts()->medium_15, 0);
         lv_obj_set_width(v->power_off.text_label, lv_pct(100));
         lv_label_set_long_mode(v->power_off.text_label, LV_LABEL_LONG_MODE_WRAP);
-        lv_label_set_text(v->power_off.text_label,
-                          ui_i18n_tr_literal("Please turn on the range finder first!!!"));
+        lv_label_set_text(v->power_off.text_label, ui_i18n_text("tipTurnOnRangefinder"));
         lv_obj_set_size(v->power_off.ok_btn.root, lv_pct(100), lv_pct(100));
         lv_obj_set_hidden(v->power_off.cancel_btn.root, true);
-        lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_tr_literal("Confirm"));
+        lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_text("confirm"));
         if(v->power_off_popup.group != NULL) {
             lv_group_remove_all_objs(v->power_off_popup.group);
             lv_group_add_obj(v->power_off_popup.group, v->power_off.ok_btn.root);
@@ -281,12 +278,12 @@ void zk_dialogs_configure_ext_dialog(zk_dialogs_view_t * v, zk_ext_dialog_t kind
     } else {
         if(actions != NULL) lv_obj_set_hidden(actions, false);
         lv_obj_set_style_text_font(v->power_off.text_label, zk_fonts()->regular_20, 0);
-        zk_apply_dialog_text(v->power_off.text_label, "Is the device powered off?");
+        zk_apply_dialog_text(v->power_off.text_label, "powerOffQuestion");
         lv_obj_set_size(v->power_off.ok_btn.root, lv_pct(50), lv_pct(100));
         lv_obj_set_size(v->power_off.cancel_btn.root, lv_pct(50), lv_pct(100));
         lv_obj_set_hidden(v->power_off.cancel_btn.root, false);
-        lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_tr_literal("OK"));
-        lv_label_set_text(v->power_off.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+        lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_text("ok"));
+        lv_label_set_text(v->power_off.cancel_btn.label, ui_i18n_text("cancel"));
         if(v->power_off_popup.group != NULL) {
             lv_group_remove_all_objs(v->power_off_popup.group);
             lv_group_add_obj(v->power_off_popup.group, v->power_off.ok_btn.root);
@@ -314,54 +311,52 @@ void zk_dialogs_view_relocalize(zk_dialogs_view_t * v, const zk_state_t * st)
             if(target != NULL) lv_group_focus_obj(target);
         }
     } else {
-        zk_apply_dialog_text(v->power_off.text_label, "Is the device powered off?");
-        lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_tr_literal("OK"));
-        lv_label_set_text(v->power_off.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+        zk_apply_dialog_text(v->power_off.text_label, "powerOffQuestion");
+        lv_label_set_text(v->power_off.ok_btn.label, ui_i18n_text("ok"));
+        lv_label_set_text(v->power_off.cancel_btn.label, ui_i18n_text("cancel"));
     }
 
     if(st != NULL && st->compass_calib_step == 1U) {
-        zk_apply_dialog_text(v->compass_calib.text_label,
-                             "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
-        lv_label_set_text(v->compass_calib.ok_btn.label, ui_i18n_tr_literal("Stop"));
+        zk_apply_dialog_text(v->compass_calib.text_label, "tipCalibrationOperate4");
+        lv_label_set_text(v->compass_calib.ok_btn.label, ui_i18n_text("stop"));
     } else if(st != NULL && st->compass_calib_step == 2U) {
-        zk_apply_dialog_text(v->compass_calib.text_label, "Confirm saving the result?");
-        lv_label_set_text(v->compass_calib.ok_btn.label, ui_i18n_tr_literal("Ok"));
+        zk_apply_dialog_text(v->compass_calib.text_label, "saveCalibrationQuestion");
+        lv_label_set_text(v->compass_calib.ok_btn.label, ui_i18n_text("ok"));
     } else {
-        zk_apply_dialog_text(v->compass_calib.text_label,
-                             "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
-        lv_label_set_text(v->compass_calib.ok_btn.label, ui_i18n_tr_literal("Start"));
+        zk_apply_dialog_text(v->compass_calib.text_label, "tipCalibrationOperate4");
+        lv_label_set_text(v->compass_calib.ok_btn.label, ui_i18n_text("start"));
     }
-    lv_label_set_text(v->compass_calib.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    lv_label_set_text(v->compass_calib.cancel_btn.label, ui_i18n_text("cancel"));
 
-    zk_apply_dialog_text(v->format_sd.text_label, "Confirm formatting the SD card?");
-    lv_label_set_text(v->format_sd.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->format_sd.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    zk_apply_dialog_text(v->format_sd.text_label, "formatQuestion");
+    lv_label_set_text(v->format_sd.ok_btn.label, ui_i18n_text("ok"));
+    lv_label_set_text(v->format_sd.cancel_btn.label, ui_i18n_text("cancel"));
 
-    zk_apply_dialog_text(v->factory_reset.text_label, "Are you sure you want to restore\nfactory settings ?");
-    lv_label_set_text(v->factory_reset.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->factory_reset.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    zk_apply_dialog_text(v->factory_reset.text_label, "factoryResetQuestion");
+    lv_label_set_text(v->factory_reset.ok_btn.label, ui_i18n_text("ok"));
+    lv_label_set_text(v->factory_reset.cancel_btn.label, ui_i18n_text("cancel"));
 
-    zk_apply_dialog_text(v->save_reticle.text_label, "Save all changes related to \ndividing lines?");
-    lv_label_set_text(v->save_reticle.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->save_reticle.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    zk_apply_dialog_text(v->save_reticle.text_label, "saveReticleQuestion");
+    lv_label_set_text(v->save_reticle.ok_btn.label, ui_i18n_text("ok"));
+    lv_label_set_text(v->save_reticle.cancel_btn.label, ui_i18n_text("cancel"));
 
-    zk_apply_dialog_text(v->save_changes.text_label, "Detected changes, do you \nwant to save them?");
-    lv_label_set_text(v->save_changes.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->save_changes.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    zk_apply_dialog_text(v->save_changes.text_label, "saveChangesQuestion");
+    lv_label_set_text(v->save_changes.ok_btn.label, ui_i18n_text("ok"));
+    lv_label_set_text(v->save_changes.cancel_btn.label, ui_i18n_text("cancel"));
 
-    zk_apply_dialog_text(v->zero_action.text_label, "Clear or Reset zero?");
-    lv_label_set_text(v->zero_action.ok_btn.label, ui_i18n_tr_literal("Clear"));
-    lv_label_set_text(v->zero_action.cancel_btn.label, ui_i18n_tr_literal("Reset"));
+    zk_apply_dialog_text(v->zero_action.text_label, "zeroClearQuestion");
+    lv_label_set_text(v->zero_action.ok_btn.label, ui_i18n_text("clear"));
+    lv_label_set_text(v->zero_action.cancel_btn.label, ui_i18n_text("reset"));
 
-    lv_label_set_text(v->info.ok_btn.label, ui_i18n_tr_literal("Confirm"));
+    lv_label_set_text(v->info.ok_btn.label, ui_i18n_text("confirm"));
     if(st != NULL) zk_dialogs_refresh_info_text(v, st);
 
-    lv_label_set_text(v->date_editor.confirm.label, ui_i18n_tr_literal("Confirm"));
-    lv_label_set_text(v->time_editor.confirm.label, ui_i18n_tr_literal("Confirm"));
+    lv_label_set_text(v->date_editor.confirm.label, ui_i18n_text("confirm"));
+    lv_label_set_text(v->time_editor.confirm.label, ui_i18n_text("confirm"));
 
-    lv_label_set_text(v->declination.ok_btn.label, ui_i18n_tr_literal("Save"));
-    lv_label_set_text(v->declination.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    lv_label_set_text(v->declination.ok_btn.label, ui_i18n_text("save"));
+    lv_label_set_text(v->declination.cancel_btn.label, ui_i18n_text("cancel"));
 
-    lv_label_set_text(v->distance_editor.ok_btn.label, ui_i18n_tr_literal("OK"));
-    lv_label_set_text(v->distance_editor.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+    lv_label_set_text(v->distance_editor.ok_btn.label, ui_i18n_text("ok"));
+    lv_label_set_text(v->distance_editor.cancel_btn.label, ui_i18n_text("cancel"));
 }

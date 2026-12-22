@@ -156,6 +156,7 @@ static void zk_product_on_ipc_ready(void)
 {
     (void)ui_ipc_send_get_user_common_config();
     (void)ui_ipc_send_get_user_media_config();
+    (void)ui_ipc_send_get_video_input_infrared_parameters();
 }
 
 /* 退出清理：顺序与 init 大致相反，先停定时器/IPC 再拆视图与字体，避免回调访问已销毁对象 */

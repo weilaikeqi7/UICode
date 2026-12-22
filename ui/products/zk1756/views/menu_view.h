@@ -1,8 +1,8 @@
 /*
  * menu_view.h —— ZK1756 四级层叠菜单视图（L1 主菜单 → L2 子菜单 → L3 面板 → L4 校准）。
  *
- * 呈现内容：21 项顶层菜单（3 页窗口）及 LRF/伪彩/待机/罗盘校准/设置/分划板/
- *           坏点修复等全部子层的 LVGL 对象句柄。
+ * 呈现内容：22 项顶层菜单（3 页窗口，每页 8 行）及 LRF/伪彩/待机/罗盘校准/设置/
+ *           分划板/坏点修复等全部子层的 LVGL 对象句柄。
  * 交互关系：被动视图 —— 层显隐与焦点导航由 features/menu_nav.c 驱动，
  *           各 feature 控制器（video_ctrl / settings_ctrl / reticle_ctrl /
  *           compass_badpixel_ctrl）操作句柄完成业务刷新；
@@ -10,8 +10,8 @@
  * 生命周期：zk_views_init 时一次性预建全部层（默认隐藏），
  *           对象挂 main_screen 子树，随主屏销毁，无独立 deinit。
  *
- * 文案约定：*_src 缓冲保存英文源串（i18n 以英文为 key），
- *           语言切换 relocalize 时用源串重译，避免"译文再翻译"。
+ * 文案约定：*_src 缓冲保存语义 key，视图统一经 ui_i18n_text(key) 取词，
+ *           语言切换 relocalize 时用 key 重译，避免"译文再翻译"。
  */
 #ifndef ZK1756_MENU_VIEW_H
 #define ZK1756_MENU_VIEW_H
@@ -32,15 +32,16 @@ extern "C" {
 #endif
 
 typedef enum {
-    /* Window 0 (Page 1: 0..6) */
+    /* Window 0 (Page 1: 0..7) */
     ZK_TOP_LRF = 0,
     ZK_TOP_IMAGE_MODE,
+    ZK_TOP_IMAGE_SCENE,
     ZK_TOP_BRIGHTNESS,
     ZK_TOP_CONTRAST,
     ZK_TOP_SHARPNESS,
     ZK_TOP_EXTEND,
     ZK_TOP_PIP,
-    /* Window 1 (Page 2: 7..13) */
+    /* Window 1 (Page 2: 8..15) */
     ZK_TOP_WIFI,
     ZK_TOP_BLUETOOTH,
     ZK_TOP_TILT,
@@ -48,8 +49,8 @@ typedef enum {
     ZK_TOP_RETICLE,
     ZK_TOP_BALLISTIC,
     ZK_TOP_MIC,
-    /* Window 2 (Page 3: 14..20) */
     ZK_TOP_RAV,
+    /* Window 2 (Page 3: 16..21) */
     ZK_TOP_STANDBY,
     ZK_TOP_COMPASS_CALIB,
     ZK_TOP_DEAD_PIXEL,
@@ -62,7 +63,7 @@ typedef enum {
 typedef struct {
     lv_obj_t * main_screen;
 
-    /* ---- 一级主菜单 (L1: 21 行 / 3 窗口) ---- */
+    /* ---- 一级主菜单 (L1: 22 行 / 3 窗口) ---- */
     /* 3 个分页窗口同一时刻至多一个可见；top_roots 按枚举索引供焦点组绑定 */
     lv_obj_t * l1_container;
     lv_obj_t * l1_title;
@@ -75,6 +76,8 @@ typedef struct {
     char            lrf_item_src[32];
     zk_row_label_t  row_image_mode;
     char            image_mode_item_src[32];
+    zk_row_label_t  row_image_scene;
+    char            image_scene_item_src[32];
     zk_row_label_t  row_brightness;
     zk_row_label_t  row_contrast;
     zk_row_label_t  row_sharpness;
@@ -108,9 +111,9 @@ typedef struct {
     zk_row_label_t  lrf_unit;
     zk_row_label_t  lrf_return;
 
-    /* ---- 二级 伪彩模式 (L2: 8 模式 + Return) ---- */
+    /* ---- 二级 伪彩模式 (L2: 9 模式 + Return) ---- */
     lv_obj_t *    image_mode_box;
-    zk_row_item_t image_mode_rows[9];
+    zk_row_item_t image_mode_rows[ZK_PSEUDO_COLOR_MAX + 1U];
 
     /* ---- 二级 待机定时 (L2) ---- */
     lv_obj_t *      standby_box;
@@ -200,11 +203,13 @@ typedef struct {
 void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_state_t * st);
 void zk_menu_view_relocalize(zk_menu_view_t * v, const zk_state_t * st);
 
-/* 设置标题：先把英文源串存入 src_buf（供重译），再按当前语言翻译显示 */
-void zk_menu_view_set_title(lv_obj_t * title_lbl, char * src_buf, size_t buf_sz, const char * english_source);
-/* 刷新顶层动态行文案：仅处理 ZK_TOP_LRF 与 ZK_TOP_IMAGE_MODE 两项（其余 id 忽略），
- * 同时缓存 english_source 供语言切换时重译 */
-void zk_menu_view_set_top_item(zk_menu_view_t * v, zk_top_row_id_t id, const char * english_source);
+/* 设置标题：先把语义 key 存入 src_buf（供重译），再按当前语言取词显示 */
+void zk_menu_view_set_title(lv_obj_t * title_lbl, char * src_buf, size_t buf_sz, const char * title_key);
+/* 刷新顶层动态行文案：处理 ZK_TOP_LRF / ZK_TOP_IMAGE_MODE / ZK_TOP_IMAGE_SCENE，
+ * 同时缓存语义 key 供语言切换时重译 */
+void zk_menu_view_set_top_item(zk_menu_view_t * v, zk_top_row_id_t id, const char * value_key);
+/* 按主控回包 pseudoColorCount（1..ZK_PSEUDO_COLOR_MAX）显隐伪彩子菜单行 */
+void zk_menu_view_set_pseudo_color_count(zk_menu_view_t * v, uint8_t count);
 /* 待机分钟数文案：经 i18n 复数规则格式化（1 minute / n minutes） */
 void zk_menu_view_refresh_standby_minutes(const zk_menu_view_t * v, int minutes);
 /* 设置二级菜单中日期与时间两行的右侧值文本同步（供初值、每秒时钟与编辑器确认使用） */
@@ -219,8 +224,8 @@ void zk_menu_layout_apply(zk_menu_view_t * v,
                           zk_attitude_view_t * att,
                           const zk_state_t * st);
 
-/* 伪彩模式号(0..7) → 英文名；英文名同时是 i18n 词条 key，越界回落 White Hot */
-const char * zk_pseudo_color_name(uint8_t mode);
+/* 伪彩模式号(0..8) → 稳定语义 key，越界回落首项 */
+const char * zk_pseudo_color_key(uint8_t mode);
 
 #ifdef __cplusplus
 }

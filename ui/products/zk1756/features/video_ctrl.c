@@ -1,6 +1,7 @@
 /*
  * zk1756 视频/图像域业务控制器：顶层亮度/对比度/锐度调节、LRF 测距
- * 子菜单、图像模式（8 伪彩 + 返回）子菜单，以及 Extend/PIP/WiFi/蓝牙/
+ * 子菜单、伪彩（9 色 + 返回，数量受主控 pseudoColorCount 约束）子菜单、
+ * 图像模式（柔和/锐利，红外户外场景协议），以及 Extend/PIP/WiFi/蓝牙/
  * 倾斜仪/罗盘/状态栏七个开关行。
  * 开关分两类：WiFi/蓝牙及 LRF 总开关（lrf_switch）等主控通知回刷，UI 只发请求
  * 不做本地乐观翻转；LRF 连续测距（lrf_continuous）、Extend/PIP 及纯显示类
@@ -34,7 +35,7 @@ static void top_adjust_event_cb(lv_event_t * e)
     lv_obj_t * row = lv_event_get_current_target(e);
     lv_event_code_t code = lv_event_get_code(e);
 
-    static const char * const k_titles[3] = { "Brightness", "Contrast", "Sharpness" };
+    static const char * const k_titles[3] = { "luma", "contrast", "sharpness" };
     if(code == LV_EVENT_FOCUSED) {
         zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), k_titles[kind]);
         return;
@@ -92,7 +93,7 @@ static void top_lrf_event_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     if(code == LV_EVENT_FOCUSED) {
-        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "LRF");
+        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "rangefinder");
         return;
     }
     if(code != LV_EVENT_KEY) return;
@@ -125,7 +126,7 @@ static void lrf_sub_event_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     static const char * const k_lrf_titles[5] = {
-        "Switch", "Single Measure", "Continuous Measure", "Unit", "Return"
+        "switch", "singleMeasure", "continuousMeasure", "unit", "exit"
     };
     if(code == LV_EVENT_FOCUSED && idx < 5U) {
         zk_menu_view_set_title(m->lrf_title, m->lrf_title_src,
@@ -136,11 +137,11 @@ static void lrf_sub_event_cb(lv_event_t * e)
 
     uint32_t key = lv_indev_get_key(lv_indev_active());
     if(key == LV_KEY_UP && !lv_obj_has_state(row, LV_STATE_USER_1)) {
-        (void)ui_focus_next();
+        (void)ui_focus_prev();
         return;
     }
     if(key == LV_KEY_DOWN && !lv_obj_has_state(row, LV_STATE_USER_1)) {
-        (void)ui_focus_prev();
+        (void)ui_focus_next();
         return;
     }
     if(key == LV_KEY_ESC) {
@@ -219,7 +220,7 @@ static void lrf_sub_event_cb(lv_event_t * e)
     }
 }
 
-/* ---- 3. 顶层图像模式与 8+1 伪彩子菜单 ---- */
+/* ---- 3. 顶层伪彩（9 色）与图像模式（柔和/锐利） ---- */
 static void top_image_mode_event_cb(lv_event_t * e)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();
@@ -229,7 +230,7 @@ static void top_image_mode_event_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     if(code == LV_EVENT_FOCUSED) {
-        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "Image Mode");
+        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "pseudoColor");
         return;
     }
     if(code != LV_EVENT_KEY) return;
@@ -244,9 +245,43 @@ static void top_image_mode_event_cb(lv_event_t * e)
     }
 }
 
+/* 顶层图像模式行：红外户外场景协议，0=柔和 1=锐利 */
+static void top_image_scene_event_cb(lv_event_t * e)
+{
+    zk_app_ctx_t * ctx = zk_app_ctx();
+    if(ctx == NULL) return;
+    zk_menu_view_t * m = &ctx->views.menu;
+    lv_obj_t * row = m->row_image_scene.root;
+    lv_event_code_t code = lv_event_get_code(e);
+
+    if(code == LV_EVENT_FOCUSED) {
+        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "imageMode");
+        return;
+    }
+    if(code != LV_EVENT_KEY) return;
+
+    uint32_t key = lv_indev_get_key(lv_indev_active());
+    if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
+        if(lv_obj_has_state(row, LV_STATE_USER_1)) {
+            ctx->state.ir_scenario = (ctx->state.ir_scenario == 0U) ? 1U : 0U;
+            zk_menu_view_set_top_item(m, ZK_TOP_IMAGE_SCENE,
+                                      ctx->state.ir_scenario ? "sceneSharp" : "sceneSoft");
+            UiRequestInfraredScenarioMode req = { .mode = (ROE_U8)ctx->state.ir_scenario };
+            (void)ui_ipc_send_infrared_scenario_mode(&req);
+        }
+        return;
+    }
+    if(key == LV_KEY_ENTER) {
+        lv_obj_set_state(row, LV_STATE_USER_1, !lv_obj_has_state(row, LV_STATE_USER_1));
+    } else if(key == LV_KEY_ESC) {
+        lv_obj_set_state(row, LV_STATE_USER_1, false);
+        zk_menu_hide_top(ctx);
+    }
+}
+
 /*
- * 图像模式子菜单 9 行（0..7=伪彩模式，8=返回）：ENTER 先收起子菜单，
- * 伪彩行再发模式切换请求；实际生效以 pseudo_color 通知回刷为准。
+ * 伪彩子菜单 10 行（0..8=伪彩模式，9=返回；可见伪彩行数由 pseudoColorCount 决定）：
+ * ENTER 先收起子菜单，伪彩行再发模式切换请求；实际生效以 pseudo_color 通知回刷为准。
  */
 static void image_mode_item_event_cb(lv_event_t * e)
 {
@@ -258,14 +293,14 @@ static void image_mode_item_event_cb(lv_event_t * e)
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
     if(key == LV_KEY_UP) {
-        (void)ui_focus_next();
-    } else if(key == LV_KEY_DOWN) {
         (void)ui_focus_prev();
+    } else if(key == LV_KEY_DOWN) {
+        (void)ui_focus_next();
     } else if(key == LV_KEY_ESC) {
         zk_menu_hide_image_mode_submenu(ctx);
     } else if(key == LV_KEY_ENTER) {
         zk_menu_hide_image_mode_submenu(ctx);
-        if(idx < 8U) {
+        if(idx < ZK_PSEUDO_COLOR_MAX && idx < ctx->state.pseudo_color_count) {
             UiRequestAdjustInfraredPseudoColor req = { .mode = (ROE_U8)idx };
             (void)ui_ipc_send_infrared_pseudo_color(&req);
         }
@@ -291,13 +326,13 @@ static void top_switch_event_cb(lv_event_t * e)
     if(code == LV_EVENT_FOCUSED) {
         const char * title = "";
         switch(id) {
-        case ZK_TOP_EXTEND:     title = "Extend"; break;
-        case ZK_TOP_PIP:        title = "PIP"; break;
-        case ZK_TOP_WIFI:       title = "Wi-Fi"; break;
-        case ZK_TOP_BLUETOOTH:  title = "Bluetooth"; break;
-        case ZK_TOP_TILT:       title = "Tilt"; break;
-        case ZK_TOP_COMPASS:    title = "Compass"; break;
-        case ZK_TOP_STATUS_BAR: title = "Status Bar"; break;
+        case ZK_TOP_EXTEND:     title = "extend"; break;
+        case ZK_TOP_PIP:        title = "pip"; break;
+        case ZK_TOP_WIFI:       title = "wifi"; break;
+        case ZK_TOP_BLUETOOTH:  title = "bluetooth"; break;
+        case ZK_TOP_TILT:       title = "tilt"; break;
+        case ZK_TOP_COMPASS:    title = "compass"; break;
+        case ZK_TOP_STATUS_BAR: title = "statusBar"; break;
         default: break;
         }
         zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), title);
@@ -378,6 +413,7 @@ void zk_video_ctrl_bind(zk_app_ctx_t * ctx)
 
     lv_obj_add_event_cb(m->row_lrf.root, top_lrf_event_cb, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(m->row_image_mode.root, top_image_mode_event_cb, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(m->row_image_scene.root, top_image_scene_event_cb, LV_EVENT_ALL, NULL);
 
     lv_obj_add_event_cb(m->row_brightness.root, top_adjust_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)ZK_ADJ_BRIGHTNESS);
     lv_obj_add_event_cb(m->row_contrast.root, top_adjust_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)ZK_ADJ_CONTRAST);
@@ -398,8 +434,8 @@ void zk_video_ctrl_bind(zk_app_ctx_t * ctx)
     lv_obj_add_event_cb(m->lrf_unit.root, lrf_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)3U);
     lv_obj_add_event_cb(m->lrf_return.root, lrf_sub_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)4U);
 
-    /* Image Mode 二级 9 行 */
-    for(uint32_t i = 0; i < 9U; i++) {
+    /* 伪彩二级 10 行（9 模式 + 返回） */
+    for(uint32_t i = 0; i <= ZK_PSEUDO_COLOR_MAX; i++) {
         lv_obj_add_event_cb(m->image_mode_rows[i].root, image_mode_item_event_cb, LV_EVENT_ALL, (void *)(uintptr_t)i);
     }
 }

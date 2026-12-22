@@ -1,12 +1,12 @@
-"""20 menu：ZK1756 顶层 21 行三页环形切换、LRF/Setting（日期时间显示、隐藏语言）及分划板 L2/L3/L4 闭环。"""
+"""20 menu：ZK1756 顶层 22 行三页环形切换、LRF/Setting（日期时间显示、隐藏语言）及分划板 L2/L3/L4 闭环。"""
 
 import re
 
 NAME = "20 menu"
 ARGS = []
 
-UP = 0     # ZK1756 约定：UP(0) 向下移动下标 (+1)
-DOWN = 1   # DOWN(1) 向上移动下标 (-1)
+UP = 0     # ZK1756 约定：UP(0) 上一项 (-1)
+DOWN = 1   # DOWN(1) 下一项 (+1)
 ENTER = 4
 
 
@@ -43,33 +43,33 @@ def run(env):
     env.state_is("top_page", 0, label="page 0 shown")
     env.audit("menu_l1_page0")
 
-    # 2. UP(0) 步进 7 次跨到第 2 页（top_page=1），再步进 7 次到第 3 页（top_page=2）
-    for _ in range(7):
-        env.press_key(UP)
+    # 2. DOWN(1) 步进 8 次跨到第 2 页（top_page=1），再步进 8 次到第 3 页（top_page=2）
+    for _ in range(8):
+        env.press_key(DOWN)
     env.state_is("top_page", 1, label="wrapped to page 1")
-    for _ in range(7):
-        env.press_key(UP)
+    for _ in range(8):
+        env.press_key(DOWN)
     env.state_is("top_page", 2, label="wrapped to page 2")
     env.audit("menu_l1_page2")
 
     # 3. 回到第 1 页第 0 项 LRF 并打开二级菜单，随后 ESC 退回
-    for _ in range(7):
-        env.press_key(UP)
+    for _ in range(6):
+        env.press_key(DOWN)
     env.state_is("top_page", 0, label="wrapped back to page 0")
     env.press_key(ENTER)  # 打开 LRF 子菜单
     env.audit("menu_l2_lrf")
     env.press_key(ENTER)  # 开关 Switch -> ON (依赖 RangeFinderStatus 闭环通知)
     env.model.drain_and_handle(settle=0.3)
     env.state_is("rangefinder_on", 1, label="LRF switch turned ON")
-    env.press_key(UP)  # Single Measure
+    env.press_key(DOWN)  # Single Measure
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.3)
     env.check("LRF single measure sent",
               any(h["msg_name"] == "MSG_4_REQ_RES_RANGE_FINDER_OPERATE" for h in handled),
               [h["msg_name"] for h in handled])
     env.check("LRF range readout visible", "256.4M" in _visible_texts(env.sim.geo()), _visible_texts(env.sim.geo())[:12])
-    env.press_key(UP)  # Continuous Measure (row 2)
-    env.press_key(UP)  # Unit (row 3)
+    env.press_key(DOWN)  # Continuous Measure (row 2)
+    env.press_key(DOWN)  # Unit (row 3)
     env.press_key(ENTER)  # 进入 Unit 编辑态
     env.press_key(UP)     # M -> Y
     env.press_key(UP)     # Y -> M
@@ -79,14 +79,14 @@ def run(env):
               any(h["msg_name"] == "MSG_4_REQ_RES_SET_USER_COMMON_CONFIG" for h in handled),
               [h["msg_name"] for h in handled])
     for _ in range(3):
-        env.press_key(DOWN)  # 回到 Switch 并关回 OFF
+        env.press_key(UP)  # 回到 Switch 并关回 OFF
     env.press_key(ENTER)
     env.model.drain_and_handle(settle=0.3)
     env.state_is("rangefinder_on", 0, label="LRF switch turned OFF")
     env.press_esc(label="esc LRF")
 
-    # 3b. 第 1 页剩余 6 项: Image Mode / Brightness / Contrast / Sharpness / Extend / PIP
-    env.press_key(UP)  # row 1: Image Mode
+    # 3b. 第 1 页剩余项: Image Mode / Image Scene / Brightness / Contrast / Sharpness / Extend / PIP
+    env.press_key(DOWN)  # row 1: Image Mode
     env.press_key(ENTER)  # 打开伪彩子菜单
     env.press_key(ENTER)  # 选择当前伪彩 -> 发送伪彩切换请求并收起
     handled = env.model.drain_and_handle(settle=0.3)
@@ -94,12 +94,22 @@ def run(env):
               any(h["msg_name"] == "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING" for h in handled),
               [h["msg_name"] for h in handled])
 
+    env.press_key(DOWN)  # row 2: Image Scene (Soft/Sharp)
+    env.press_key(ENTER)
+    env.press_key(DOWN)  # 编辑态切换 柔和 -> 锐利
+    handled = env.model.drain_and_handle(settle=0.25)
+    env.check("Image Scene sent SCENARIO_MODE",
+              any(h["msg_name"] == "MSG_4_REQ_RES_INFRARED_SCENARIO_MODE_SWITCHING" for h in handled),
+              [h["msg_name"] for h in handled])
+    env.state_is("ir_scenario", 1, label="Image Scene switched to sharp")
+    env.press_key(ENTER)  # 退出编辑态
+
     for rname, req_msg in [
         ("Brightness", "MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST"),
         ("Contrast", "MSG_4_REQ_RES_INFRARED_CONTRAST_ADJUST"),
         ("Sharpness", "MSG_4_REQ_RES_INFRARED_IMAGE_ENHANCE_ADJUST"),
     ]:
-        env.press_key(UP)
+        env.press_key(DOWN)
         env.press_key(ENTER)
         env.press_key(UP)
         env.press_key(DOWN)
@@ -109,7 +119,7 @@ def run(env):
                   any(h["msg_name"] == req_msg for h in handled),
                   [h["msg_name"] for h in handled])
 
-    env.press_key(UP)  # row 5: Extend
+    env.press_key(DOWN)  # row 6: Extend
     env.press_key(ENTER)
     env.state_is("extend_on", 1, label="Extend toggled ON")
     env.press_key(ENTER)
@@ -119,7 +129,7 @@ def run(env):
               [h["msg_name"] for h in handled])
     env.state_is("extend_on", 0, label="Extend toggled OFF")
 
-    env.press_key(UP)  # row 6: PIP
+    env.press_key(DOWN)  # row 7: PIP
     env.press_key(ENTER)
     env.state_is("pip_on", 1, label="PIP toggled ON")
     env.press_key(ENTER)
@@ -129,10 +139,10 @@ def run(env):
               [h["msg_name"] for h in handled])
     env.state_is("pip_on", 0, label="PIP toggled OFF")
 
-    # 4. 从 row 6 按 7 次 DOWN(1) 环绕到末项 row 20 (Setting)
+    # 4. 从 row 7 按 8 次 UP(0) 环形回绕到末项 row 21 (Setting)
     #    校验设置页不显示语言项，日期/时间行默认值，再依次测 Date / Time / Factory Reset / Format SD / System Info
-    for _ in range(7):
-        env.press_key(DOWN)
+    for _ in range(8):
+        env.press_key(UP)
     env.state_is("top_page", 2, label="Setting page 2")
     env.press_key(ENTER)  # 打开 Setting 子菜单 (row 0 = Date)
     set_audit = env.audit("menu_l2_settings")
@@ -148,41 +158,41 @@ def run(env):
 
     env.press_key(ENTER)  # 打开日期编辑器 (year, month, day, confirm)
     for _ in range(3):
-        env.press_key(UP)  # 移到 Confirm
+        env.press_key(DOWN)  # 移到 Confirm
     env.press_key(ENTER)  # 发送 SET_SYSTEM_TIME
     handled = env.model.drain_and_handle(settle=0.3)
     msgs = [h["msg_name"] for h in handled]
     env.check("sent SET_SYSTEM_TIME", "MSG_4_REQ_RES_SET_SYSTEM_TIME" in msgs, msgs)
 
-    env.press_key(UP)     # Setting row 1: Time
+    env.press_key(DOWN)   # Setting row 1: Time
     env.press_key(ENTER)  # 打开时间编辑器 (hour, minute, confirm)
     for _ in range(2):
-        env.press_key(UP)
+        env.press_key(DOWN)
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.3)
     env.check("sent SET_SYSTEM_TIME (Time)",
               any(h["msg_name"] == "MSG_4_REQ_RES_SET_SYSTEM_TIME" for h in handled),
               [h["msg_name"] for h in handled])
 
-    env.press_key(UP)     # Setting row 2: Factory Reset
-    env.press_key(ENTER)  # 默认 Cancel -> UP 到 OK
-    env.press_key(UP)
+    env.press_key(DOWN)   # Setting row 2: Factory Reset
+    env.press_key(ENTER)  # 默认 Cancel -> DOWN 到 OK
+    env.press_key(DOWN)
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.3)
     env.check("sent RESTORE_FACTORY_SETTING",
               any(h["msg_name"] == "MSG_4_REQ_RES_RESTORE_FACTORY_SETTING" for h in handled),
               [h["msg_name"] for h in handled])
 
-    env.press_key(UP)     # Setting row 3: Formatting SD
+    env.press_key(DOWN)   # Setting row 3: Formatting SD
     env.press_key(ENTER)
-    env.press_key(UP)
+    env.press_key(DOWN)
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.3)
     env.check("sent FORMAT_DISK_PARTITION",
               any(h["msg_name"] == "MSG_4_REQ_RES_FORMAT_DISK_PARTITION" for h in handled),
               [h["msg_name"] for h in handled])
 
-    env.press_key(UP)     # Setting row 4: System Info
+    env.press_key(DOWN)   # Setting row 4: System Info
     env.press_key(ENTER)  # 并发 GET_VERSION_INFO + GET_WIFI_INFO
     handled = env.model.drain_and_handle(settle=0.35)
     msgs = [h["msg_name"] for h in handled]
@@ -194,33 +204,33 @@ def run(env):
     env.press_key(ENTER)  # 关闭 System Info 单按钮弹窗
     env.press_esc(label="esc Setting")
 
-    # 4b. Page 3 其余项: row 18 Status Bar / row 17 Dead Pixel / row 16 Compass Calib / row 15 Standby
-    env.press_key(DOWN)  # row 19 Playback
-    env.press_key(DOWN)  # row 18 Status Bar
+    # 4b. Page 3 其余项: row 19 Status Bar / row 18 Dead Pixel / row 17 Compass Calib / row 16 Standby
+    env.press_key(UP)  # row 20 Playback
+    env.press_key(UP)  # row 19 Status Bar
     env.press_key(ENTER)
     env.press_key(ENTER)
 
-    env.press_key(DOWN)  # row 17 Dead Pixel Repair
+    env.press_key(UP)  # row 18 Dead Pixel Repair
     env.notify("UiNotificationInfraredBadPixelThreshold", {
         "minValue": 0, "maxValue": 1000, "defaultValue": 100,
     })
     env.press_key(ENTER)  # 打开坏点子菜单 [0=坏点, 1=热像素, 2=返回]
     env.press_key(ENTER)  # 打开坏点面板 [0=阈值, 1=Clear, 2=Restore, 3=Save, 4=Return]
     env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)  # Threshold +1
-    env.press_key(UP); env.press_key(ENTER)  # Clear
-    env.press_key(UP); env.press_key(ENTER)  # Restore
-    env.press_key(UP); env.press_key(ENTER)  # Save
+    env.press_key(DOWN); env.press_key(ENTER)  # Clear
+    env.press_key(DOWN); env.press_key(ENTER)  # Restore
+    env.press_key(DOWN); env.press_key(ENTER)  # Save
     handled = env.model.drain_and_handle(settle=0.3)
     msgs = [h["msg_name"] for h in handled]
     env.check("BadPixel sent threshold", "MSG_4_REQ_RES_INFRARED_SET_BAD_PIXEL_THRESHOLD" in msgs, msgs)
     env.check("BadPixel sent operate", "MSG_4_REQ_RES_INFRARED_BAD_PIXEL_OPERATE" in msgs, msgs)
     env.press_esc(label="esc bad pixel panel")
 
-    env.press_key(UP)     # 热像素行
+    env.press_key(DOWN)   # 热像素行
     env.press_key(ENTER)  # 打开热像素面板 [0=Clear, 1=Restore, 2=Save, 3=Return]
     env.press_key(ENTER)  # Clear
-    env.press_key(UP); env.press_key(ENTER)  # Restore
-    env.press_key(UP); env.press_key(ENTER)  # Save
+    env.press_key(DOWN); env.press_key(ENTER)  # Restore
+    env.press_key(DOWN); env.press_key(ENTER)  # Save
     handled = env.model.drain_and_handle(settle=0.3)
     env.check("HotPixel sent operate",
               any(h["msg_name"] == "MSG_4_REQ_RES_INFRARED_HOT_PIXEL_REPAIR_OPERATE" for h in handled),
@@ -228,7 +238,7 @@ def run(env):
     env.press_esc(label="esc hot pixel panel")
     env.press_esc(label="esc dead pixel menu")
 
-    env.press_key(DOWN)  # row 16 Compass Calibration
+    env.press_key(UP)    # row 17 Compass Calibration
     env.press_key(ENTER)  # [0=Start, 1=Declination, 2=Return]
     env.press_key(ENTER)  # 三步校准弹框: Start -> Stop -> Ok
     env.press_key(ENTER)
@@ -239,11 +249,11 @@ def run(env):
     env.check("Compass sent START_CALIBRATION", "MSG_4_REQ_RES_COMPASS_START_CALIBRATION" in msgs, msgs)
     env.check("Compass sent STOP_CALIBRATION", "MSG_4_REQ_RES_COMPASS_STOP_CALIBRATION" in msgs, msgs)
 
-    env.press_key(UP)     # Declination
+    env.press_key(DOWN)   # Declination
     env.press_key(ENTER)  # 打开 6 位磁偏角编辑器 [0..5 digits, 6 Ok, 7 Cancel]
     env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)  # 改符号位并预览
     for _ in range(6):
-        env.press_key(UP)  # 移到 OK
+        env.press_key(DOWN)  # 移到 OK
     env.press_key(ENTER)   # Ok -> set + save_compass_config
     handled = env.model.drain_and_handle(settle=0.3)
     msgs = [h["msg_name"] for h in handled]
@@ -251,17 +261,17 @@ def run(env):
     env.check("Compass sent SAVE_CONFIG", "MSG_4_REQ_RES_COMPASS_SAVE_CONFIG" in msgs, msgs)
     env.press_esc(label="esc compass submenu")
 
-    env.press_key(DOWN)  # row 15 Standby Timer
+    env.press_key(UP)    # row 16 Standby Timer
     env.press_key(ENTER)
     env.press_key(ENTER)  # toggle switch
-    env.press_key(UP); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)  # step minutes
-    env.press_key(DOWN); env.press_key(ENTER)  # restore switch
+    env.press_key(DOWN); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)  # step minutes
+    env.press_key(UP); env.press_key(ENTER)  # restore switch
     env.model.drain_and_handle(settle=0.25)
     env.press_esc(label="esc standby submenu")
 
-    # 5. 分划板全链路闭环：从 row 15 (Standby) 按 4 次 DOWN(1) 到达 Page 2 的 row 11 (Reticle)
+    # 5. 分划板全链路闭环：从 row 16 (Standby) 按 4 次 UP(0) 到达 Page 1 的 row 12 (Reticle)
     for _ in range(4):
-        env.press_key(DOWN)
+        env.press_key(UP)
     env.state_is("top_page", 1, label="Reticle page 1")
     env.press_key(ENTER)  # 请求 WEAPON_OPERATE_MARK_CONFIG(op=0) 打开 L2
     handled = env.model.drain_and_handle(settle=0.35)
@@ -275,12 +285,12 @@ def run(env):
     # L2 row 0 Display switch / row 1 Rotary switch
     env.press_key(ENTER); env.model.drain_and_handle(settle=0.25)
     env.press_key(ENTER); env.model.drain_and_handle(settle=0.25)
-    env.press_key(UP)
+    env.press_key(DOWN)
     env.press_key(ENTER); env.model.drain_and_handle(settle=0.25)
     env.press_key(ENTER); env.model.drain_and_handle(settle=0.25)
 
     # row 2 Profile: 切枪 G1 -> G2
-    env.press_key(UP)
+    env.press_key(DOWN)
     env.press_key(ENTER)
     env.press_key(UP)
     handled = env.model.drain_and_handle(settle=0.35)
@@ -289,28 +299,28 @@ def run(env):
     env.press_key(ENTER)
 
     # row 3 Style & row 4 Color
-    env.press_key(UP); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
-    env.press_key(UP); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
+    env.press_key(DOWN); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
+    env.press_key(DOWN); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.3)
     msgs = [h["msg_name"] for h in handled]
     env.check("Reticle sent STYLE", "MSG_4_REQ_RES_WEAPON_SET_RETICLE_STYLE" in msgs, msgs)
     env.check("Reticle sent COLOR", "MSG_4_REQ_RES_WEAPON_SET_RETICLE_COLOR" in msgs, msgs)
 
     # row 5 Reset & row 6 Add Distance
-    env.press_key(UP); env.press_key(ENTER)  # Reset G2 -> [100, 200, 300]
+    env.press_key(DOWN); env.press_key(ENTER)  # Reset G2 -> [100, 200, 300]
     env.model.drain_and_handle(settle=0.3)
-    env.press_key(UP); env.press_key(ENTER)  # 打开 Add Distance 4位编辑器
+    env.press_key(DOWN); env.press_key(ENTER)  # 打开 Add Distance 4位编辑器
     for _ in range(4):
-        env.press_key(UP)
+        env.press_key(DOWN)
     env.press_key(ENTER)  # 确认新增 100m -> focus 回到 Add Distance
     handled = env.model.drain_and_handle(settle=0.35)
     env.check("Reticle added distance",
               any(h["msg_name"] == "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE" and h["fields"].get("opType") == 1 for h in handled),
               handled)
 
-    # 从 row 6 (Add Distance) 按 2 次 UP 到 dist[0] -> ENTER 查询进 L3 -> ENTER Calibration 进 L4
-    env.press_key(UP)
-    env.press_key(UP)
+    # 从 row 6 (Add Distance) 按 2 次 DOWN 到 dist[0] -> ENTER 查询进 L3 -> ENTER Calibration 进 L4
+    env.press_key(DOWN)
+    env.press_key(DOWN)
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.35)
     msgs = [h["msg_name"] for h in handled]
@@ -334,10 +344,10 @@ def run(env):
     env.press_key(ENTER)
 
     # L4 其余项: row 1 Zero Y / row 2 Zero Clear / row 3 Digital Zoom / row 4 Freeze
-    env.press_key(UP); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)  # Zero Y
-    env.press_key(UP); env.press_key(ENTER); env.press_key(ENTER)  # Zero Clear dialog -> OK (Clear)
-    env.press_key(UP); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)  # Digital Zoom
-    env.press_key(UP); env.press_key(ENTER); env.press_key(ENTER)  # Freeze ON -> OFF
+    env.press_key(DOWN); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)  # Zero Y
+    env.press_key(DOWN); env.press_key(ENTER); env.press_key(ENTER)  # Zero Clear dialog -> OK (Clear)
+    env.press_key(DOWN); env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)  # Digital Zoom
+    env.press_key(DOWN); env.press_key(ENTER); env.press_key(ENTER)  # Freeze ON -> OFF
     handled = env.model.drain_and_handle(settle=0.35)
     msgs = [h["msg_name"] for h in handled]
     env.check("Reticle sent SHOOT_ZERO", "MSG_4_REQ_RES_WEAPON_SET_SHOOT_ZERO" in msgs, msgs)
@@ -346,15 +356,15 @@ def run(env):
 
     # 退回 L3 测 Set Primacy / Modify / Delete
     env.press_esc(label="esc L4")
-    env.press_key(UP); env.press_key(ENTER)  # Set Primacy Distance
+    env.press_key(DOWN); env.press_key(ENTER)  # Set Primacy Distance
     handled = env.model.drain_and_handle(settle=0.3)
     env.check("Reticle sent SET_DEFAULT_SHOOT_DISTANCE",
               any(h["msg_name"] == "MSG_4_REQ_RES_WEAPON_SET_DEFAULT_SHOOT_DISTANCE" for h in handled),
               [h["msg_name"] for h in handled])
 
-    env.press_key(UP); env.press_key(ENTER)  # Modify Distance -> 编辑器
+    env.press_key(DOWN); env.press_key(ENTER)  # Modify Distance -> 编辑器
     for _ in range(4):
-        env.press_key(UP)
+        env.press_key(DOWN)
     env.press_key(ENTER)  # opType=3 并回到 L2 该距离行
     handled = env.model.drain_and_handle(settle=0.35)
     env.check("Reticle modified distance",
@@ -364,7 +374,7 @@ def run(env):
     env.press_key(ENTER)  # 再次进入 L3 测 Delete Distance
     env.model.drain_and_handle(settle=0.3)
     for _ in range(3):
-        env.press_key(UP)
+        env.press_key(DOWN)
     env.press_key(ENTER)  # opType=2 删除并退回 L2
     handled = env.model.drain_and_handle(settle=0.35)
     env.check("Reticle deleted distance",
@@ -378,8 +388,8 @@ def run(env):
     msgs = [h["msg_name"] for h in handled]
     env.check("Reticle saved on exit", "MSG_4_REQ_RES_WEAPON_SAVE_CONFIG" in msgs, msgs)
 
-    # 5b. 闭环开关逐项验证（当前焦点在 row 11 Reticle）
-    env.press_key(UP)  # row 12: Ballistic (初始=1)
+    # 5b. 闭环开关逐项验证（当前焦点在 row 12 Reticle）
+    env.press_key(DOWN)  # row 13: Ballistic (初始=1)
     env.press_key(ENTER)
     env.model.drain_and_handle(settle=0.3)
     env.state_is("ballistic_on", 0, label="Ballistic toggled OFF via response")
@@ -387,7 +397,7 @@ def run(env):
     env.model.drain_and_handle(settle=0.3)
     env.state_is("ballistic_on", 1, label="Ballistic toggled back ON")
 
-    env.press_key(UP)  # row 13: Microphone
+    env.press_key(DOWN)  # row 14: Microphone
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.3)
     env.check("Microphone sent SET_USER_MEDIA_CONFIG",
@@ -395,7 +405,7 @@ def run(env):
               [h["msg_name"] for h in handled])
     env.state_is("mic_on", 1, label="Microphone turned ON via SetUserMediaConfig rsp")
 
-    env.press_key(UP)  # row 14: RAV Recording
+    env.press_key(DOWN)  # row 15: RAV Recording
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.3)
     env.check("RAV sent SET_USER_MEDIA_CONFIG",
@@ -413,18 +423,18 @@ def run(env):
     env.model.drain_and_handle(settle=0.3)
     env.state_is("rav_on", 0, label="RAV Recording turned OFF")
 
-    env.press_key(DOWN)  # row 13: Microphone -> 恢复 OFF
+    env.press_key(UP)    # row 14: Microphone -> 恢复 OFF
     env.press_key(ENTER)
     env.model.drain_and_handle(settle=0.3)
     env.state_is("mic_on", 0, label="Microphone turned OFF")
 
     for _ in range(6):
-        env.press_key(DOWN)  # row 7: Wi-Fi
+        env.press_key(UP)  # row 8: Wi-Fi
     env.press_key(ENTER)
     env.model.drain_and_handle(settle=0.3)
     env.state_is("wifi_on", 1, label="Wi-Fi turned ON via DeviceStatus")
 
-    env.press_key(UP)  # row 8: Bluetooth
+    env.press_key(DOWN)  # row 9: Bluetooth
     env.press_key(ENTER)
     env.model.drain_and_handle(settle=0.3)
     env.state_is("bluetooth_on", 1, label="Bluetooth turned ON via DeviceStatus")
@@ -432,16 +442,16 @@ def run(env):
     env.press_key(ENTER)  # Bluetooth -> OFF
     env.model.drain_and_handle(settle=0.3)
     env.state_is("bluetooth_on", 0, label="Bluetooth turned OFF")
-    env.press_key(DOWN)   # row 7: Wi-Fi -> OFF
+    env.press_key(UP)    # row 8: Wi-Fi -> OFF
     env.press_key(ENTER)
     env.model.drain_and_handle(settle=0.3)
     env.state_is("wifi_on", 0, label="Wi-Fi turned OFF")
 
-    env.press_key(UP)     # row 8: Bluetooth
-    env.press_key(UP)     # row 9: Tilt
+    env.press_key(DOWN)  # row 9: Bluetooth
+    env.press_key(DOWN)  # row 10: Tilt
     env.press_key(ENTER)
     env.press_key(ENTER)
-    env.press_key(UP)     # row 10: Compass
+    env.press_key(DOWN)  # row 11: Compass
     env.press_key(ENTER)
     env.press_key(ENTER)
 

@@ -3,15 +3,15 @@
 NAME = "31 playback osd switch"
 ARGS = []
 
-UP = 0     # ZK1756: UP(0) = ui_focus_next()
-DOWN = 1   # DOWN(1) = ui_focus_prev()
+UP = 0     # ZK1756: UP(0) = ui_focus_prev()（上一项）
+DOWN = 1   # DOWN(1) = ui_focus_next()（下一项）
 ENTER = 4
 
 
 def _open_menu_and_enter_playback(env):
     env.notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0}, label="open top menu")
-    env.press_key(DOWN, label="nav to Playback row")
-    env.press_key(DOWN, label="nav to Playback row")
+    env.press_key(UP, label="nav to Playback row")
+    env.press_key(UP, label="nav to Playback row")
     env.press_key(ENTER, label="enter playback")
     handled = env.model.drain_and_handle(settle=0.4)
     msgs = [h["msg_name"] for h in handled]

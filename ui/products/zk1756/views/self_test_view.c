@@ -3,8 +3,8 @@
  *
  * 界面构建：透明独立屏 + 居中 flex 纵排面板（标题 / 5 行结果 / Confirm）。
  * 状态刷新：bridge 的自检通知 → apply_states；本文件不读 IPC、不发 IPC。
- * 词条约定：k_self_names/k_self_states 存英文源串，兼作 i18n 查表 key，
- *           relocalize 时以源串重译并按 state 恢复结果。
+ * 词条约定：k_self_names/k_self_states 存稳定语义 key，统一经 ui_i18n_text 取词，
+ *           relocalize 时按 key 重译并按 state 恢复结果。
  */
 #include "ui/products/zk1756/views/self_test_view.h"
 #include "ui/base/image_path.h"
@@ -26,18 +26,18 @@ static const char * const k_self_icons[ZK_SELF_TEST_VISIBLE_ITEMS] = {
 };
 
 static const char * const k_self_names[ZK_SELF_TEST_VISIBLE_ITEMS] = {
-    "Infrared",
-    "Memory Card",
-    "WIFI",
-    "Range Finder",
-    "Electronic Compass",
+    "infrared",
+    "storageCard",
+    "wifi",
+    "rangefinder",
+    "compass",
 };
 
-/* 状态文案（英文源串=i18n key）：下标即协议状态值 0/1/2 */
+/* 状态文案（语义 key）：下标即协议状态值 0/1/2 */
 static const char * const k_self_states[3] = {
-    "Self-check in progress",
-    "Normal",
-    "Abnormal",
+    "tipSelfTesting",
+    "normal",
+    "abnormal",
 };
 
 void zk_self_test_view_init(zk_self_test_view_t * v)
@@ -68,7 +68,7 @@ void zk_self_test_view_init(zk_self_test_view_t * v)
     lv_obj_set_style_text_font(v->title, zk_fonts()->medium_15, 0);
     lv_obj_set_style_text_align(v->title, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_top(v->title, 7, 0);
-    lv_label_set_text(v->title, ui_i18n_tr_literal("Information"));
+    lv_label_set_text(v->title, ui_i18n_text("information"));
 
     v->items_box = zk_panel_create(v->panel);
     lv_obj_set_width(v->items_box, lv_pct(100));
@@ -90,14 +90,14 @@ void zk_self_test_view_init(zk_self_test_view_t * v)
         lv_obj_align(v->name_labels[i], LV_ALIGN_LEFT_MID, ZK_SELF_ITEM_NAME_X, 0);
         lv_obj_set_style_text_color(v->name_labels[i], lv_color_hex(ZK_COLOR_TEXT_WHITE), 0);
         lv_obj_set_style_text_font(v->name_labels[i], zk_fonts()->medium_15, 0);
-        lv_label_set_text(v->name_labels[i], ui_i18n_tr_literal(k_self_names[i]));
+        lv_label_set_text(v->name_labels[i], ui_i18n_text(k_self_names[i]));
 
         v->state_labels[i] = lv_label_create(v->rows[i]);
         lv_obj_set_size(v->state_labels[i], LV_SIZE_CONTENT, lv_pct(100));
         lv_obj_set_align(v->state_labels[i], LV_ALIGN_RIGHT_MID);
         lv_obj_set_style_text_color(v->state_labels[i], lv_color_hex(ZK_COLOR_TEXT_WHITE), 0);
         lv_obj_set_style_text_font(v->state_labels[i], zk_fonts()->medium_15, 0);
-        lv_label_set_text(v->state_labels[i], ui_i18n_tr_literal(k_self_states[0]));
+        lv_label_set_text(v->state_labels[i], ui_i18n_text(k_self_states[0]));
     }
 
     v->confirm_label = lv_label_create(v->panel);
@@ -106,7 +106,7 @@ void zk_self_test_view_init(zk_self_test_view_t * v)
     lv_obj_set_style_text_font(v->confirm_label, zk_fonts()->medium_15, 0);
     lv_obj_set_style_text_align(v->confirm_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_pad_top(v->confirm_label, 7, 0);
-    lv_label_set_text(v->confirm_label, ui_i18n_tr_literal("Confirm"));
+    lv_label_set_text(v->confirm_label, ui_i18n_text("confirm"));
     /* 默认隐藏：自检结束且存在异常项时才由 bridge 置显并压入弹窗栈 */
     lv_obj_set_hidden(v->confirm_label, true);
 
@@ -142,30 +142,30 @@ void zk_self_test_view_apply_states(zk_self_test_view_t * v, const uint8_t state
     for(uint32_t i = 0; i < ZK_SELF_TEST_VISIBLE_ITEMS; i++) {
         uint8_t st = states[zk_self_test_visible_idx[i]] < 3U ? states[zk_self_test_visible_idx[i]] : 0U;
         if(v->state_labels[i] == NULL) continue;
-        lv_label_set_text(v->state_labels[i], ui_i18n_tr_literal(k_self_states[st]));
+        lv_label_set_text(v->state_labels[i], ui_i18n_text(k_self_states[st]));
         lv_obj_set_style_text_color(v->state_labels[i],
                                     lv_color_hex(st == 2U ? ZK_COLOR_ERROR_RED : ZK_COLOR_TEXT_WHITE),
                                     0);
     }
 }
 
-/* 语言切换：静态词条按英文源串重译；状态行复用 apply_states 从 state 恢复，
+/* 语言切换：静态词条按语义 key 重译；状态行复用 apply_states 从 state 恢复，
  * 避免重译把已出的自检结果抹回"进行中" */
 void zk_self_test_view_relocalize(zk_self_test_view_t * v, const zk_state_t * st)
 {
     if(v == NULL) return;
     if(v->title != NULL) {
-        lv_label_set_text(v->title, ui_i18n_tr_literal("Information"));
+        lv_label_set_text(v->title, ui_i18n_text("information"));
     }
     for(uint32_t i = 0; i < ZK_SELF_TEST_VISIBLE_ITEMS; i++) {
         if(v->name_labels[i] != NULL) {
-            lv_label_set_text(v->name_labels[i], ui_i18n_tr_literal(k_self_names[i]));
+            lv_label_set_text(v->name_labels[i], ui_i18n_text(k_self_names[i]));
         }
     }
     if(st != NULL) {
         zk_self_test_view_apply_states(v, st->self_test_items);
     }
     if(v->confirm_label != NULL) {
-        lv_label_set_text(v->confirm_label, ui_i18n_tr_literal("Confirm"));
+        lv_label_set_text(v->confirm_label, ui_i18n_text("confirm"));
     }
 }

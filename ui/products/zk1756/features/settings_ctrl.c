@@ -173,7 +173,7 @@ static void top_mic_rav_event_cb(lv_event_t * e)
 
     if(code == LV_EVENT_FOCUSED) {
         zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src),
-                               is_rav ? "RAV Recording" : "Microphone");
+                               is_rav ? "ravRecording" : "microphone");
         return;
     }
     if(code != LV_EVENT_KEY) return;
@@ -203,7 +203,7 @@ static void top_standby_event_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     if(code == LV_EVENT_FOCUSED) {
-        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "Standby Timer");
+        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "standbyTimer");
         return;
     }
     if(code != LV_EVENT_KEY) return;
@@ -241,8 +241,8 @@ static void standby_sub_event_cb(lv_event_t * e)
     }
 
     if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     } else if(idx == 1U && (key == LV_KEY_UP || key == LV_KEY_DOWN)) {
         ctx->state.standby_min = step_standby_minutes(ctx->state.standby_min,
                                                       (key == LV_KEY_UP) ? 1 : -1);
@@ -395,7 +395,7 @@ static void top_settings_event_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     if(code == LV_EVENT_FOCUSED) {
-        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "Setting");
+        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "setup");
         return;
     }
     if(code != LV_EVENT_KEY) return;
@@ -450,7 +450,7 @@ static void settings_sub_event_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     static const char * const k_set_titles[6] = {
-        "Date", "Time", "Language", "Factory Reset", "Formatting SD", "System Info"
+        "dateTime", "dateTime", "languageMenu", "restoreFactorySetting", "formatDisk", "version"
     };
     if(code == LV_EVENT_FOCUSED && idx < 6U) {
         zk_menu_view_set_title(m->settings_title, m->settings_title_src,
@@ -467,8 +467,8 @@ static void settings_sub_event_cb(lv_event_t * e)
     }
 
     if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     } else if(idx == 2U && (key == LV_KEY_UP || key == LV_KEY_DOWN)) {
         step_language(ctx, (key == LV_KEY_UP) ? 1 : -1);
         return;
@@ -538,8 +538,8 @@ static void date_editor_event_cb(lv_event_t * e)
     }
 
     if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     } else if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
         int step = (key == LV_KEY_UP) ? 1 : -1;
         ui_datetime_t * dt = &ctx->state.edit_dt;
@@ -597,8 +597,8 @@ static void time_editor_event_cb(lv_event_t * e)
     }
 
     if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     } else if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
         int step = (key == LV_KEY_UP) ? 1 : -1;
         ui_datetime_t * dt = &ctx->state.edit_dt;
@@ -634,8 +634,8 @@ static void factory_reset_btn_cb(lv_event_t * e)
     bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC || (key == LV_KEY_ENTER && !is_ok)) {
         hide_settings_dialog(ctx, ctx->views.dialogs.factory_reset.root,
                              ctx->views.menu.settings_factory_reset.root);
@@ -655,8 +655,8 @@ static void format_sd_btn_cb(lv_event_t * e)
     bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC || (key == LV_KEY_ENTER && !is_ok)) {
         hide_settings_dialog(ctx, ctx->views.dialogs.format_sd.root,
                              ctx->views.menu.settings_format_sd.root);
@@ -696,9 +696,9 @@ static void power_off_btn_cb(lv_event_t * e)
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
     if(key == LV_KEY_UP) {
-        if(grp != NULL) lv_group_focus_next(grp);
-    } else if(key == LV_KEY_DOWN) {
         if(grp != NULL) lv_group_focus_prev(grp);
+    } else if(key == LV_KEY_DOWN) {
+        if(grp != NULL) lv_group_focus_next(grp);
     } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
         if(ctx->state.active_ext_dialog == (uint8_t)ZK_EXT_DLG_POWER_OFF &&
            key == LV_KEY_ENTER && is_ok) {

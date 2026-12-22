@@ -14,8 +14,8 @@
  *     当前页数据行/缩略卡 -> Back -> Previous -> Next。
  *   - 分页：页码推进完全由响应驱动（pending_req 状态机，见 media_paging.h），
  *     Prev/Next 只发请求并预置焦点落点，本地不改页码。
- *   - 全屏播放：播放成功响应才切 playbar 屏幕；playbar 上 UP=下一个文件、
- *     DOWN=上一个（协议 direction 0 上一个/1 下一个），ENTER 停止；
+ *   - 全屏播放：播放成功响应才切 playbar 屏幕；playbar 上 UP=上一个文件、
+ *     DOWN=下一个（协议 direction 0 上一个/1 下一个），ENTER 停止；
  *     停止成功响应切回列表并恢复 restore_row 记录的选中行。
  *   - 删除：删除成功响应后按 delete_start_index 计算重拉起点（末页删空
  *     自动回退一页），发 REFRESH 查询回刷列表。
@@ -222,7 +222,7 @@ static void top_playback_event_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
 
     if(code == LV_EVENT_FOCUSED) {
-        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "Playback");
+        zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src), "playBack");
         return;
     }
     if(code != LV_EVENT_KEY) return;
@@ -246,8 +246,8 @@ static void pb_all_search_cb(lv_event_t * e)
     bool is_search = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     uint32_t key = get_event_key(e);
 
-    if(key == LV_KEY_UP) (void)ui_focus_next();
-    else if(key == LV_KEY_DOWN) (void)ui_focus_prev();
+    if(key == LV_KEY_UP) (void)ui_focus_prev();
+    else if(key == LV_KEY_DOWN) (void)ui_focus_next();
     else if(key == LV_KEY_ESC) {
         zk_playback_leave(ctx);
         (void)ui_ipc_send_exit_playback_list();
@@ -276,8 +276,8 @@ static void pb_spin_key_cb(lv_event_t * e)
     bool editing = zk_playback_view_is_spin_editing(spin);
 
     if(!editing) {
-        if(key == LV_KEY_UP) (void)ui_focus_next();
-        else if(key == LV_KEY_DOWN) (void)ui_focus_prev();
+        if(key == LV_KEY_UP) (void)ui_focus_prev();
+        else if(key == LV_KEY_DOWN) (void)ui_focus_next();
         else if(key == LV_KEY_ESC) {
             zk_playback_leave(ctx);
             (void)ui_ipc_send_exit_playback_list();
@@ -304,8 +304,8 @@ static void pb_mode_btn_cb(lv_event_t * e)
     ui_media_mode_t mode = (ui_media_mode_t)(uintptr_t)lv_event_get_user_data(e);
     uint32_t key = get_event_key(e);
 
-    if(key == LV_KEY_UP) (void)ui_focus_next();
-    else if(key == LV_KEY_DOWN) (void)ui_focus_prev();
+    if(key == LV_KEY_UP) (void)ui_focus_prev();
+    else if(key == LV_KEY_DOWN) (void)ui_focus_next();
     else if(key == LV_KEY_ESC) {
         zk_playback_leave(ctx);
         (void)ui_ipc_send_exit_playback_list();
@@ -326,8 +326,8 @@ static void pb_item_row_cb(lv_event_t * e)
     uint16_t idx = (uint16_t)(uintptr_t)lv_event_get_user_data(e);
     uint32_t key = get_event_key(e);
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC) {
         zk_playback_leave(ctx);
         (void)ui_ipc_send_exit_playback_list();
@@ -367,8 +367,8 @@ static void pb_delete_dlg_btn_cb(lv_event_t * e)
     bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     uint32_t key = get_event_key(e);
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key != LV_KEY_ENTER && key != LV_KEY_ESC) return;
 
     zk_playback_view_t * pv = &ctx->views.playback;
@@ -399,8 +399,8 @@ static void pb_pager_btn_cb(lv_event_t * e)
     uint32_t action = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
     uint32_t key = get_event_key(e);
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC) {
         zk_playback_leave(ctx);
         (void)ui_ipc_send_exit_playback_list();
@@ -431,7 +431,7 @@ static void pb_pager_btn_cb(lv_event_t * e)
     }
 }
 
-/* 全屏播放条按键：UP=下一个、DOWN=上一个（协议 direction 0 上一个/1 下一个，
+/* 全屏播放条按键：UP=上一个、DOWN=下一个（协议 direction 0 上一个/1 下一个，
  * 9.7 相邻播放请求发后由主控驱动播放切换，本桥未订阅 on_play_adjacent_media）；
  * ENTER 与 ESC（主控 MAIN_MENU_OPERATE(0,0)）均发停止播放（9.8）。 */
 static void playbar_key_cb(lv_event_t * e)
@@ -439,10 +439,10 @@ static void playbar_key_cb(lv_event_t * e)
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
     uint32_t key = get_event_key(e);
     if(key == LV_KEY_UP) {
-        UiRequestPlayAdjacentMediaFile req = { .direction = 1U };
+        UiRequestPlayAdjacentMediaFile req = { .direction = 0U };
         (void)ui_ipc_send_play_adjacent_media_file(&req);
     } else if(key == LV_KEY_DOWN) {
-        UiRequestPlayAdjacentMediaFile req = { .direction = 0U };
+        UiRequestPlayAdjacentMediaFile req = { .direction = 1U };
         (void)ui_ipc_send_play_adjacent_media_file(&req);
     } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
         (void)ui_ipc_send_stop_media_file_play();

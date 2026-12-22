@@ -61,7 +61,7 @@ static void top_compass_badpixel_cb(lv_event_t * e)
 
     if(code == LV_EVENT_FOCUSED) {
         zk_menu_view_set_title(m->l1_title, m->l1_title_src, sizeof(m->l1_title_src),
-                               is_badpixel ? "Dead Pixel Repair" : "Compass Calibration");
+                               is_badpixel ? "badPixelRemoval" : "calibration");
         return;
     }
     if(code != LV_EVENT_KEY) return;
@@ -83,9 +83,8 @@ static void reset_compass_calib_dialog(zk_app_ctx_t * ctx)
 {
     zk_dialogs_view_t * d = &ctx->views.dialogs;
     ctx->state.compass_calib_step = 0U;
-    zk_apply_dialog_text(d->compass_calib.text_label,
-                         "Rotate 360° around the three \naxes(X, Y, Z) for three times each.");
-    lv_label_set_text(d->compass_calib.ok_btn.label, ui_i18n_tr_literal("Start"));
+    zk_apply_dialog_text(d->compass_calib.text_label, "tipCalibrationOperate4");
+    lv_label_set_text(d->compass_calib.ok_btn.label, ui_i18n_text("start"));
 }
 
 static void show_compass_calib_dialog(zk_app_ctx_t * ctx)
@@ -127,8 +126,8 @@ static void compass_calib_dialog_btn_cb(lv_event_t * e)
     bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC || (key == LV_KEY_ENTER && !is_ok)) {
         /* 修复历史 Bug：ESC 与 Cancel 一致终止校准并重置 step=0 */
         hide_compass_calib_dialog(ctx, true);
@@ -140,13 +139,13 @@ static void compass_calib_dialog_btn_cb(lv_event_t * e)
         ctx->state.compass_calib_step = 1U;
         UiRequestStartCompassCalibration req = { .method = 0, .number = -1 };
         (void)ui_ipc_send_start_compass_calibration(&req);
-        lv_label_set_text(d->compass_calib.ok_btn.label, ui_i18n_tr_literal("Stop"));
+        lv_label_set_text(d->compass_calib.ok_btn.label, ui_i18n_text("stop"));
     } else if(ctx->state.compass_calib_step == 1U) {
         ctx->state.compass_calib_step = 2U;
         UiRequestStopCompassCalibration req = { .saveFlag = 0U };
         (void)ui_ipc_send_stop_compass_calibration(&req);
-        zk_apply_dialog_text(d->compass_calib.text_label, "Confirm saving the result?");
-        lv_label_set_text(d->compass_calib.ok_btn.label, ui_i18n_tr_literal("Ok"));
+        zk_apply_dialog_text(d->compass_calib.text_label, "saveCalibrationQuestion");
+        lv_label_set_text(d->compass_calib.ok_btn.label, ui_i18n_text("ok"));
     } else {
         UiRequestStopCompassCalibration req = { .saveFlag = 1U };
         (void)ui_ipc_send_stop_compass_calibration(&req);
@@ -234,8 +233,8 @@ static void declination_digit_event_cb(lv_event_t * e)
     if(key != LV_KEY_UP && key != LV_KEY_DOWN) return;
 
     if(!editing) {
-        if(key == LV_KEY_UP) (void)ui_focus_next();
-        else (void)ui_focus_prev();
+        if(key == LV_KEY_UP) (void)ui_focus_prev();
+        else (void)ui_focus_next();
         return;
     }
 
@@ -273,8 +272,8 @@ static void declination_btn_event_cb(lv_event_t * e)
     bool is_ok = ((uintptr_t)lv_event_get_user_data(e) != 0U);
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC || (key == LV_KEY_ENTER && !is_ok)) {
         hide_declination_editor(ctx, true);
     } else if(key == LV_KEY_ENTER && is_ok) {
@@ -300,8 +299,8 @@ static void compass_sub_event_cb(lv_event_t * e)
     lv_obj_t * row = lv_event_get_current_target(e);
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC) {
         lv_obj_set_state(row, LV_STATE_USER_1, false);
         zk_menu_hide_compass_submenu(ctx);
@@ -387,8 +386,8 @@ static void bad_pixel_sub_event_cb(lv_event_t * e)
     lv_obj_t * row = lv_event_get_current_target(e);
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC) {
         lv_obj_set_state(row, LV_STATE_USER_1, false);
         zk_menu_hide_bad_pixel_submenu(ctx);
@@ -427,8 +426,8 @@ static void bp_panel_event_cb(lv_event_t * e)
     }
 
     if(!lv_obj_has_state(row, LV_STATE_USER_1)) {
-        if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-        if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+        if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     } else if(idx == 0U && (key == LV_KEY_UP || key == LV_KEY_DOWN)) {
         if(key == LV_KEY_UP) {
             if(ctx->state.bad_pixel_threshold < ctx->state.bad_pixel_max) {
@@ -470,8 +469,8 @@ static void hp_panel_event_cb(lv_event_t * e)
     uint32_t idx = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
     uint32_t key = lv_indev_get_key(lv_indev_active());
 
-    if(key == LV_KEY_UP) { (void)ui_focus_next(); return; }
-    if(key == LV_KEY_DOWN) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_UP) { (void)ui_focus_prev(); return; }
+    if(key == LV_KEY_DOWN) { (void)ui_focus_next(); return; }
     if(key == LV_KEY_ESC) {
         hide_hot_pixel_panel(ctx);
         return;

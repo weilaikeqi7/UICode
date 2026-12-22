@@ -297,7 +297,7 @@ void zk_playback_view_init(zk_playback_view_t * v, const zk_state_t * st)
     lv_obj_set_flex_align(v->filter_bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(v->filter_bar, ZK_PB_FILTER_GAP, 0);
 
-    init_pb_btn(&v->btn_all, v->filter_bar, ui_i18n_tr_literal("ALL"), ZK_PB_ALL_W, ZK_PB_BTN_H);
+    init_pb_btn(&v->btn_all, v->filter_bar, ui_i18n_text("all"), ZK_PB_ALL_W, ZK_PB_BTN_H);
     create_spacer(v->filter_bar, 4);
     init_pb_spin(&v->spins[UI_MEDIA_FIELD_YEAR], v->filter_bar, "2025", ZK_PB_YEAR_W, UI_MEDIA_FIELD_YEAR);
     create_sep_label(v->filter_bar, "-", 5);
@@ -309,12 +309,12 @@ void zk_playback_view_init(zk_playback_view_t * v, const zk_state_t * st)
     create_sep_label(v->filter_bar, ":", 3);
     init_pb_spin(&v->spins[UI_MEDIA_FIELD_MINUTE], v->filter_bar, "00", ZK_PB_FIELD_W, UI_MEDIA_FIELD_MINUTE);
     create_spacer(v->filter_bar, 4);
-    init_pb_btn(&v->btn_search, v->filter_bar, ui_i18n_tr_literal("Search"), ZK_PB_SEARCH_W, ZK_PB_BTN_H);
+    init_pb_btn(&v->btn_search, v->filter_bar, ui_i18n_text("search"), ZK_PB_SEARCH_W, ZK_PB_BTN_H);
 
     /* 模式按钮 */
-    init_pb_btn(&v->btn_mode_play, v->screen, ui_i18n_tr_literal("Preview Mode"), ZK_PB_PREVIEW_W, ZK_PB_BTN_H);
+    init_pb_btn(&v->btn_mode_play, v->screen, ui_i18n_text("previewMode"), ZK_PB_PREVIEW_W, ZK_PB_BTN_H);
     lv_obj_set_pos(v->btn_mode_play.root, ZK_PB_PREVIEW_X, ZK_PB_FILTER_Y);
-    init_pb_btn(&v->btn_mode_delete, v->screen, ui_i18n_tr_literal("Delete Mode"), ZK_PB_DELETE_W, ZK_PB_BTN_H);
+    init_pb_btn(&v->btn_mode_delete, v->screen, ui_i18n_text("deleteMode"), ZK_PB_DELETE_W, ZK_PB_BTN_H);
     lv_obj_set_pos(v->btn_mode_delete.root, ZK_PB_DELETE_X, ZK_PB_FILTER_Y);
 
     /* 列表区域 + 预分配池 */
@@ -342,7 +342,7 @@ void zk_playback_view_init(zk_playback_view_t * v, const zk_state_t * st)
         static const int32_t k_col_w[4] = {
             ZK_PB_COL_NAME_W, ZK_PB_COL_SIZE_W, ZK_PB_COL_DUR_W, ZK_PB_COL_TIME_W
         };
-        static const char * const k_col_titles[4] = { "Name", "Size", "Duration", "Time" };
+        static const char * const k_col_keys[4] = { "fileName", "fileSize", "duration", "fileTime" };
 
         lv_obj_set_size(v->list_container, ZK_PB_LIST_W, LV_SIZE_CONTENT);
         lv_obj_set_pos(v->list_container, ZK_PB_MARGIN_X, ZK_PB_LIST_Y);
@@ -362,7 +362,7 @@ void zk_playback_view_init(zk_playback_view_t * v, const zk_state_t * st)
         for(int i = 0; i < 4; i++) {
             v->table_header_cells[i] = lv_label_create(v->table_header);
             lv_obj_set_size(v->table_header_cells[i], k_col_w[i], LV_SIZE_CONTENT);
-            lv_label_set_text(v->table_header_cells[i], k_col_titles[i]);
+            lv_label_set_text(v->table_header_cells[i], ui_i18n_text(k_col_keys[i]));
             lv_obj_set_style_text_align(v->table_header_cells[i], LV_TEXT_ALIGN_CENTER, 0);
             lv_obj_set_style_text_font(v->table_header_cells[i], zk_fonts()->medium_18, 0);
             lv_obj_set_style_text_color(v->table_header_cells[i], lv_color_hex(ZK_COLOR_TEXT_WHITE), 0);
@@ -380,15 +380,15 @@ void zk_playback_view_init(zk_playback_view_t * v, const zk_state_t * st)
     lv_obj_set_flex_align(v->pager_bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(v->pager_bar, ZK_PB_PAGER_GAP, 0);
 
-    init_pb_btn(&v->btn_back, v->pager_bar, ui_i18n_tr_literal("Back"), ZK_PB_BACK_W, ZK_PB_BTN_H);
-    init_pb_btn(&v->btn_prev, v->pager_bar, ui_i18n_tr_literal("Previous"), ZK_PB_PREV_W, ZK_PB_BTN_H);
+    init_pb_btn(&v->btn_back, v->pager_bar, ui_i18n_text("back"), ZK_PB_BACK_W, ZK_PB_BTN_H);
+    init_pb_btn(&v->btn_prev, v->pager_bar, ui_i18n_text("pageUp"), ZK_PB_PREV_W, ZK_PB_BTN_H);
     init_pb_btn(&v->indicator, v->pager_bar, "1/1", ZK_PB_PAGE_W, ZK_PB_BTN_H);
     lv_obj_set_style_text_font(v->indicator.label, zk_fonts()->regular_13, 0);
-    init_pb_btn(&v->btn_next, v->pager_bar, ui_i18n_tr_literal("Next"), ZK_PB_NEXT_W, ZK_PB_BTN_H);
+    init_pb_btn(&v->btn_next, v->pager_bar, ui_i18n_text("pageDown"), ZK_PB_NEXT_W, ZK_PB_BTN_H);
 
     /* 删除二次确认弹窗（居中叠放在列表屏上，默认隐藏） */
     v->delete_dialog = zk_dialog_box_create(
-        v->screen, ZK_DLG_W, ZK_DLG_H, "Confirm deleting this file?", "OK", "Cancel");
+        v->screen, ZK_DLG_W, ZK_DLG_H, "deleteFileQuestion", "ok", "cancel");
     lv_obj_center(v->delete_dialog.root);
     lv_obj_set_hidden(v->delete_dialog.root, true);
 
@@ -480,7 +480,7 @@ void zk_playback_view_update_storage(zk_playback_view_t * v, uint32_t total_file
     if(v == NULL || v->storage_label == NULL) return;
     lv_label_set_text_fmt(v->storage_label, "%u %s",
                           (unsigned)total_files,
-                          ui_i18n_tr_literal("Storage Files"));
+                          ui_i18n_text("storageFiles"));
 }
 
 void zk_playback_view_update_pager(zk_playback_view_t * v, const ui_media_browser_state_t * pb)
@@ -504,7 +504,7 @@ void zk_playback_view_refresh_modes(zk_playback_view_t * v, const ui_media_brows
 void zk_playback_view_sync_filters(zk_playback_view_t * v, const ui_media_browser_state_t * pb)
 {
     if(v == NULL || pb == NULL) return;
-    const char * all_lbl = ui_i18n_tr_literal("ALL");
+    const char * all_lbl = ui_i18n_text("all");
     char buf[16];
     for(int f = 0; f < 5; f++) {
         ui_media_filter_text(pb, (ui_media_filter_field_t)f, all_lbl, buf, sizeof(buf));
@@ -524,9 +524,9 @@ void zk_playback_view_show_delete_dialog(zk_playback_view_t * v, const char * fi
     char buf[UI_IPC_FILENAME_MAX + 96];
     if(filename != NULL && filename[0] != '\0') {
         snprintf(buf, sizeof(buf), "%s\n%s",
-                 ui_i18n_tr_literal("Confirm deleting this file?"), filename);
+                 ui_i18n_text("deleteFileQuestion"), filename);
     } else {
-        snprintf(buf, sizeof(buf), "%s", ui_i18n_tr_literal("Confirm deleting this file?"));
+        snprintf(buf, sizeof(buf), "%s", ui_i18n_text("deleteFileQuestion"));
     }
     lv_label_set_text(v->delete_dialog.text_label, buf);
     lv_obj_set_hidden(v->delete_dialog.root, false);
@@ -542,42 +542,33 @@ void zk_playback_view_hide_delete_dialog(zk_playback_view_t * v)
 void zk_playback_view_relocalize(zk_playback_view_t * v, const zk_state_t * st)
 {
     if(v == NULL || st == NULL) return;
-    lv_label_set_text(v->btn_all.label, ui_i18n_tr_literal("ALL"));
-    lv_label_set_text(v->btn_search.label, ui_i18n_tr_literal("Search"));
-    lv_label_set_text(v->btn_mode_play.label, ui_i18n_tr_literal("Preview Mode"));
-    lv_label_set_text(v->btn_mode_delete.label, ui_i18n_tr_literal("Delete Mode"));
-    lv_label_set_text(v->btn_back.label, ui_i18n_tr_literal("Back"));
-    lv_label_set_text(v->btn_prev.label, ui_i18n_tr_literal("Previous"));
-    lv_label_set_text(v->btn_next.label, ui_i18n_tr_literal("Next"));
+    lv_label_set_text(v->btn_all.label, ui_i18n_text("all"));
+    lv_label_set_text(v->btn_search.label, ui_i18n_text("search"));
+    lv_label_set_text(v->btn_mode_play.label, ui_i18n_text("previewMode"));
+    lv_label_set_text(v->btn_mode_delete.label, ui_i18n_text("deleteMode"));
+    lv_label_set_text(v->btn_back.label, ui_i18n_text("back"));
+    lv_label_set_text(v->btn_prev.label, ui_i18n_text("pageUp"));
+    lv_label_set_text(v->btn_next.label, ui_i18n_text("pageDown"));
     if(v->delete_dialog.ok_btn.label != NULL) {
-        lv_label_set_text(v->delete_dialog.ok_btn.label, ui_i18n_tr_literal("OK"));
+        lv_label_set_text(v->delete_dialog.ok_btn.label, ui_i18n_text("ok"));
     }
     if(v->delete_dialog.cancel_btn.label != NULL) {
-        lv_label_set_text(v->delete_dialog.cancel_btn.label, ui_i18n_tr_literal("Cancel"));
+        lv_label_set_text(v->delete_dialog.cancel_btn.label, ui_i18n_text("cancel"));
     }
     if(st->playback_delete_confirm_open) {
         zk_playback_view_show_delete_dialog(v, st->playback_delete_target);
     } else if(v->delete_dialog.text_label != NULL) {
-        lv_label_set_text(v->delete_dialog.text_label,
-                          ui_i18n_tr_literal("Confirm deleting this file?"));
+        lv_label_set_text(v->delete_dialog.text_label, ui_i18n_text("deleteFileQuestion"));
     }
 
     zk_playback_view_update_storage(v, st->playback.paging.total_files);
     zk_playback_view_sync_filters(v, &st->playback);
 
     if(!v->is_thumb_view) {
-        static const char * const k_col_titles[4] = { "Name", "Size", "Duration", "Time" };
+        static const char * const k_col_keys[4] = { "fileName", "fileSize", "duration", "fileTime" };
         for(int i = 0; i < 4; i++) {
             if(v->table_header_cells[i] == NULL) continue;
-            const char * t = k_col_titles[i];
-            /* 非源语言下 Time 列优先用 "Date Created" 词条（语义更明确），
-             * 词条缺失时回退 "Time"；源语言直接翻译 Time */
-            if(i == 3 && !ui_i18n_is_source_lang()) {
-                t = ui_i18n_text_or("Date Created", t);
-            } else {
-                t = ui_i18n_tr_literal(t);
-            }
-            lv_label_set_text(v->table_header_cells[i], t);
+            lv_label_set_text(v->table_header_cells[i], ui_i18n_text(k_col_keys[i]));
         }
     }
 }

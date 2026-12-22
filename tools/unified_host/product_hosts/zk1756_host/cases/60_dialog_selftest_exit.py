@@ -7,8 +7,8 @@ import geo
 NAME = "60_dialog_selftest_exit"
 VARIANTS = [{"suffix": "", "args": ["-p", "1"]}]
 
-UP = 0     # ZK1756: UP(0) 向下 (+1)
-DOWN = 1   # DOWN(1) 向上 (-1)
+UP = 0     # ZK1756: UP(0) 上一项 (-1)
+DOWN = 1   # DOWN(1) 下一项 (+1)
 ENTER = 4
 
 SELFTEST_VISIBLE_NAMES = ["Infrared", "Memory Card", "WIFI", "Range Finder", "Electronic Compass"]
@@ -229,8 +229,8 @@ def run(env):
 
     # 7. 回放列表与视频播放态响应 MAIN_MENU_OPERATE(0,0)/(0,1) 与主动退出协议一致性
     env.notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0})
-    env.press_key(DOWN)
-    env.press_key(DOWN)
+    env.press_key(UP)
+    env.press_key(UP)
     env.press_key(ENTER)  # 进入回放列表
     _take_reqs(env, settle=0.45)
     env.state_is("in_playback_page", 1, label="entered playback list")
@@ -249,9 +249,9 @@ def run(env):
               "MSG_4_REQ_RES_EXIT_DIALOG_BOX" not in msgs, msgs)
 
     # 7b. 删除二次确认弹窗三语换行零溢出，且延迟列表响应不可抢走 Cancel 焦点
-    env.press_key(DOWN)
-    env.press_key(ENTER)  # Delete Mode
     env.press_key(UP)
+    env.press_key(ENTER)  # Delete Mode
+    env.press_key(DOWN)
     env.press_key(ENTER)  # 打开 delete_dialog（默认聚焦 Cancel）
     env.state_is("pb_delete_confirm_open", 1, label="delete_dialog open for async guard check")
     for lang_id, tag in ((0, "zh"), (2, "ru"), (1, "en")):
@@ -282,8 +282,8 @@ def run(env):
 
     # 再进回放 -> 进全屏视频播放 -> MAIN_MENU_OPERATE(0,1) 强退全部
     env.notify("UiNotificationMainMenuOperate", {"action": 1, "option": 0})
-    env.press_key(DOWN)
-    env.press_key(DOWN)
+    env.press_key(UP)
+    env.press_key(UP)
     env.press_key(ENTER)
     _take_reqs(env, settle=0.45)
     env.press_key(ENTER)  # play mock_01.mp4

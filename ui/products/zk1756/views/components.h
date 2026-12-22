@@ -111,8 +111,9 @@ lv_obj_t * zk_menu_box_create(lv_obj_t * parent, int32_t width);
 
 /*
  * 组件工厂接口：
- * - i18n 约定：所有 *_create 中仅 zk_dialog_box_create() 在内部对传入的 prompt/按钮文案
- *   执行 i18n 翻译（以及 zk_row_switch_create() 内部自动本地化 ON/OFF 文字），其余工厂均
+ * - i18n 约定：zk_dialog_box_create() 的 prompt/ok_text/cancel_text 与
+ *   zk_apply_dialog_text() 的 text_key 均传语义 key，由组件内部 ui_i18n_text 翻译；
+ *   zk_row_switch_create() 内部自动本地化 switchOn/switchOff 文字；其余工厂均
  *   原样展示调用方传入文本，如需多语言须由调用方预先翻译或在 relocalize 重刷。
  * - standby_wide：为 true 时加宽 label 并右移右箭头，用于容纳 "xx minutes" 长文案。
  * - spacer_src：允许为 NULL，为 NULL 时隐藏间隔图（如 Return 行）。
@@ -140,8 +141,8 @@ void zk_row_switch_refresh_text(const zk_row_switch_t * row);
 void zk_num_cell_set_editing(const zk_num_cell_t * cell, bool editing);
 bool zk_num_cell_is_editing(const zk_num_cell_t * cell);
 
-/* 为弹框/文本控件按源语言或非源语言自动应用换行与宽度 */
-void zk_apply_dialog_text(lv_obj_t * label, const char * source_text);
+/* 为弹框/文本控件按源语言或非源语言自动应用换行与宽度（text_key 为语义 key） */
+void zk_apply_dialog_text(lv_obj_t * label, const char * text_key);
 
 #ifdef __cplusplus
 }

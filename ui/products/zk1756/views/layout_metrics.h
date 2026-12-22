@@ -22,7 +22,7 @@
 #define ZK_MENU_L1_X              20
 #define ZK_MENU_TOP_Y             77
 #define ZK_MENU_L1_W              180
-#define ZK_MENU_L1_H              428
+#define ZK_MENU_L1_H              482 /* 50 + 8 * 54：容纳每页 8 行顶层菜单 */
 #define ZK_MENU_L2_LRF_W          160
 #define ZK_MENU_L2_STD_W          160
 #define ZK_MENU_L2_SETTINGS_W     175
@@ -36,8 +36,8 @@
 #define ZK_MENU_TITLE_DY          15  /* 层标题相对层顶的 Y 偏移（标题悬在行区上方） */
 #define ZK_MENU_ROWS_Y            50  /* 行底板相对层顶的 Y 偏移，为标题留出空间 */
 #define ZK_MENU_SUB_Y             130 /* 无标题二级面板的起始 Y（与带标题层的行区大致对齐） */
-#define ZK_MENU_TOP_ROWS_PER_PAGE 7   /* 21 项顶层菜单按每页 7 行切成 3 个窗口 */
-#define ZK_MENU_TOP_ROW_COUNT     21
+#define ZK_MENU_TOP_ROWS_PER_PAGE 8   /* 22 项顶层菜单按每页 8 行切成 3 个窗口 */
+#define ZK_MENU_TOP_ROW_COUNT     22
 
 /* ---- 组件行尺寸 ---- */
 /* ROW_H 是带图标的菜单行高；ROW_ITEM_H 是纯文本子项与带箭头 row_item1 行高（弹框按钮高由底部按钮区 lv_pct(100) 撑满） */

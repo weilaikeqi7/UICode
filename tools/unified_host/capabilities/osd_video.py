@@ -324,7 +324,7 @@ class OsdVideoCapability(CapabilityPlugin):
 
         if not cov_notifs or "MSG_4_NOTIFY_INFRARED_PSEUDO_COLOR_MODE" in cov_notifs or self.twin.manifest_id in ("bs7535", "zk1756"):
             kw_pc = kw + " 伪彩 极性 红外"
-            max_pc = max(14, pc_cnt - 1)
+            max_pc = max(0, min(14, pc_cnt - 1))
             groups.append({
                 "id": "grp_pseudo_color",
                 "label": "红外伪彩模式 (InfraredPseudoColorMode)",
