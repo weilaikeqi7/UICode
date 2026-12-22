@@ -115,7 +115,7 @@ function Invoke-Remote {
         [switch]$NoPathPrepend
     )
 
-    $body = $Script -replace "\r\n", "\n"
+    $body = $Script -replace "\r\n", "`n"
     if (-not $NoPathPrepend -and -not [string]::IsNullOrWhiteSpace($script:RemoteToolchainBin)) {
         $body = ("export PATH={0}:`"`$PATH`"`n" -f (Quote-Sh $script:RemoteToolchainBin)) + $body
     }

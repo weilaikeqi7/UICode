@@ -1,27 +1,37 @@
 # 文本文件默认入库用 LF，检出行为按类型决定，避免 CRLF<->LF 假修改
 * text=auto
 
-# Windows 脚本必须 CRLF（PS 5.1 / cmd 对纯 LF 兼容性差）
-*.ps1 text eol=crlf
-*.psm1 text eol=crlf
+# Windows 批处理仍需 CRLF；PowerShell 脚本统一 LF（会同步到 Ubuntu/Docker 远端执行）
 *.cmd text eol=crlf
 *.bat text eol=crlf
+*.ps1 text eol=lf
+*.psm1 text eol=lf
 
-# 源码统一 LF
+# 源码与脚本统一 LF
 *.c text eol=lf
 *.h text eol=lf
 *.sh text eol=lf
+*.py text eol=lf
 *.cmake text eol=lf
-CMakeLists.txt text eol=lf
-Makefile text eol=lf
 *.mk text eol=lf
+*.toml text eol=lf
+*.spec text eol=lf
+*.txt text eol=lf
 *.md text eol=lf
 *.json text eol=lf
 *.yml text eol=lf
+*.yaml text eol=lf
+CMakeLists.txt text eol=lf
+Makefile text eol=lf
+.clangd text eol=lf
+.clang-format text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
 
-# 构建清单：CMake 与 GNU Make 逐行解析，CR 会混进文件名，必须 LF
+# 构建清单与语言包：CMake / GNU Make / 目标机逐行解析，CR 会混进文件名或词条，必须 LF
 ui/sources/*.txt text eol=lf
-ui/product/*/sources.txt text eol=lf
+ui/products/*/sources.txt text eol=lf
+ui/products/*/lang/*.txt text eol=lf
 
 # 二进制不走换行转换
 *.png binary

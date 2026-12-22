@@ -63,7 +63,7 @@ function Invoke-Docker {
 function Invoke-InContainer {
     param([string]$Command, [switch]$AllowFail)
 
-    $flat = $Command -replace "\r\n", "\n"
+    $flat = $Command -replace "\r\n", "`n"
     $code = Invoke-Docker @("exec", "-u", "developer", $Container, "bash", "-c", $flat)
     if ($code -ne 0 -and -not $AllowFail) {
         throw ("容器内命令失败 (exit {0}):{1}{2}" -f $code, $NL, $flat)
