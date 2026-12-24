@@ -25,6 +25,7 @@ static const ui_i18n_entry_kv_t s_en_entries[] = {
     {"setup", "Settings"}, {"reticlePara", "Reticle"}, {"display", "Display"},
     {"playBack", "Playback"}, {"imageMode", "Image Mode"},
     {"sceneSoft", "Soft"}, {"sceneSharp", "Sharp"},
+    {"sceneH", "H"}, {"sceneR", "R"},
     {"imagePara", "Image Parameters"},
     {"infraredPolarity", "Polarity"}, {"pseudoColor", "Pseudocolor"},
     {"gnss", "Satellite Positioning"}, {"compass", "Electronic Compass"},

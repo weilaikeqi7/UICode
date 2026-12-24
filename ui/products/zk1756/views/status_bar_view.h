@@ -1,7 +1,7 @@
 /*
  * status_bar_view.h —— ZK1756 状态栏与全局 OSD 叠加视图。
  *
- * 呈现内容：主屏底部状态栏（SD/伪彩/枪型距离/变倍/WiFi/日期时间/电池）、
+ * 呈现内容：主屏底部状态栏（SD/伪彩/图像模式/枪型距离/变倍/WiFi/日期时间/电池）、
  *           右上角测距读数框、OSD-Off 极简屏，以及 lv_layer_top() 上的
  *           分划板叠加层 / 录像指示 / 抓拍提示。
  * 交互关系：ipc/zk_ipc_bridge.c 收到变倍/伪彩/电池/SD/测距/录像/分划板等
@@ -32,6 +32,7 @@ typedef struct {
     lv_obj_t * sd_label;
     lv_obj_t * polarity_item;
     lv_obj_t * polarity_icon;
+    lv_obj_t * image_scene_icon;
     lv_obj_t * gun_item;
     lv_obj_t * gun_label;
     lv_obj_t * distance_label;
@@ -76,6 +77,8 @@ void zk_status_bar_view_deinit(zk_status_bar_view_t * v);
 /* 以下 set_* 均为"通知 → 视图"单向刷新接口：只改显示，不回写 state、不发 IPC */
 /* color_mode: 0..8（9 种伪彩模式，越界保持原图） */
 void zk_status_bar_set_polarity(zk_status_bar_view_t * v, uint8_t color_mode);
+/* mode: 0=柔和，1=锐利，2=H，3=R，越界保持原图 */
+void zk_status_bar_set_image_scene(zk_status_bar_view_t * v, uint8_t mode);
 /* value: 变倍数值；decimal_places: 小数位数 */
 void zk_status_bar_set_zoom(zk_status_bar_view_t * v, float value, uint8_t decimal_places);
 void zk_status_bar_set_wifi(zk_status_bar_view_t * v, bool enabled);

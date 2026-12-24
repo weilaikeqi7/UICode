@@ -75,12 +75,19 @@ void zk_status_bar_view_init(zk_status_bar_view_t * v, lv_obj_t * main_screen)
     style_status_label(v->sd_label, zk_fonts()->semibold_24);
     lv_label_set_text(v->sd_label, "0.0G");
 
-    /* 伪彩极性项 */
+    /* 伪彩与图像模式并排成组，原尺寸显示，组内间距小于状态项间距 */
     v->polarity_item = zk_panel_create(v->items);
     lv_obj_set_size(v->polarity_item, LV_SIZE_CONTENT, lv_pct(100));
+    lv_obj_set_flex_flow(v->polarity_item, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(v->polarity_item, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(v->polarity_item, ZK_STATUS_MODE_GAP, 0);
     v->polarity_icon = lv_image_create(v->polarity_item);
     lv_image_set_src(v->polarity_icon, IMAGES_PATH "HOT-W.png");
     lv_obj_set_align(v->polarity_icon, LV_ALIGN_CENTER);
+
+    v->image_scene_icon = lv_image_create(v->polarity_item);
+    lv_image_set_src(v->image_scene_icon, IMAGES_PATH "SCENE-SOFT.png");
+    lv_obj_set_align(v->image_scene_icon, LV_ALIGN_CENTER);
 
     /* 枪型 + 默认距离项 */
     v->gun_item = zk_panel_create(v->items);
@@ -251,6 +258,18 @@ void zk_status_bar_set_polarity(zk_status_bar_view_t * v, uint8_t color_mode)
     if(v == NULL || v->polarity_icon == NULL) return;
     if(color_mode < sizeof(k_icons) / sizeof(k_icons[0])) {
         lv_image_set_src(v->polarity_icon, k_icons[color_mode]);
+    }
+}
+
+void zk_status_bar_set_image_scene(zk_status_bar_view_t * v, uint8_t mode)
+{
+    static const char * const k_icons[ZK_IMAGE_SCENE_MAX] = {
+        IMAGES_PATH "SCENE-SOFT.png", IMAGES_PATH "SCENE-SHARP.png",
+        IMAGES_PATH "SCENE-H.png", IMAGES_PATH "SCENE-R.png",
+    };
+    if(v == NULL || v->image_scene_icon == NULL) return;
+    if(mode < sizeof(k_icons) / sizeof(k_icons[0])) {
+        lv_image_set_src(v->image_scene_icon, k_icons[mode]);
     }
 }
 

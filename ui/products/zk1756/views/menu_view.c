@@ -22,14 +22,28 @@
 
 /* 9 种伪彩模式语义 key，顺序与协议模式号一致（末尾为彩虹） */
 static const char * const k_pseudo_keys[ZK_PSEUDO_COLOR_MAX] = {
-    "pseudoColor1", "pseudoColor2", "pseudoColor3", "pseudoColor4",
-    "pseudoColor5", "pseudoColor6", "highlight",    "pseudoColor8",
+    "pseudoColor1",
+    "pseudoColor2",
+    "pseudoColor3",
+    "pseudoColor4",
+    "pseudoColor5",
+    "pseudoColor6",
+    "highlight",
+    "pseudoColor8",
     "pseudoColor9",
 };
 
 const char * zk_pseudo_color_key(uint8_t mode)
 {
     return (mode < ZK_PSEUDO_COLOR_MAX) ? k_pseudo_keys[mode] : k_pseudo_keys[0];
+}
+
+const char * zk_image_scene_key(uint8_t mode)
+{
+    static const char * const k_scene_keys[ZK_IMAGE_SCENE_MAX] = {
+        "sceneSoft", "sceneSharp", "sceneH", "sceneR",
+    };
+    return (mode < ZK_IMAGE_SCENE_MAX) ? k_scene_keys[mode] : k_scene_keys[0];
 }
 
 /* 层标题挂 main_screen 而非层容器内：容器高度 CONTENT 随行数变化，
@@ -140,8 +154,7 @@ void zk_menu_view_set_datetime(zk_menu_view_t * v, const ui_datetime_t * dt)
 {
     if(v == NULL || dt == NULL) return;
     if(v->settings_date.label != NULL) {
-        lv_label_set_text_fmt(v->settings_date.label, "%02d/%02d/%02d",
-                              dt->year % 100, dt->month, dt->day);
+        lv_label_set_text_fmt(v->settings_date.label, "%02d/%02d/%02d", dt->year % 100, dt->month, dt->day);
     }
     if(v->settings_time.label != NULL) {
         lv_label_set_text_fmt(v->settings_time.label, "%02d:%02d", dt->hour, dt->minute);
@@ -193,30 +206,31 @@ void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_stat
     }
 
     /* Window 0 (Page 1: 0..7) */
-    v->row_lrf = zk_row_label_create(v->l1_windows[0], IMAGES_PATH "LRF.png",
-                                     IMAGES_PATH "Enter2.png", ui_i18n_text("off"));
+    v->row_lrf =
+        zk_row_label_create(v->l1_windows[0], IMAGES_PATH "LRF.png", IMAGES_PATH "Enter2.png", ui_i18n_text("off"));
     zk_menu_view_set_top_item(v, ZK_TOP_LRF, "off");
 
-    v->row_image_mode = zk_row_label_create(v->l1_windows[0], IMAGES_PATH "ImageMode.png",
+    v->row_image_mode = zk_row_label_create(v->l1_windows[0],
+                                            IMAGES_PATH "ImageMode.png",
                                             IMAGES_PATH "Enter2.png",
                                             ui_i18n_text(zk_pseudo_color_key(st->pseudo_color)));
     zk_menu_view_set_top_item(v, ZK_TOP_IMAGE_MODE, zk_pseudo_color_key(st->pseudo_color));
 
-    const char * scene_key = st->ir_scenario ? "sceneSharp" : "sceneSoft";
-    v->row_image_scene = zk_row_label_create(v->l1_windows[0], IMAGES_PATH "ImageMode.png",
-                                             IMAGES_PATH "Dots.png", ui_i18n_text(scene_key));
+    const char * scene_key = zk_image_scene_key(st->ir_scenario);
+    v->row_image_scene = zk_row_label_create(
+        v->l1_windows[0], IMAGES_PATH "ImageScene.png", IMAGES_PATH "Dots.png", ui_i18n_text(scene_key));
     zk_menu_view_set_top_item(v, ZK_TOP_IMAGE_SCENE, scene_key);
 
     char num_buf[16];
     snprintf(num_buf, sizeof(num_buf), "%d", st->brightness);
-    v->row_brightness = zk_row_label_create(v->l1_windows[0], IMAGES_PATH "Brightness.png",
-                                            IMAGES_PATH "Dots.png", num_buf);
+    v->row_brightness =
+        zk_row_label_create(v->l1_windows[0], IMAGES_PATH "Brightness.png", IMAGES_PATH "Dots.png", num_buf);
     snprintf(num_buf, sizeof(num_buf), "%d", st->contrast);
-    v->row_contrast = zk_row_label_create(v->l1_windows[0], IMAGES_PATH "Contrast.png",
-                                          IMAGES_PATH "Dots.png", num_buf);
+    v->row_contrast =
+        zk_row_label_create(v->l1_windows[0], IMAGES_PATH "Contrast.png", IMAGES_PATH "Dots.png", num_buf);
     snprintf(num_buf, sizeof(num_buf), "%d", st->sharpness);
-    v->row_sharpness = zk_row_label_create(v->l1_windows[0], IMAGES_PATH "Sharpness.png",
-                                           IMAGES_PATH "Dots.png", num_buf);
+    v->row_sharpness =
+        zk_row_label_create(v->l1_windows[0], IMAGES_PATH "Sharpness.png", IMAGES_PATH "Dots.png", num_buf);
     v->row_extend = zk_row_switch_create(v->l1_windows[0], IMAGES_PATH "Extend.png");
     v->row_pip = zk_row_switch_create(v->l1_windows[0], IMAGES_PATH "PIP.png");
 
@@ -232,9 +246,9 @@ void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_stat
     v->row_reticle = zk_row_enter_create(v->l1_windows[1], IMAGES_PATH "Reticle.png");
     v->row_ballistic = zk_row_switch_create(v->l1_windows[1], IMAGES_PATH "Ballistic.png");
     v->row_mic = zk_row_switch_create(v->l1_windows[1], IMAGES_PATH "Microphone.png");
+    v->row_rav = zk_row_switch_create(v->l1_windows[1], IMAGES_PATH "RAVRecording.png");
 
     /* Window 2 (Page 3: 16..21) */
-    v->row_rav = zk_row_switch_create(v->l1_windows[2], IMAGES_PATH "RAVRecording.png");
     v->row_standby = zk_row_enter_create(v->l1_windows[2], IMAGES_PATH "StandbyTimer.png");
     v->row_compass_calib = zk_row_enter_create(v->l1_windows[2], IMAGES_PATH "CompassCalibration.png");
     v->row_dead_pixel = zk_row_enter_create(v->l1_windows[2], IMAGES_PATH "DeadPixelRepair.png");
@@ -243,43 +257,41 @@ void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_stat
     v->row_playback = zk_row_enter_create(v->l1_windows[2], IMAGES_PATH "PlayBack.png");
     v->row_setting = zk_row_enter_create(v->l1_windows[2], IMAGES_PATH "Setting.png");
 
-    v->top_roots[ZK_TOP_LRF]           = v->row_lrf.root;
-    v->top_roots[ZK_TOP_IMAGE_MODE]    = v->row_image_mode.root;
-    v->top_roots[ZK_TOP_IMAGE_SCENE]   = v->row_image_scene.root;
-    v->top_roots[ZK_TOP_BRIGHTNESS]    = v->row_brightness.root;
-    v->top_roots[ZK_TOP_CONTRAST]      = v->row_contrast.root;
-    v->top_roots[ZK_TOP_SHARPNESS]     = v->row_sharpness.root;
-    v->top_roots[ZK_TOP_EXTEND]        = v->row_extend.root;
-    v->top_roots[ZK_TOP_PIP]           = v->row_pip.root;
-    v->top_roots[ZK_TOP_WIFI]          = v->row_wifi.root;
-    v->top_roots[ZK_TOP_BLUETOOTH]     = v->row_bluetooth.root;
-    v->top_roots[ZK_TOP_TILT]          = v->row_tilt.root;
-    v->top_roots[ZK_TOP_COMPASS]       = v->row_compass.root;
-    v->top_roots[ZK_TOP_RETICLE]       = v->row_reticle.root;
-    v->top_roots[ZK_TOP_BALLISTIC]     = v->row_ballistic.root;
-    v->top_roots[ZK_TOP_MIC]           = v->row_mic.root;
-    v->top_roots[ZK_TOP_RAV]           = v->row_rav.root;
-    v->top_roots[ZK_TOP_STANDBY]       = v->row_standby.root;
+    v->top_roots[ZK_TOP_LRF] = v->row_lrf.root;
+    v->top_roots[ZK_TOP_IMAGE_MODE] = v->row_image_mode.root;
+    v->top_roots[ZK_TOP_IMAGE_SCENE] = v->row_image_scene.root;
+    v->top_roots[ZK_TOP_BRIGHTNESS] = v->row_brightness.root;
+    v->top_roots[ZK_TOP_CONTRAST] = v->row_contrast.root;
+    v->top_roots[ZK_TOP_SHARPNESS] = v->row_sharpness.root;
+    v->top_roots[ZK_TOP_EXTEND] = v->row_extend.root;
+    v->top_roots[ZK_TOP_PIP] = v->row_pip.root;
+    v->top_roots[ZK_TOP_WIFI] = v->row_wifi.root;
+    v->top_roots[ZK_TOP_BLUETOOTH] = v->row_bluetooth.root;
+    v->top_roots[ZK_TOP_TILT] = v->row_tilt.root;
+    v->top_roots[ZK_TOP_COMPASS] = v->row_compass.root;
+    v->top_roots[ZK_TOP_RETICLE] = v->row_reticle.root;
+    v->top_roots[ZK_TOP_BALLISTIC] = v->row_ballistic.root;
+    v->top_roots[ZK_TOP_MIC] = v->row_mic.root;
+    v->top_roots[ZK_TOP_RAV] = v->row_rav.root;
+    v->top_roots[ZK_TOP_STANDBY] = v->row_standby.root;
     v->top_roots[ZK_TOP_COMPASS_CALIB] = v->row_compass_calib.root;
-    v->top_roots[ZK_TOP_DEAD_PIXEL]    = v->row_dead_pixel.root;
-    v->top_roots[ZK_TOP_STATUS_BAR]    = v->row_status_bar.root;
-    v->top_roots[ZK_TOP_PLAYBACK]      = v->row_playback.root;
-    v->top_roots[ZK_TOP_SETTING]       = v->row_setting.root;
+    v->top_roots[ZK_TOP_DEAD_PIXEL] = v->row_dead_pixel.root;
+    v->top_roots[ZK_TOP_STATUS_BAR] = v->row_status_bar.root;
+    v->top_roots[ZK_TOP_PLAYBACK] = v->row_playback.root;
+    v->top_roots[ZK_TOP_SETTING] = v->row_setting.root;
 
     /* ---- 2. 二级 LRF (L2) ---- */
-    create_titled_layer(main_screen, 210, ZK_MENU_L2_LRF_W, ZK_MENU_L2_LRF_W,
-                        &v->lrf_container, &v->lrf_title, &v->lrf_rows_box);
+    create_titled_layer(
+        main_screen, 210, ZK_MENU_L2_LRF_W, ZK_MENU_L2_LRF_W, &v->lrf_container, &v->lrf_title, &v->lrf_rows_box);
     zk_menu_view_set_title(v->lrf_title, v->lrf_title_src, sizeof(v->lrf_title_src), "switch");
 
     v->lrf_switch = zk_row_switch_create(v->lrf_rows_box, IMAGES_PATH "menu1-1.png");
-    v->lrf_single = zk_row_label_create(v->lrf_rows_box, IMAGES_PATH "menu1-2.png",
-                                        IMAGES_PATH "Dots.png", "");
+    v->lrf_single = zk_row_label_create(v->lrf_rows_box, IMAGES_PATH "menu1-2.png", IMAGES_PATH "Dots.png", "");
     recolor_icon(v->lrf_single.icon, ZK_COLOR_ICON_GRAY, 255);
     v->lrf_continuous = zk_row_switch_create(v->lrf_rows_box, IMAGES_PATH "menu1-3.png");
     recolor_icon(v->lrf_continuous.icon, ZK_COLOR_ICON_GRAY, 255);
-    v->lrf_unit = zk_row_label_create(v->lrf_rows_box, IMAGES_PATH "menu1-4.png",
-                                      IMAGES_PATH "Dots.png",
-                                      st->distance_unit == 0U ? "M" : "Y");
+    v->lrf_unit = zk_row_label_create(
+        v->lrf_rows_box, IMAGES_PATH "menu1-4.png", IMAGES_PATH "Dots.png", st->distance_unit == 0U ? "M" : "Y");
     v->lrf_return = zk_row_label_create(v->lrf_rows_box, IMAGES_PATH "menu1-5.png", NULL, "");
 
     /* ---- 3. 二级 图像模式 (L2) ---- */
@@ -288,8 +300,7 @@ void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_stat
     lv_obj_set_pos(v->image_mode_box, 210, ZK_MENU_SUB_Y);
     lv_obj_set_hidden(v->image_mode_box, true);
     for(uint32_t i = 0; i < ZK_PSEUDO_COLOR_MAX; i++) {
-        v->image_mode_rows[i] = zk_row_item_create(v->image_mode_box,
-                                                   ui_i18n_text(k_pseudo_keys[i]));
+        v->image_mode_rows[i] = zk_row_item_create(v->image_mode_box, ui_i18n_text(k_pseudo_keys[i]));
     }
     v->image_mode_rows[ZK_PSEUDO_COLOR_MAX] = zk_row_item_create(v->image_mode_box, ui_i18n_text("exit"));
     zk_menu_view_set_pseudo_color_count(v, st->pseudo_color_count);
@@ -315,17 +326,23 @@ void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_stat
     v->compass_return = zk_row_item_create(v->compass_calib_box, ui_i18n_text("exit"));
 
     /* ---- 6. 二级 设置 (L2) ---- */
-    create_titled_layer(main_screen, 210, ZK_MENU_L2_SETTINGS_W, ZK_MENU_L2_SETTINGS_W,
-                        &v->settings_container, &v->settings_title, &v->settings_rows_box);
+    create_titled_layer(main_screen,
+                        210,
+                        ZK_MENU_L2_SETTINGS_W,
+                        ZK_MENU_L2_SETTINGS_W,
+                        &v->settings_container,
+                        &v->settings_title,
+                        &v->settings_rows_box);
     zk_menu_view_set_title(v->settings_title, v->settings_title_src, sizeof(v->settings_title_src), "dateTime");
 
-    v->settings_date = zk_row_label_create(v->settings_rows_box, IMAGES_PATH "setitem1.png",
-                                           IMAGES_PATH "Dots.png", "");
+    v->settings_date =
+        zk_row_label_create(v->settings_rows_box, IMAGES_PATH "setitem1.png", IMAGES_PATH "Dots.png", "");
     recolor_icon(v->settings_date.icon, ZK_COLOR_ICON_GRAY, 255);
-    v->settings_time = zk_row_label_create(v->settings_rows_box, IMAGES_PATH "setitem2.png",
-                                           IMAGES_PATH "Dots.png", "");
+    v->settings_time =
+        zk_row_label_create(v->settings_rows_box, IMAGES_PATH "setitem2.png", IMAGES_PATH "Dots.png", "");
     zk_menu_view_set_datetime(v, &st->now);
-    v->settings_language = zk_row_label_create(v->settings_rows_box, IMAGES_PATH "setitem3.png",
+    v->settings_language = zk_row_label_create(v->settings_rows_box,
+                                               IMAGES_PATH "setitem3.png",
                                                IMAGES_PATH "Dots.png",
                                                ui_i18n_pack_lang_name(ui_i18n_current_index()));
     /* ZK1756 设置页暂不开放语言切换行（隐藏后 flex 自动折叠，保留句柄供 IPC 同步） */
@@ -335,25 +352,29 @@ void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_stat
     v->settings_system_info = zk_row_enter_create(v->settings_rows_box, IMAGES_PATH "setitem5.png");
 
     /* ---- 7. 二级 分划板 (L2: 8 固定行 + 20 距离行槽) ---- */
-    create_titled_layer(main_screen, 210, ZK_MENU_L2_RETICLE_W, ZK_MENU_L2_RETICLE_W,
-                        &v->reticle_container, &v->reticle_title, &v->reticle_rows_box);
+    create_titled_layer(main_screen,
+                        210,
+                        ZK_MENU_L2_RETICLE_W,
+                        ZK_MENU_L2_RETICLE_W,
+                        &v->reticle_container,
+                        &v->reticle_title,
+                        &v->reticle_rows_box);
     zk_menu_view_set_title(v->reticle_title, v->reticle_title_src, sizeof(v->reticle_title_src), "display");
 
     v->reticle_visible = zk_row_switch_create(v->reticle_rows_box, IMAGES_PATH "displayswitch.png");
     recolor_icon(v->reticle_visible.icon, ZK_COLOR_ICON_GRAY, 255);
     v->reticle_rotate = zk_row_switch_create(v->reticle_rows_box, IMAGES_PATH "rotationswitch.png");
     recolor_icon(v->reticle_rotate.icon, ZK_COLOR_ICON_GRAY, 255);
-    v->reticle_profile = zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "guntype.png",
-                                             IMAGES_PATH "Dots.png", "G1");
-    v->reticle_style = zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "reticlestyle.png",
-                                           IMAGES_PATH "Dots.png", "S1");
-    v->reticle_color = zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "reticlecolor.png",
-                                           IMAGES_PATH "Dots.png", "C1");
-    v->reticle_reset = zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "reticlereset.png",
-                                           IMAGES_PATH "Dots.png", "");
+    v->reticle_profile =
+        zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "guntype.png", IMAGES_PATH "Dots.png", "G1");
+    v->reticle_style =
+        zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "reticlestyle.png", IMAGES_PATH "Dots.png", "S1");
+    v->reticle_color =
+        zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "reticlecolor.png", IMAGES_PATH "Dots.png", "C1");
+    v->reticle_reset =
+        zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "reticlereset.png", IMAGES_PATH "Dots.png", "");
     v->reticle_add_dist = zk_row_enter_create(v->reticle_rows_box, IMAGES_PATH "adddistance.png");
-    v->reticle_save = zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "save.png",
-                                          IMAGES_PATH "Dots.png", "");
+    v->reticle_save = zk_row_label_create(v->reticle_rows_box, IMAGES_PATH "save.png", IMAGES_PATH "Dots.png", "");
     /* 保存图标染黑 40/255（≈16% recolor），与其他浅灰图标形成深浅区分 */
     recolor_icon(v->reticle_save.icon, 0x000000U, 40U);
 
@@ -374,17 +395,22 @@ void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_stat
     v->bad_pixel_menu_return = zk_row_item_create(v->bad_pixel_menu_box, ui_i18n_text("exit"));
 
     /* ---- 9. 三级 分划板距离操作 (L3) ---- */
-    create_titled_layer(main_screen, 400, ZK_MENU_L3_DIST_W, ZK_MENU_L3_DIST_ROWS_W,
-                        &v->distance_container, &v->distance_title, &v->distance_rows_box);
-    zk_menu_view_set_title(v->distance_title, v->distance_title_src,
-                           sizeof(v->distance_title_src), "calibrationSetting");
+    create_titled_layer(main_screen,
+                        400,
+                        ZK_MENU_L3_DIST_W,
+                        ZK_MENU_L3_DIST_ROWS_W,
+                        &v->distance_container,
+                        &v->distance_title,
+                        &v->distance_rows_box);
+    zk_menu_view_set_title(
+        v->distance_title, v->distance_title_src, sizeof(v->distance_title_src), "calibrationSetting");
 
     v->dist_calibration = zk_row_enter_create(v->distance_rows_box, IMAGES_PATH "CalibrationSetting.png");
-    v->dist_set_primary = zk_row_label_create(v->distance_rows_box, IMAGES_PATH "SetPrimacyDistance.png",
-                                              IMAGES_PATH "Dots.png", "");
+    v->dist_set_primary =
+        zk_row_label_create(v->distance_rows_box, IMAGES_PATH "SetPrimacyDistance.png", IMAGES_PATH "Dots.png", "");
     v->dist_modify = zk_row_enter_create(v->distance_rows_box, IMAGES_PATH "ModifyDistance.png");
-    v->dist_delete = zk_row_label_create(v->distance_rows_box, IMAGES_PATH "DeleteDistance.png",
-                                         IMAGES_PATH "Dots.png", "");
+    v->dist_delete =
+        zk_row_label_create(v->distance_rows_box, IMAGES_PATH "DeleteDistance.png", IMAGES_PATH "Dots.png", "");
 
     /* ---- 10. 三级 坏点修复面板 (L3) ---- */
     v->bad_pixel_panel = zk_menu_box_create(main_screen, LV_SIZE_CONTENT);
@@ -414,19 +440,24 @@ void zk_menu_view_init(zk_menu_view_t * v, lv_obj_t * main_screen, const zk_stat
     v->hp_return = zk_mc_row_create(v->hot_pixel_panel, ui_i18n_text("exit"), "", false);
 
     /* ---- 12. 四级 分划板校准 (L4) ---- */
-    create_titled_layer(main_screen, 590, ZK_MENU_L4_CALIB_W, ZK_MENU_L4_CALIB_W,
-                        &v->calibration_container, &v->calibration_title, &v->calibration_rows_box);
-    zk_menu_view_set_title(v->calibration_title, v->calibration_title_src,
-                           sizeof(v->calibration_title_src), "zeroModifyXTitle");
+    create_titled_layer(main_screen,
+                        590,
+                        ZK_MENU_L4_CALIB_W,
+                        ZK_MENU_L4_CALIB_W,
+                        &v->calibration_container,
+                        &v->calibration_title,
+                        &v->calibration_rows_box);
+    zk_menu_view_set_title(
+        v->calibration_title, v->calibration_title_src, sizeof(v->calibration_title_src), "zeroModifyXTitle");
 
-    v->cal_zero_x = zk_row_label_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow1.png",
-                                        IMAGES_PATH "Dots.png", "0");
-    v->cal_zero_y = zk_row_label_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow2.png",
-                                        IMAGES_PATH "Dots.png", "0");
-    v->cal_zero_clear = zk_row_label_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow3.png",
-                                            IMAGES_PATH "Dots.png", "");
-    v->cal_digital_zoom = zk_row_label_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow4.png",
-                                              IMAGES_PATH "Dots.png", "1");
+    v->cal_zero_x =
+        zk_row_label_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow1.png", IMAGES_PATH "Dots.png", "0");
+    v->cal_zero_y =
+        zk_row_label_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow2.png", IMAGES_PATH "Dots.png", "0");
+    v->cal_zero_clear =
+        zk_row_label_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow3.png", IMAGES_PATH "Dots.png", "");
+    v->cal_digital_zoom =
+        zk_row_label_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow4.png", IMAGES_PATH "Dots.png", "1");
     v->cal_freeze = zk_row_switch_create(v->calibration_rows_box, IMAGES_PATH "calibrationrow5.png");
 }
 
@@ -439,14 +470,13 @@ void zk_menu_view_relocalize(zk_menu_view_t * v, const zk_state_t * st)
     /* 1. 6 个菜单标题 */
     zk_menu_view_set_title(v->l1_title, v->l1_title_src, sizeof(v->l1_title_src), v->l1_title_src);
     zk_menu_view_set_title(v->lrf_title, v->lrf_title_src, sizeof(v->lrf_title_src), v->lrf_title_src);
-    zk_menu_view_set_title(v->settings_title, v->settings_title_src,
-                           sizeof(v->settings_title_src), v->settings_title_src);
-    zk_menu_view_set_title(v->reticle_title, v->reticle_title_src,
-                           sizeof(v->reticle_title_src), v->reticle_title_src);
-    zk_menu_view_set_title(v->distance_title, v->distance_title_src,
-                           sizeof(v->distance_title_src), v->distance_title_src);
-    zk_menu_view_set_title(v->calibration_title, v->calibration_title_src,
-                           sizeof(v->calibration_title_src), v->calibration_title_src);
+    zk_menu_view_set_title(
+        v->settings_title, v->settings_title_src, sizeof(v->settings_title_src), v->settings_title_src);
+    zk_menu_view_set_title(v->reticle_title, v->reticle_title_src, sizeof(v->reticle_title_src), v->reticle_title_src);
+    zk_menu_view_set_title(
+        v->distance_title, v->distance_title_src, sizeof(v->distance_title_src), v->distance_title_src);
+    zk_menu_view_set_title(
+        v->calibration_title, v->calibration_title_src, sizeof(v->calibration_title_src), v->calibration_title_src);
 
     /* 2. 顶层动态行与全部开关 ON/OFF */
     zk_menu_view_set_top_item(v, ZK_TOP_LRF, v->lrf_item_src);
@@ -454,10 +484,22 @@ void zk_menu_view_relocalize(zk_menu_view_t * v, const zk_state_t * st)
     zk_menu_view_set_top_item(v, ZK_TOP_IMAGE_SCENE, v->image_scene_item_src);
 
     const zk_row_switch_t * switches[] = {
-        &v->row_extend,      &v->row_pip,         &v->row_wifi,     &v->row_bluetooth,
-        &v->row_tilt,        &v->row_compass,     &v->row_ballistic, &v->row_mic,
-        &v->row_rav,         &v->row_status_bar,  &v->lrf_switch,   &v->lrf_continuous,
-        &v->standby_switch,  &v->reticle_visible, &v->reticle_rotate, &v->cal_freeze,
+        &v->row_extend,
+        &v->row_pip,
+        &v->row_wifi,
+        &v->row_bluetooth,
+        &v->row_tilt,
+        &v->row_compass,
+        &v->row_ballistic,
+        &v->row_mic,
+        &v->row_rav,
+        &v->row_status_bar,
+        &v->lrf_switch,
+        &v->lrf_continuous,
+        &v->standby_switch,
+        &v->reticle_visible,
+        &v->reticle_rotate,
+        &v->cal_freeze,
     };
     for(size_t i = 0; i < sizeof(switches) / sizeof(switches[0]); i++) {
         zk_row_switch_refresh_text(switches[i]);
@@ -478,8 +520,7 @@ void zk_menu_view_relocalize(zk_menu_view_t * v, const zk_state_t * st)
     lv_label_set_text(v->compass_return.label, ui_i18n_text("exit"));
 
     lv_label_set_text(v->lrf_unit.label, st->distance_unit == 0U ? "M" : "Y");
-    lv_label_set_text(v->settings_language.label,
-                      ui_i18n_pack_lang_name(ui_i18n_current_index()));
+    lv_label_set_text(v->settings_language.label, ui_i18n_pack_lang_name(ui_i18n_current_index()));
 
     lv_label_set_text(v->bad_pixel_repair_row.label, ui_i18n_text("badPixelRepair"));
     lv_label_set_text(v->hot_pixel_repair_row.label, ui_i18n_text("hotPixelRepair"));
@@ -524,10 +565,8 @@ static lv_obj_t * title_for_container(const zk_menu_view_t * v, lv_obj_t * conta
 /* 摆放一个菜单层：同层各候选互斥（至多一个可见），取第一个可见者
  * 排到游标右侧 GAP 处；先 update_layout 强制结算 CONTENT 尺寸，
  * 再取实际右边界推进游标，供下一层/弹框接续 */
-static void position_layer(const zk_menu_view_t * v,
-                           lv_obj_t * const * candidates,
-                           size_t count,
-                           int32_t * cursor_right)
+static void
+position_layer(const zk_menu_view_t * v, lv_obj_t * const * candidates, size_t count, int32_t * cursor_right)
 {
     lv_obj_t * vis = find_first_visible(candidates, count);
     if(vis == NULL) return;
@@ -560,10 +599,7 @@ static void sync_all_titles(const zk_menu_view_t * v)
  * 2) 以 L1 右缘为游标，L2 → L3 → L4 依次把"当前可见层"向右排开；
  * 3) 可见弹框统一顶到最右层之后，形成 菜单→弹框 的连续级联；
  * 4) 同步各层标题显隐与位置 */
-void zk_menu_layout_apply(zk_menu_view_t * v,
-                          zk_dialogs_view_t * dlgs,
-                          zk_attitude_view_t * att,
-                          const zk_state_t * st)
+void zk_menu_layout_apply(zk_menu_view_t * v, zk_dialogs_view_t * dlgs, zk_attitude_view_t * att, const zk_state_t * st)
 {
     if(v == NULL || v->main_screen == NULL) return;
 

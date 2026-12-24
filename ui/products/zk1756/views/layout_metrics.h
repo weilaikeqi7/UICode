@@ -98,6 +98,7 @@
 #define ZK_STATUS_BAR_H           50
 #define ZK_STATUS_PAD_L           18
 #define ZK_STATUS_PAD_COL         24
+#define ZK_STATUS_MODE_GAP        12
 #define ZK_STATUS_ZOOM_W          65
 #define ZK_STATUS_ZOOM_BOX        28
 #define ZK_STATUS_ZOOM_BOX_X      35

@@ -34,6 +34,7 @@ extern "C" {
 #define ZK_SELF_TEST_VISIBLE_ITEMS 5U
 /* 伪彩模式上限：现有 8 色 + 彩虹，共 9 色（实际可用数量由主控 pseudoColorCount 决定） */
 #define ZK_PSEUDO_COLOR_MAX 9U
+#define ZK_IMAGE_SCENE_MAX 4U
 
 /* 单个距离档的校枪归零偏移：abs=绝对坐标偏移，rel=相对默认档的偏移（像素） */
 typedef struct {
@@ -112,7 +113,7 @@ typedef struct {
     int     sharpness;     /* 0..10 */
     uint8_t pseudo_color;  /* 0..8 */
     uint8_t pseudo_color_count; /* 1..9，默认 9，受主控 GET_VIDEO_INPUT_INFRARED_PARA 回包约束 */
-    uint8_t ir_scenario;   /* 0=柔和模式 1=锐利模式（红外户外场景协议） */
+    uint8_t ir_scenario;   /* 图像模式：0=柔和，1=锐利，2=H，3=R（红外场景协议） */
     bool    extend_on;
     bool    pip_on;
     bool    wifi_on;

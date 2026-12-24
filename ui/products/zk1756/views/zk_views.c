@@ -38,6 +38,7 @@ void zk_views_init(zk_views_t * views, const zk_state_t * st)
     zk_attitude_set_compass_visible(&views->attitude, st->compass_on);
     zk_attitude_set_tilt_visible(&views->attitude, st->tilt_on, false);
     zk_status_bar_update_reticle_summary(&views->status_bar, st);
+    zk_status_bar_set_image_scene(&views->status_bar, st->ir_scenario);
 
     /* 启动参数 self_pass_index==1：开机进自检屏（0 则直接进主屏） */
     if(st->args.self_pass_index == 1) {

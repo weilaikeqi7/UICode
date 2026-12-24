@@ -1,7 +1,7 @@
 /*
  * zk1756 视频/图像域业务控制器：顶层亮度/对比度/锐度调节、LRF 测距
  * 子菜单、伪彩（9 色 + 返回，数量受主控 pseudoColorCount 约束）子菜单、
- * 图像模式（柔和/锐利，红外户外场景协议），以及 Extend/PIP/WiFi/蓝牙/
+ * 图像模式（柔和/锐利/H/R，红外场景协议），以及 Extend/PIP/WiFi/蓝牙/
  * 倾斜仪/罗盘/状态栏七个开关行。
  * 开关分两类：WiFi/蓝牙及 LRF 总开关（lrf_switch）等主控通知回刷，UI 只发请求
  * 不做本地乐观翻转；LRF 连续测距（lrf_continuous）、Extend/PIP 及纯显示类
@@ -245,7 +245,7 @@ static void top_image_mode_event_cb(lv_event_t * e)
     }
 }
 
-/* 顶层图像模式行：红外户外场景协议，0=柔和 1=锐利 */
+/* 顶层图像模式行：红外场景协议，0=柔和 1=锐利 2=H 3=R */
 static void top_image_scene_event_cb(lv_event_t * e)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();
@@ -263,9 +263,11 @@ static void top_image_scene_event_cb(lv_event_t * e)
     uint32_t key = lv_indev_get_key(lv_indev_active());
     if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
         if(lv_obj_has_state(row, LV_STATE_USER_1)) {
-            ctx->state.ir_scenario = (ctx->state.ir_scenario == 0U) ? 1U : 0U;
+            uint8_t step = (key == LV_KEY_UP) ? 1U : ZK_IMAGE_SCENE_MAX - 1U;
+            ctx->state.ir_scenario = (ctx->state.ir_scenario + step) % ZK_IMAGE_SCENE_MAX;
             zk_menu_view_set_top_item(m, ZK_TOP_IMAGE_SCENE,
-                                      ctx->state.ir_scenario ? "sceneSharp" : "sceneSoft");
+                                      zk_image_scene_key(ctx->state.ir_scenario));
+            zk_status_bar_set_image_scene(&ctx->views.status_bar, ctx->state.ir_scenario);
             UiRequestInfraredScenarioMode req = { .mode = (ROE_U8)ctx->state.ir_scenario };
             (void)ui_ipc_send_infrared_scenario_mode(&req);
         }

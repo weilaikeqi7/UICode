@@ -226,6 +226,8 @@ void zk_menu_layout_apply(zk_menu_view_t * v,
 
 /* 伪彩模式号(0..8) → 稳定语义 key，越界回落首项 */
 const char * zk_pseudo_color_key(uint8_t mode);
+/* 图像模式号(0..3) → 稳定语义 key，越界回落柔和 */
+const char * zk_image_scene_key(uint8_t mode);
 
 #ifdef __cplusplus
 }

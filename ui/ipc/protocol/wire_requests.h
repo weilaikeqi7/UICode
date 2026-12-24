@@ -264,7 +264,7 @@ typedef struct {
 
 /* 7.4.6 红外场景模式切换 */
 typedef struct {
-    ROE_U8 mode; /* 0室内 1户外 */
+    ROE_U8 mode; /* 0室内 1户外；ZK1756 图像模式：0柔和 1锐利 2H 3R */
 } UiRequestInfraredScenarioMode;
 
 /* 7.4.7 红外热点追踪开关 */

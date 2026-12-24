@@ -25,6 +25,30 @@ def _visible_texts(dump):
     return out
 
 
+def _status_mode_pixels(env):
+    screen = next(root for root in env.sim.geo()["roots"] if root["name"] == "screen")
+    bar = screen["nodes"][0]
+    modes = bar["kids"][0]["kids"][1]["kids"]
+    env.check("HUD has polarity and image scene icons", len(modes) == 2, len(modes))
+    polarity, scene = modes
+    env.check("HUD mode icons aligned with 12px gap",
+              scene["x"] == polarity["x"] + polarity["w"] + 12
+              and scene["y"] == polarity["y"]
+              and (scene["w"], scene["h"]) == (66, 22), modes)
+    ppm = env.sim.frame(1024, 768)
+    header = b"P6\n1024 768\n255\n"
+    env.check("HUD icon capture valid", ppm.startswith(header), ppm[:32])
+    pixels = ppm[len(header):]
+    crops = []
+    for node in modes:
+        rows = []
+        for y in range(node["y"], node["y"] + node["h"]):
+            start = (y * 1024 + node["x"]) * 3
+            rows.append(pixels[start:start + node["w"] * 3])
+        crops.append(b"".join(rows))
+    return crops
+
+
 def run(env):
     env.model.auto_reply = True
     env.model.closed_loop = True
@@ -94,14 +118,32 @@ def run(env):
               any(h["msg_name"] == "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING" for h in handled),
               [h["msg_name"] for h in handled])
 
-    env.press_key(DOWN)  # row 2: Image Scene (Soft/Sharp)
+    env.press_key(DOWN)  # row 2: Image Scene (Soft/Sharp/H/R)
+    soft_pixels = _status_mode_pixels(env)
     env.press_key(ENTER)
-    env.press_key(DOWN)  # 编辑态切换 柔和 -> 锐利
-    handled = env.model.drain_and_handle(settle=0.25)
-    env.check("Image Scene sent SCENARIO_MODE",
-              any(h["msg_name"] == "MSG_4_REQ_RES_INFRARED_SCENARIO_MODE_SWITCHING" for h in handled),
-              [h["msg_name"] for h in handled])
-    env.state_is("ir_scenario", 1, label="Image Scene switched to sharp")
+    mode_pixels = {0: soft_pixels[1]}
+    # 双向走完四档并跨越首尾，最后停回锐利，后续菜单走查从下一行继续。
+    for key, mode in [(UP, 1), (UP, 2), (UP, 3), (UP, 0),
+                      (DOWN, 3), (DOWN, 2), (DOWN, 1), (DOWN, 0), (UP, 1)]:
+        env.press_key(key)
+        handled = env.model.drain_and_handle(settle=0.25)
+        requests = [h for h in handled
+                    if h["msg_name"] == "MSG_4_REQ_RES_INFRARED_SCENARIO_MODE_SWITCHING"]
+        env.check("Image Scene sent mode %d" % mode,
+                  len(requests) == 1 and requests[0]["valid_len"]
+                  and requests[0]["fields"].get("mode") == mode, requests)
+        env.state_is("ir_scenario", mode)
+        current = _status_mode_pixels(env)
+        env.check("Image Scene preserves polarity icon", current[0] == soft_pixels[0])
+        if mode in mode_pixels:
+            env.check("Image Scene HUD restores mode %d" % mode, current[1] == mode_pixels[mode])
+        else:
+            env.check("Image Scene HUD distinct mode %d" % mode,
+                      current[1] not in mode_pixels.values() and len(set(current[1])) > 1)
+            mode_pixels[mode] = current[1]
+        if mode >= 2:
+            label = "H" if mode == 2 else "R"
+            env.check("Image Scene menu shows " + label, label in _visible_texts(env.sim.geo()))
     env.press_key(ENTER)  # 退出编辑态
 
     for rname, req_msg in [
