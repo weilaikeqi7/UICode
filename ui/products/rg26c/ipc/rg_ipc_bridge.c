@@ -37,18 +37,13 @@ static void on_device_init_config(void * user_ctx, const UiNotificationDeviceIni
 
     ctx->state.gnss_sys_idx = msg->satelliteSystem & 3U;
     ctx->state.detect_sw_idx = (msg->targetRecognitionSwitch != 0U) ? 0U : 1U;
-    int idx = ui_i18n_find_by_lang_id((int)msg->language);
-    if(idx < 0) idx = (int)msg->language;
-    int count = ui_i18n_pack_count();
-    bool lang_changed = false;
-    if(idx >= 0 && idx < count && idx != ui_i18n_current_index()) {
-        if(ui_i18n_load_index(idx) == 0) {
-            int active = ui_i18n_current_index();
-            int pack_id = ui_i18n_pack_lang_id(active);
-            ctx->state.lang_idx = (pack_id >= 0) ? (uint8_t)pack_id : (uint8_t)active;
-            ui_i18n_notify_listeners();
-            lang_changed = true;
-        }
+    int previous = ui_i18n_current_index();
+    int active = ui_i18n_select_by_lang_id((int)msg->language);
+    bool lang_changed = active >= 0 && active != previous;
+    if(lang_changed) {
+        int pack_id = ui_i18n_pack_lang_id(active);
+        ctx->state.lang_idx = (pack_id >= 0) ? (uint8_t)pack_id : (uint8_t)active;
+        ui_i18n_notify_listeners();
     }
     if(!lang_changed &&
        (ctx->state.current_menu_state == RG_MENU_GNSS ||

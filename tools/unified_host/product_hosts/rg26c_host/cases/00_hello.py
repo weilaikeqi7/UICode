@@ -1,5 +1,8 @@
 """00 hello：控制面握手、ping 回声、状态与几何自洽。"""
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 NAME = "00 hello"
 ARGS = []
 
@@ -33,3 +36,17 @@ def run(env):
     non_black = any(pixels[i] or pixels[i + 1] or pixels[i + 2] for i in range(0, len(pixels), 97))
     unique_samples = {pixels[i:i + 3] for i in range(0, len(pixels), 97)}
     env.check("frame ppm non-uniform", non_black and len(unique_samples) > 1, len(unique_samples))
+
+    with TemporaryDirectory(prefix="uicode-lang-") as directory:
+        path = Path(directory)
+        for lang_id in (0, 7):
+            (path / ("%d-pack.txt" % lang_id)).write_text(
+                "[meta]\nlangId = %d\nlanguage = Test %d\nconfirm = OK\n" % (lang_id, lang_id),
+                encoding="utf-8",
+            )
+        env.notify("UiNotificationDeviceInitConfig", {"language": 7})
+        env.state_is("lang_id", 0, label="default language before custom pack arrives")
+        accepted, detail = env.model.send_resource_paths(translate=path.as_posix())
+        env.check("custom language directory accepted", accepted, detail)
+        env.state_is("lang_pack_count", 2, label="custom language packs discovered")
+        env.state_is("lang_id", 7, label="startup language applied when its pack arrives")

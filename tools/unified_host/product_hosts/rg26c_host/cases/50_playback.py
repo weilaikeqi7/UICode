@@ -2,12 +2,70 @@
 
 import datetime
 
+import link
+
 NAME = "50 playback"
 ARGS = []
 
 UP = 0
 DOWN = 1
 ENTER = 4
+LIST = "MSG_4_REQ_RES_GET_MEDIA_FILE_LIST"
+
+
+def _list_requests(env):
+    return [h["fields"] for h in env.model.drain_and_handle(settle=0.15)
+            if h["msg_name"] == LIST]
+
+
+def _check_pager(env, expected, label):
+    nodes = env.audit("playback_pager")["nodes"]
+    visible = [n.text for n in nodes if not n.hidden and n.text]
+    env.check(label, expected in visible, visible)
+    return visible
+
+
+def _check_paging_replies(env, page_rows, exp_pages):
+    # 初始焦点在「全部」，先翻到第二页，再重新查询首页。
+    env.press_key(UP)
+    env.press_key(ENTER)
+    _list_requests(env)
+    env.press_key(DOWN)
+    env.press_key(ENTER)
+    starts = [r["startIndex"] for r in _list_requests(env)]
+    env.check("All queries startIndex=0", starts == [0], starts)
+    visible = _check_pager(env, "1/%d" % exp_pages, "All resets the page counter")
+    env.check("All shows first-page media", "mock_01.mp4" in visible, visible)
+
+    env.press_key(UP)
+    env.press_key(ENTER)
+    starts = [r["startIndex"] for r in _list_requests(env)]
+    env.check("next after All queries page 2", starts == [page_rows], starts)
+    _check_pager(env, "2/%d" % exp_pages, "next after All shows page 2")
+
+    # 保留第三页的响应，等第二次翻页按键已被处理再送达。
+    env.model.auto_reply = False
+    try:
+        env.press_key(ENTER)
+        starts = [r["startIndex"] for r in _list_requests(env)]
+        env.check("third page query sent", starts == [2 * page_rows], starts)
+        env.press_key(UP)
+        env.press_key(ENTER)
+        discarded = _list_requests(env)
+        env.check("previous page not sent while third page is pending", not discarded, discarded)
+        media = env.model.media_library
+        msg_id, frame = link.encode_rsp_media_list(0, len(media), media[2 * page_rows:3 * page_rows])
+        accepted, detail = env.model.send_raw_response(LIST, msg_id, frame)
+        env.check("third-page response accepted", accepted, detail)
+    finally:
+        env.model.auto_reply = True
+    _check_pager(env, "3/%d" % exp_pages, "late third-page response keeps the correct page")
+
+    # 末页条目减少后，原「上一页」焦点槽超出范围，界面将焦点移回「全部」。
+    env.press_key(ENTER)
+    starts = [r["startIndex"] for r in _list_requests(env)]
+    env.check("All on the last page queries startIndex=0", starts == [0], starts)
+    _check_pager(env, "1/%d" % exp_pages, "All from the last page resets the counter")
 
 
 def run(env):
@@ -44,6 +102,7 @@ def run(env):
     exp_pages = (28 + page_rows - 1) // page_rows
     env.check("playback shows 1/%d pager" % exp_pages, ("1/%d" % exp_pages) in vis_texts, vis_texts)
     env.check("playback shows mock_01.mp4", "mock_01.mp4" in vis_texts, vis_texts)
+    _check_paging_replies(env, page_rows, exp_pages)
 
     # 2. 聚焦 0(全部) -> 向上 1 步到达末槽 下一页(9+page_rows+2)，按 ENTER 翻到第 2 页
     env.press_key(UP)
@@ -63,6 +122,13 @@ def run(env):
     # slot 顺序：0..8(过滤与模式), 9..8+page_rows(本页媒体), 随后 返回 / 上一页 / 下一页
     for _ in range(page_rows + 1):
         env.press_key(UP)
+    env.model.result_code = 1
+    env.press_key(ENTER)
+    rejected = env.model.drain_and_handle(settle=0.2)
+    env.check("sent play request before receiving failure",
+              any(h["msg_name"] == "MSG_4_REQ_RES_PLAY_MEDIA_FILE" for h in rejected), rejected)
+    env.state_is("in_video_play", 0, label="rejected playback keeps the list")
+    env.model.result_code = 0
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.35)
     play_reqs = [h for h in handled if h["msg_name"] == "MSG_4_REQ_RES_PLAY_MEDIA_FILE"]
@@ -75,11 +141,16 @@ def run(env):
     # 5. 视频播放屏操作：UP(上一个) / DOWN(下一个) / ENTER(停止播放)
     env.press_key(UP)
     env.press_key(DOWN)
+    env.model.result_code = 1
     env.press_key(ENTER)
     handled = env.model.drain_and_handle(settle=0.35)
     msgs = [h["msg_name"] for h in handled]
     env.check("sent PlayAdjacentMediaFile", "MSG_4_REQ_RES_PLAY_ADJACENT_MEDIA_FILE" in msgs, msgs)
     env.check("sent StopMediaFilePlay", "MSG_4_REQ_RES_STOP_MEDIA_FILE_PLAY" in msgs, msgs)
+    env.state_is("in_video_play", 1, label="rejected stop keeps the playback page")
+    env.model.result_code = 0
+    env.press_key(ENTER)
+    env.model.drain_and_handle(settle=0.2)
     env.state_is("in_video_play", 0, label="returned from video play")
 
     # 6. 切到 删除模式（当前在 slot 9 -> UP 到 slot 8 删除模式），按 ENTER 切模式，再 DOWN 到 slot 9 触发删除确认弹窗

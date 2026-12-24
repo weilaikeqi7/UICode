@@ -128,7 +128,8 @@ static ROE_SIZE response_min_size(ROE_SL msg_type, int * known)
     case MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO: return sizeof(UiResponseGetCameraExposureInfo);
     case MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST: return sizeof(UiResponseAdjustCameraImageEnhance);
     case MSG_4_REQ_RES_GET_VIDEO_INPUT_LOW_LIGHT_PARA: return sizeof(UiResponseGetVideoInputLowLightParameters);
-    case MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA: return sizeof(UiResponseGetVideoInputInfraredParameters);
+    case MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA:
+        return offsetof(UiResponseGetVideoInputInfraredParameters, observeSceneCount);
     case MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING: return sizeof(UiResponseAdjustInfraredPseudoColor);
     case MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST: return sizeof(UiResponseAdjustInfraredBrightness);
     case MSG_4_REQ_RES_INFRARED_CONTRAST_ADJUST: return sizeof(UiResponseAdjustInfraredContrast);
@@ -389,6 +390,12 @@ ROE_S32 ui_ipc_validate_message(ROE_SL msgType,
     }
 
     switch(msgType) {
+    case MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA:
+        if(actual_len <= sizeof(UiResponseGetVideoInputInfraredParameters)) return ROE_SUCCESS;
+        UI_LOG_WARN("[IPC][VALIDATE] reject type:0x%lx reason:size_mismatch actual:%u expect:%u or %u",
+                    (unsigned long)msgType, (unsigned)actual_len, (unsigned)min_size,
+                    (unsigned)sizeof(UiResponseGetVideoInputInfraredParameters));
+        return ROE_FAILURE;
     case MSG_4_REQ_RES_GET_VERSION_INFO: {
         const UiResponseGetAppVersion * res = (const UiResponseGetAppVersion *)raw_data->data;
         ROE_SIZE needed = sizeof(UiResponseGetAppVersion) + (ROE_SIZE)res->versionLength;

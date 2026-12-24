@@ -70,22 +70,17 @@ static void self_test_auto_pass_cb(lv_timer_t * timer)
 }
 
 /* ---- 1. 系统与导航通知 ---- */
-/* 开机初始化配置：目前只消费语言字段。msg->language 优先按协议语言 id 查
- * 已安装语言包；查不到时把该值直接当包下标兜底（兼容旧固件直接传下标）。 */
+/* 开机语言包未就绪时，保留主控选择，待资源目录到达后应用。 */
 static void on_device_init_config(void * user_ctx, const UiNotificationDeviceInitConfig * msg)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
     if(ctx == NULL || msg == NULL) return;
 
-    int idx = ui_i18n_find_by_lang_id((int)msg->language);
-    if(idx < 0) idx = (int)msg->language;
-    int count = ui_i18n_pack_count();
-    if(idx >= 0 && idx < count && idx != ui_i18n_current_index()) {
-        if(ui_i18n_load_index(idx) == 0) {
-            lv_label_set_text(ctx->views.menu.settings_language.label,
-                              ui_i18n_pack_lang_name(ui_i18n_current_index()));
-            ui_i18n_notify_listeners();
-        }
+    int previous = ui_i18n_current_index();
+    int active = ui_i18n_select_by_lang_id((int)msg->language);
+    if(active >= 0 && active != previous) {
+        lv_label_set_text(ctx->views.menu.settings_language.label, ui_i18n_pack_lang_name(active));
+        ui_i18n_notify_listeners();
     }
 }
 

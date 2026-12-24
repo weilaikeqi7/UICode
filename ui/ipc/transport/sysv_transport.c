@@ -221,10 +221,10 @@ void * ui_ipc_sysv_receiver_thread(void * arg)
             }
         }
 
-        /* 高频通知满则丢最旧，绝不阻塞 rx 线程；其余消息保持背压。
+        /* 满时丢弃新收到的高频通知，保留已入队消息；其余消息保持背压。
          * push 失败只可能是队列已 stop：随全局退出 */
         ROE_S32 push_rc = is_high_freq_notify(event.msg_type)
-                              ? ui_ipc_event_queue_push_drop_oldest(&event)
+                              ? ui_ipc_event_queue_push_periodic(&event)
                               : ui_ipc_event_queue_push(&event);
         if(push_rc != ROE_SUCCESS) {
             UI_LOG_WARN("[IPC][RECV] event queue stopped while pushing type:0x%lx",

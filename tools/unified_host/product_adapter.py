@@ -983,12 +983,24 @@ class ProductAdapter:
                                     filter_name=str(params.get("filter", "")), headless=False,
                                     progress_cb=lambda item: self.emit("suite_progress", json_safe(item)),
                                     **suite_kwargs)
+        passed = sum(item["status"] == "PASS" for item in result)
+        failed = sum(item["status"] == "FAIL" for item in result)
+        skipped = sum(item["status"] == "SKIP" for item in result)
+        error = ""
+        if not result:
+            error = "No regression cases matched the filter."
+        elif skipped == len(result):
+            error = "All regression cases were skipped."
+            reason = next((item["error"] for item in result if item.get("error")), "")
+            if reason:
+                error += " " + reason
         return {
-            "status": "PASS" if all(item["status"] != "FAIL" for item in result) else "FAIL",
+            "status": "PASS" if passed and not failed else "FAIL",
             "total": len(result),
-            "passed": sum(1 for item in result if item["status"] == "PASS"),
-            "failed": sum(1 for item in result if item["status"] == "FAIL"),
-            "skipped": sum(1 for item in result if item["status"] == "SKIP"),
+            "passed": passed,
+            "failed": failed,
+            "skipped": skipped,
+            "error": error,
             "results": json_safe(result),
         }
 

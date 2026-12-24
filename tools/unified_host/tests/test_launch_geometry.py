@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from types import SimpleNamespace
 
 from unified_host.product_adapter import ProductAdapter
 
@@ -48,6 +49,33 @@ class LaunchGeometryTests(unittest.TestCase):
                 adapter = _adapter(product)
                 try:
                     self.assertEqual(adapter._launch_geometry({}), expected)
+                finally:
+                    adapter.close()
+
+
+class SuiteResultTests(unittest.TestCase):
+    def test_suite_requires_at_least_one_passing_case_and_no_failures(self):
+        for statuses, expected in (
+            ([], "FAIL"),
+            (["SKIP"], "FAIL"),
+            (["PASS"], "PASS"),
+            (["PASS", "SKIP"], "PASS"),
+            (["PASS", "FAIL", "SKIP"], "FAIL"),
+        ):
+            with self.subTest(statuses=statuses):
+                cases = [{"status": status, "error": "Loopback unavailable" if status == "SKIP" else ""}
+                         for status in statuses]
+                runner = SimpleNamespace(run_suite=lambda **kwargs: cases)
+                adapter = _adapter("rg26c")
+                try:
+                    adapter.run = runner
+                    result = adapter.run_full_suite({"exe": __file__})
+                    self.assertEqual(result["status"], expected)
+                    self.assertEqual(result["passed"], statuses.count("PASS"))
+                    self.assertEqual(result["failed"], statuses.count("FAIL"))
+                    self.assertEqual(result["skipped"], statuses.count("SKIP"))
+                    if not statuses or statuses == ["SKIP"]:
+                        self.assertTrue(result["error"])
                 finally:
                     adapter.close()
 

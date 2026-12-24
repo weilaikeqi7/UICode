@@ -1,7 +1,7 @@
 /*
  * media_paging 实现：分页/筛选纯函数状态机。
- * 状态流转（pending_req 消费复位）见 media_paging.h 文件头。
- * 无全局状态、无 LVGL 依赖；所有函数对 NULL 入参静默容错。
+ * 状态流转见 media_paging.h 文件头。
+ * 无全局状态；所有函数对 NULL 入参静默容错。
  */
 #include "ui/kit/media_browser/media_paging.h"
 #include "ui/ipc/protocol/protocol.h"
@@ -11,12 +11,13 @@
 
 #include "lvgl/lvgl.h"
 
-bool ui_media_request_begin(ui_media_browser_state_t * st)
+bool ui_media_request_begin(ui_media_browser_state_t * st, uint32_t start_index)
 {
     if(st == NULL) return false;
     if(st->req_in_flight && lv_tick_elaps(st->req_sent_tick) < UI_MEDIA_REQ_TIMEOUT_MS) {
         return false;
     }
+    st->requested_start_index = start_index;
     st->req_in_flight = true;
     st->req_sent_tick = lv_tick_get();
     return true;
@@ -25,8 +26,6 @@ bool ui_media_request_begin(ui_media_browser_state_t * st)
 void ui_media_request_abort(ui_media_browser_state_t * st)
 {
     if(st == NULL) return;
-    st->req_in_flight = false;
-    st->pending_req = UI_MEDIA_REQ_INITIAL;
     st->req_in_flight = false;
 }
 
@@ -101,9 +100,7 @@ void ui_media_build_list_request(const ui_media_browser_state_t * st,
     out_req->minute = st->filter.minute;
 }
 
-/* 状态机核心：列表响应到达后先更新总数/页数，再按 pending_req 推进页码，
- * 最后消费复位为 INITIAL —— 迟到或重复的响应不会再触发翻页。
- * 页码约定：0=空列表；非空时夹取到 [1, page_count]。 */
+/* 页码与请求的起始条目对应。无在途请求的列表更新沿用当前页码并夹取。 */
 void ui_media_apply_page_response(ui_media_browser_state_t * st,
                                   uint32_t total_files,
                                   uint32_t item_count)
@@ -113,37 +110,20 @@ void ui_media_apply_page_response(ui_media_browser_state_t * st,
 
     st->paging.total_files = total_files;
     st->paging.item_count = item_count;
-    st->paging.page_count = (total_files == 0U) ? 0U : ((total_files + rows - 1U) / rows); /* 向上取整求页数 */
-
-    switch(st->pending_req) {
-    case UI_MEDIA_REQ_PREV:
-        if(st->paging.page > 1U) st->paging.page--;
-        break;
-    case UI_MEDIA_REQ_NEXT:
-        if(st->paging.page < st->paging.page_count) st->paging.page++;
-        break;
-    case UI_MEDIA_REQ_REFRESH:
-        if(st->paging.page > st->paging.page_count && st->paging.page_count > 0U) {
-            st->paging.page = st->paging.page_count; /* 刷新/删除后总页数可能缩水，夹到最后一页 */
-        }
-        break;
-    case UI_MEDIA_REQ_INITIAL:
-    default:
-        break;
-    }
-
-    st->pending_req = UI_MEDIA_REQ_INITIAL;
-    st->req_in_flight = false;
+    st->paging.page_count = total_files / rows + (total_files % rows != 0U);
 
     if(total_files == 0U) {
         st->paging.page = 0U;
-    } else if(st->paging.page == 0U) {
-        st->paging.page = 1U;
+    } else if(st->req_in_flight) {
+        /* 先夹取到最后一条，避免极端起始条目的页码计算溢出。 */
+        uint32_t index = st->requested_start_index < total_files
+                         ? st->requested_start_index : total_files - 1U;
+        st->paging.page = index / rows + 1U;
+    } else {
+        if(st->paging.page == 0U) st->paging.page = 1U;
+        if(st->paging.page > st->paging.page_count) st->paging.page = st->paging.page_count;
     }
-
-    if(st->paging.page > st->paging.page_count) {
-        st->paging.page = st->paging.page_count;
-    }
+    ui_media_request_abort(st);
 }
 
 uint32_t ui_media_page_start_index(const ui_media_browser_state_t * st)
@@ -154,18 +134,14 @@ uint32_t ui_media_page_start_index(const ui_media_browser_state_t * st)
 }
 
 /* 删除一条后重拉列表的起始序号：本页只剩这一条且不是第一页时回退一页，
- * 避免停在空页；用 int32 中间量并夹 0，杜绝 page=0/1 时无符号下溢回绕。 */
-uint32_t ui_media_delete_start_index(int32_t page, uint32_t page_rows,
-                                     uint32_t cur_items, int32_t * out_page)
+ * 避免停在空页。 */
+uint32_t ui_media_delete_start_index(uint32_t page, uint32_t page_rows,
+                                     uint32_t cur_items)
 {
-    int32_t target = page;
-    if(cur_items <= 1U && target > 1) {
-        target--;
-    }
-    int32_t start = (target - 1) * (int32_t)page_rows;
-    if(start < 0) start = 0;
-    if(out_page != NULL) *out_page = target;
-    return (uint32_t)start;
+    if(page <= 1U) return 0U;
+    uint32_t previous_pages = page - 1U;
+    if(cur_items <= 1U) previous_pages--;
+    return previous_pages * page_rows;
 }
 
 /* 步进调整筛选字段：月/日/时/分在「不限档 + 合法值」构成的环上回绕，

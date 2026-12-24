@@ -158,6 +158,7 @@ def main(argv):
         update_baseline=args_ns.update_baseline, show_window=args_ns.show_window,
     )
     total = len(results)
+    passed = sum(1 for item in results if item["status"] == GREEN)
     failed = sum(1 for item in results if item["status"] == RED)
     skipped = sum(1 for item in results if item["status"] == YELLOW)
     for item in results:
@@ -167,15 +168,9 @@ def main(argv):
             if not check["ok"] or args_ns.verbose:
                 print("       %s %s  %s" % ("ok  " if check["ok"] else "FAIL",
                                             check["name"], check["detail"]))
-        if item["status"] == YELLOW:
-            print("       loopback unavailable here; run this suite on a host that allows bind()")
-            print("")
-            print("summary: 0 passed, 0 failed, %d skipped (network blocked)" % total)
-            return 0
-
     print("")
-    print("summary: %d passed, %d failed, %d skipped" % (total - failed - skipped, failed, skipped))
-    return 1 if failed else 0
+    print("summary: %d passed, %d failed, %d skipped" % (passed, failed, skipped))
+    return 1 if failed or not passed else 0
 
 
 if __name__ == "__main__":

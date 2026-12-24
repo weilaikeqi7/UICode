@@ -332,7 +332,16 @@ static ROE_S32 dispatch_response(ROE_SL msg_type, const ROE_U8 * data, ROE_SIZE 
     DISPATCH_RESP_U8(MSG_4_REQ_RES_GET_CAMERA_EXPOSURE_INFO, UiResponseGetCameraExposureInfo, on_get_camera_exposure_info)
     DISPATCH_RESP_U8(MSG_4_REQ_RES_CAMERA_IMAGE_ENHANCE_ADJUST, UiResponseAdjustCameraImageEnhance, on_camera_image_enhance)
     DISPATCH_RESP_U8(MSG_4_REQ_RES_GET_VIDEO_INPUT_LOW_LIGHT_PARA, UiResponseGetVideoInputLowLightParameters, on_get_low_light_para)
-    DISPATCH_RESP_U8(MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA, UiResponseGetVideoInputInfraredParameters, on_get_infrared_para)
+    case MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA: {
+        UiResponseGetVideoInputInfraredParameters res = {0};
+        memcpy(&res, data, data_len); /* 校验已限定为含或不含末尾场景数量的长度。 */
+        log_dispatched_response_u8(msg_type, "MSG_4_REQ_RES_GET_VIDEO_INPUT_INFRARED_PARA",
+                                   res.result, data, data_len);
+        if(s_has_handlers && s_handlers.response.on_get_infrared_para != NULL) {
+            s_handlers.response.on_get_infrared_para(s_user_ctx, &res);
+        }
+        return ROE_SUCCESS;
+    }
     DISPATCH_RESP_U8(MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING, UiResponseAdjustInfraredPseudoColor, on_infrared_pseudo_color)
     DISPATCH_RESP_U8(MSG_4_REQ_RES_INFRARED_BRIGHTNESS_ADJUST, UiResponseAdjustInfraredBrightness, on_infrared_brightness)
     DISPATCH_RESP_U8(MSG_4_REQ_RES_INFRARED_CONTRAST_ADJUST, UiResponseAdjustInfraredContrast, on_infrared_contrast)

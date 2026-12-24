@@ -195,14 +195,13 @@ typedef struct {
 
     /* 回放与缩略图路径状态 */
     /* thumb_path 由 album+子目录拼接（见 set_thumbnail_dir），
-     * playback 为 kit 层分页纯函数状态机（pending_req 在响应到达时消费复位）。 */
+     * playback 由 kit 层按在途请求的起始条目维护分页。 */
     char                     album_path[256];
     char                     thumb_path[520];
     ui_media_browser_state_t playback;
     char                     playback_files[RG_PB_MAX_ROWS][64];
     uint8_t                  pb_focus_index;
     uint8_t                  pb_item_state; /* 0=NAVIGATION, 1=SELECT */
-    uint8_t                  pb_req_type;   /* 未启用历史预留字段（分页请求态现由 playback.pending_req 维护） */
     bool                     pb_delete_confirm_open;
     uint8_t                  pb_delete_btn_index; /* 0=确定, 1=取消 */
     char                     pb_delete_target[64];

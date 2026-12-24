@@ -94,6 +94,7 @@ int ui_i18n_init(const ui_i18n_catalog_t * catalog, const char * explicit_dir, c
 /*
  * 未指定 explicit_dir 时，按 IPC 下发的 translate 目录重扫
  * （有外部 .txt 则仅以扫描到的包建表并用内置包打底词条，无 .txt 则整表回落内置包）。
+ * 重扫优先应用尚未生效的语言 ID，其次保持当前语言。
  * 成功返回 0，失败返回 -1。
  */
 int ui_i18n_sync_ipc_dir(const char * ipc_translate_dir);
@@ -114,7 +115,7 @@ int ui_i18n_pack_lang_id(int index);
 
 /* 按 lang_id 查找包索引；未命中时若 lang_id 在 [0, pack_count) 内则按数组下标回退兼容旧语义，找不到返回 -1。 */
 int ui_i18n_find_by_lang_id(int lang_id);
-/* 加载指定包为当前词表（内置打底+外部覆盖，原子替换）；index 越界自动夹取到合法范围；成功返回 0，失败返回 -1。 */
+/* 加载指定包并取消旧的待选语言；index 越界自动夹取；成功返回 0，失败返回 -1。 */
 int ui_i18n_load_index(int index);
 /* 记录语言意向并按需加载；包未就绪时意向保留待 init/重扫后兑现；
  * 成功返回包索引 >= 0，失败或包未就绪返回 -1（区别于 init/sync_ipc_dir/load_index 的 0/-1 返回值）。 */

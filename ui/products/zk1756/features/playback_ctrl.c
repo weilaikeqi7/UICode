@@ -12,7 +12,7 @@
  *     按钮退出，播放条通过 ENTER 停止）；列表完整焦点链顺序为：
  *     ALL -> 5 个筛选框（年/月/日/时/分）-> Search -> Preview Mode -> Delete Mode ->
  *     当前页数据行/缩略卡 -> Back -> Previous -> Next。
- *   - 分页：页码推进完全由响应驱动（pending_req 状态机，见 media_paging.h），
+ *   - 分页：成功响应按已发送的起始条目更新页码（见 media_paging.h），
  *     Prev/Next 只发请求并预置焦点落点，本地不改页码。
  *   - 全屏播放：播放成功响应才切 playbar 屏幕；playbar 上 UP=上一个文件、
  *     DOWN=下一个（协议 direction 0 上一个/1 下一个），ENTER 停止；
@@ -87,26 +87,25 @@ static void format_create_time(uint32_t epoch_sec, char * buf, size_t buf_size)
     }
 }
 
-/* 统一的列表查询发送口：记录筛选开关 + pending_req + 响应后焦点落点，
- * INITIAL 查询回到第 1 页；start_index 为协议起始条目序号（0-based） */
+/* 发列表查询并记录筛选开关、起始条目和响应后焦点。 */
 static void send_list_query(zk_app_ctx_t * ctx,
                             bool filter_enabled,
-                            ui_media_req_kind_t req_kind,
                             zk_pb_focus_target_t focus_target,
                             uint32_t start_index)
 {
     ui_media_browser_state_t * pb = &ctx->state.playback;
-    if(!ui_media_request_begin(pb)) return; /* 已有请求在途：丢弃连按 */
+    if(!ui_media_request_begin(pb, start_index)) return;
+    bool previous_filter_enabled = pb->filter_enabled;
     pb->filter_enabled = filter_enabled;
-    pb->pending_req = req_kind;
-    ctx->state.playback_pending_focus = (uint8_t)focus_target;
-    if(req_kind == UI_MEDIA_REQ_INITIAL) {
-        pb->paging.page = 1U;
-    }
 
     UiRequestGetMediaFileList req;
     ui_media_build_list_request(pb, start_index, &req);
-    if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) ui_media_request_abort(pb);
+    if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) {
+        pb->filter_enabled = previous_filter_enabled;
+        ui_media_request_abort(pb);
+        return;
+    }
+    ctx->state.playback_pending_focus = (uint8_t)focus_target;
 }
 
 /* 进入回放页：筛选条件预填当前时间（仅作 Search 编辑起点，filter_enabled=false
@@ -127,7 +126,7 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     pb->filter.file_type = -1;
     pb->filter_enabled = false;
     pb->mode = UI_MEDIA_MODE_PLAY;
-    pb->pending_req = UI_MEDIA_REQ_INITIAL;
+    ui_media_request_abort(pb);
     pb->paging.page = 1U;
     pb->paging.page_count = 0U;
     pb->paging.total_files = 0U;
@@ -140,10 +139,7 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     zk_playback_view_refresh_modes(pv, pb);
     zk_playback_view_update_pager(pv, pb);
 
-    UiRequestGetMediaFileList req;
-    pb->req_in_flight = true; pb->req_sent_tick = lv_tick_get();
-    ui_media_build_list_request(pb, 0U, &req);
-    if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) ui_media_request_abort(pb);
+    send_list_query(ctx, false, ZK_PB_FOCUS_FIRST_ROW, 0U);
 
     /* 隐藏分划板叠加层 */
     for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
@@ -255,7 +251,6 @@ static void pb_all_search_cb(lv_event_t * e)
     else if(key == LV_KEY_ENTER) {
         send_list_query(ctx,
                         is_search,
-                        UI_MEDIA_REQ_INITIAL,
                         is_search ? ZK_PB_FOCUS_SEARCH : ZK_PB_FOCUS_FIRST_ROW,
                         0U);
     }
@@ -417,7 +412,6 @@ static void pb_pager_btn_cb(lv_event_t * e)
         uint32_t target_page = pb->paging.page - 1U;
         send_list_query(ctx,
                         pb->filter_enabled,
-                        UI_MEDIA_REQ_PREV,
                         ZK_PB_FOCUS_PREV,
                         (target_page - 1U) * pb->paging.page_rows);
     } else if(action == 2U) { /* Next */
@@ -425,7 +419,6 @@ static void pb_pager_btn_cb(lv_event_t * e)
         uint32_t target_page = pb->paging.page + 1U;
         send_list_query(ctx,
                         pb->filter_enabled,
-                        UI_MEDIA_REQ_NEXT,
                         ZK_PB_FOCUS_NEXT,
                         (target_page - 1U) * pb->paging.page_rows);
     }
@@ -508,6 +501,8 @@ ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view)
     zk_app_ctx_t * ctx = zk_app_ctx();
     if(ctx == NULL || view == NULL) return ROE_FAILURE;
     if(view->result != 0U) {
+        ui_media_request_abort(&ctx->state.playback);
+        ctx->state.playback_pending_focus = (uint8_t)ZK_PB_FOCUS_KEEP;
         UI_LOG_WARN("[PLAYBACK] file list response result:%u", (unsigned)view->result);
         return ROE_FAILURE;
     }
@@ -595,10 +590,7 @@ ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view)
     return ROE_SUCCESS;
 }
 
-/* 9.5 删除成功响应：按删除后本页剩余条数计算重拉起点（末页删空回退一页），
- * 发 REFRESH 查询回刷列表，焦点落首行。
- * 注意：UI_MEDIA_REQ_REFRESH 响应到达时 apply_page_response 会保持当前页码不再推进/回退，
- * 因此必须在发送 REFRESH 请求前先更新 pb->paging.page = next_page。 */
+/* 9.5 删除成功响应：末页删空时查询上一页，刷列表后焦点落首行。 */
 ROE_S32 zk_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();
@@ -619,13 +611,10 @@ ROE_S32 zk_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
     }
 
     ui_media_browser_state_t * pb = &ctx->state.playback;
-    int32_t next_page = (int32_t)pb->paging.page;
-    uint32_t start_idx = ui_media_delete_start_index((int32_t)pb->paging.page,
+    uint32_t start_idx = ui_media_delete_start_index(pb->paging.page,
                                                      pb->paging.page_rows,
-                                                     pb->paging.item_count,
-                                                     &next_page);
-    pb->paging.page = (uint32_t)next_page;
-    send_list_query(ctx, pb->filter_enabled, UI_MEDIA_REQ_REFRESH, ZK_PB_FOCUS_FIRST_ROW, start_idx);
+                                                     pb->paging.item_count);
+    send_list_query(ctx, pb->filter_enabled, ZK_PB_FOCUS_FIRST_ROW, start_idx);
     return ROE_SUCCESS;
 }
 

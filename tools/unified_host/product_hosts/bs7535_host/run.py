@@ -118,6 +118,9 @@ def main(argv):
 
     results = run_suite(exe=args_ns.exe, port=args_ns.port, filter_name=args_ns.filter,
                         sim_cwd=PROJECT_ROOT)
+    if not results:
+        _emit("No cases matched filter %r" % args_ns.filter)
+        return 2
     passed = sum(1 for item in results if item["status"] == "PASS")
     failed = sum(1 for item in results if item["status"] == "FAIL")
     skipped = sum(1 for item in results if item["status"] == "SKIP")
@@ -131,7 +134,7 @@ def main(argv):
         elif item["status"] == "PASS":
             _emit("   %d/%d checks" % (len(item["checks"]), len(item["checks"])))
     _emit("Summary: %d PASS, %d FAIL, %d SKIP" % (passed, failed, skipped))
-    return 0 if failed == 0 else 1
+    return 1 if failed or not passed else 0
 
 
 if __name__ == "__main__":

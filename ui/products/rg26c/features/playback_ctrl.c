@@ -10,8 +10,8 @@
  *   1=SELECT：仅当前步进框入组（单对象组技巧），UP/DOWN 变为调值键，
  *     ENTER 退回 NAV。每次切换都经 restore_focus 清空组重建。
  *
- * IPC 对应：列表 GetMediaFileList（分页 pending_req 由 kit 的
- * ui_media_apply_page_response 消费复位）、播放/删除/停止走请求-响应驱动
+ * IPC 对应：列表 GetMediaFileList 的页码由已发送的起始条目确定，
+ * 播放/删除/停止走请求-响应驱动
  * （响应到达才切屏/刷列表，非乐观更新），相邻切换仅发请求
  * （本桥未订阅 on_play_adjacent_media）。
  */
@@ -48,15 +48,23 @@ static void fill_filter_with_now(ui_media_filter_t * f)
     f->file_type = -1;
 }
 
-/* 按当前过滤条件与起始条号发列表查询；pending_req 须由调用方先置好，
- * 响应回来时 kit 据此推算页码/总页数 */
-static void send_media_query(rg_app_ctx_t * ctx, uint32_t start_index)
+/* 请求发出后才提交筛选条件，避免在途时的按键改变列表的筛选状态。 */
+static bool send_media_query(ui_media_browser_state_t * playback, uint32_t start_index,
+                             bool filter_enabled, const ui_media_filter_t * filter)
 {
-    if(ctx == NULL) return;
-    if(!ui_media_request_begin(&ctx->state.playback)) return; /* 已有请求在途：丢弃连按 */
+    if(!ui_media_request_begin(playback, start_index)) return false;
+    ui_media_browser_state_t query = *playback;
+    query.filter_enabled = filter_enabled;
+    query.filter = *filter;
     UiRequestGetMediaFileList req;
-    ui_media_build_list_request(&ctx->state.playback, start_index, &req);
-    if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) ui_media_request_abort(&ctx->state.playback);
+    ui_media_build_list_request(&query, start_index, &req);
+    if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) {
+        ui_media_request_abort(playback);
+        return false;
+    }
+    playback->filter_enabled = query.filter_enabled;
+    playback->filter = query.filter;
+    return true;
 }
 
 /* 重建回放焦点组（所有导航态切换的唯一入口）：
@@ -121,10 +129,8 @@ void rg_playback_enter_from_menu(rg_app_ctx_t * ctx)
     rg_state_t * st = &ctx->state;
     rg_playback_view_t * pv = &ctx->views.playback;
 
+    ui_media_state_init(&st->playback, st->playback.paging.page_rows);
     fill_filter_with_now(&st->playback.filter);
-    st->playback.filter_enabled = false;
-    st->playback.mode = UI_MEDIA_MODE_PLAY;
-    st->playback.pending_req = UI_MEDIA_REQ_INITIAL;
     st->pb_focus_index = 0U;
     st->pb_item_state = 0U;
     st->pb_delete_confirm_open = false;
@@ -134,13 +140,14 @@ void rg_playback_enter_from_menu(rg_app_ctx_t * ctx)
     st->in_video_play = false;
 
     rg_playback_view_hide_delete_dialog(pv);
+    rg_playback_view_set_items(pv, NULL, 0U);
     rg_playback_view_sync_filters(pv, &st->playback);
     rg_playback_view_refresh_modes(pv, &st->playback);
     rg_playback_view_update_pager(pv, &st->playback);
 
     lv_screen_load(pv->screen);
     rg_playback_restore_focus(ctx);
-    send_media_query(ctx, 0U);
+    (void)send_media_query(&st->playback, 0U, false, &st->playback.filter);
 }
 
 /* 回放页统一按键回调：所有槽位对象共用，按 pb_focus_index 分派，
@@ -169,20 +176,18 @@ static void pb_slot_event_cb(lv_event_t * e)
         } else if(key == LV_KEY_ENTER) {
             uint8_t idx = st->pb_focus_index;
             if(idx == 0U) { /* 全部 */
-                fill_filter_with_now(&st->playback.filter);
-                st->playback.filter_enabled = false;
-                st->playback.pending_req = UI_MEDIA_REQ_INITIAL;
-                rg_playback_view_sync_filters(pv, &st->playback);
-                send_media_query(ctx, 0U);
+                ui_media_filter_t filter;
+                fill_filter_with_now(&filter);
+                if(send_media_query(&st->playback, 0U, false, &filter)) {
+                    rg_playback_view_sync_filters(pv, &st->playback);
+                }
             } else if(idx >= 1U && idx <= 5U) { /* 日期步进框 */
                 /* 进入 SELECT 单对象编辑态：UP/DOWN 从此变为调值键 */
                 st->pb_item_state = 1U;
                 rg_playback_restore_focus(ctx);
             } else if(idx == 6U) { /* 搜索 */
                 /* 按当前步进框日期条件过滤查询 */
-                st->playback.filter_enabled = true;
-                st->playback.pending_req = UI_MEDIA_REQ_INITIAL;
-                send_media_query(ctx, 0U);
+                (void)send_media_query(&st->playback, 0U, true, &st->playback.filter);
             } else if(idx == 7U) { /* 播放模式 */
                 st->playback.mode = UI_MEDIA_MODE_PLAY;
                 rg_playback_view_refresh_modes(pv, &st->playback);
@@ -217,15 +222,15 @@ static void pb_slot_event_cb(lv_event_t * e)
                 if(st->playback.paging.page > 1U) {
                     uint32_t target_page = st->playback.paging.page - 1U;
                     uint32_t rows = st->playback.paging.page_rows > 0U ? st->playback.paging.page_rows : 12U;
-                    st->playback.pending_req = UI_MEDIA_REQ_PREV;
-                    send_media_query(ctx, (target_page - 1U) * rows);
+                    (void)send_media_query(&st->playback, (target_page - 1U) * rows,
+                                           st->playback.filter_enabled, &st->playback.filter);
                 }
             } else if(idx == 9U + item_cnt + 2U) { /* 下一页 */
                 if(st->playback.paging.page > 0U && st->playback.paging.page < st->playback.paging.page_count) {
                     uint32_t target_page = st->playback.paging.page + 1U;
                     uint32_t rows = st->playback.paging.page_rows > 0U ? st->playback.paging.page_rows : 12U;
-                    st->playback.pending_req = UI_MEDIA_REQ_NEXT;
-                    send_media_query(ctx, (target_page - 1U) * rows);
+                    (void)send_media_query(&st->playback, (target_page - 1U) * rows,
+                                           st->playback.filter_enabled, &st->playback.filter);
                 }
             }
         }
@@ -275,12 +280,15 @@ static void format_file_size(int64_t bytes, char * out, size_t cap)
     snprintf(out, cap, "%.2f%s", val, k_units[u]);
 }
 
-/* GetMediaFileList 响应：截断到页容量 → 交给 kit 消费 pending_req 推算
- * 页码/总页数 → 组装视图行（大小/时长/时间/缩略图路径）→ 刷新并重建焦点 */
+/* GetMediaFileList 响应：更新页码、组装视图行并刷新焦点。失败时保留当前列表。 */
 void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t * list)
 {
-    if(ctx == NULL || list == NULL) return;
+    if(ctx == NULL || list == NULL || !ctx->state.in_playback_list) return;
     rg_state_t * st = &ctx->state;
+    if(list->result != 0U) {
+        ui_media_request_abort(&st->playback);
+        return;
+    }
     rg_playback_view_t * pv = &ctx->views.playback;
 
     uint16_t max_rows = (uint16_t)st->playback.paging.page_rows;
@@ -338,30 +346,23 @@ void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t 
     }
 }
 
-/* DeleteMediaFile 响应：不看结果码，直接按 kit 契约重算删除后的起始条号
- * 与页码（末页删空会自动回退一页）；先将 new_page 回填 paging.page，
- * 再以 UI_MEDIA_REQ_REFRESH（而非 PREV）发请求，防止列表响应到达时再次翻页 */
+/* 删除成功后重查列表，末页删空时查询上一页。 */
 void rg_playback_on_rsp_delete(rg_app_ctx_t * ctx, const UiResponseDeleteMediaFile * res)
 {
-    (void)res;
-    if(ctx == NULL || !ctx->state.in_playback_list) return;
+    if(ctx == NULL || res == NULL || res->result != 0U || !ctx->state.in_playback_list) return;
     rg_state_t * st = &ctx->state;
-    int32_t new_page = (int32_t)st->playback.paging.page;
-    uint32_t start_idx = ui_media_delete_start_index((int32_t)st->playback.paging.page,
+    uint32_t start_idx = ui_media_delete_start_index(st->playback.paging.page,
                                                      st->playback.paging.page_rows,
-                                                     st->playback.paging.item_count,
-                                                     &new_page);
-    st->playback.paging.page = (uint32_t)new_page;
-    st->playback.pending_req = UI_MEDIA_REQ_REFRESH;
-    send_media_query(ctx, start_idx);
+                                                      st->playback.paging.item_count);
+    (void)send_media_query(&st->playback, start_idx, st->playback.filter_enabled,
+                           &st->playback.filter);
 }
 
 /* PlayMediaFile 响应：播放已启动，切到全屏视频页（透明底，视频硬件直出），
  * 焦点组只留 video_page 接收切换/停止按键 */
 void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile * res)
 {
-    (void)res;
-    if(ctx == NULL || !ctx->state.in_playback_list) return;
+    if(ctx == NULL || res == NULL || res->result != 0U || !ctx->state.in_playback_list) return;
     ctx->state.in_video_play = true;
     if((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) == 0U) {
         lv_screen_load(ctx->views.playback.video_screen);
@@ -374,8 +375,7 @@ void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile *
 /* StopMediaFilePlay 响应：回到列表页并恢复 NAV/SELECT 焦点 */
 void rg_playback_on_rsp_stop(rg_app_ctx_t * ctx, const UiResponseStopMediaFilePlay * res)
 {
-    (void)res;
-    if(ctx == NULL || !ctx->state.in_video_play) return;
+    if(ctx == NULL || res == NULL || res->result != 0U || !ctx->state.in_video_play) return;
     ctx->state.in_video_play = false;
     ctx->state.in_playback_list = true;
     if((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) == 0U) {

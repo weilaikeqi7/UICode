@@ -66,6 +66,15 @@ static bool s_is_source_lang;
 static i18n_listener_t s_listeners[UI_I18N_MAX_LISTENERS];
 static size_t s_listener_count;
 
+static int find_pack_by_lang_id(int lang_id)
+{
+    if(lang_id < 0) return -1;
+    for(int i = 0; i < s_pack_count; i++) {
+        if(s_packs[i].lang_id == lang_id) return i;
+    }
+    return -1;
+}
+
 /* ---- 基础字符串与哈希工具 ---- */
 
 /* FNV-1a 32 位哈希：2166136261/16777619 为算法标准常量（offset basis / prime）。 */
@@ -499,7 +508,7 @@ static void upsert_entry(i18n_entry_t * arr, int * count, const char * key,
 /* 加载第 index 个包为当前词表：内置底包打底 -> 外部 txt 覆盖 -> 原子提交。
  * 全程在新分配的 next_entries 上操作，任一步失败直接释放新表返回 -1，
  * 旧词表/索引/当前语言完全不受影响（切换失败不会白屏）。index 越界自动夹取。 */
-int ui_i18n_load_index(int index)
+static int load_index(int index)
 {
     if(s_pack_count <= 0) return -1;
     if(index < 0) index = 0;
@@ -592,6 +601,13 @@ int ui_i18n_load_index(int index)
     return 0;
 }
 
+int ui_i18n_load_index(int index)
+{
+    int rc = load_index(index);
+    if(rc == 0) s_pending_lang_id = -1;
+    return rc;
+}
+
 /* 初始化/重初始化：若尚未初始化（s_pack_count == 0），暂存 init 前预置的
  * s_pending_lang_id，调 ui_i18n_deinit() 清场后再恢复，使预置语言意向能在扫描成功后兑现；
  * 已初始化后的重新 init 仍彻底清场（含清空旧 pending）以保证可重入。
@@ -615,14 +631,13 @@ int ui_i18n_init(const ui_i18n_catalog_t * catalog, const char * explicit_dir, c
 
     int rc = scan_directory_and_merge_builtins(target_dir);
     if(rc == 0 && s_pending_lang_id >= 0) {
-        int idx = ui_i18n_find_by_lang_id(s_pending_lang_id);
-        if(idx >= 0) (void)ui_i18n_load_index(idx);
+        (void)ui_i18n_select_by_lang_id(s_pending_lang_id);
     }
     return rc;
 }
 
-/* IPC 下发翻译目录后重扫：explicit 锁定时直接忽略；目录未变化则免扫。
- * 重扫会重建包表（索引可能变化），因此按 lang_id 而非旧索引保持当前语言。 */
+/* IPC 下发翻译目录后重扫，优先兑现尚未生效的语言 ID。
+ * 目录变化时用语言 ID 查找新索引，加载失败则恢复原目录与包表。 */
 int ui_i18n_sync_ipc_dir(const char * ipc_translate_dir)
 {
     if(s_explicit_dir) return s_pack_count > 0 ? 0 : -1;
@@ -634,22 +649,37 @@ int ui_i18n_sync_ipc_dir(const char * ipc_translate_dir)
         str_copy(target, sizeof(target), s_default_dir);
     }
 
-    if(s_pack_count > 0 && strcmp(s_dir, target) == 0) {
+    if(s_pack_count > 0 && s_pending_lang_id < 0 && strcmp(s_dir, target) == 0) {
         return 0;
     }
 
-    int keep_lang_id = ui_i18n_current_lang_id();
-    if(keep_lang_id < 0) keep_lang_id = s_pending_lang_id; /* 尚未加载过语言时退而保持意向语言 */
-    int rc = scan_directory_and_merge_builtins(target);
-    if(rc == 0) {
-        int idx = (keep_lang_id >= 0) ? ui_i18n_find_by_lang_id(keep_lang_id) : -1;
-        if(idx < 0 && s_current >= 0 && s_pack_count > 0) {
-            idx = (s_catalog != NULL) ? ui_i18n_find_by_lang_id(s_catalog->source_lang_id) : 0;
-            if(idx < 0) idx = 0;
-        }
-        if(idx >= 0) (void)ui_i18n_load_index(idx);
+    int current_lang_id = ui_i18n_current_lang_id();
+    int previous_count = s_pack_count;
+    i18n_pack_t previous_packs[UI_I18N_MAX_PACKS];
+    char previous_dir[I18N_PATH_MAX];
+    memcpy(previous_packs, s_packs, (size_t)previous_count * sizeof(i18n_pack_t));
+    str_copy(previous_dir, sizeof(previous_dir), s_dir);
+    if(scan_directory_and_merge_builtins(target) != 0) return -1;
+
+    int requested_lang_id = s_pending_lang_id;
+    int pending_index = find_pack_by_lang_id(requested_lang_id);
+    if(pending_index < 0 && current_lang_id < 0) {
+        pending_index = ui_i18n_find_by_lang_id(requested_lang_id);
     }
-    return rc;
+    int idx = pending_index >= 0 ? pending_index : find_pack_by_lang_id(current_lang_id);
+    if(idx < 0 && s_current >= 0) {
+        idx = (s_catalog != NULL) ? find_pack_by_lang_id(s_catalog->source_lang_id) : 0;
+        if(idx < 0) idx = 0;
+    }
+    if(idx < 0) return 0;
+    if(load_index(idx) != 0) {
+        memcpy(s_packs, previous_packs, (size_t)previous_count * sizeof(i18n_pack_t));
+        s_pack_count = previous_count;
+        str_copy(s_dir, sizeof(s_dir), previous_dir);
+        return -1;
+    }
+    if(s_packs[idx].lang_id == requested_lang_id) s_pending_lang_id = -1;
+    return 0;
 }
 
 void ui_i18n_deinit(void)
@@ -719,21 +749,21 @@ int ui_i18n_pack_lang_id(int index)
 
 int ui_i18n_find_by_lang_id(int lang_id)
 {
-    if(s_pack_count <= 0 || lang_id < 0) return -1;
-    for(int i = 0; i < s_pack_count; i++) {
-        if(s_packs[i].lang_id == lang_id) return i;
-    }
-    if(lang_id < s_pack_count) return lang_id; /* 兼容旧语义：主控可能直接下发列表索引而非 langId */
+    int index = find_pack_by_lang_id(lang_id);
+    if(index >= 0) return index;
+    if(lang_id >= 0 && lang_id < s_pack_count) return lang_id; /* 兼容旧固件下发列表索引 */
     return -1;
 }
 
-/* 选择语言：无论包是否就绪都先记录意向（pending），目录后到时由 init/重扫兑现。 */
+/* 包未就绪或加载失败时保留待选语言，目录重扫后重试。 */
 int ui_i18n_select_by_lang_id(int lang_id)
 {
     s_pending_lang_id = lang_id;
     int idx = ui_i18n_find_by_lang_id(lang_id);
     if(idx < 0) return -1;
-    if(ui_i18n_load_index(idx) != 0) return -1;
+    if(idx != s_current && load_index(idx) != 0) return -1;
+    /* 旧索引暂时可用，后续目录仍可能带来对应的真实语言 ID。 */
+    if(s_packs[idx].lang_id == lang_id) s_pending_lang_id = -1;
     return idx;
 }
 

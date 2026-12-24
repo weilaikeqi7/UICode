@@ -109,7 +109,6 @@ void rg_state_init(rg_state_t * st, const ui_app_args_t * args)
                         ? RG_PB_THUMB_MAX_ROWS
                         : RG_PB_TABLE_MAX_ROWS;
     ui_media_state_init(&st->playback, rows);
-    st->pb_req_type = 1U;
 
     rg_state_rebuild_top_domains(st);
 }
