@@ -198,7 +198,7 @@ UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetPeripheralUsbParameters) == 19, "Resp G
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetUserCommonConfig) == 26, "Resp GetUserCommonConfig size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetUserMediaConfig) == 26, "Resp GetUserMediaConfig size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputCameraParameters) == 27, "Resp GetVideoInputCameraParameters size drift");
-UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputInfraredParameters) == 20, "Resp GetVideoInputInfraredParameters size drift");
+UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputInfraredParameters) == 21, "Resp GetVideoInputInfraredParameters size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputLowLightParameters) == 19, "Resp GetVideoInputLowLightParameters size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputParameters) == 19, "Resp GetVideoInputParameters size drift");
 UI_IPC_STATIC_ASSERT(sizeof(UiResponseGetVideoInputRemoteParameters) == 20, "Resp GetVideoInputRemoteParameters size drift");

@@ -42,7 +42,7 @@ static const char * state_json(char * buf, size_t cap)
         "\"brightness\":%d,\"contrast\":%d,\"sharpness\":%d,"
         "\"mic_on\":%d,\"rav_on\":%d,\"wifi_on\":%d,\"bluetooth_on\":%d,"
         "\"rangefinder_on\":%d,\"ballistic_on\":%d,\"extend_on\":%d,\"pip_on\":%d,"
-        "\"pseudo_color\":%u,\"pseudo_color_count\":%u,\"ir_scenario\":%u}",
+        "\"pseudo_color\":%u,\"pseudo_color_count\":%u,\"ir_scenario\":%u,\"ir_scenario_count\":%u}",
         top_open,
         top_page,
         (int)ctx->state.in_playback_page,
@@ -65,7 +65,8 @@ static const char * state_json(char * buf, size_t cap)
         ctx->state.pip_on ? 1 : 0,
         (unsigned)ctx->state.pseudo_color,
         (unsigned)ctx->state.pseudo_color_count,
-        (unsigned)ctx->state.ir_scenario);
+        (unsigned)ctx->state.ir_scenario,
+        (unsigned)ctx->state.ir_scenario_count);
     if(n < 0) return NULL;
     return buf;
 }

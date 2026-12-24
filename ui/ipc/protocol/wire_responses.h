@@ -409,6 +409,7 @@ typedef struct {
     UiIpcMessageHeader header;
     ROE_U8             result;
     ROE_U8             pseudoColorCount;
+    ROE_U8             observeSceneCount;
 } UiResponseGetVideoInputInfraredParameters;
 
 /* 7.4.2 红外伪彩模式切换 */

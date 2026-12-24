@@ -114,6 +114,7 @@ typedef struct {
     uint8_t pseudo_color;  /* 0..8 */
     uint8_t pseudo_color_count; /* 1..9，默认 9，受主控 GET_VIDEO_INPUT_INFRARED_PARA 回包约束 */
     uint8_t ir_scenario;   /* 图像模式：0=柔和，1=锐利，2=H，3=R（红外场景协议） */
+    uint8_t ir_scenario_count; /* 1..ZK_IMAGE_SCENE_MAX，主控回包返回的观测场景数量 */
     bool    extend_on;
     bool    pip_on;
     bool    wifi_on;

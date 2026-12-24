@@ -61,6 +61,7 @@ class OsdVideoCapability(CapabilityPlugin):
             ("exp_info_min_us", None), ("exp_info_max_us", None),
             ("pseudo_color", 0),
             ("pseudo_color_count", defaults.get("pseudo_color_count", 8)),
+            ("observe_scene_count", defaults.get("observe_scene_count", 4)),
             ("ir_brightness", 50), ("ir_contrast", 50), ("ir_enhance", 5),
             ("ir_scenario", 0), ("ir_hotspot", 0), ("brightness", 5), ("contrast", 5),
             ("sharpness", 5),
@@ -221,6 +222,7 @@ class OsdVideoCapability(CapabilityPlugin):
             self.twin.send_response_struct(msg_name, "UiResponseGetVideoInputInfraredParameters", {
                 "result": res_u8,
                 "pseudoColorCount": int(st["pseudo_color_count"]),
+                "observeSceneCount": int(st["observe_scene_count"]),
             })
             return True
         return False

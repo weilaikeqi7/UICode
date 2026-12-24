@@ -327,7 +327,7 @@ static void on_infrared_pseudo_color(void * user_ctx, const UiNotificationInfrar
     zk_status_bar_set_polarity(&ctx->views.status_bar, msg->mode);
 }
 
-/* 红外参数响应：按主控回包 pseudoColorCount 动态限制伪彩可选数量（1..9） */
+/* 红外参数响应：按主控回包动态限制伪彩与观测场景可选数量 */
 static void on_rsp_get_ir_para(void * user_ctx, const UiResponseGetVideoInputInfraredParameters * res)
 {
     zk_app_ctx_t * ctx = (zk_app_ctx_t *)user_ctx;
@@ -335,6 +335,16 @@ static void on_rsp_get_ir_para(void * user_ctx, const UiResponseGetVideoInputInf
     if(res->pseudoColorCount >= 1U && res->pseudoColorCount <= ZK_PSEUDO_COLOR_MAX) {
         ctx->state.pseudo_color_count = res->pseudoColorCount;
         zk_menu_view_set_pseudo_color_count(&ctx->views.menu, ctx->state.pseudo_color_count);
+    }
+    if(res->observeSceneCount >= 1U && res->observeSceneCount <= ZK_IMAGE_SCENE_MAX) {
+        ctx->state.ir_scenario_count = res->observeSceneCount;
+        if(ctx->state.ir_scenario >= ctx->state.ir_scenario_count) {
+            ctx->state.ir_scenario = 0U;
+            zk_menu_view_set_top_item(&ctx->views.menu,
+                                      ZK_TOP_IMAGE_SCENE,
+                                      zk_image_scene_key(ctx->state.ir_scenario));
+            zk_status_bar_set_image_scene(&ctx->views.status_bar, ctx->state.ir_scenario);
+        }
     }
 }
 

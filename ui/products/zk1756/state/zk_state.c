@@ -61,6 +61,7 @@ void zk_state_init(zk_state_t * st, const ui_app_args_t * args)
     st->pseudo_color = 0U;
     st->pseudo_color_count = ZK_PSEUDO_COLOR_MAX;
     st->ir_scenario = 0U;
+    st->ir_scenario_count = ZK_IMAGE_SCENE_MAX;
     st->tilt_on = true;
     st->compass_on = true;
     st->status_bar_on = true;

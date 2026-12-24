@@ -263,8 +263,11 @@ static void top_image_scene_event_cb(lv_event_t * e)
     uint32_t key = lv_indev_get_key(lv_indev_active());
     if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
         if(lv_obj_has_state(row, LV_STATE_USER_1)) {
-            uint8_t step = (key == LV_KEY_UP) ? 1U : ZK_IMAGE_SCENE_MAX - 1U;
-            ctx->state.ir_scenario = (ctx->state.ir_scenario + step) % ZK_IMAGE_SCENE_MAX;
+            uint8_t count = ctx->state.ir_scenario_count;
+            if(count < 1U || count > ZK_IMAGE_SCENE_MAX) count = ZK_IMAGE_SCENE_MAX;
+            if(ctx->state.ir_scenario >= count) ctx->state.ir_scenario = 0U;
+            uint8_t step = (key == LV_KEY_UP) ? 1U : count - 1U;
+            ctx->state.ir_scenario = (ctx->state.ir_scenario + step) % count;
             zk_menu_view_set_top_item(m, ZK_TOP_IMAGE_SCENE,
                                       zk_image_scene_key(ctx->state.ir_scenario));
             zk_status_bar_set_image_scene(&ctx->views.status_bar, ctx->state.ir_scenario);

@@ -380,7 +380,7 @@ STRUCT_SIZES = {
     "UiResponseGetUserCommonConfig": 26,
     "UiResponseGetUserMediaConfig": 26,
     "UiResponseGetVideoInputCameraParameters": 27,
-    "UiResponseGetVideoInputInfraredParameters": 20,
+    "UiResponseGetVideoInputInfraredParameters": 21,
     "UiResponseGetVideoInputLowLightParameters": 19,
     "UiResponseGetVideoInputParameters": 19,
     "UiResponseGetVideoInputRemoteParameters": 20,
@@ -1803,11 +1803,12 @@ STRUCTS = {
     },
     "UiResponseGetVideoInputInfraredParameters": {
         "source": "wire_responses.h",
-        "size": 20,
+        "size": 21,
         "fields": [
             ("header", "UiIpcMessageHeader", 1),
             ("result", "ROE_U8", 1),
             ("pseudoColorCount", "ROE_U8", 1),
+            ("observeSceneCount", "ROE_U8", 1),
         ],
     },
     "UiResponseAdjustInfraredPseudoColor": {
