@@ -173,13 +173,21 @@ def run(env):
     env.check("IR enhance clamps at UI 10 / wire 100",
               high_vals == [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100, 100], high_vals)
 
-    # 5. 手动去坏点页：隐藏抽屉与底栏既有状态，8 项紧凑铺在底栏；
-    #    验证三语无裁切无重叠、开关/阈值/移动/清空确认弹框及 ESC 恢复。
+    # 5. 手动去坏点页为专用精简界面：只显示底栏红外校准菜单（8 项），
+    #    顶栏/底栏旧状态/姿态标尺/分划叠加全部隐藏；验证三语无裁切无重叠、
+    #    开关/阈值/移动/清空确认弹框，以及退出后按 OSD 规则恢复。
     for _ in range(2):
         env.press_key(DOWN)  # row 4: 手动去坏点
     env.press_key(ENTER)
     env.state_is("page", 8, "Opened dedicated Bad Pixel page")
     env.state_is("drawer_visible", 0, "Bad Pixel page hides the drawer")
+    env.state_is("roll_hidden", 1, "Bad Pixel page hides RollScale (dedicated IR menu only)")
+    env.state_is("pitch_hidden", 1, "Bad Pixel page hides PitchScale (dedicated IR menu only)")
+    env.state_is("top_bar_hidden", 1, "Bad Pixel page hides the entire TopBar")
+    env.state_is("bot_bar_hidden", 0, "Bad Pixel page keeps BottomBar for its dedicated menu")
+    env.state_is("aux_card", 0, "Bad Pixel page shows no auxiliary card")
+    env.state_is("reticle_overlay_hidden", 1, "Bad Pixel page hides reticle BMP overlay")
+    env.state_is("main_active", 1, "Bad Pixel page stays on main screen while OSD is on")
     env.state_is("bp_bar", 1, "Bad Pixel page shows bottom bar controls")
     env.state_is("focus_row", 0, "Bad Pixel focus starts on item 0")
     bp_texts = _visible_texts(env)
@@ -189,9 +197,18 @@ def run(env):
     )
     env.check("Bad Pixel bottom bar shows all 8 controls",
               all(text in bp_texts for text in bp_zh_labels), bp_texts)
-    env.check("Bad Pixel hides existing bottom bar summary and clock",
+    env.check("Bad Pixel hides existing bottom bar summary, clock and battery",
               not any("G1/S1" in t for t in bp_texts)
-              and not any("-" in t and ":" in t for t in bp_texts), bp_texts)
+              and not any("-" in t and ":" in t for t in bp_texts)
+              and not any("%" in t for t in bp_texts), bp_texts)
+    bp_geo = env.geo()
+    bp_visible_nodes = [(root, n.get("cls"), n.get("text"), n.get("x"), n.get("y"))
+                        for root, n, _, _, _ in _kit.walk_geo_nodes(bp_geo)
+                        if not n.get("hidden")]
+    bp_leaked_nodes = [v for v in bp_visible_nodes
+                       if v[0] != "screen" or v[4] is None or v[4] < 960]
+    env.check("Bad Pixel page renders only the bottom IR calibration menu",
+              len(bp_visible_nodes) > 0 and not bp_leaked_nodes, bp_leaked_nodes[:10])
 
     bp_i18n_cases = (
         (0, bp_zh_labels, "bp_bar_zh"),
@@ -297,7 +314,41 @@ def run(env):
     env.state_is("popup_depth", 0, "Clear Bad Pixel modal cancelled")
     env.state_is("bp_bar", 1, "Bad Pixel bottom bar stays active after modal cancel")
 
-    # 5e. ESC 退出手动去坏点：关闭去坏点功能，恢复红外 ISP 抽屉与既有底栏
+    # 5e. OSD 规则与退出恢复：
+    #     - 总开关 all=0 时切到 OSD-Off 透明屏，坏点菜单也不显示；all=1 回到当前坏点页只显示校准菜单。
+    #     - 日期时间开关 datetime 为 ROE_S8：-1 不变、0 隐藏、1 显示；坏点页内始终不显示日期时间，
+    #       退出后严格按当前开关恢复，不得把 0 误恢复成显示。
+    env.notify("UiNotificationOsdShowSwitch", {"all": 0, "datetime": -1})
+    env.sim.ping()
+    env.state_is("osd_all", 0, "OsdShowSwitch all=0 turns OSD off on Bad Pixel page")
+    env.state_is("osd_off_active", 1, "OSD off loads the minimal transparent screen")
+    env.state_is("main_active", 0, "Main screen is inactive while OSD is off")
+    env.check("OSD off hides even the dedicated Bad Pixel menu", _visible_texts(env) == [], _visible_texts(env))
+    env.notify("UiNotificationOsdShowSwitch", {"all": 1, "datetime": -1})
+    env.sim.ping()
+    env.state_is("osd_all", 1, "OsdShowSwitch all=1 restores OSD")
+    env.state_is("main_active", 1, "OSD on returns to the main screen")
+    env.state_is("osd_off_active", 0, "OSD-Off transparent screen is left")
+    env.state_is("page", 8, "OSD toggle preserves Bad Pixel page")
+    env.state_is("top_bar_hidden", 1, "TopBar stays hidden on Bad Pixel after OSD on")
+    env.state_is("roll_hidden", 1, "RollScale stays hidden on Bad Pixel after OSD on")
+    env.state_is("pitch_hidden", 1, "PitchScale stays hidden on Bad Pixel after OSD on")
+    bp_after_osd = _visible_texts(env)
+    env.check("OSD on on Bad Pixel shows only calibration menu again",
+              all(text in bp_after_osd for text in bp_zh_labels)
+              and not any("-" in t and ":" in t for t in bp_after_osd)
+              and not any("%" in t for t in bp_after_osd), bp_after_osd)
+
+    env.notify("UiNotificationOsdShowSwitch", {"all": -1, "datetime": 0})
+    env.sim.ping()
+    env.state_is("osd_all", 1, "OsdShowSwitch all=-1 keeps OSD on")
+    env.state_is("osd_datetime", 0, "OsdShowSwitch datetime=0 hides datetime")
+    env.check("Bad Pixel still shows only calibration menu with datetime off",
+              not any("-" in t and ":" in t for t in _visible_texts(env)), _visible_texts(env))
+
+    # 让 OSD 总开关在坏点页内关闭后再 ESC 退出：退出时不得把 OSD 重新点亮。
+    env.notify("UiNotificationOsdShowSwitch", {"all": 0, "datetime": -1})
+    env.sim.ping()
     env.esc()
     bp_off = env.drain(0.25)
     bp_fields = _requests(bp_off, "MSG_4_REQ_RES_INFRARED_MANUAL_REMOVE_BAD_PIXEL")
@@ -307,10 +358,57 @@ def run(env):
     env.state_is("drawer_visible", 1, "ESC from Bad Pixel restored drawer")
     env.state_is("bp_bar", 0, "ESC from Bad Pixel hid bad-pixel bottom bar")
     env.state_is("focus_row", 4, "ESC from Bad Pixel restored parent focus row 4")
+    env.state_is("osd_off_active", 1, "OSD stays off after leaving Bad Pixel while all=0")
+    env.check("Leaving Bad Pixel with OSD off keeps only transparent screen",
+              _visible_texts(env) == [], _visible_texts(env))
+
+    env.notify("UiNotificationOsdShowSwitch", {"all": 1, "datetime": -1})
+    env.sim.ping()
+    env.state_is("osd_all", 1, "OsdShowSwitch all=1 after exit restores IR ISP UI")
+    env.state_is("main_active", 1, "Main screen active again after exit + OSD on")
+    env.state_is("drawer_visible", 1, "IR ISP drawer restored with OSD on")
+    env.state_is("bp_bar", 0, "Bad Pixel bottom bar remains hidden after exit")
+    env.state_is("top_bar_hidden", 0, "TopBar restored on IR ISP per OSD rules")
+    env.state_is("bot_bar_hidden", 0, "BottomBar restored on IR ISP per OSD rules")
+    env.state_is("roll_hidden", 1, "RollScale stays hidden on IR ISP because drawer is open")
+    env.state_is("pitch_hidden", 0, "PitchScale restored on IR ISP when tilt switch is on")
+    env.state_is("osd_datetime", 0, "datetime=0 state preserved across exit")
     restored_texts = _visible_texts(env)
-    env.check("ESC from Bad Pixel restored existing bottom bar summary and clock",
+    env.check("ESC from Bad Pixel restores summary and battery per OSD rules",
               any("G1/S1" in t for t in restored_texts)
-              and any("-" in t and ":" in t for t in restored_texts), restored_texts)
+              and any("%" in t for t in restored_texts), restored_texts)
+    env.check("datetime=0 keeps clock hidden after leaving Bad Pixel",
+              not any("-" in t and ":" in t for t in restored_texts), restored_texts)
+
+    env.notify("UiNotificationOsdShowSwitch", {"all": -1, "datetime": 1})
+    env.sim.ping()
+    env.state_is("osd_datetime", 1, "OsdShowSwitch datetime=1 re-enables datetime")
+    restored_clock = _visible_texts(env)
+    env.check("ESC from Bad Pixel restores clock when datetime=1",
+              any("-" in t and ":" in t for t in restored_clock), restored_clock)
+    top_visible = [n for root, n, _, _, _ in _kit.walk_geo_nodes(env.geo())
+                   if root == "screen" and not n.get("hidden") and n.get("y", 1024) < 64]
+    env.check("ESC from Bad Pixel restores TopBar visible content", len(top_visible) > 0,
+              [n.get("text") for n in top_visible])
+
+    # 退出到 LIVE 后，横滚/俯仰与实况底栏按当前 OSD 规则完整恢复。
+    env.force_close_menu()
+    env.state_is("page", 0, "Closed IR menu back to LIVE after Bad Pixel flow")
+    env.state_is("top_bar_hidden", 0, "TopBar visible in LIVE")
+    env.state_is("bot_bar_hidden", 0, "BottomBar visible in LIVE")
+    env.state_is("roll_hidden", 0, "RollScale restored in LIVE after leaving Bad Pixel")
+    env.state_is("pitch_hidden", 0, "PitchScale restored in LIVE after leaving Bad Pixel")
+    live_texts = _visible_texts(env)
+    env.check("LIVE HUD summary, clock and battery restored after Bad Pixel flow",
+              any("G1/S1" in t for t in live_texts)
+              and any("-" in t and ":" in t for t in live_texts)
+              and any("%" in t for t in live_texts), live_texts)
+    # 回到红外 ISP 并定位 row 4，保持后续 NUC 用例的前置状态。
+    _open_l1_row(env, 2)
+    env.state_is("page", 6, "Re-opened IR ISP page after LIVE restore check")
+    for _ in range(4):
+        env.press_key(DOWN)
+    env.state_is("focus_row", 4, "IR ISP focus positioned at row 4 for NUC flow")
 
     # 6. NUC 仅 0/1/3，执行请求携带当前模式。
     # 返回焦点恢复：上一步从「手动去坏点」(row 4) 进入坏点页，ESC 返回红外 ISP
@@ -550,6 +648,8 @@ def run(env):
     _open_l1_row(env, 4)
     env.state_is("page", 23, "L1 row 5 opened Capture & Record page")
     env.state_is("drawer_visible", 0, "Capture page hides the drawer")
+    env.state_is("roll_hidden", 0, "Capture page keeps RollScale visible without drawer")
+    env.state_is("pitch_hidden", 0, "Capture page keeps PitchScale visible")
     env.state_is("capture_bar", 1, "Capture page shows the bottom bar items")
     env.state_is("capture_focus", 0, "Focus starts on Capture item")
     cap_texts = _visible_texts(env)
@@ -661,6 +761,23 @@ def run(env):
     env.force_close_menu()
     env.state_is("roll_hidden", 1, "Attitude scale off hides RollScale in LIVE")
     env.state_is("pitch_hidden", 1, "Attitude scale off hides PitchScale in LIVE")
+
+    # 11b. OSD 姿态标尺开关关闭时，切到坏点校准页再退出，标尺仍按开关保持隐藏（不会被误恢复）。
+    _open_l1_row(env, 2)
+    for _ in range(4):
+        env.press_key(DOWN)
+    env.press_key(ENTER)
+    env.state_is("page", 8, "Opened Bad Pixel page with attitude scale switch off")
+    env.state_is("roll_hidden", 1, "Bad Pixel hides RollScale when tilt switch off")
+    env.state_is("pitch_hidden", 1, "Bad Pixel hides PitchScale when tilt switch off")
+    env.esc()
+    env.state_is("page", 6, "Returned to IR ISP with attitude scale switch off")
+    env.state_is("roll_hidden", 1, "RollScale stays hidden in IR ISP (drawer + tilt off)")
+    env.state_is("pitch_hidden", 1, "PitchScale stays hidden after exit because tilt switch is off")
+    env.force_close_menu()
+    env.state_is("page", 0, "Back to LIVE with attitude scale switch off")
+    env.state_is("roll_hidden", 1, "LIVE keeps RollScale hidden while tilt switch off")
+    env.state_is("pitch_hidden", 1, "LIVE keeps PitchScale hidden while tilt switch off")
 
     # 12. 验证剩余全部 0..10 -> 0..100 参数的上下边界与 UI "0" 显示。
     def _check_0_10_row(default_ui, msg_name, field_name, label):

@@ -200,10 +200,16 @@ void bs_attitude_update(bs_attitude_view_t * v, float roll_deg, float pitch_deg)
 void bs_attitude_sync_visibility(bs_attitude_view_t * v, const bs_state_t * st)
 {
     if(v == NULL || st == NULL) return;
+    /* 手动去坏点页采用专用精简界面，只显示底栏红外校准菜单，
+     * 横滚与俯仰都让位于校准画面。 */
     bool base_ok = st->tilt_on && st->osd_all_on && !st->self_test_active &&
                    !st->in_playback_page && !st->in_fullscreen_play &&
-                   (st->page != BS_PAGE_COMPASS_CAL);
-    bool roll_vis = base_ok && (st->page == BS_PAGE_LIVE);
+                   (st->page != BS_PAGE_COMPASS_CAL) &&
+                   (st->page != BS_PAGE_IR_BADPIXEL);
+    /* 左抽屉打开时隐藏横滚避让；无抽屉的拍照录像页保留横滚。 */
+    bool roll_vis = base_ok &&
+                    (st->page == BS_PAGE_LIVE ||
+                     st->page == BS_PAGE_CAPTURE);
     bool pitch_vis = base_ok;
 
     if(v->roll_box != NULL) lv_obj_set_hidden(v->roll_box, !roll_vis);

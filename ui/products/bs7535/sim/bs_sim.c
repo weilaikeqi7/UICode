@@ -18,6 +18,12 @@ static const char * state_json(char * buf, size_t cap)
     int drawer_vis = (ctx->views.drawer.root != NULL && !lv_obj_is_hidden(ctx->views.drawer.root)) ? 1 : 0;
     int roll_hidden = (ctx->views.attitude.roll_box != NULL && lv_obj_is_hidden(ctx->views.attitude.roll_box)) ? 1 : 0;
     int pitch_hidden = (ctx->views.attitude.pitch_box != NULL && lv_obj_is_hidden(ctx->views.attitude.pitch_box)) ? 1 : 0;
+    int top_bar_hidden = (ctx->views.hud.top_bar != NULL && lv_obj_is_hidden(ctx->views.hud.top_bar)) ? 1 : 0;
+    int bot_bar_hidden = (ctx->views.hud.bot_bar != NULL && lv_obj_is_hidden(ctx->views.hud.bot_bar)) ? 1 : 0;
+    lv_obj_t * active_screen = lv_screen_active();
+    int main_active = (active_screen == ctx->views.main_screen) ? 1 : 0;
+    int osd_off_active = (ctx->views.hud.osd_off_screen != NULL &&
+                          active_screen == ctx->views.hud.osd_off_screen) ? 1 : 0;
     int low_bat_vis = (ctx->views.dialogs.low_bat_box != NULL && !lv_obj_is_hidden(ctx->views.dialogs.low_bat_box)) ? 1 : 0;
 
     int ret_any_vis = 0;
@@ -42,7 +48,8 @@ static const char * state_json(char * buf, size_t cap)
     int n = snprintf(buf, cap,
         "{\"ok\":true,\"page\":%u,\"drawer_visible\":%d,\"focus_row\":%u,"
         "\"drawer_rows\":%u,\"lock_edit\":%d,\"aux_card\":%u,"
-        "\"roll_hidden\":%d,\"pitch_hidden\":%d,\"reticle_overlay_hidden\":%d,"
+        "\"roll_hidden\":%d,\"pitch_hidden\":%d,\"top_bar_hidden\":%d,\"bot_bar_hidden\":%d,"
+        "\"main_active\":%d,\"osd_off_active\":%d,\"reticle_overlay_hidden\":%d,"
         "\"osd_all\":%d,\"osd_datetime\":%d,\"freeze\":%d,\"pseudo_color\":%u,"
         "\"lrf_power\":%d,\"lrf_targets\":%u,\"lrf_countdown\":%u,"
         "\"rec_visible\":%d,\"capture_active\":%d,"
@@ -59,7 +66,8 @@ static const char * state_json(char * buf, size_t cap)
         "\"isp_dgain\":%u,\"sensor_dgain\":%u,\"sensor_again\":%u}",
         (unsigned)st->page, drawer_vis, (unsigned)st->focus_row,
         (unsigned)ctx->views.drawer.visible_count, (int)st->lock_edit, (unsigned)st->aux_card,
-        roll_hidden, pitch_hidden, (ret_any_vis == 0) ? 1 : 0,
+        roll_hidden, pitch_hidden, top_bar_hidden, bot_bar_hidden,
+        main_active, osd_off_active, (ret_any_vis == 0) ? 1 : 0,
         (int)st->osd_all_on, (int)st->osd_datetime_on, (int)st->freeze_on, (unsigned)st->pseudo_color,
         (int)st->lrf_power_on, (unsigned)st->lrf_target_count, (unsigned)st->lrf_countdown_s,
         (int)st->recording_visible, (int)st->capture_active,

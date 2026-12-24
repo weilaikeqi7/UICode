@@ -25,7 +25,7 @@ typedef struct {
 
 #define BS_BP_BAR_ITEM_COUNT 8U
 
-/* 手动去坏点页底栏紧凑操作项（8 项全铺底栏，进入时隐藏既有底栏状态，退出恢复） */
+/* 手动去坏点页专用精简界面的红外校准菜单（8 项全铺底栏；其余 OSD 隐藏，退出后按规则恢复） */
 typedef struct {
     lv_obj_t *  root;
     lv_obj_t *  title_label;

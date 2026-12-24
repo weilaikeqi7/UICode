@@ -44,7 +44,8 @@ void bs_attitude_view_init(bs_attitude_view_t * v, lv_obj_t * main_screen);
 void bs_attitude_view_deinit(bs_attitude_view_t * v);
 void bs_attitude_update(bs_attitude_view_t * v, float roll_deg, float pitch_deg);
 
-/* 严格菜单避让与状态同步：任何菜单抽屉/回放/自检/校准打开时隐藏 RollScale_L */
+/* 菜单避让与状态同步：抽屉菜单/回放/自检/罗盘校准页隐藏 RollScale_L；
+ * 拍照录像页保留横滚，红外手动去坏点页由专用精简界面隐藏姿态标尺。 */
 void bs_attitude_sync_visibility(bs_attitude_view_t * v, const bs_state_t * st);
 
 #ifdef __cplusplus

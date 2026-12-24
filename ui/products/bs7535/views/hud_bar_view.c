@@ -472,7 +472,9 @@ void bs_hud_bar_sync(bs_hud_bar_view_t * v, const bs_state_t * st)
     bool osd_vis = st->osd_all_on && !st->self_test_active && !full_play;
     bool is_bp = (st->page == BS_PAGE_IR_BADPIXEL);
 
-    if(v->top_bar != NULL) lv_obj_set_hidden(v->top_bar, !osd_vis);
+    /* 红外手动去坏点页是专用精简界面：只有底栏校准菜单可见，
+     * 顶部状态、计时、方位、拍摄指示以及姿态标尺全部隐藏。 */
+    if(v->top_bar != NULL) lv_obj_set_hidden(v->top_bar, !osd_vis || is_bp);
     if(v->bot_bar != NULL) {
         bool bot_vis = osd_vis && (st->status_bar_on || is_bp || st->page == BS_PAGE_CAPTURE);
         lv_obj_set_hidden(v->bot_bar, !bot_vis);
@@ -665,7 +667,8 @@ void bs_hud_bar_sync(bs_hud_bar_view_t * v, const bs_state_t * st)
 
     /* 6. 分划板 BMP 物理叠加层互斥避让 */
     bool hide_reticles = st->in_playback_page || st->in_fullscreen_play ||
-                         st->self_test_active || (st->page == BS_PAGE_COMPASS_CAL);
+                         st->self_test_active || (st->page == BS_PAGE_COMPASS_CAL) ||
+                         is_bp;
     for(uint8_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
         if(v->reticle_overlay_boxes[i] != NULL) {
             bool active = !hide_reticles && (st->reticle_overlay_state[i] != 0U);
