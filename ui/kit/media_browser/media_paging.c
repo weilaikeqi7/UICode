@@ -11,13 +11,19 @@
 
 #include "lvgl/lvgl.h"
 
-bool ui_media_request_begin(ui_media_browser_state_t * st, uint32_t start_index)
+bool ui_media_request_begin(ui_media_browser_state_t * st,
+                            uint32_t start_index,
+                            const ui_media_filter_t * filter,
+                            bool filter_enabled)
 {
     if(st == NULL) return false;
     if(st->req_in_flight && lv_tick_elaps(st->req_sent_tick) < UI_MEDIA_REQ_TIMEOUT_MS) {
         return false;
     }
+    st->req_superseded = st->req_in_flight;
     st->requested_start_index = start_index;
+    st->pending_filter = (filter != NULL) ? *filter : st->filter;
+    st->pending_filter_enabled = filter_enabled;
     st->req_in_flight = true;
     st->req_sent_tick = lv_tick_get();
     return true;
@@ -27,6 +33,7 @@ void ui_media_request_abort(ui_media_browser_state_t * st)
 {
     if(st == NULL) return;
     st->req_in_flight = false;
+    st->req_superseded = false;
 }
 
 /* 当月天数：month 非法（含 0=不限）时按 31 处理，供筛选「日」字段做上限夹取。 */
@@ -63,6 +70,8 @@ void ui_media_state_init(ui_media_browser_state_t * st, uint32_t page_rows)
     if(st == NULL) return;
     memset(st, 0, sizeof(*st));
     ui_media_filter_reset(&st->filter);
+    st->active_filter = st->filter;
+    st->pending_filter = st->filter;
     st->paging.page_rows = (page_rows > 0U && page_rows <= UI_MAX_MEDIA_FILE_NUM_ONE_PAGE)
                                ? page_rows
                                : UI_MAX_MEDIA_FILE_NUM_ONE_PAGE;
@@ -77,53 +86,68 @@ void ui_media_build_list_request(const ui_media_browser_state_t * st,
     if(st == NULL || out_req == NULL) return;
     memset(out_req, 0, sizeof(*out_req));
 
+    const ui_media_filter_t * f = st->req_in_flight ? &st->pending_filter : &st->filter;
+    bool enabled = st->req_in_flight ? st->pending_filter_enabled : st->filter_enabled;
+
     out_req->year = UI_MEDIA_YEAR_ALL;
     out_req->month = 0;
     out_req->day = 0;
     out_req->hour = -1;
     out_req->minute = -1;
     out_req->second = -1;
-    out_req->requestedFileType = st->filter.file_type;
+    out_req->requestedFileType = f->file_type;
     out_req->startIndex = start_index;
     out_req->requestCount = (ROE_U8)(st->paging.page_rows > 0U ? st->paging.page_rows : 12U); /* 12 = 协议单页上限 UI_MAX_MEDIA_FILE_NUM_ONE_PAGE */
 
-    if(!st->filter_enabled) return;
-    if(st->filter.year == UI_MEDIA_YEAR_ALL) return; /* 年不限 => 月/日/时/分保持默认不限 */
-    out_req->year = st->filter.year;
-    if(st->filter.month == 0) return;
-    out_req->month = st->filter.month;
-    if(st->filter.day == 0) return;
-    out_req->day = st->filter.day;
-    if(st->filter.hour == -1) return;
-    out_req->hour = st->filter.hour;
-    if(st->filter.minute == -1) return;
-    out_req->minute = st->filter.minute;
+    if(!enabled) return;
+    if(f->year == UI_MEDIA_YEAR_ALL) return; /* 年不限 => 月/日/时/分保持默认不限 */
+    out_req->year = f->year;
+    if(f->month == 0) return;
+    out_req->month = f->month;
+    if(f->day == 0) return;
+    out_req->day = f->day;
+    if(f->hour == -1) return;
+    out_req->hour = f->hour;
+    if(f->minute == -1) return;
+    out_req->minute = f->minute;
 }
 
-/* 页码与请求的起始条目对应。无在途请求的列表更新沿用当前页码并夹取。 */
-void ui_media_apply_page_response(ui_media_browser_state_t * st,
+/* 仅接受对应在途请求的响应；超时顶替后若条目数与当前请求不符则视为迟到旧包丢弃。 */
+bool ui_media_apply_page_response(ui_media_browser_state_t * st,
                                   uint32_t total_files,
                                   uint32_t item_count)
 {
-    if(st == NULL) return;
+    if(st == NULL || !st->req_in_flight) return false;
     uint32_t rows = st->paging.page_rows > 0U ? st->paging.page_rows : 12U;
+
+    if(st->req_superseded) {
+        uint32_t expected = 0U;
+        if(st->requested_start_index < total_files) {
+            uint32_t rem = total_files - st->requested_start_index;
+            expected = rem < rows ? rem : rows;
+        }
+        if(item_count != expected) {
+            st->req_superseded = false;
+            return false;
+        }
+    }
 
     st->paging.total_files = total_files;
     st->paging.item_count = item_count;
     st->paging.page_count = total_files / rows + (total_files % rows != 0U);
+    st->active_filter = st->pending_filter;
+    st->filter_enabled = st->pending_filter_enabled;
 
     if(total_files == 0U) {
         st->paging.page = 0U;
-    } else if(st->req_in_flight) {
+    } else {
         /* 先夹取到最后一条，避免极端起始条目的页码计算溢出。 */
         uint32_t index = st->requested_start_index < total_files
                          ? st->requested_start_index : total_files - 1U;
         st->paging.page = index / rows + 1U;
-    } else {
-        if(st->paging.page == 0U) st->paging.page = 1U;
-        if(st->paging.page > st->paging.page_count) st->paging.page = st->paging.page_count;
     }
     ui_media_request_abort(st);
+    return true;
 }
 
 uint32_t ui_media_page_start_index(const ui_media_browser_state_t * st)
