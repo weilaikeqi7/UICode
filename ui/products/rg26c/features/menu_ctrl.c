@@ -442,7 +442,7 @@ static void open_badpixel_l3(rg_app_ctx_t * ctx)
 /* L3 行按键：NAV 态 1..5 环形移动；ENTER 按行分派——
  * row1 进入阈值编辑（SELECT 单对象组），row2..4 发坏点操作请求
  * （opType = 行号-2：0=清除 1=恢复 2=保存），row5 退回 L2。
- * SELECT 态 UP/DOWN 在通知给定的 [bp_min, bp_max] 内步进阈值，
+ * SELECT 态 UP 加、DOWN 减，在通知给定的 [bp_min, bp_max] 内步进阈值，
  * 每步即时下发（主控实时预览坏点判定效果）。 */
 static void badpixel_row_event_cb(lv_event_t * e)
 {
@@ -477,11 +477,11 @@ static void badpixel_row_event_cb(lv_event_t * e)
     } else {
         if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
             if(key == LV_KEY_UP) {
-                if(st->bp_threshold > st->bp_min) st->bp_threshold--;
-                if(st->bp_threshold < st->bp_min) st->bp_threshold = st->bp_min;
-            } else {
                 if(st->bp_threshold < st->bp_max) st->bp_threshold++;
                 if(st->bp_threshold > st->bp_max) st->bp_threshold = st->bp_max;
+            } else {
+                if(st->bp_threshold > st->bp_min) st->bp_threshold--;
+                if(st->bp_threshold < st->bp_min) st->bp_threshold = st->bp_min;
             }
             lv_label_set_text_fmt(mv->badpixel_rows[1].value_label, "%u", (unsigned)st->bp_threshold);
             UiRequestInfraredSetBadPixelThreshold req = { .threshold = st->bp_threshold };
@@ -734,7 +734,7 @@ static void date_editor_event_cb(lv_event_t * e)
         }
     } else {
         if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
-            int d = (key == LV_KEY_DOWN) ? 1 : -1;
+            int d = (key == LV_KEY_UP) ? 1 : -1;
             switch(st->date_editor_index) {
             case 0U:
                 st->edit_dt.year += d;
@@ -780,7 +780,7 @@ static void date_editor_event_cb(lv_event_t * e)
 /* 亮度/对比度/透雾强度等 0..8 共 9 档，UP/DOWN 环形回绕 */
 static int step_wrap_0_8(int val, uint32_t key)
 {
-    int next = val + ((key == LV_KEY_DOWN) ? 1 : -1);
+    int next = val + ((key == LV_KEY_UP) ? 1 : -1);
     if(next < 0) next = 8;
     if(next > 8) next = 0;
     return next;
@@ -792,14 +792,13 @@ static int step_wrap_0_8(int val, uint32_t key)
  *
  * 强耦合约束：各域 idx == N 分支与 menu_view.c（populate_submenu 行序）及
  * rg_ipc_bridge.c:108（显示域下标 2 放大倍率直写 submenu_rows[2]）按裸下标强耦合。
- * 3 键调值方向约定：常规参数/枚举/档位统一 DOWN +1、UP -1（由 dir 驱动），
- * 唯独罗盘磁偏角两行（idx 2/3）相反：UP +1°/+0.01°、DOWN -1°/-0.01°。 */
+ * 调值方向约定与 ZK1756 / BS7535 一致：常规参数/枚举/档位统一 UP +1、DOWN -1（由 dir 驱动）。 */
 static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
 {
     rg_state_t * st = &ctx->state;
     rg_menu_view_t * mv = &ctx->views.menu;
     uint8_t idx = st->submenu_index;
-    int dir = (key == LV_KEY_DOWN) ? 1 : -1;
+    int dir = (key == LV_KEY_UP) ? 1 : -1;
 
     switch(st->current_menu_state) {
     case RG_MENU_IMAGE_MODE:
@@ -983,7 +982,7 @@ static void handle_submenu_adjust_key(rg_app_ctx_t * ctx, uint32_t key)
             (void)ui_ipc_send_extend_display_switch(&req);
         } else if(idx == 2U) { /* 2: 放大倍率（与 rg_ipc_bridge.c:108 下标 2 强耦合） */
             /* 变倍只发方向（0=缩小 1=放大），实际倍率由 VideoZoomInfo 通知异步回填 */
-            UiRequestAdjustVideoZoom req = { .direction = (key == LV_KEY_DOWN) ? 1U : 0U };
+            UiRequestAdjustVideoZoom req = { .direction = (key == LV_KEY_UP) ? 1U : 0U };
             (void)ui_ipc_send_video_zoom(&req);
             return;
         } else if(idx == 3U) { /* 3: 亮度 */

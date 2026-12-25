@@ -172,7 +172,7 @@ def run(env):
     env.audit("menu_settings")
     settings_msgs = []
     # Row 0: 语言 (切到英文1，校验原生自称，后续再切回中文0)
-    env.press_key(ENTER); env.press_key(DOWN); env.press_key(ENTER)
+    env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
     env.state_is("lang_id", 1, label="settings switched to EN(1)")
     lang1_audit = env.audit("menu_settings_en")
     env.check("SETTINGS shows English autonym",
@@ -188,7 +188,7 @@ def run(env):
     # Row 3: 日期时间设置 (0..5 年月日时分秒, 6=确定, 7=取消)
     env.press_key(DOWN); env.press_key(ENTER)
     env.audit("menu_date_editor")
-    env.press_key(ENTER); env.press_key(DOWN); env.press_key(ENTER)  # 改年+1
+    env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)  # 改年+1
     _step_rows(env, 6)  # 移到 slot 6 (确定)
     env.press_key(ENTER)
     # Row 4: WIFI 开关
@@ -208,7 +208,7 @@ def run(env):
     # 把语言切回 0 (中文): 向上 6 次回到 row 0
     for _ in range(6):
         env.press_key(UP)
-    env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
+    env.press_key(ENTER); env.press_key(DOWN); env.press_key(ENTER)
     m_part, _ = _take_reqs(env); settings_msgs.extend(m_part)
     env.state_is("lang_id", 0, label="settings restored to ZH(0)")
     lang0_audit = env.audit("menu_settings_zh")
@@ -255,8 +255,8 @@ def run(env):
             env.check("IPC sync 5-lang dir", ok5, det5 or "accepted")
             env.state_is("lang_pack_count", 5, label="5 language packs loaded dynamically")
 
-            # 从 0 向上步进绕回第 5 语言 (idx 4, langId=4)
-            env.press_key(ENTER); env.press_key(UP); env.press_key(ENTER)
+            # 从 0 向下步进绕回第 5 语言 (idx 4, langId=4)
+            env.press_key(ENTER); env.press_key(DOWN); env.press_key(ENTER)
             m_fr, h_fr = _take_reqs(env)
             env.check("5th lang saved via IPC", "MSG_4_REQ_RES_SAVE_LANGUAGE_CONFIG" in m_fr, m_fr)
             save_lang4 = [h["fields"]["langType"] for h in h_fr
@@ -291,11 +291,11 @@ def run(env):
     # ---- 域 6: PSEUDOCOLOR (menu_state=9, 2 行: 类型/返回，含成功/失败回滚选中高亮验证) ----
     env.press_key(DOWN); env.press_key(ENTER)
     env.state_is("menu_state", 9, label="enter PSEUDOCOLOR")
-    env.press_key(ENTER); env.press_key(DOWN)  # 0 -> 1 成功
+    env.press_key(ENTER); env.press_key(UP)  # 0 -> 1 成功
     _take_reqs(env)
     env.state_is("submenu_selected_visual", 1, label="PSEUDOCOLOR keeps visual highlight on success")
     env.model.result_code = 1
-    env.press_key(DOWN)  # 1 -> 2 失败应回滚到 1
+    env.press_key(UP)  # 1 -> 2 失败应回滚到 1
     msgs, _ = _take_reqs(env)
     env.model.result_code = 0
     env.check("PSEUDOCOLOR sent", "MSG_4_REQ_RES_INFRARED_PSEUDOCOLOR_MODE_SWITCHING" in msgs, msgs)
@@ -374,7 +374,7 @@ def run(env):
     env.press_key(DOWN)
     # Rows 1..5 (下/左/右/水平速/垂直速): 并在 row 2(左) 断言 H_RUNNING 通知后仍保持高亮
     for ptz_row in range(1, 6):
-        env.press_key(ENTER); env.press_key(UP)
+        env.press_key(ENTER); env.press_key(DOWN if ptz_row >= 4 else UP)
         if ptz_row == 2:
             m_part, h_part = _take_reqs(env); ptz_msgs.extend(m_part); ptz_handled.extend(h_part)
             env.state_is("submenu_selected_visual", 1, label="PANTILT row2 keeps visual highlight after H_RUNNING")

@@ -239,7 +239,7 @@ static void pb_slot_event_cb(lv_event_t * e)
          * 年/月/日/时/分的进位与钳位由 kit 的 adjust_filter_field 处理），
          * ENTER 确认并退回 NAV */
         if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
-            int delta = (key == LV_KEY_DOWN) ? 1 : -1;
+            int delta = (key == LV_KEY_UP) ? 1 : -1;
             ui_media_adjust_filter_field(&st->playback,
                                          (ui_media_filter_field_t)(st->pb_focus_index - 1U),
                                          delta);
