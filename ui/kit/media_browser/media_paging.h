@@ -68,21 +68,28 @@ typedef struct {
 } ui_media_paging_t;
 
 typedef struct {
-    ui_media_filter_t   filter;
+    ui_media_filter_t   filter;                 /* UI 编辑中的筛选条件 */
+    ui_media_filter_t   active_filter;          /* 当前已显示列表对应的生效筛选条件 */
+    ui_media_filter_t   pending_filter;         /* 在途请求携带的筛选条件（成功响应后提交） */
     ui_media_paging_t   paging;
     ui_media_mode_t     mode;
-    uint32_t            requested_start_index; /* 在途列表请求的起始条目，0 表示首页 */
-    bool                filter_enabled; /* false 时忽略 filter 的日期部分，仅按类型查全部 */
-    uint16_t            restore_row;    /* 产品用：退出全屏播放后恢复的页内选中行 */
-    bool                req_in_flight;  /* 列表请求已发出、响应未到 */
-    uint32_t            req_sent_tick;  /* 发出时刻（lv_tick），用于超时复位 */
+    uint32_t            requested_start_index;  /* 在途列表请求的起始条目，0 表示首页 */
+    bool                filter_enabled;         /* 当前已显示列表是否启用日期筛选 */
+    bool                pending_filter_enabled; /* 在途请求是否启用日期筛选 */
+    uint16_t            restore_row;            /* 产品用：退出全屏播放后恢复的页内选中行 */
+    bool                req_in_flight;          /* 列表请求已发出、响应未到 */
+    bool                req_superseded;         /* 本次请求顶替了超时前序请求，需防旧包错页 */
+    uint32_t            req_sent_tick;          /* 发出时刻（lv_tick），用于超时复位 */
 } ui_media_browser_state_t;
 
 #define UI_MEDIA_REQ_TIMEOUT_MS 3000U
 
 /* 发列表请求前调用：已有请求在途且未超时返回 false（调用方应放弃本次请求，防连按乱序）；
- * 否则登记在途并返回 true。发送失败时调用方须调 ui_media_request_abort 复位。 */
-bool ui_media_request_begin(ui_media_browser_state_t * st, uint32_t start_index);
+ * 否则登记在途起始序号与待提交筛选条件并返回 true。发送失败时调用方须调 ui_media_request_abort 复位。 */
+bool ui_media_request_begin(ui_media_browser_state_t * st,
+                            uint32_t start_index,
+                            const ui_media_filter_t * filter,
+                            bool filter_enabled);
 void ui_media_request_abort(ui_media_browser_state_t * st);
 
 /* 闰年天数计算（同步供日期设置编辑器复用）。 */
@@ -96,8 +103,9 @@ void ui_media_build_list_request(const ui_media_browser_state_t * st,
                                  uint32_t start_index,
                                  UiRequestGetMediaFileList * out_req);
 
-/* 成功响应更新列表计数，并以已登记的起始条目计算页码。 */
-void ui_media_apply_page_response(ui_media_browser_state_t * st,
+/* 成功响应更新列表计数、提交生效筛选条件并以已登记的起始条目计算页码。
+ * 无在途请求或判定为被顶替超时请求的迟到旧包时返回 false，调用方应忽略该响应。 */
+bool ui_media_apply_page_response(ui_media_browser_state_t * st,
                                   uint32_t total_files,
                                   uint32_t item_count);
 

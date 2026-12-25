@@ -48,22 +48,17 @@ static void fill_filter_with_now(ui_media_filter_t * f)
     f->file_type = -1;
 }
 
-/* 请求发出后才提交筛选条件，避免在途时的按键改变列表的筛选状态。 */
+/* 仅登记在途筛选条件，成功响应后再提交到生效筛选状态。 */
 static bool send_media_query(ui_media_browser_state_t * playback, uint32_t start_index,
                              bool filter_enabled, const ui_media_filter_t * filter)
 {
-    if(!ui_media_request_begin(playback, start_index)) return false;
-    ui_media_browser_state_t query = *playback;
-    query.filter_enabled = filter_enabled;
-    query.filter = *filter;
+    if(!ui_media_request_begin(playback, start_index, filter, filter_enabled)) return false;
     UiRequestGetMediaFileList req;
-    ui_media_build_list_request(&query, start_index, &req);
+    ui_media_build_list_request(playback, start_index, &req);
     if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) {
         ui_media_request_abort(playback);
         return false;
     }
-    playback->filter_enabled = query.filter_enabled;
-    playback->filter = query.filter;
     return true;
 }
 
@@ -179,6 +174,7 @@ static void pb_slot_event_cb(lv_event_t * e)
                 ui_media_filter_t filter;
                 fill_filter_with_now(&filter);
                 if(send_media_query(&st->playback, 0U, false, &filter)) {
+                    st->playback.filter = filter;
                     rg_playback_view_sync_filters(pv, &st->playback);
                 }
             } else if(idx >= 1U && idx <= 5U) { /* 日期步进框 */
@@ -213,6 +209,7 @@ static void pb_slot_event_cb(lv_event_t * e)
             } else if(idx == 9U + item_cnt) { /* 返回 */
                 /* 回主屏并让菜单控制器恢复顶层焦点（携带来源域 PLAYBACK），
                  * 同时通知业务端退出回放列表 */
+                ui_media_request_abort(&st->playback);
                 st->in_playback_list = false;
                 lv_screen_load(ctx->views.osd.main_screen);
                 rg_menu_return_to_top(ctx, RG_MENU_PLAYBACK);
@@ -223,14 +220,14 @@ static void pb_slot_event_cb(lv_event_t * e)
                     uint32_t target_page = st->playback.paging.page - 1U;
                     uint32_t rows = st->playback.paging.page_rows > 0U ? st->playback.paging.page_rows : 12U;
                     (void)send_media_query(&st->playback, (target_page - 1U) * rows,
-                                           st->playback.filter_enabled, &st->playback.filter);
+                                           st->playback.filter_enabled, &st->playback.active_filter);
                 }
             } else if(idx == 9U + item_cnt + 2U) { /* 下一页 */
                 if(st->playback.paging.page > 0U && st->playback.paging.page < st->playback.paging.page_count) {
                     uint32_t target_page = st->playback.paging.page + 1U;
                     uint32_t rows = st->playback.paging.page_rows > 0U ? st->playback.paging.page_rows : 12U;
                     (void)send_media_query(&st->playback, (target_page - 1U) * rows,
-                                           st->playback.filter_enabled, &st->playback.filter);
+                                           st->playback.filter_enabled, &st->playback.active_filter);
                 }
             }
         }
@@ -294,7 +291,9 @@ void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t 
     uint16_t max_rows = (uint16_t)st->playback.paging.page_rows;
     uint16_t cnt = (list->count <= max_rows) ? list->count : max_rows;
 
-    ui_media_apply_page_response(&st->playback, list->total_count, cnt);
+    if(!ui_media_apply_page_response(&st->playback, list->total_count, cnt)) {
+        return;
+    }
 
     rg_pb_view_item_t items[RG_PB_MAX_ROWS];
     memset(items, 0, sizeof(items));
@@ -355,7 +354,7 @@ void rg_playback_on_rsp_delete(rg_app_ctx_t * ctx, const UiResponseDeleteMediaFi
                                                      st->playback.paging.page_rows,
                                                       st->playback.paging.item_count);
     (void)send_media_query(&st->playback, start_idx, st->playback.filter_enabled,
-                           &st->playback.filter);
+                           &st->playback.active_filter);
 }
 
 /* PlayMediaFile 响应：播放已启动，切到全屏视频页（透明底，视频硬件直出），

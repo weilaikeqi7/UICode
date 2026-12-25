@@ -87,21 +87,19 @@ static void format_create_time(uint32_t epoch_sec, char * buf, size_t buf_size)
     }
 }
 
-/* 发列表查询并记录筛选开关、起始条目和响应后焦点。 */
+/* 发列表查询并记录待提交筛选条件、起始条目和响应后焦点。 */
 static void send_list_query(zk_app_ctx_t * ctx,
                             bool filter_enabled,
+                            const ui_media_filter_t * filter,
                             zk_pb_focus_target_t focus_target,
                             uint32_t start_index)
 {
     ui_media_browser_state_t * pb = &ctx->state.playback;
-    if(!ui_media_request_begin(pb, start_index)) return;
-    bool previous_filter_enabled = pb->filter_enabled;
-    pb->filter_enabled = filter_enabled;
+    if(!ui_media_request_begin(pb, start_index, filter, filter_enabled)) return;
 
     UiRequestGetMediaFileList req;
     ui_media_build_list_request(pb, start_index, &req);
     if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) {
-        pb->filter_enabled = previous_filter_enabled;
         ui_media_request_abort(pb);
         return;
     }
@@ -124,6 +122,7 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     pb->filter.minute = (int8_t)now.minute;
     pb->filter.second = (int8_t)now.second;
     pb->filter.file_type = -1;
+    pb->active_filter = pb->filter;
     pb->filter_enabled = false;
     pb->mode = UI_MEDIA_MODE_PLAY;
     ui_media_request_abort(pb);
@@ -132,14 +131,16 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     pb->paging.total_files = 0U;
     pb->paging.item_count = 0U;
     pb->restore_row = 0U;
+    memset(ctx->state.playback_files, 0, sizeof(ctx->state.playback_files));
     ctx->state.playback_pending_focus = (uint8_t)ZK_PB_FOCUS_FIRST_ROW;
 
     zk_playback_view_t * pv = &ctx->views.playback;
+    zk_playback_view_set_items(pv, NULL, 0U);
     zk_playback_view_sync_filters(pv, pb);
     zk_playback_view_refresh_modes(pv, pb);
     zk_playback_view_update_pager(pv, pb);
 
-    send_list_query(ctx, false, ZK_PB_FOCUS_FIRST_ROW, 0U);
+    send_list_query(ctx, false, &pb->filter, ZK_PB_FOCUS_FIRST_ROW, 0U);
 
     /* 隐藏分划板叠加层 */
     for(uint32_t i = 0; i < UI_MAX_DIVIDING_PLATES_NUM; i++) {
@@ -164,6 +165,7 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
 void zk_playback_leave(zk_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
+    ui_media_request_abort(&ctx->state.playback);
     ctx->state.in_playback_page = false;
     ctx->state.playback_page_active = false;
     ctx->state.playback_delete_confirm_open = false;
@@ -251,6 +253,7 @@ static void pb_all_search_cb(lv_event_t * e)
     else if(key == LV_KEY_ENTER) {
         send_list_query(ctx,
                         is_search,
+                        &ctx->state.playback.filter,
                         is_search ? ZK_PB_FOCUS_SEARCH : ZK_PB_FOCUS_FIRST_ROW,
                         0U);
     }
@@ -412,6 +415,7 @@ static void pb_pager_btn_cb(lv_event_t * e)
         uint32_t target_page = pb->paging.page - 1U;
         send_list_query(ctx,
                         pb->filter_enabled,
+                        &pb->active_filter,
                         ZK_PB_FOCUS_PREV,
                         (target_page - 1U) * pb->paging.page_rows);
     } else if(action == 2U) { /* Next */
@@ -419,6 +423,7 @@ static void pb_pager_btn_cb(lv_event_t * e)
         uint32_t target_page = pb->paging.page + 1U;
         send_list_query(ctx,
                         pb->filter_enabled,
+                        &pb->active_filter,
                         ZK_PB_FOCUS_NEXT,
                         (target_page - 1U) * pb->paging.page_rows);
     }
@@ -515,6 +520,10 @@ ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view)
     if(limit > ZK_PB_MAX_ITEMS) limit = ZK_PB_MAX_ITEMS;
     if(count > limit) count = limit;
 
+    if(!ui_media_apply_page_response(pb, view->total_count, count)) {
+        return ROE_SUCCESS;
+    }
+
     /* 每页单次构建缩略图目录索引（消除旧版 12 次重复目录枚举） */
     ui_thumb_dir_index_t dir_idx;
     memset(&dir_idx, 0, sizeof(dir_idx));
@@ -554,12 +563,12 @@ ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view)
         ui_thumb_dir_index_free(&dir_idx);
     }
 
-    ui_media_apply_page_response(pb, view->total_count, count);
     zk_playback_view_set_items(pv, view_items, count);
     zk_playback_view_update_storage(pv, view->total_count);
     zk_playback_view_update_pager(pv, pb);
 
-    if(!ctx->state.playback_page_active || ctx->state.playback_delete_confirm_open) {
+    if(!ctx->state.playback_page_active || ctx->state.playback_delete_confirm_open ||
+       lv_screen_active() != pv->screen || ui_popup_stack_depth(&ctx->views.popup_stack) > 0U) {
         ctx->state.playback_pending_focus = (uint8_t)ZK_PB_FOCUS_KEEP;
         return ROE_SUCCESS;
     }
@@ -614,7 +623,7 @@ ROE_S32 zk_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
     uint32_t start_idx = ui_media_delete_start_index(pb->paging.page,
                                                      pb->paging.page_rows,
                                                      pb->paging.item_count);
-    send_list_query(ctx, pb->filter_enabled, ZK_PB_FOCUS_FIRST_ROW, start_idx);
+    send_list_query(ctx, pb->filter_enabled, &pb->active_filter, ZK_PB_FOCUS_FIRST_ROW, start_idx);
     return ROE_SUCCESS;
 }
 

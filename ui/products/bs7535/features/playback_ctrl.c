@@ -35,18 +35,13 @@ static void fill_filter_with_now(ui_media_filter_t * f)
 static bool request_page(ui_media_browser_state_t * playback, uint32_t start_index,
                          const ui_media_filter_t * filter, bool filter_enabled)
 {
-    if(!ui_media_request_begin(playback, start_index)) return false;
-    ui_media_browser_state_t query = *playback;
-    query.filter = *filter;
-    query.filter_enabled = filter_enabled;
+    if(!ui_media_request_begin(playback, start_index, filter, filter_enabled)) return false;
     UiRequestGetMediaFileList req;
-    ui_media_build_list_request(&query, start_index, &req);
+    ui_media_build_list_request(playback, start_index, &req);
     if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) {
         ui_media_request_abort(playback);
         return false;
     }
-    playback->filter = query.filter;
-    playback->filter_enabled = filter_enabled;
     return true;
 }
 
@@ -139,7 +134,7 @@ static void on_pb_widget_key(lv_event_t * e)
         rebuild_pb_focus(ctx, NULL);
     } else if(tgt == pv->btn_refresh.root) {
         uint32_t start = ui_media_page_start_index(&st->playback);
-        (void)request_page(&st->playback, start, &st->playback.filter, st->playback.filter_enabled);
+        (void)request_page(&st->playback, start, &st->playback.active_filter, st->playback.filter_enabled);
     } else if(tgt == pv->btn_del_mode.root) {
         st->playback.mode = (st->playback.mode == UI_MEDIA_MODE_DELETE)
                             ? UI_MEDIA_MODE_PLAY : UI_MEDIA_MODE_DELETE;
@@ -147,12 +142,12 @@ static void on_pb_widget_key(lv_event_t * e)
     } else if(tgt == pv->btn_prev.root) {
         if(st->playback.paging.page > 1U) {
             uint32_t start = (st->playback.paging.page - 2U) * st->playback.paging.page_rows;
-            (void)request_page(&st->playback, start, &st->playback.filter, st->playback.filter_enabled);
+            (void)request_page(&st->playback, start, &st->playback.active_filter, st->playback.filter_enabled);
         }
     } else if(tgt == pv->btn_next.root) {
         if(st->playback.paging.page < st->playback.paging.page_count) {
             uint32_t start = st->playback.paging.page * st->playback.paging.page_rows;
-            (void)request_page(&st->playback, start, &st->playback.filter, st->playback.filter_enabled);
+            (void)request_page(&st->playback, start, &st->playback.active_filter, st->playback.filter_enabled);
         }
     } else {
         uint32_t cnt = st->playback.paging.item_count;
@@ -219,6 +214,7 @@ static void on_filter_row_key(lv_event_t * e)
             if(r == 6U) fill_filter_with_now(&filter);
             bool filter_enabled = r != 6U && filter.year != UI_MEDIA_YEAR_ALL;
             if(request_page(&st->playback, 0U, &filter, filter_enabled)) {
+                if(r == 6U) st->playback.filter = filter;
                 st->pb_filter_open = false;
                 bs_sync_ui(ctx);
                 rebuild_pb_focus(ctx, ctx->views.playback.btn_filter.root);
@@ -279,6 +275,7 @@ void bs_playback_enter(bs_app_ctx_t * ctx)
     st->playback_selected = 0U;
     ui_media_state_init(&st->playback, BS_PB_PAGE_SIZE_VAL);
     fill_filter_with_now(&st->playback.filter);
+    st->playback.active_filter = st->playback.filter;
     st->playback.filter_enabled = false;
     memset(st->playback_items, 0, sizeof(st->playback_items));
 
@@ -292,6 +289,7 @@ void bs_playback_exit(bs_app_ctx_t * ctx, bool return_to_l1)
     if(ctx == NULL) return;
     bs_state_t * st = &ctx->state;
     bs_playback_release_all_thumbs(&ctx->views.playback);
+    ui_media_request_abort(&st->playback);
     st->in_playback_page = false;
     st->in_fullscreen_play = false;
     st->pb_filter_open = false;
@@ -327,7 +325,9 @@ ROE_S32 bs_playback_on_rsp_file_list(const ui_ipc_media_list_t * list)
 
     uint32_t cnt = list->count;
     if(cnt > BS_PB_PAGE_SIZE_VAL) cnt = BS_PB_PAGE_SIZE_VAL;
-    ui_media_apply_page_response(&st->playback, list->total_count, cnt);
+    if(!ui_media_apply_page_response(&st->playback, list->total_count, cnt)) {
+        return ROE_SUCCESS;
+    }
 
     bs_playback_release_all_thumbs(&ctx->views.playback);
     memset(st->playback_items, 0, sizeof(st->playback_items));
@@ -358,7 +358,10 @@ ROE_S32 bs_playback_on_rsp_file_list(const ui_ipc_media_list_t * list)
     else if(st->playback_selected >= cnt) st->playback_selected = (uint8_t)(cnt - 1U);
 
     bs_sync_ui(ctx);
-    if(!st->pb_filter_open) rebuild_pb_focus(ctx, NULL);
+    if(!st->pb_filter_open && !st->in_fullscreen_play &&
+       ui_popup_stack_depth(&ctx->views.popup_stack) == 0U) {
+        rebuild_pb_focus(ctx, NULL);
+    }
     return ROE_SUCCESS;
 }
 
@@ -374,7 +377,7 @@ ROE_S32 bs_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
     ui_media_browser_state_t * playback = &ctx->state.playback;
     uint32_t start = ui_media_delete_start_index(playback->paging.page, playback->paging.page_rows,
                                                  playback->paging.item_count);
-    (void)request_page(playback, start, &playback->filter, playback->filter_enabled);
+    (void)request_page(playback, start, &playback->active_filter, playback->filter_enabled);
     return ROE_SUCCESS;
 }
 
