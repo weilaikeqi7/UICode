@@ -11,7 +11,7 @@ tools/unified_host/product_hosts/rg26c_host/
 ├── _kit.py                        # IPC 注入、遥控、几何基线夹具
 ├── run.py                         # UnifiedBSHost 调用的无头回归入口
 ├── workflows.py                   # 自动走查与离线自检
-├── cases/                         # hello/hud/menu/requests/playback/geom/robust
+├── cases/                         # 产品回归用例
 ├── baseline/                      # 双画布、多语言、多页面几何基线
 ├── link.py                        # 三产品共享 9341 协议编解码
 ├── simproc.py                     # 三产品共享模拟器进程/TCP 管理
@@ -34,4 +34,7 @@ dist\UnifiedBSHost\UnifiedBSHost.exe --suite --product rg26c
 - 出站请求帧头、长度和结构体字段解码。
 - 28 条模拟媒体分页、播放与删除。
 - 11 个几何变体：4 个全屏语言变体、2 个 framed 变体、自检、2 个回放变体，以及 RU/AR i18n 压力场景。
+- 自检超时和退出、外置弹窗及菜单退出。
 - 未知消息、错位帧头、截断载荷拒收与恢复。
+
+完整用例清单见 [测试清单](../test-list.md)，便携版构建与验证见 [UnifiedBSHost 手册](unified-bs-host.md)。

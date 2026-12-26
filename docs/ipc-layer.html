@@ -347,7 +347,7 @@ UI_REQ_EMPTY(shutdown, Shutdown, MSG_4_REQ_RES_SHUTDOWN)
 <li><div class="st">轮询收包 <code>msgrcv</code> <span class="who rx">rx 线程</span></div>
 <p class="muted">类型过滤传 <code>-MSG_4_REQ_RES_BUTT</code>（负数 = 收取 type ≤ BUTT 的全部消息），标志 <code>MSG_NOERROR | IPC_NOWAIT</code>。空队列得到 <code>ENOMSG</code> 就 <code>usleep(10000)</code> 再试 —— 这里<b>故意</b>不用阻塞 <code>msgrcv</code>：阻塞调用无法被 <code>runtime-&gt;quit</code> 打断，退出时会挂死。</p></li>
 <li><div class="st">粗过滤 + 入队 <span class="who rx">rx 线程</span></div>
-<p class="muted">只接受 <code>4..640</code> 字节的帧，按值 <code>memcpy</code> 进 <code>ui_ipc_event_t</code> 再 push。队列满时 push 会睡在 <code>not_full</code> 上形成<b>背压</b>，而不是无限堆内存。</p></li>
+<p class="muted">只接受 <code>4..640</code> 字节的帧，按值 <code>memcpy</code> 进 <code>ui_ipc_event_t</code> 再 push。队列满时，新收到的高频周期通知会被丢弃，已入队事件保持顺序；其余消息通过 <code>not_full</code> 等待空位形成<b>背压</b>。</p></li>
 <li><div class="st">每 tick 泵事件 <code>process_pending_events</code> <span class="who ui">UI 线程</span></div>
 <p class="muted">非阻塞 pop，最多 8 条（<code>UI_IPC_MAX_EVENTS_PER_TICK</code>）。这是<b>公平性阀门</b>：即使对端爆发式推消息，每帧也只消耗 8 条，LVGL 仍能按时刷新。</p></li>
 <li><div class="st">校验 <code>ui_ipc_validate_message</code></div>
@@ -376,7 +376,7 @@ UI_REQ_EMPTY(shutdown, Shutdown, MSG_4_REQ_RES_SHUTDOWN)
 <table>
 <tr><th>线程</th><th>入口</th><th>职责</th><th>阻塞点</th></tr>
 <tr><td><span class="who ui">ui</span></td><td><code>ui_thread_main</code></td><td>泵事件 + LVGL 定时器 + 派发回调</td><td><code>event_queue_wait</code>（带超时）</td></tr>
-<tr><td><span class="who rx">rx</span></td><td><code>ui_ipc_sysv_receiver_thread</code></td><td><code>msgrcv</code> 收包 → 粗过滤 → 入队</td><td><code>usleep(10ms)</code> 或队列满的 <code>not_full</code></td></tr>
+<tr><td><span class="who rx">rx</span></td><td><code>ui_ipc_sysv_receiver_thread</code></td><td><code>msgrcv</code> 收包 → 粗过滤 → 入队</td><td><code>usleep(10ms)</code> 或非周期消息等待 <code>not_full</code></td></tr>
 <tr><td><span class="who fw">signal</span></td><td><code>signal_thread_main</code></td><td><code>sigwait</code> 同步收信号，转成退出/挂起</td><td><code>sigwait</code></td></tr>
 </table>
 <h3>为什么信号要单独一条线程</h3>
@@ -411,8 +411,8 @@ UI_REQ_EMPTY(shutdown, Shutdown, MSG_4_REQ_RES_SHUTDOWN)
 <tr><td>5</td><td>区间归属</td><td>22 组请求/响应区间、14 组通知区间，命中才算已知类型</td></tr>
 <tr><td>6</td><td>尺寸表命中</td><td>switch 里没登记 → <code>known = 0</code> → 拒收</td></tr>
 <tr><td>7</td><td>变长段核长</td><td>逐段读 1B 前缀推进，必须<b>恰好用尽</b>整个载荷</td></tr>
-<tr><td>8</td><td>定长严格等长</td><td><code>actual_len == min_size</code>，多 1 字节也丢</td></tr>
-<tr><td>9</td><td>字段域检查</td><td>如 <code>DeviceInitConfig</code> 的 <code>language</code> / <code>satelliteSystem</code> 必须 ≤ 3</td></tr>
+<tr><td>8</td><td>定长严格等长</td><td>默认要求 <code>actual_len == min_size</code>；红外参数响应兼容包含帧头的 20/21 字节格式</td></tr>
+<tr><td>9</td><td>字段域检查</td><td>如 <code>DeviceInitConfig</code> 的 <code>satelliteSystem</code> 必须 ≤ 3；<code>language</code> 支持外置语言包 ID（u8）</td></tr>
 </table>
 <figure class="code"><figcaption><span>ui/ipc/codec/validator.c · 主流程（节选）</span><button class="copy">复制</button></figcaption><pre><code>ROE_SIZE actual_len = received_bytes - <span class="k">sizeof</span>(raw_data-&gt;dataLength);
 <span class="k">if</span>(raw_data-&gt;dataLength &lt; 0 ||
@@ -455,7 +455,7 @@ ROE_SIZE min_size = is_response ? response_min_size(msgType, &amp;known)
 </section>
 <section id="product">
 <h2><span class="no">08</span>产品桥接实例：bs7535</h2>
-<p><code>ui/products/bs7535/ipc/bs_ipc_bridge.c</code> 是「协议」与「界面」之间唯一的接缝。它订阅了 <b>28 条通知 + 23 条响应</b>，其余 82 条（40−28 通知、93−23 响应）在本产品上不关心，直接由分发器丢弃。</p>
+<p><code>ui/products/bs7535/ipc/bs_ipc_bridge.c</code> 是「协议」与「界面」之间唯一的接缝。它订阅了 <b>28 条通知 + 24 条响应</b>；其他未订阅消息由分发器忽略。</p>
 <h3>一个典型的翻译</h3>
 <figure class="code"><figcaption><span>ui/products/bs7535/ipc/bs_ipc_bridge.c · 通知 → 视图</span><button class="copy">复制</button></figcaption><pre><code><span class="c">/* 测距结果：targetCount==0 时视图显示 「----」，单位换算在视图内完成 */</span>
 <span class="k">static void</span> on_range_data(<span class="k">void</span> * user_ctx, <span class="k">const</span> UiNotificationRangeData * msg)

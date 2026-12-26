@@ -25,7 +25,7 @@ Layer 1: 基础平台抽象 (ui/base/)
   - `ui/ipc/` 仅依赖 `ui/base/` 与标准 C/POSIX 头，**零 `lv_obj_t`、零 LVGL 头文件、零产品条件编译**；
   - `ui/kit/` 仅依赖 LVGL 与 `ui/base/`、`ui/ipc/protocol/`；
   - `ui/app/` 通过 `ui_product_descriptor_t` 多态契约驱动生命周期，不直接包含任何具体产品头文件；
-  - `ui/products/<name>/` 三产品物理隔离、互不引用，修改任一产品（如 `bs7535` 后续界面定型）对另外两款产品完全零影响。
+  - `ui/products/<name>/` 三产品物理隔离、互不引用，产品专属实现彼此独立，共享层变更需要验证三款产品。
 
 ---
 
@@ -33,9 +33,13 @@ Layer 1: 基础平台抽象 (ui/base/)
 
 ```text
 cmake/                           # 构建辅助脚本：构建时间戳生成器 build_time.cmake
+README.md                       # 项目首页与快速入口
 docs/                           # 项目文档索引、架构、验证、设计与历史资料
 tools/                          # 构建脚本与 UnifiedBSHost 源码
   unified_host/product_hosts/    # 三产品主机运行时与回归用例
+  unified_host/packaging/        # Windows 便携版打包及黑盒冒烟
+cmake-build/、make-build/        # 本地编译产物（Git 忽略）
+dist/                           # 便携版产物与测试数据（Git 忽略）
 ui/
 ├── sources/
 │   ├── common.txt               # 跨平台共享源码清单（CMake 与 GNU Make 共读单一真源）
@@ -57,8 +61,8 @@ ui/
 │   └── media_browser/           # 回放分页纯函数状态机与 TJPGD 整图 RGB888 缩略图解码器
 ├── app/                         # Layer 3b: 统一宿主生命周期入口
 │   ├── product_descriptor.h     # 产品描述符契约
-│   ├── linux_fbdev.{h,c}        # Linux FBDEV + 双缓冲旋转渲染后端
-│   ├── linux_main.c             # 真机唯一 main()（非阻塞 IPC 退出与信号处理）
+│   ├── linux_main.c             # 真机入口、LVGL FBDEV 显示初始化
+│   ├── runtime_linux.c          # UI/IPC/信号线程及事件分发
 │   └── sim_main.c               # Windows/Linux SDL2 模拟器唯一 main()
 └── products/                    # Layer 4: 三个完全平级独立的产品目录
     ├── zk1756/                  # 1024x768, 4 键, 21 项顶层菜单 + 分划板 + 回放双视图
@@ -70,7 +74,7 @@ ui/
 
 ## 3. CMake + GNU Make 双轨单一真源构建
 
-每个产品的构建元数据集中于 `ui/products/<name>/product.mk` 与 `ui/products/<name>/sources.txt`，共享源码集中于 `ui/sources/{common,platform_linux}.txt`。CMake 与 GNU Make 共读同一套清单，并统一启用 `-Wall -Wextra -Werror=implicit-function-declaration -Werror=return-type` 严格零告警编译。
+每个产品的构建元数据集中于 `ui/products/<name>/product.mk` 与 `ui/products/<name>/sources.txt`，共享源码集中于 `ui/sources/{common,platform_linux,platform_sim}.txt`。CMake 与 GNU Make 共读同一套清单，并统一启用 `-Wall -Wextra -Werror=implicit-function-declaration -Werror=return-type` 严格零告警编译。
 
 ### 3.1 Windows SDL2 模拟器构建与运行
 ```powershell
@@ -78,7 +82,11 @@ ui/
 powershell -ExecutionPolicy Bypass -File tools/cmake_win_sim.ps1 -Product all -BuildType Release
 ```
 
-### 3.2 Linux / Hi3519 AArch64 交叉编译（Docker）
+### 3.2 UnifiedBSHost Windows 便携版
+
+在三个 Release 模拟器构建完成后，由 PyInstaller 打包 Python/Qt 主机程序并收集模拟器、产品资源和回归用例。完整构建、校验与交付见 [UnifiedBSHost 手册](hosts/unified-bs-host.md)。
+
+### 3.3 Linux / Hi3519 AArch64 交叉编译（Docker）
 ```powershell
 # CMake 轨交叉编译三产品
 powershell -ExecutionPolicy Bypass -File tools/cmake_docker_build.ps1 -Product all
@@ -87,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File tools/cmake_docker_build.ps1 -Product a
 powershell -ExecutionPolicy Bypass -File tools/make_docker_build.ps1 -Product all
 ```
 
-### 3.3 构建时间戳
+### 3.4 构建时间戳
 每次构建都会重写 `build_time_gen.h`，其中只有一条 `UI_BUILD_TIME` 宏：
 
 - CMake 轨：顶层 `ui_build_time` 自定义目标（`ALL`）调用 `cmake -P cmake/build_time.cmake`，产物在 `cmake-build/<平台>/<产品>/<类型>/gen/ui_build/`。Docker 轨需把 `cmake/` 一并同步进容器，`tools/cmake_docker_build.ps1` 的 `Send-Tree` 已包含。
