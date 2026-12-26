@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -96,13 +97,64 @@ def validate_inputs() -> None:
         matching_runtime(exe.parent)
 
 
+def _remove_readonly(func, path, exc):
+    """Retry deletion of a read-only file copied into the Windows bundle."""
+    if not isinstance(exc, PermissionError):
+        raise exc
+    mode = os.stat(path, follow_symlinks=False).st_mode
+    if not stat.S_ISREG(mode) or mode & stat.S_IWRITE:
+        raise exc
+    os.chmod(path, mode | stat.S_IWRITE)
+    func(path)
+
+
+def replace_bundle(built: Path, output: Path, clean: bool) -> None:
+    """Install a validated bundle and retain the old one if installation fails."""
+    if not output.exists():
+        built.rename(output)
+        return
+    if not clean or not output.is_dir():
+        raise RuntimeError("cannot replace existing output: %s" % output)
+
+    backup_root = Path(tempfile.mkdtemp(
+        prefix=output.name + ".previous-", dir=str(output.parent)))
+    backup = backup_root / output.name
+    try:
+        output.rename(backup)
+    except OSError as exc:
+        backup_root.rmdir()
+        raise RuntimeError(
+            "cannot move existing output: %s. Close UnifiedBSHost and its "
+            "simulators, then retry. (%s)" % (output, exc)) from exc
+
+    try:
+        built.rename(output)
+    except OSError:
+        # The destination was renamed as a whole, so the old bundle is intact.
+        try:
+            backup.rename(output)
+        except OSError as exc:
+            raise RuntimeError(
+                "cannot restore previous output; it is preserved at %s (%s)"
+                % (backup, exc)) from exc
+        backup_root.rmdir()
+        raise
+
+    print("Removing previous output:", backup, flush=True)
+    try:
+        shutil.rmtree(backup_root, onexc=_remove_readonly)
+    except OSError as exc:
+        print("Warning: new bundle installed, but previous output could not "
+              "be fully removed: %s (%s)" % (backup_root, exc),
+              file=sys.stderr, flush=True)
+
+
 def build_bundle(output: Path, clean: bool) -> Path:
     output = output.resolve()
-    if output.exists():
-        if not clean:
-            raise RuntimeError("output already exists: %s (pass --clean to replace it)" % output)
-        print("Removing existing output:", output, flush=True)
-        shutil.rmtree(output)
+    if output.exists() and not clean:
+        raise RuntimeError("output already exists: %s (pass --clean to replace it)" % output)
+    if output.exists() and not output.is_dir():
+        raise RuntimeError("output is not a directory: %s" % output)
     output.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="unified-host-build-", dir=str(output.parent)) as temp_name:
@@ -116,7 +168,9 @@ def build_bundle(output: Path, clean: bool) -> Path:
         built = dist / "UnifiedBSHost"
         if not (built / "UnifiedBSHost.exe").is_file():
             raise RuntimeError("PyInstaller did not produce UnifiedBSHost.exe")
-        shutil.copytree(built, output)
+        stage_resources(built)
+        verify_layout(built)
+        replace_bundle(built, output, clean)
     return output
 
 
@@ -230,10 +284,10 @@ def main(argv=None) -> int:
     if args.skip_build:
         if not (output / "UnifiedBSHost.exe").is_file():
             raise RuntimeError("--skip-build requires an existing UnifiedBSHost.exe in --output")
+        stage_resources(output)
+        verify_layout(output)
     else:
         output = build_bundle(output, args.clean)
-    stage_resources(output)
-    verify_layout(output)
     print("Portable build ready: %s" % output)
     print("Size: %.1f MiB" % (directory_size(output) / (1024 * 1024)))
     return 0
