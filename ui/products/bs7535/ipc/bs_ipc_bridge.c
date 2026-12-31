@@ -70,7 +70,7 @@ static void on_key_event(void * user_ctx, const UiNotificationKeyEventInfo * msg
     (void)user_ctx;
     if(msg == NULL) return;
     if(msg->inMenu != 1U) {
-        UI_LOG_INFO("[BS][KEY] ignored key:%u inMenu:%u", (unsigned)msg->keyCode, (unsigned)msg->inMenu);
+        /* 不在菜单时按键归主控处理，UI 静默忽略，不打日志以免刷屏 */
         return;
     }
     ui_keypad_inject_ipc_code(msg->keyCode);
@@ -159,8 +159,13 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         lv_obj_set_pos(box, e->display_x + e->cutting_x, e->display_y + e->cutting_y);
         lv_obj_set_pos(img, -e->cutting_x, -e->cutting_y);
 
+        /* 带递增序号的文件名使路径每次变化，避免 LVGL 按路径命中旧图缓存不重新解码
+         * （本版 LVGL 无 lv_image_cache_drop 公开 API）。 */
+        static uint8_t s_bmp_seq[UI_MAX_DIVIDING_PLATES_NUM];
+        uint8_t bmp_seq = ++s_bmp_seq[e->item_index];
         char bmp_path[64];
-        snprintf(bmp_path, sizeof(bmp_path), "/run/reticleUi%u.bmp", (unsigned)e->item_index);
+        snprintf(bmp_path, sizeof(bmp_path), "/run/reticleUi%u_%u.bmp",
+                 (unsigned)e->item_index, (unsigned)bmp_seq);
         if(e->name[0] != '\0') {
             (void)rename(e->name, bmp_path);
         }
@@ -175,6 +180,11 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         snprintf(lv_src, sizeof(lv_src), "A:%s", bmp_path);
         lv_image_set_src(img, lv_src);
         lv_obj_update_layout(box);
+        /* 删除上一序号的旧图文件，避免 /run 堆积（已解码内容在内存中） */
+        char old_bmp_path[64];
+        snprintf(old_bmp_path, sizeof(old_bmp_path), "/run/reticleUi%u_%u.bmp",
+                 (unsigned)e->item_index, (unsigned)(uint8_t)(bmp_seq - 1U));
+        (void)remove(old_bmp_path);
     }
     bs_sync_ui(ctx);
 }

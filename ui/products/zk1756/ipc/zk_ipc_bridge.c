@@ -210,10 +210,14 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         lv_obj_set_pos(box, e->display_x + e->cutting_x, e->display_y + e->cutting_y);
         lv_obj_set_pos(img, -e->cutting_x, -e->cutting_y);
 
-        /* 主控每次写临时 bmp 文件；rename 到按槽位固定的 /run/reticleUiN.bmp
-         * 路径约定，既避免临时文件堆积，也保证 LVGL 按稳定路径重载新图 */
+        /* 主控每次写临时 bmp 文件；rename 到带递增序号的 /run/reticleUiN_seq.bmp，
+         * 路径每次变化，避免 LVGL 按路径命中旧图缓存不重新解码
+         * （本版 LVGL 无 lv_image_cache_drop 公开 API）。 */
+        static uint8_t s_bmp_seq[UI_MAX_DIVIDING_PLATES_NUM];
+        uint8_t bmp_seq = ++s_bmp_seq[e->item_index];
         char bmp_path[64];
-        snprintf(bmp_path, sizeof(bmp_path), "/run/reticleUi%u.bmp", (unsigned)e->item_index);
+        snprintf(bmp_path, sizeof(bmp_path), "/run/reticleUi%u_%u.bmp",
+                 (unsigned)e->item_index, (unsigned)bmp_seq);
         if(e->name[0] != '\0') {
             (void)rename(e->name, bmp_path);
         }
@@ -233,6 +237,11 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         snprintf(lv_src, sizeof(lv_src), "A:%s", bmp_path);
         lv_image_set_src(img, lv_src);
         lv_obj_update_layout(box);
+        /* 删除上一序号的旧图文件，避免 /run 堆积（已解码内容在内存中） */
+        char old_bmp_path[64];
+        snprintf(old_bmp_path, sizeof(old_bmp_path), "/run/reticleUi%u_%u.bmp",
+                 (unsigned)e->item_index, (unsigned)(uint8_t)(bmp_seq - 1U));
+        (void)remove(old_bmp_path);
     }
 }
 

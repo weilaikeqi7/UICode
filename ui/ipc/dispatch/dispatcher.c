@@ -34,13 +34,10 @@ static void log_dispatched_notification(ROE_SL msg_type, const char * name,
                     (unsigned)m->hotTrackSwitch, (unsigned)m->targetRecognitionSwitch);
         return;
     }
-    case MSG_4_NOTIFY_KEY_EVENT_INFO: {
-        const UiNotificationKeyEventInfo * m = (const UiNotificationKeyEventInfo *)data;
-        UI_LOG_INFO("[IPC][NTF] %s(0x%lx) inMenu:%u keyCode:%u keyEvent:%u",
-                    name, (unsigned long)msg_type,
-                    (unsigned)m->inMenu, (unsigned)m->keyCode, (unsigned)m->keyEvent);
+    case MSG_4_NOTIFY_KEY_EVENT_INFO:
+        /* 按键事件高频，默认静默以免刷屏（需要排查按键时再打开打印） */
+        (void)data;
         return;
-    }
     case MSG_4_NOTIFY_MAIN_MENU_OPERATE: {
         const UiNotificationMainMenuOperate * m = (const UiNotificationMainMenuOperate *)data;
         UI_LOG_INFO("[IPC][NTF] %s(0x%lx) action:%u option:%u",
@@ -213,7 +210,22 @@ static ROE_S32 dispatch_notification(ROE_SL msg_type, const ROE_U8 * data, ROE_S
     case MSG_4_NOTIFY_RETICLE_INFO_UPDATING: {
         ui_ipc_reticle_update_t update;
         if(ui_ipc_decode_reticle_update((const UiNotificationReticleInfoUpdate *)data, &update) != ROE_SUCCESS) {
+            UI_LOG_WARN("[IPC][NTF] MSG_4_NOTIFY_RETICLE_INFO_UPDATING(0x%lx) decode failed",
+                        (unsigned long)msg_type);
             return ROE_FAILURE;
+        }
+        /* 3.2.1.2 分划更新：打印主控下发的槽位状态/尺寸/位置，便于核对显示大小 */
+        UI_LOG_INFO("[IPC][NTF] MSG_4_NOTIFY_RETICLE_INFO_UPDATING(0x%lx) count:%u",
+                    (unsigned long)msg_type, (unsigned)update.count);
+        for(ROE_U8 i = 0; i < update.count; i++) {
+            const ui_ipc_reticle_entry_t * e = &update.entries[i];
+            UI_LOG_INFO("[IPC][NTF] reticle[%u] state:%d wh:%ux%u display:%d,%d cutting:%d,%d,%ux%u name:%s",
+                        (unsigned)e->item_index, (int)e->state,
+                        (unsigned)e->width, (unsigned)e->height,
+                        (int)e->display_x, (int)e->display_y,
+                        (int)e->cutting_x, (int)e->cutting_y,
+                        (unsigned)e->cutting_width, (unsigned)e->cutting_height,
+                        e->name);
         }
         if(s_has_handlers && s_handlers.notify.on_reticle_info_update != NULL) {
             s_handlers.notify.on_reticle_info_update(s_user_ctx, &update);

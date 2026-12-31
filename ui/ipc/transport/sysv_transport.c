@@ -128,6 +128,7 @@ static int is_high_freq_notify(ROE_SL msg_type)
     case MSG_4_NOTIFY_PANTILT_HORIZONTAL_ANGLE:
     case MSG_4_NOTIFY_PANTILT_VERTICAL_ANGLE:
     case MSG_4_NOTIFY_RETICLE_INFO_UPDATING:
+    case MSG_4_NOTIFY_KEY_EVENT_INFO: /* 按键高频，RX_RAW 静默以免刷屏 */
         return 1;
     default:
         return 0;
