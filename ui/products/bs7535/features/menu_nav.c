@@ -108,6 +108,16 @@ void bs_menu_nav_open_page(bs_app_ctx_t * ctx, bs_menu_page_t page)
     if(ctx == NULL) return;
     bs_state_t * st = &ctx->state;
 
+    /* 进分划页与 ZK1756 一致：先发 5.1.6 查询当前枪，响应到达才打开页面。
+     * 从距离/校准子页返回不重发，直接打开。 */
+    if(page == BS_PAGE_RETICLE_L2 &&
+       st->page != BS_PAGE_RETICLE_L2 &&
+       st->page != BS_PAGE_RETICLE_DIST &&
+       st->page != BS_PAGE_RETICLE_CALIB &&
+       !bs_reticle_begin_open(ctx)) {
+        return;
+    }
+
     /* 下钻前记录「当前页」的焦点行，供日后 ESC 返回本页时恢复。
      * 无论是进入子页还是返回父页都会经过这里：进入子页时当前页即父页，
      * 正好记下要恢复的行；返回父页时当前页是子页，记录子页行亦无副作用。 */
@@ -169,6 +179,9 @@ void bs_menu_nav_go_back(bs_app_ctx_t * ctx)
     bs_state_t * st = &ctx->state;
 
     if(st->page == BS_PAGE_LIVE) return;
+
+    /* ESC 返回时取消进分划页的等待，下次进入重新查询（同 ZK1756 退出重进） */
+    bs_reticle_cancel_open();
 
     if(st->page == BS_PAGE_RETICLE_CALIB) {
         UiRequestWeaponSetShootPosition req = { 0, (ROE_U8)(st->reticle.cur_gun + 1U),
@@ -243,6 +256,7 @@ void bs_menu_nav_force_close_all(bs_app_ctx_t * ctx)
         (void)ui_ipc_send_infrared_manual_remove_bad_pixel(&req);
         st->manual_bp_active = false;
     }
+    bs_reticle_cancel_open();
     if(st->in_fullscreen_play) {
         (void)ui_ipc_send_stop_media_file_play();
     }

@@ -14,6 +14,10 @@ extern "C" {
 
 void bs_reticle_ctrl_bind(bs_app_ctx_t * ctx);
 void bs_reticle_enter_session(bs_reticle_state_t * r);
+/* 进分划页（与 ZK1756 一致）：先发 5.1.6 查询当前枪，响应到达才打开页面。
+ * 返回 true 表示可直接打开（响应已到）；false 表示已发查询、等待响应。 */
+bool bs_reticle_begin_open(bs_app_ctx_t * ctx);
+void bs_reticle_cancel_open(void);
 void bs_reticle_clear_session(bs_reticle_state_t * r);
 void bs_reticle_recompute_dirty(bs_reticle_state_t * r);
 void bs_reticle_on_notify_overall(bs_app_ctx_t * ctx, const UiNotificationReticleOverallInfo * info);

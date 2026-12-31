@@ -9,6 +9,40 @@
 
 #include <string.h>
 
+/* 进分划页等待 5.1.6 查询响应（与 ZK1756 open_reticle_feature 一致）：
+ * s_wait_open 表示查询已发、页面未打开；响应成功后置 s_open_confirmed
+ * 并重新走 bs_menu_nav_open_page 打开页面。无超时：主控不回包则一直等待，
+ * ESC 返回时由 bs_reticle_cancel_open 清除，下次进入重新查询。 */
+static bool s_wait_open;
+static bool s_open_confirmed;
+/* 进距离页（三级）同样等 5.1.8 查询响应（与 ZK1756 三级一致） */
+static bool s_wait_dist_open;
+
+bool bs_reticle_begin_open(bs_app_ctx_t * ctx)
+{
+    if(ctx == NULL) return true;
+    if(s_open_confirmed) {
+        s_open_confirmed = false;
+        return true;
+    }
+    if(!s_wait_open) {
+        s_wait_open = true;
+        ctx->state.reticle.pending_mark_op = 0U;
+        UiRequestWeaponMarkConfigOperate req = {
+            0U, (ROE_U8)(ctx->state.reticle.cur_gun + 1U), 0U
+        };
+        (void)ui_ipc_send_weapon_mark_config_operate(&req);
+    }
+    return false;
+}
+
+void bs_reticle_cancel_open(void)
+{
+    s_wait_open = false;
+    s_open_confirmed = false;
+    s_wait_dist_open = false;
+}
+
 static void reticle_ensure_gun_known(bs_reticle_state_t * r, uint8_t gidx)
 {
     if(r == NULL || !r->baseline.valid || gidx >= BS_RETICLE_GUN_COUNT) return;
@@ -256,13 +290,15 @@ static bool exec_reticle_l2(bs_app_ctx_t * ctx, uint16_t cmd_id, bool is_step, i
         send_common_reticle(r);
         return true;
     } else if(cmd_id == 8U && !is_step) {
+        /* 与 ZK1756 三级一致：先发 5.1.8 查询，响应到达才打开距离页 */
+        if(s_wait_dist_open) return true;
+        s_wait_dist_open = true;
         r->dist_stage2_actions = false;
         r->dist_list_focus = 0U;
         r->pending_dist_op = 0U;
         r->wait_l3_after_query = true;
         UiRequestWeaponOperateShootDistance req = { 0U, (ROE_U8)(r->cur_gun + 1U), 0U, 0U, 0U, 0U };
         (void)ui_ipc_send_weapon_operate_shoot_distance(&req);
-        bs_menu_nav_open_page(ctx, BS_PAGE_RETICLE_DIST);
         return true;
     } else if(cmd_id == 9U && !is_step) {
         bs_open_modal(ctx, BS_MODAL_RETICLE_RESET_WEAPON, "dlgRetReset", "reset", "cancel", true);
@@ -501,6 +537,9 @@ ROE_S32 bs_reticle_on_rsp_mark_config_operate(const UiResponseWeaponMarkConfigOp
     uint8_t gidx = (res->weaponIndex > 0U && res->weaponIndex <= BS_RETICLE_GUN_COUNT)
                    ? (uint8_t)(res->weaponIndex - 1U) : r->cur_gun;
     r->cur_gun = gidx;
+    if(res->defaultWeaponIndex > 0U && res->defaultWeaponIndex <= BS_RETICLE_GUN_COUNT) {
+        r->default_gun = (uint8_t)(res->defaultWeaponIndex - 1U);
+    }
     bs_reticle_gun_t * gun = &r->guns[gidx];
     gun->style = res->reticleTypeIndex;
     gun->color = res->reticleColorIndex;
@@ -522,6 +561,13 @@ ROE_S32 bs_reticle_on_rsp_mark_config_operate(const UiResponseWeaponMarkConfigOp
             r->baseline.gun_dist_known_mask |= (uint32_t)(1UL << gidx);
         }
         bs_reticle_recompute_dirty(r);
+    }
+    if(s_wait_open && op == 0U) {
+        /* 进分划页的查询响应到达：与 ZK1756 一致，此时才打开页面 */
+        s_wait_open = false;
+        s_open_confirmed = true;
+        bs_menu_nav_open_page(ctx, BS_PAGE_RETICLE_L2);
+        return ROE_SUCCESS;
     }
     bs_menu_nav_refresh(ctx);
     return ROE_SUCCESS;
@@ -574,6 +620,13 @@ ROE_S32 bs_reticle_on_rsp_operate_distance(const UiResponseWeaponOperateShootDis
         }
     }
     bs_reticle_recompute_dirty(r);
+    if(s_wait_dist_open && op == 0U) {
+        /* 进距离页的查询响应到达：与 ZK1756 三级一致，此时才打开页面 */
+        s_wait_dist_open = false;
+        r->wait_l3_after_query = false;
+        bs_menu_nav_open_page(ctx, BS_PAGE_RETICLE_DIST);
+        return ROE_SUCCESS;
+    }
     bs_menu_nav_refresh(ctx);
     return ROE_SUCCESS;
 }
