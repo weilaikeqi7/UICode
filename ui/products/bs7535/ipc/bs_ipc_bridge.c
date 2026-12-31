@@ -649,6 +649,11 @@ static void on_rsp_pb_stop(void * u, const UiResponseStopMediaFilePlay * r)
     (void)u;
     (void)bs_playback_on_rsp_stop(r);
 }
+static void on_rsp_pb_adjacent(void * u, const UiResponsePlayAdjacentMediaFile * r)
+{
+    (void)u;
+    (void)bs_playback_on_rsp_adjacent(r);
+}
 
 void bs_ipc_bridge_init(bs_app_ctx_t * ctx)
 {
@@ -709,6 +714,7 @@ void bs_ipc_bridge_init(bs_app_ctx_t * ctx)
     h.response.on_get_media_list = on_rsp_pb_list;
     h.response.on_delete_media = on_rsp_pb_del;
     h.response.on_play_media = on_rsp_pb_play;
+    h.response.on_play_adjacent_media = on_rsp_pb_adjacent;
     h.response.on_stop_media_play = on_rsp_pb_stop;
 
     ui_ipc_register_handlers(&h, ctx);

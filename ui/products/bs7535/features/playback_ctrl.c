@@ -45,6 +45,77 @@ static bool request_page(ui_media_browser_state_t * playback, uint32_t start_ind
     return true;
 }
 
+/* 相邻播放跟踪：9.7 响应只有 result、不带文件名/方向，UI 须自己记住
+ * 已发送的方向（连按排队、响应按序消费）与当前播放的绝对序号；
+ * 成功才推进，失败不动。全屏文件名/序号/元信息与退出焦点都以此为准。 */
+#define BS_PB_ADJ_QUEUE_CAP 16U
+static uint8_t  s_adj_dirs[BS_PB_ADJ_QUEUE_CAP];
+static uint8_t  s_adj_head;
+static uint8_t  s_adj_count;
+static uint32_t s_playing_abs;
+static bool     s_playing_valid;
+
+static void adj_track_reset(void)
+{
+    s_adj_head = 0U;
+    s_adj_count = 0U;
+    s_playing_valid = false;
+}
+
+static bool adj_queue_push(uint8_t direction)
+{
+    if(s_adj_count >= BS_PB_ADJ_QUEUE_CAP) return false;
+    s_adj_dirs[(s_adj_head + s_adj_count) % BS_PB_ADJ_QUEUE_CAP] = direction;
+    s_adj_count++;
+    return true;
+}
+
+static bool adj_queue_pop(uint8_t * direction)
+{
+    if(s_adj_count == 0U) return false;
+    *direction = s_adj_dirs[s_adj_head];
+    s_adj_head = (uint8_t)((s_adj_head + 1U) % BS_PB_ADJ_QUEUE_CAP);
+    s_adj_count--;
+    return true;
+}
+
+static uint32_t adj_page_rows(const bs_state_t * st)
+{
+    uint32_t rows = st->playback.paging.page_rows;
+    return (rows > 0U) ? rows : BS_PB_PAGE_SIZE_VAL;
+}
+
+static void adj_track_begin(const bs_state_t * st, uint32_t row)
+{
+    uint32_t page = st->playback.paging.page;
+    s_adj_head = 0U;
+    s_adj_count = 0U;
+    s_playing_abs = ((page > 0U) ? (page - 1U) : 0U) * adj_page_rows(st) + row;
+    s_playing_valid = true;
+}
+
+/* 把选中项/恢复行对齐到 s_playing_abs；目标在另一页时先拉那一页列表，
+ * 列表回来前不刷全屏信息，避免拿旧页同行条目冒充新文件。 */
+static void adj_apply_abs(bs_app_ctx_t * ctx)
+{
+    bs_state_t * st = &ctx->state;
+    if(!s_playing_valid) return;
+    uint32_t total = st->playback.paging.total_files;
+    if(total == 0U) return;
+    if(s_playing_abs >= total) s_playing_abs = total - 1U;
+    uint32_t rows = adj_page_rows(st);
+    uint32_t row = s_playing_abs % rows;
+    uint32_t target_page = s_playing_abs / rows + 1U;
+    st->playback_selected = (uint8_t)row;
+    st->playback.restore_row = (uint16_t)row;
+    if(target_page != st->playback.paging.page) {
+        (void)request_page(&st->playback, (target_page - 1U) * rows,
+                           &st->playback.active_filter, st->playback.filter_enabled);
+        return;
+    }
+    bs_sync_ui(ctx);
+}
+
 static void rebuild_pb_focus(bs_app_ctx_t * ctx, lv_obj_t * preferred)
 {
     if(ctx == NULL) return;
@@ -162,7 +233,10 @@ static void on_pb_widget_key(lv_event_t * e)
                     snprintf(ctx->pb_delete_file, sizeof(ctx->pb_delete_file), "%s", fn);
                     bs_open_modal(ctx, BS_MODAL_PB_DELETE, "dlgPbDelete", "delete", "cancel", true);
                 } else {
-                    (void)ui_ipc_send_play_media_file(fn);
+                    adj_track_begin(st, i);
+                    if(ui_ipc_send_play_media_file(fn) != ROE_SUCCESS) {
+                        adj_track_reset();
+                    }
                 }
                 break;
             }
@@ -234,12 +308,13 @@ static void on_fullscreen_key(lv_event_t * e)
     if(!ctx->state.in_fullscreen_play) return;
 
     uint32_t key = lv_event_get_key(e);
-    if(key == LV_KEY_UP) {
-        UiRequestPlayAdjacentMediaFile req = { 0U };
-        (void)ui_ipc_send_play_adjacent_media_file(&req);
-    } else if(key == LV_KEY_DOWN) {
-        UiRequestPlayAdjacentMediaFile req = { 1U };
-        (void)ui_ipc_send_play_adjacent_media_file(&req);
+    if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
+        /* 队列满时不再发请求，避免切了文件却无方向记录可对齐 */
+        if(s_adj_count >= BS_PB_ADJ_QUEUE_CAP) return;
+        UiRequestPlayAdjacentMediaFile req = { (key == LV_KEY_DOWN) ? 1U : 0U };
+        if(ui_ipc_send_play_adjacent_media_file(&req) == ROE_SUCCESS) {
+            (void)adj_queue_push((uint8_t)req.direction);
+        }
     } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
         (void)ui_ipc_send_stop_media_file_play();
     }
@@ -273,6 +348,7 @@ void bs_playback_enter(bs_app_ctx_t * ctx)
     st->pb_filter_open = false;
     st->pb_filter_lock = false;
     st->playback_selected = 0U;
+    adj_track_reset();
     ui_media_state_init(&st->playback, BS_PB_PAGE_SIZE_VAL);
     fill_filter_with_now(&st->playback.filter);
     st->playback.active_filter = st->playback.filter;
@@ -289,6 +365,7 @@ void bs_playback_exit(bs_app_ctx_t * ctx, bool return_to_l1)
     if(ctx == NULL) return;
     bs_state_t * st = &ctx->state;
     bs_playback_release_all_thumbs(&ctx->views.playback);
+    adj_track_reset();
     ui_media_request_abort(&st->playback);
     st->in_playback_page = false;
     st->in_fullscreen_play = false;
@@ -354,8 +431,24 @@ ROE_S32 bs_playback_on_rsp_file_list(const ui_ipc_media_list_t * list)
 
     if(has_idx) ui_thumb_dir_index_free(&idx);
 
-    if(cnt == 0U) st->playback_selected = 0U;
-    else if(st->playback_selected >= cnt) st->playback_selected = (uint8_t)(cnt - 1U);
+    if(s_playing_valid && st->in_fullscreen_play) {
+        uint32_t rows = adj_page_rows(st);
+        uint32_t total = st->playback.paging.total_files;
+        if(total > 0U && s_playing_abs >= total) s_playing_abs = total - 1U;
+        st->playback_selected = (uint8_t)(s_playing_abs % rows);
+        st->playback.restore_row = (uint16_t)(s_playing_abs % rows);
+        if(total > 0U && s_playing_abs / rows + 1U != st->playback.paging.page) {
+            /* 连按跨页时先回来的可能是中间页：再拉当前播放所在页，
+             * 本次不刷全屏信息，避免文件名与播放内容对不上 */
+            (void)request_page(&st->playback, (s_playing_abs / rows) * rows,
+                               &st->playback.active_filter, st->playback.filter_enabled);
+            return ROE_SUCCESS;
+        }
+    } else if(cnt == 0U) {
+        st->playback_selected = 0U;
+    } else if(st->playback_selected >= cnt) {
+        st->playback_selected = (uint8_t)(cnt - 1U);
+    }
 
     bs_sync_ui(ctx);
     if(!st->pb_filter_open && !st->in_fullscreen_play &&
@@ -384,7 +477,11 @@ ROE_S32 bs_playback_on_rsp_delete(const UiResponseDeleteMediaFile * res)
 ROE_S32 bs_playback_on_rsp_play(const UiResponsePlayMediaFile * res)
 {
     bs_app_ctx_t * ctx = bs_app_ctx();
-    if(ctx == NULL || res == NULL || res->result != 0U) return ROE_FAILURE;
+    if(ctx == NULL || res == NULL) return ROE_FAILURE;
+    if(res->result != 0U) {
+        adj_track_reset();
+        return ROE_FAILURE;
+    }
     ctx->state.in_fullscreen_play = true;
     ctx->state.page = BS_PAGE_PLAYBACK_FULL;
     bs_sync_ui(ctx);
@@ -392,16 +489,56 @@ ROE_S32 bs_playback_on_rsp_play(const UiResponsePlayMediaFile * res)
     return ROE_SUCCESS;
 }
 
+/* 9.7 相邻播放响应：按发送顺序消费方向，成功才推进绝对序号（首尾回绕，
+ * 与主控/模拟器行为一致），再对齐选中项并刷新全屏信息 */
+ROE_S32 bs_playback_on_rsp_adjacent(const UiResponsePlayAdjacentMediaFile * res)
+{
+    bs_app_ctx_t * ctx = bs_app_ctx();
+    if(ctx == NULL || res == NULL) return ROE_FAILURE;
+    uint8_t direction = 0U;
+    if(!adj_queue_pop(&direction)) return ROE_SUCCESS;
+    if(res->result != 0U || !s_playing_valid || !ctx->state.in_fullscreen_play) {
+        return ROE_SUCCESS;
+    }
+    uint32_t total = ctx->state.playback.paging.total_files;
+    if(total == 0U) return ROE_SUCCESS;
+    if(s_playing_abs >= total) s_playing_abs = total - 1U;
+    s_playing_abs = (direction != 0U) ? (s_playing_abs + 1U) % total
+                                      : (s_playing_abs + total - 1U) % total;
+    adj_apply_abs(ctx);
+    return ROE_SUCCESS;
+}
+
 static void exit_fullscreen_to_grid(bs_app_ctx_t * ctx)
 {
     if(ctx == NULL || !ctx->state.in_fullscreen_play) return;
-    ctx->state.in_fullscreen_play = false;
-    ctx->state.page = BS_PAGE_PLAYBACK;
-    if(ctx->state.playback.restore_row < ctx->state.playback.paging.item_count) {
-        ctx->state.playback_selected = (uint8_t)ctx->state.playback.restore_row;
+    bs_state_t * st = &ctx->state;
+    st->in_fullscreen_play = false;
+    st->page = BS_PAGE_PLAYBACK;
+    bool need_page = false;
+    uint32_t target_start = 0U;
+    if(s_playing_valid) {
+        /* 焦点回到最后播放的文件；它在另一页时退出后补拉那一页，
+         * 列表响应回来会按 playback_selected 重建焦点 */
+        uint32_t rows = adj_page_rows(st);
+        uint32_t total = st->playback.paging.total_files;
+        if(total > 0U && s_playing_abs >= total) s_playing_abs = total - 1U;
+        st->playback_selected = (uint8_t)(s_playing_abs % rows);
+        st->playback.restore_row = (uint16_t)(s_playing_abs % rows);
+        if(total > 0U && s_playing_abs / rows + 1U != st->playback.paging.page) {
+            need_page = true;
+            target_start = (s_playing_abs / rows) * rows;
+        }
+    } else if(st->playback.restore_row < st->playback.paging.item_count) {
+        st->playback_selected = (uint8_t)st->playback.restore_row;
     }
+    adj_track_reset();
     bs_sync_ui(ctx);
     rebuild_pb_focus(ctx, NULL);
+    if(need_page) {
+        (void)request_page(&st->playback, target_start,
+                           &st->playback.active_filter, st->playback.filter_enabled);
+    }
 }
 
 ROE_S32 bs_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res)

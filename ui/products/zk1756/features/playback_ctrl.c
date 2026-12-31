@@ -16,13 +16,14 @@
  *     Prev/Next 只发请求并预置焦点落点，本地不改页码。
  *   - 全屏播放：播放成功响应才切 playbar 屏幕；playbar 上 UP=上一个文件、
  *     DOWN=下一个（协议 direction 0 上一个/1 下一个），ENTER 停止；
- *     停止成功响应切回列表并恢复 restore_row 记录的选中行。
+ *     相邻切换订阅 9.7 响应推进当前播放序号，停止后切回列表并把焦点
+ *     落到最后播放的条目（跨页则先拉目标页列表再落焦点）。
  *   - 删除：删除成功响应后按 delete_start_index 计算重拉起点（末页删空
  *     自动回退一页），发 REFRESH 查询回刷列表。
  *
  * 与其他层关系：文件名缓存于 state.playback_files（行 ENTER 按页内下标取名），
  * 列表/缩略图渲染由 playback_view 完成，缩略图路径解析走 kit/thumb_loader；
- * 4 条响应经 zk_ipc_bridge 适配后调本文件 on_rsp_* 实现。
+ * 5 条响应经 zk_ipc_bridge 适配后调本文件 on_rsp_* 实现。
  */
 #include "ui/products/zk1756/features/playback_ctrl.h"
 #include "ui/base/log.h"
@@ -87,24 +88,78 @@ static void format_create_time(uint32_t epoch_sec, char * buf, size_t buf_size)
     }
 }
 
-/* 发列表查询并记录待提交筛选条件、起始条目和响应后焦点。 */
-static void send_list_query(zk_app_ctx_t * ctx,
+/* 发列表查询并记录待提交筛选条件、起始条目和响应后焦点。
+ * 返回是否真的发出（跨页退出播放时据此决定是否等列表响应落焦点）。 */
+static bool send_list_query(zk_app_ctx_t * ctx,
                             bool filter_enabled,
                             const ui_media_filter_t * filter,
                             zk_pb_focus_target_t focus_target,
                             uint32_t start_index)
 {
     ui_media_browser_state_t * pb = &ctx->state.playback;
-    if(!ui_media_request_begin(pb, start_index, filter, filter_enabled)) return;
+    if(!ui_media_request_begin(pb, start_index, filter, filter_enabled)) return false;
 
     UiRequestGetMediaFileList req;
     ui_media_build_list_request(pb, start_index, &req);
     if(ui_ipc_send_get_media_file_list(&req) != ROE_SUCCESS) {
         ui_media_request_abort(pb);
-        return;
+        return false;
     }
     ctx->state.playback_pending_focus = (uint8_t)focus_target;
+    return true;
 }
+
+/* 相邻播放跟踪：播放条不显示文件名，但退出时焦点要回到最后播放的条目。
+ * 9.7 响应只有 result、不带方向，须自己记住已发送方向（连按排队、
+ * 响应按序消费）与当前播放的绝对序号；成功才推进，失败不动。 */
+#define ZK_PB_ADJ_QUEUE_CAP 16U
+static uint8_t  s_adj_dirs[ZK_PB_ADJ_QUEUE_CAP];
+static uint8_t  s_adj_head;
+static uint8_t  s_adj_count;
+static uint32_t s_playing_abs;
+static bool     s_playing_valid;
+static bool     s_return_pending; /* 停止后待列表响应落焦点的行（跨页退出） */
+static uint32_t s_return_row;
+
+static void adj_track_reset(void)
+{
+    s_adj_head = 0U;
+    s_adj_count = 0U;
+    s_playing_valid = false;
+}
+
+static bool adj_queue_push(uint8_t direction)
+{
+    if(s_adj_count >= ZK_PB_ADJ_QUEUE_CAP) return false;
+    s_adj_dirs[(s_adj_head + s_adj_count) % ZK_PB_ADJ_QUEUE_CAP] = direction;
+    s_adj_count++;
+    return true;
+}
+
+static bool adj_queue_pop(uint8_t * direction)
+{
+    if(s_adj_count == 0U) return false;
+    *direction = s_adj_dirs[s_adj_head];
+    s_adj_head = (uint8_t)((s_adj_head + 1U) % ZK_PB_ADJ_QUEUE_CAP);
+    s_adj_count--;
+    return true;
+}
+
+static uint32_t adj_page_rows(const ui_media_browser_state_t * pb)
+{
+    uint32_t rows = pb->paging.page_rows;
+    return (rows > 0U) ? rows : 12U;
+}
+
+static void adj_track_begin(const ui_media_browser_state_t * pb, uint32_t row)
+{
+    uint32_t page = pb->paging.page;
+    s_adj_head = 0U;
+    s_adj_count = 0U;
+    s_playing_abs = ((page > 0U) ? (page - 1U) : 0U) * adj_page_rows(pb) + row;
+    s_playing_valid = true;
+}
+
 
 /* 进入回放页：筛选条件预填当前时间（仅作 Search 编辑起点，filter_enabled=false
  * 时协议忽略日期部分）、file_type=-1 不限类型；重置分页并首发列表请求 */
@@ -131,6 +186,8 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
     pb->paging.total_files = 0U;
     pb->paging.item_count = 0U;
     pb->restore_row = 0U;
+    adj_track_reset();
+    s_return_pending = false;
     memset(ctx->state.playback_files, 0, sizeof(ctx->state.playback_files));
     ctx->state.playback_pending_focus = (uint8_t)ZK_PB_FOCUS_FIRST_ROW;
 
@@ -165,6 +222,8 @@ void zk_playback_enter(zk_app_ctx_t * ctx)
 void zk_playback_leave(zk_app_ctx_t * ctx)
 {
     if(ctx == NULL) return;
+    adj_track_reset();
+    s_return_pending = false;
     ui_media_request_abort(&ctx->state.playback);
     ctx->state.in_playback_page = false;
     ctx->state.playback_page_active = false;
@@ -185,7 +244,8 @@ void zk_playback_leave(zk_app_ctx_t * ctx)
 }
 
 /* 停止播放后从播放条退回回放列表（不退出回放页面）：切回列表屏，
- * 焦点落回 restore_row 记录的文件行；行越界退回 0 行，空列表退回 All 按钮。
+ * 焦点落到最后播放的文件行（restore_row 同步更新）；它在另一页时先拉
+ * 目标页列表，响应回来再落焦点。行越界退回 0 行，空列表退回 All 按钮。
  * 仅在回放页有效且当前确在播放条时动作，其它情况忽略。 */
 void zk_playback_return_to_list(zk_app_ctx_t * ctx)
 {
@@ -196,6 +256,26 @@ void zk_playback_return_to_list(zk_app_ctx_t * ctx)
        pv->playbar_screen == NULL || lv_screen_active() != pv->playbar_screen) {
         return;
     }
+
+    if(s_playing_valid) {
+        uint32_t rows = adj_page_rows(pb);
+        uint32_t total = pb->paging.total_files;
+        if(total > 0U && s_playing_abs >= total) s_playing_abs = total - 1U;
+        if(total > 0U) {
+            uint32_t row = s_playing_abs % rows;
+            uint32_t target_page = s_playing_abs / rows + 1U;
+            pb->restore_row = (uint16_t)row;
+            if(target_page != pb->paging.page) {
+                s_return_pending = true;
+                s_return_row = row;
+                if(!send_list_query(ctx, pb->filter_enabled, &pb->active_filter,
+                                    ZK_PB_FOCUS_KEEP, (target_page - 1U) * rows)) {
+                    s_return_pending = false;
+                }
+            }
+        }
+    }
+    adj_track_reset();
 
     lv_screen_load(pv->screen);
     lv_obj_t * target = NULL;
@@ -339,7 +419,10 @@ static void pb_item_row_cb(lv_event_t * e)
 
     ctx->state.playback.restore_row = idx;
     if(ctx->state.playback.mode == UI_MEDIA_MODE_PLAY) {
-        (void)ui_ipc_send_play_media_file(filename);
+        adj_track_begin(&ctx->state.playback, idx);
+        if(ui_ipc_send_play_media_file(filename) != ROE_SUCCESS) {
+            adj_track_reset();
+        }
     } else {
         snprintf(ctx->state.playback_delete_target,
                  sizeof(ctx->state.playback_delete_target), "%s", filename);
@@ -430,18 +513,19 @@ static void pb_pager_btn_cb(lv_event_t * e)
 }
 
 /* 全屏播放条按键：UP=上一个、DOWN=下一个（协议 direction 0 上一个/1 下一个，
- * 9.7 相邻播放请求发后由主控驱动播放切换，本桥未订阅 on_play_adjacent_media）；
+ * 9.7 相邻切换发送成功后记方向排队，响应成功再推进播放序号）；
  * ENTER 与 ESC（主控 MAIN_MENU_OPERATE(0,0)）均发停止播放（9.8）。 */
 static void playbar_key_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
     uint32_t key = get_event_key(e);
-    if(key == LV_KEY_UP) {
-        UiRequestPlayAdjacentMediaFile req = { .direction = 0U };
-        (void)ui_ipc_send_play_adjacent_media_file(&req);
-    } else if(key == LV_KEY_DOWN) {
-        UiRequestPlayAdjacentMediaFile req = { .direction = 1U };
-        (void)ui_ipc_send_play_adjacent_media_file(&req);
+    if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
+        /* 队列满时不再发请求，避免切了文件却无方向记录可对齐 */
+        if(s_adj_count >= ZK_PB_ADJ_QUEUE_CAP) return;
+        UiRequestPlayAdjacentMediaFile req = { .direction = (key == LV_KEY_DOWN) ? 1U : 0U };
+        if(ui_ipc_send_play_adjacent_media_file(&req) == ROE_SUCCESS) {
+            (void)adj_queue_push((uint8_t)req.direction);
+        }
     } else if(key == LV_KEY_ENTER || key == LV_KEY_ESC) {
         (void)ui_ipc_send_stop_media_file_play();
     }
@@ -496,7 +580,7 @@ void zk_playback_ctrl_bind(zk_app_ctx_t * ctx)
     lv_obj_add_event_cb(pv->playbar_screen, playbar_key_cb, LV_EVENT_KEY, NULL);
 }
 
-/* ---- 2. 4 条媒体响应实现 ---- */
+/* ---- 2. 5 条媒体响应实现 ---- */
 /* 9.3 列表响应：截断到本页容量 → 缓存文件名到 state.playback_files →
  * 格式化大小/时长/时间 → 缩略图视图解析缩略图路径 → apply_page_response
  * 推进页码 → 刷视图 → 按预置落点重建焦点环并消费 playback_pending_focus。
@@ -507,6 +591,7 @@ ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view)
     if(ctx == NULL || view == NULL) return ROE_FAILURE;
     if(view->result != 0U) {
         ui_media_request_abort(&ctx->state.playback);
+        s_return_pending = false;
         ctx->state.playback_pending_focus = (uint8_t)ZK_PB_FOCUS_KEEP;
         UI_LOG_WARN("[PLAYBACK] file list response result:%u", (unsigned)view->result);
         return ROE_FAILURE;
@@ -569,12 +654,26 @@ ROE_S32 zk_playback_on_rsp_file_list(const ui_ipc_media_list_t * view)
 
     if(!ctx->state.playback_page_active || ctx->state.playback_delete_confirm_open ||
        lv_screen_active() != pv->screen || ui_popup_stack_depth(&ctx->views.popup_stack) > 0U) {
+        s_return_pending = false;
         ctx->state.playback_pending_focus = (uint8_t)ZK_PB_FOCUS_KEEP;
         return ROE_SUCCESS;
     }
 
     lv_obj_t * target = NULL;
     zk_pb_focus_target_t focus_kind = (zk_pb_focus_target_t)ctx->state.playback_pending_focus;
+    if(s_return_pending) {
+        /* 跨页退出播放：目标页列表已到，焦点落到最后播放的条目 */
+        s_return_pending = false;
+        if(count > 0U) {
+            uint32_t row = (s_return_row < count) ? s_return_row : (uint32_t)(count - 1U);
+            pb->restore_row = (uint16_t)row;
+            target = zk_playback_view_item_obj(pv, (uint16_t)row);
+        }
+        if(target == NULL) target = pv->btn_all.root;
+        zk_playback_view_rebuild_focus(pv, target);
+        ctx->state.playback_pending_focus = (uint8_t)ZK_PB_FOCUS_KEEP;
+        return ROE_SUCCESS;
+    }
     switch(focus_kind) {
     case ZK_PB_FOCUS_FIRST_ROW:
         target = (count > 0U) ? zk_playback_view_item_obj(pv, 0U) : pv->btn_all.root;
@@ -634,6 +733,7 @@ ROE_S32 zk_playback_on_rsp_play(const UiResponsePlayMediaFile * res)
     zk_app_ctx_t * ctx = zk_app_ctx();
     if(ctx == NULL || res == NULL) return ROE_FAILURE;
     if(res->result != 0U) {
+        adj_track_reset();
         UI_LOG_WARN("[PLAYBACK] play failed result:%u", (unsigned)res->result);
         return ROE_FAILURE;
     }
@@ -652,8 +752,29 @@ ROE_S32 zk_playback_on_rsp_play(const UiResponsePlayMediaFile * res)
     return ROE_SUCCESS;
 }
 
-/* 9.8 停止播放成功响应：切回列表屏幕，焦点恢复 restore_row 记录的选中行；
- * 行越界（如播放期间被删）退回首行，空列表退回 All 按钮 */
+/* 9.7 相邻播放响应：按发送顺序消费方向，成功才推进绝对序号
+ * （首尾回绕，与主控/模拟器行为一致）；播放条无文件名显示，只为退出落焦点 */
+ROE_S32 zk_playback_on_rsp_adjacent(const UiResponsePlayAdjacentMediaFile * res)
+{
+    zk_app_ctx_t * ctx = zk_app_ctx();
+    if(ctx == NULL || res == NULL) return ROE_FAILURE;
+    uint8_t direction = 0U;
+    if(!adj_queue_pop(&direction)) return ROE_SUCCESS;
+    if(res->result != 0U || !s_playing_valid) return ROE_SUCCESS;
+    zk_playback_view_t * pv = &ctx->views.playback;
+    if(pv->playbar_screen == NULL || lv_screen_active() != pv->playbar_screen) {
+        return ROE_SUCCESS;
+    }
+    uint32_t total = ctx->state.playback.paging.total_files;
+    if(total == 0U) return ROE_SUCCESS;
+    if(s_playing_abs >= total) s_playing_abs = total - 1U;
+    s_playing_abs = (direction != 0U) ? (s_playing_abs + 1U) % total
+                                      : (s_playing_abs + total - 1U) % total;
+    return ROE_SUCCESS;
+}
+
+/* 9.8 停止播放成功响应：切回列表屏幕，焦点落到最后播放的条目
+ * （见 zk_playback_return_to_list）；行越界退回首行，空列表退回 All 按钮 */
 ROE_S32 zk_playback_on_rsp_stop(const UiResponseStopMediaFilePlay * res)
 {
     zk_app_ctx_t * ctx = zk_app_ctx();

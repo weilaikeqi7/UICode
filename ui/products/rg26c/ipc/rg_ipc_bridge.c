@@ -444,6 +444,11 @@ static void on_rsp_stop_media_play(void * user_ctx, const UiResponseStopMediaFil
     rg_playback_on_rsp_stop((rg_app_ctx_t *)user_ctx, res);
 }
 
+static void on_rsp_play_adjacent_media(void * user_ctx, const UiResponsePlayAdjacentMediaFile * res)
+{
+    rg_playback_on_rsp_adjacent((rg_app_ctx_t *)user_ctx, res);
+}
+
 /* 注册全部通知/响应回调：handlers 表按值拷贝进 dispatcher，
  * user_ctx 借用 ctx 单指针，生命周期须覆盖整个注册期 */
 void rg_ipc_bridge_init(rg_app_ctx_t * ctx)
@@ -486,6 +491,7 @@ void rg_ipc_bridge_init(rg_app_ctx_t * ctx)
     h.response.on_get_media_list        = on_rsp_get_media_list;
     h.response.on_delete_media          = on_rsp_delete_media;
     h.response.on_play_media            = on_rsp_play_media;
+    h.response.on_play_adjacent_media   = on_rsp_play_adjacent_media;
     h.response.on_stop_media_play       = on_rsp_stop_media_play;
 
     ui_ipc_register_handlers(&h, ctx);

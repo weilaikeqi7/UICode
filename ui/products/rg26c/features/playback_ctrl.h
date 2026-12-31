@@ -21,10 +21,12 @@ void rg_playback_enter_from_menu(rg_app_ctx_t * ctx);
 void rg_playback_restore_focus(rg_app_ctx_t * ctx);
 
 /* IPC 响应对应：file_list ← 获取媒体列表；delete ← 删除后重拉当前页；
- * play ← 切入视频播放屏；stop ← 切回列表屏 */
+ * play ← 切入视频播放屏；adjacent ← 推进当前播放序号（退出焦点用）；
+ * stop ← 切回列表屏并落到最后播放的条目 */
 void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t * list);
 void rg_playback_on_rsp_delete(rg_app_ctx_t * ctx, const UiResponseDeleteMediaFile * res);
 void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile * res);
+void rg_playback_on_rsp_adjacent(rg_app_ctx_t * ctx, const UiResponsePlayAdjacentMediaFile * res);
 void rg_playback_on_rsp_stop(rg_app_ctx_t * ctx, const UiResponseStopMediaFilePlay * res);
 
 #ifdef __cplusplus

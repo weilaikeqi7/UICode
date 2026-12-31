@@ -684,6 +684,12 @@ static void on_rsp_stop_media_play(void * user_ctx, const UiResponseStopMediaFil
     (void)zk_playback_on_rsp_stop(res);
 }
 
+static void on_rsp_play_adjacent_media(void * user_ctx, const UiResponsePlayAdjacentMediaFile * res)
+{
+    (void)user_ctx;
+    (void)zk_playback_on_rsp_adjacent(res);
+}
+
 /*
  * 注册本产品订阅表：只填关心的通知/响应槽位，其余保持 NULL（分发器跳过）。
  * user_ctx 统一传 zk_app_ctx_t*，所有回调据此访问 state 与 views。
@@ -737,6 +743,7 @@ void zk_ipc_bridge_init(zk_app_ctx_t * ctx)
     h.response.on_get_media_list                    = on_rsp_get_media_list;
     h.response.on_delete_media                      = on_rsp_delete_media;
     h.response.on_play_media                        = on_rsp_play_media;
+    h.response.on_play_adjacent_media               = on_rsp_play_adjacent_media;
     h.response.on_stop_media_play                   = on_rsp_stop_media_play;
 
     ui_ipc_register_handlers(&h, ctx);

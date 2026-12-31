@@ -12,8 +12,9 @@
  *
  * IPC 对应：列表 GetMediaFileList 的页码由已发送的起始条目确定，
  * 播放/删除/停止走请求-响应驱动
- * （响应到达才切屏/刷列表，非乐观更新），相邻切换仅发请求
- * （本桥未订阅 on_play_adjacent_media）。
+ * （响应到达才切屏/刷列表，非乐观更新）；相邻切换订阅
+ * on_play_adjacent_media，成功后推进当前播放序号，停止时焦点
+ * 回到最后播放的条目（跨页则先拉目标页列表再落焦点）。
  */
 #include "ui/products/rg26c/features/playback_ctrl.h"
 #include "ui/base/keypad_indev.h"
@@ -60,6 +61,57 @@ static bool send_media_query(ui_media_browser_state_t * playback, uint32_t start
         return false;
     }
     return true;
+}
+
+/* 相邻播放跟踪：播放屏不显示文件名，但退出时焦点要回到最后播放的条目。
+ * 9.7 响应只有 result、不带方向，须自己记住已发送方向（连按排队、
+ * 响应按序消费）与当前播放的绝对序号；成功才推进，失败不动。 */
+#define RG_PB_ADJ_QUEUE_CAP 16U
+static uint8_t  s_adj_dirs[RG_PB_ADJ_QUEUE_CAP];
+static uint8_t  s_adj_head;
+static uint8_t  s_adj_count;
+static uint32_t s_playing_abs;
+static bool     s_playing_valid;
+static bool     s_return_pending; /* 停止后待列表响应落焦点的行（跨页退出） */
+static uint32_t s_return_row;
+
+static void adj_track_reset(void)
+{
+    s_adj_head = 0U;
+    s_adj_count = 0U;
+    s_playing_valid = false;
+}
+
+static bool adj_queue_push(uint8_t direction)
+{
+    if(s_adj_count >= RG_PB_ADJ_QUEUE_CAP) return false;
+    s_adj_dirs[(s_adj_head + s_adj_count) % RG_PB_ADJ_QUEUE_CAP] = direction;
+    s_adj_count++;
+    return true;
+}
+
+static bool adj_queue_pop(uint8_t * direction)
+{
+    if(s_adj_count == 0U) return false;
+    *direction = s_adj_dirs[s_adj_head];
+    s_adj_head = (uint8_t)((s_adj_head + 1U) % RG_PB_ADJ_QUEUE_CAP);
+    s_adj_count--;
+    return true;
+}
+
+static uint32_t adj_page_rows(const rg_state_t * st)
+{
+    uint32_t rows = st->playback.paging.page_rows;
+    return (rows > 0U) ? rows : 12U;
+}
+
+static void adj_track_begin(const rg_state_t * st, uint32_t row)
+{
+    uint32_t page = st->playback.paging.page;
+    s_adj_head = 0U;
+    s_adj_count = 0U;
+    s_playing_abs = ((page > 0U) ? (page - 1U) : 0U) * adj_page_rows(st) + row;
+    s_playing_valid = true;
 }
 
 /* 重建回放焦点组（所有导航态切换的唯一入口）：
@@ -124,6 +176,8 @@ void rg_playback_enter_from_menu(rg_app_ctx_t * ctx)
     rg_state_t * st = &ctx->state;
     rg_playback_view_t * pv = &ctx->views.playback;
 
+    adj_track_reset();
+    s_return_pending = false;
     ui_media_state_init(&st->playback, st->playback.paging.page_rows);
     fill_filter_with_now(&st->playback.filter);
     st->pb_focus_index = 0U;
@@ -197,7 +251,10 @@ static void pb_slot_event_cb(lv_event_t * e)
                 const char * fn = st->playback_files[k];
                 if(fn[0] != '\0') {
                     if(st->playback.mode == UI_MEDIA_MODE_PLAY) {
-                        (void)ui_ipc_send_play_media_file(fn);
+                        adj_track_begin(st, k);
+                        if(ui_ipc_send_play_media_file(fn) != ROE_SUCCESS) {
+                            adj_track_reset();
+                        }
                     } else {
                         snprintf(st->pb_delete_target, sizeof(st->pb_delete_target), "%s", fn);
                         st->pb_delete_confirm_open = true;
@@ -249,17 +306,19 @@ static void pb_slot_event_cb(lv_event_t * e)
 }
 
 /* 视频播放页按键：UP=上一个(direction 0)、DOWN=下一个(1)、ENTER=停止；
+ * 相邻切换发送成功后记方向排队，等响应成功再推进播放序号；
  * 停止后等 Stop 响应才切回列表页 */
 static void video_play_event_cb(lv_event_t * e)
 {
     if(lv_event_get_code(e) != LV_EVENT_KEY) return;
     uint32_t key = lv_indev_get_key(lv_indev_active());
-    if(key == LV_KEY_UP) {
-        UiRequestPlayAdjacentMediaFile req = { .direction = 0U };
-        (void)ui_ipc_send_play_adjacent_media_file(&req);
-    } else if(key == LV_KEY_DOWN) {
-        UiRequestPlayAdjacentMediaFile req = { .direction = 1U };
-        (void)ui_ipc_send_play_adjacent_media_file(&req);
+    if(key == LV_KEY_UP || key == LV_KEY_DOWN) {
+        /* 队列满时不再发请求，避免切了文件却无方向记录可对齐 */
+        if(s_adj_count >= RG_PB_ADJ_QUEUE_CAP) return;
+        UiRequestPlayAdjacentMediaFile req = { .direction = (key == LV_KEY_DOWN) ? 1U : 0U };
+        if(ui_ipc_send_play_adjacent_media_file(&req) == ROE_SUCCESS) {
+            (void)adj_queue_push((uint8_t)req.direction);
+        }
     } else if(key == LV_KEY_ENTER) {
         (void)ui_ipc_send_stop_media_file_play();
     }
@@ -284,6 +343,7 @@ void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t 
     rg_state_t * st = &ctx->state;
     if(list->result != 0U) {
         ui_media_request_abort(&st->playback);
+        s_return_pending = false;
         return;
     }
     rg_playback_view_t * pv = &ctx->views.playback;
@@ -340,6 +400,14 @@ void rg_playback_on_rsp_file_list(rg_app_ctx_t * ctx, const ui_ipc_media_list_t 
 
     rg_playback_view_set_items(pv, items, cnt);
     rg_playback_view_update_pager(pv, &st->playback);
+    if(s_return_pending) {
+        /* 跨页退出播放：目标页列表已到，焦点落到最后播放的条目 */
+        s_return_pending = false;
+        if(cnt > 0U) {
+            uint32_t row = (s_return_row < cnt) ? s_return_row : (uint32_t)(cnt - 1U);
+            st->pb_focus_index = (uint8_t)(9U + row);
+        }
+    }
     if(st->in_playback_list && st->dialog_layer_mask == 0U) {
         rg_playback_restore_focus(ctx);
     }
@@ -361,7 +429,11 @@ void rg_playback_on_rsp_delete(rg_app_ctx_t * ctx, const UiResponseDeleteMediaFi
  * 焦点组只留 video_page 接收切换/停止按键 */
 void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile * res)
 {
-    if(ctx == NULL || res == NULL || res->result != 0U || !ctx->state.in_playback_list) return;
+    if(ctx == NULL || res == NULL || !ctx->state.in_playback_list) return;
+    if(res->result != 0U) {
+        adj_track_reset();
+        return;
+    }
     ctx->state.in_video_play = true;
     if((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) == 0U) {
         lv_screen_load(ctx->views.playback.video_screen);
@@ -371,16 +443,51 @@ void rg_playback_on_rsp_play(rg_app_ctx_t * ctx, const UiResponsePlayMediaFile *
     }
 }
 
-/* StopMediaFilePlay 响应：回到列表页并恢复 NAV/SELECT 焦点 */
+/* PlayAdjacentMediaFile 响应：按发送顺序消费方向，成功才推进绝对序号
+ * （首尾回绕，与主控/模拟器行为一致）；播放屏无文件名显示，只为退出落焦点 */
+void rg_playback_on_rsp_adjacent(rg_app_ctx_t * ctx, const UiResponsePlayAdjacentMediaFile * res)
+{
+    if(ctx == NULL || res == NULL) return;
+    uint8_t direction = 0U;
+    if(!adj_queue_pop(&direction)) return;
+    if(res->result != 0U || !s_playing_valid || !ctx->state.in_video_play) return;
+    uint32_t total = ctx->state.playback.paging.total_files;
+    if(total == 0U) return;
+    if(s_playing_abs >= total) s_playing_abs = total - 1U;
+    s_playing_abs = (direction != 0U) ? (s_playing_abs + 1U) % total
+                                      : (s_playing_abs + total - 1U) % total;
+}
+
+/* StopMediaFilePlay 响应：回到列表页，焦点落到最后播放的条目；
+ * 它在另一页时先拉目标页列表，响应回来再落焦点（s_return_pending） */
 void rg_playback_on_rsp_stop(rg_app_ctx_t * ctx, const UiResponseStopMediaFilePlay * res)
 {
     if(ctx == NULL || res == NULL || res->result != 0U || !ctx->state.in_video_play) return;
-    ctx->state.in_video_play = false;
-    ctx->state.in_playback_list = true;
-    if((ctx->state.dialog_layer_mask & RG_DLG_LAYER_SELFTEST) == 0U) {
+    rg_state_t * st = &ctx->state;
+    st->in_video_play = false;
+    st->in_playback_list = true;
+    if(s_playing_valid) {
+        uint32_t rows = adj_page_rows(st);
+        uint32_t total = st->playback.paging.total_files;
+        if(total > 0U && s_playing_abs >= total) s_playing_abs = total - 1U;
+        uint32_t row = s_playing_abs % rows;
+        uint32_t target_page = s_playing_abs / rows + 1U;
+        if(total > 0U && target_page != st->playback.paging.page) {
+            s_return_pending = true;
+            s_return_row = row;
+            if(!send_media_query(&st->playback, (target_page - 1U) * rows,
+                                 st->playback.filter_enabled, &st->playback.active_filter)) {
+                s_return_pending = false;
+            }
+        } else if(total > 0U) {
+            st->pb_focus_index = (uint8_t)(9U + row);
+        }
+    }
+    adj_track_reset();
+    if((st->dialog_layer_mask & RG_DLG_LAYER_SELFTEST) == 0U) {
         lv_screen_load(ctx->views.playback.screen);
     }
-    if(ctx->state.dialog_layer_mask == 0U) {
+    if(st->dialog_layer_mask == 0U) {
         rg_playback_restore_focus(ctx);
     }
 }
