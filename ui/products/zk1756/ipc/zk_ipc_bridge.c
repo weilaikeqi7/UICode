@@ -198,14 +198,13 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         lv_obj_t * img = ctx->views.status_bar.reticle_overlay_images[e->item_index];
         if(box == NULL || img == NULL) continue;
 
+        /* 协议约定 state < 0（如 -1）表示该槽位保持不变，禁止当成“显示”（同 BS7535）。 */
+        if(e->state < 0) continue;
+
         ctx->state.reticle_overlay_state[e->item_index] = (e->state != 0) ? 1U : 0U;
         if(e->state == 0) {
             lv_obj_set_hidden(box, true);
             continue;
-        }
-
-        if(!ctx->state.in_playback_page) {
-            lv_obj_set_hidden(box, false);
         }
         lv_obj_set_size(box, e->cutting_width, e->cutting_height);
         lv_obj_set_pos(box, e->display_x + e->cutting_x, e->display_y + e->cutting_y);
@@ -218,12 +217,17 @@ static void on_reticle_info_update(void * user_ctx, const ui_ipc_reticle_update_
         if(e->name[0] != '\0') {
             (void)rename(e->name, bmp_path);
         }
-        /* 主控临时文件尚未就绪/无权限时跳过设置，避免 LVGL 解码器刷打开失败日志 */
+        /* 主控临时文件尚未就绪/无权限时隐藏并清状态，不留空框（同 BS7535） */
         FILE * bmp_fp = fopen(bmp_path, "rb");
         if(bmp_fp == NULL) {
+            ctx->state.reticle_overlay_state[e->item_index] = 0U;
+            lv_obj_set_hidden(box, true);
             continue;
         }
         fclose(bmp_fp);
+        if(!ctx->state.in_playback_page) {
+            lv_obj_set_hidden(box, false);
+        }
         char lv_src[80];
         /* "A:" 为 LVGL 文件系统驱动盘符前缀，指向 POSIX 路径 */
         snprintf(lv_src, sizeof(lv_src), "A:%s", bmp_path);
