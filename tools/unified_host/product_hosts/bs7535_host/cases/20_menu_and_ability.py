@@ -94,6 +94,7 @@ def run(env):
     _open_l1_row(env, 3)
     env.state_is("page", 23, "Pruned row 4 (Capture & Record) routes by cmd_id=10")
     _open_l1_row(env, 4)
+    env.drain(0.35)  # 进分划页先发 5.1.6 查询，等响应到达才开页
     env.state_is("page", 9, "Pruned row 5 still routes by cmd_id=4 to Reticle")
     _open_l1_row(env, 5)
     env.state_is("page", 16, "Pruned row 6 still routes by cmd_id=5 to System")
@@ -923,7 +924,7 @@ def run(env):
     env.state_is("page", 15, "Re-opened Display page A14")
     env.press_key(DOWN)   # row 1: 扩展显示开关
     env.press_key(DOWN)   # row 2: 主显示亮度
-    _check_0_10_row(8, "MSG_4_REQ_RES_MAIN_DISPLAY_BRIGHTNESS_ADJUST", "brightness", "main_brightness")
+    _check_0_10_row(5, "MSG_4_REQ_RES_MAIN_DISPLAY_BRIGHTNESS_ADJUST", "brightness", "main_brightness")
     env.press_key(DOWN)   # row 3: 主显示对比度
     _check_0_10_row(5, "MSG_4_REQ_RES_MAIN_DISPLAY_CONTRAST_ADJUST", "contrast", "main_contrast")
     env.force_close_menu()

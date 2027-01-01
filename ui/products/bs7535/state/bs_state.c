@@ -73,7 +73,7 @@ void bs_state_init(bs_state_t * st, const ui_app_args_t * args)
     /* 默认观察与显示 */
     st->main_mode = 2U; /* 默认双光融合 */
     st->pip_mode = 1U;  /* 画中画默认红外 */
-    st->main_brightness = 8U;
+    st->main_brightness = 5U;
     st->main_contrast = 5U;
     st->zoom_value = 1.0f;
     st->zoom_precision = 1U;

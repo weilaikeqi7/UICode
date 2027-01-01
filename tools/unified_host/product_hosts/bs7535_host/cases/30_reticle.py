@@ -52,7 +52,8 @@ def run(env):
     env.open_menu()
     for _ in range(5):
         env.press_key(DOWN)  # row 5 = 06 分划板
-    env.press_key(ENTER)
+    env.press_key(ENTER)  # 进分划页先发 5.1.6 查询，等响应到达才开页
+    env.drain(0.35)
     env.state_is("page", 9, "Entered A03 Reticle L2")
     env.state_is("drawer_rows", 11, "A03 Reticle L2 has 11 rows")
 
@@ -86,9 +87,9 @@ def run(env):
     # 行 8 (距离管理 A11)：查询后显示 18 个距离 + 添加行。
     env.press_key(DOWN)
     env.press_key(DOWN)
-    env.press_key(ENTER)
-    env.state_is("page", 10, "Entered A11 Distance Manager")
+    env.press_key(ENTER)  # 进距离页先发 5.1.8 查询，等响应到达才开页
     query = env.drain(0.35)
+    env.state_is("page", 10, "Entered A11 Distance Manager")
     query_reqs = _requests(query, "MSG_4_REQ_RES_WEAPON_OPERATE_SHOOT_DISTANCE")
     env.check("Distance Manager queries current gun",
               len(query_reqs) == 1 and query_reqs[0].get("opType") == 0, query_reqs)
@@ -199,6 +200,7 @@ def run(env):
     env.press_key(UP)
     env.state_is("focus_row", 5, "L1 navigation UP returns to row 5")
     env.press_key(ENTER)
+    env.drain(0.35)
     env.state_is("page", 9, "Re-entered A03 Reticle L2 from row 5")
     env.press_key(ENTER)  # 切换分划板显示，制造 dirty
     env.drain(0.2)
@@ -219,6 +221,7 @@ def run(env):
     for _ in range(5):
         env.press_key(DOWN)  # row 5 = 06 分划板
     env.press_key(ENTER)
+    env.drain(0.35)
     env.state_is("page", 9, "Entered A03 Reticle L2 for revert-without-save check")
     env.press_key(ENTER)  # 分划板显示: 开 -> 关
     env.drain(0.2)
@@ -230,6 +233,7 @@ def run(env):
 
     # manual_luma -1/+1 (10 -> 9 -> 10) 恢复原值后退出，不弹保存提示。
     env.press_key(ENTER)
+    env.drain(0.35)
     env.state_is("page", 9, "Re-entered A03 Reticle L2 for manual_luma revert check")
     for _ in range(6):
         env.press_key(DOWN)
@@ -244,6 +248,7 @@ def run(env):
 
     # 切枪 G1 -> G2 -> G1 未作修改后退出，不弹保存提示。
     env.press_key(ENTER)
+    env.drain(0.35)
     env.state_is("page", 9, "Re-entered A03 Reticle L2 for gun switch revert check")
     for _ in range(2):
         env.press_key(DOWN)
@@ -259,12 +264,13 @@ def run(env):
 
     # 只读进入距离管理 A11 并退出，不弹保存提示。
     env.press_key(ENTER)
+    env.drain(0.35)
     env.state_is("page", 9, "Re-entered A03 Reticle L2 for read-only A11 browse check")
     for _ in range(8):
         env.press_key(DOWN)
     env.press_key(ENTER)
-    env.state_is("page", 10, "Entered A11 Distance Manager (read-only)")
     env.drain(0.3)
+    env.state_is("page", 10, "Entered A11 Distance Manager (read-only)")
     env.esc()
     env.state_is("page", 9, "Returned from A11 to A03")
     env.esc()
